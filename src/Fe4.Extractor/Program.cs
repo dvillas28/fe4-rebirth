@@ -14,9 +14,12 @@ try
     data.Save(args[1]);
     var prologue = new MapExtractor(japanese).Extract(chapter: 0);
     prologue.Save(Path.Combine(args[1], "maps", "prologue"));
+    var sprites = new MapSpriteExtractor(japanese).Extract();
+    sprites.Save(Path.Combine(args[1], "map-sprites"));
     Console.WriteLine(
-        $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items "
-        + $"and the {prologue.Data.Width}x{prologue.Data.Height} prologue map in {args[1]}");
+        $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, "
+        + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map "
+        + $"and {sprites.Data.Sprites.Length} map sprites in {args[1]}");
     return 0;
 }
 catch (Exception error) when (error is RomException or IOException or InvalidDataException)

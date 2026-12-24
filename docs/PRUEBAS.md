@@ -2,6 +2,47 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: el mouse mueve el cursor y la cámara (DAN-58)
+
+**Caso:** el autor prueba el mapa con el mouse.
+
+**Pasos:** `dotnet build && godot --path game`. Mover el mouse, arrastrar y usar la rueda.
+
+**Esperado:** el cursor sigue al mouse, y arrastrar mueve la cámara.
+
+**Obtenido:** solo funcionaba la rueda, desde DAN-59. La escena principal se quedaba con los movimientos y los clics, y `InputCheck` no lo notaba porque abría el mapa sin ella. Ahora la prueba pasa por la escena principal: falló en 6 de 27 chequeos antes del arreglo y en ninguno después. El autor autorizó la integración después del arreglo, sin detallar qué probó con su mouse.
+
+## 2026-12-24: los sprites de mapa y el cursor se ven como en el juego (DAN-58)
+
+**Caso:** los sprites, los colores de cada bando y el cursor de `extracted/map-sprites/` son iguales a los que muestra el juego original, en su lugar y con su ritmo.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1 y llegar al primer turno del prólogo.
+2. Con un script, mover a Sigurd, a un jinete y a Arden, y dejar a los tres esperando. Capturar cada cuadro sin el fondo y anotar la posición y el estado de cada unidad.
+3. Dibujar cada cuadro con los archivos extraídos y compararlo, píxel a píxel, con la captura.
+
+**Esperado:** ninguna diferencia en los sprites ni en el cursor.
+
+**Obtenido:** 1798 cuadros seguidos.
+
+- 1345 son idénticos.
+- 435 solo difieren en la mano que señala el menú, que no es parte de lo extraído.
+- 18 caen justo al elegir una unidad o al terminar su turno. En los que se revisaron a la vista, el juego muestra unos cuadros más la imagen anterior de la unidad mientras carga la nueva.
+- Aparecen los colores de jugador, enemigo y gris, las tres imágenes en espera, el cursor normal y el de unidad elegida, y unidades caminando en las cuatro direcciones.
+- Duraciones: unos 10 cuadros por imagen al caminar, 16 en espera, y 8 cerrado y 24 abierto para el cursor. El juego se atrasa a veces uno o dos cuadros.
+- No aparecen en esta partida los colores de aliado y neutral ni los voladores, que son los que más se corren al caminar. Eso quedó comprobado solo con el desensamblado.
+
+## 2026-12-24: el juego dibuja el cursor original (DAN-58)
+
+**Caso:** el cursor se ve igual a la imagen extraída, en 16:9 y 21:9 y con cada acercamiento.
+
+**Pasos:** `python3 tools/check_map_view.py`, que ahora también captura el cursor abierto y cerrado.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** 161 capturas idénticas, 46 de ellas con el cursor.
+
 ## 2026-12-24: recorrer el mapa se siente bien (DAN-59)
 
 **Caso:** el autor recorre el mapa del prólogo a mano.

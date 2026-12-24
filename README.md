@@ -32,9 +32,10 @@ tools/check.sh              # todos los chequeos antes de integrar
 # Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
 python3 tools/check_map_view.py
 
-# Comparar lo extraído con el desensamblado (el segundo necesita Pillow)
+# Comparar lo extraído con el desensamblado (los dos últimos necesitan Pillow)
 python3 tools/compare_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_maps_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_sprites_with_disassembly.py <carpeta del desensamblado>
 ```
 
 ### Controles

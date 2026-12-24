@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that the game draws the prologue map exactly, in several window sizes.
+"""Checks that the game draws the prologue map and the cursor exactly, in several window sizes.
 
 Usage: check_map_view.py [folder for the pictures]
 
@@ -55,6 +55,21 @@ def view(picture, shot):
     return part.crop((x, y, x + shot["width"], y + shot["height"]))
 
 
+def with_cursor(picture, shot, folder):
+    """The same map, with the cursor if the picture of the game has it."""
+    if not shot["cursor"]:
+        return picture
+    look = json.loads((folder / "map-sprites.json").read_text(encoding="utf-8"))["cursor"]
+    size, place = look["cornerSize"], look["open" if shot["cursor"]["isOpen"] else "closed"]
+    corners = Image.open(folder / "cursor.png")
+    picture = picture.copy()
+    for column, x in enumerate((place["near"], place["far"])):
+        for row, y in enumerate((place["near"], place["far"])):
+            corner = corners.crop((column * size, row * size, (column + 1) * size, (row + 1) * size))
+            picture.paste(corner, (shot["cursor"]["x"] * TILE + x, shot["cursor"]["y"] * TILE + y), corner)
+    return picture
+
+
 def different_pixels(one, other):
     red, green, blue = ImageChops.difference(one, other).split()
     return one.width * one.height - ImageChops.lighter(ImageChops.lighter(red, green), blue).histogram()[0]
@@ -62,13 +77,17 @@ def different_pixels(one, other):
 
 def check(folder):
     command = ["godot", "--path", ROOT / "game", "res://Tests/CaptureMap.tscn", "--", folder]
-    run = subprocess.run(command, capture_output=True, text=True, timeout=120)
+    run = subprocess.run(command, capture_output=True, text=True, timeout=180)
     if run.returncode != 0 or not (folder / "pictures.json").exists():
         sys.exit(f"The game could not save its pictures.\n{run.stdout}{run.stderr}")
 
     maps = draw_map(ROOT / "extracted/maps/prologue")
+    sprites = ROOT / "extracted/map-sprites"
     shots = json.loads((folder / "pictures.json").read_text(encoding="utf-8"))
     failures, frames, sizes, last = 0, set(), set(), 0
+    cursors = {shot["cursor"]["isOpen"] for shot in shots if shot["cursor"]}
+    if cursors != {True, False}:
+        sys.exit("The pictures do not have the cursor both closed and open.")
     for shot in shots:
         actual = Image.open(folder / shot["file"]).convert("RGB")
         name = f"{shot['file']}, {shot['width']}x{shot['height']}, zoom {shot['zoom']}"
@@ -81,7 +100,7 @@ def check(folder):
         best = None
         for step in range(len(maps)):
             frame = (last + step) % len(maps)
-            count = different_pixels(view(maps[frame], shot), actual)
+            count = different_pixels(view(with_cursor(maps[frame], shot, sprites), shot), actual)
             best = min(best or (count, frame), (count, frame))
             if count == 0:
                 break

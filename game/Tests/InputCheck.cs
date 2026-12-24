@@ -20,10 +20,12 @@ public partial class InputCheck : Node
         {
             // Without a screen, the window starts almost without size.
             GetWindow().Size = new Vector2I(1280, 720);
-            _map = GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
-            AddChild(_map);
-            _map.Open(ProjectSettings.GlobalizePath("res://../extracted/maps/prologue"));
+            // The whole game, because what surrounds the map could keep the input from it.
+            var main = GD.Load<PackedScene>("res://Main.tscn").Instantiate();
+            AddChild(main);
+            _map = main.GetChildren().OfType<MapScreen>().Single();
             await Frames(2);
+            await CheckCursorLook();
             await CheckCursorKeys();
             await CheckCameraKeys();
             await CheckZoomKeys();
@@ -42,6 +44,19 @@ public partial class InputCheck : Node
 
         GD.Print($"{_checks} input checks, {_failures.Count} failures.");
         GetTree().Quit(_failures.Count == 0 ? 0 : 1);
+    }
+
+    private async Task CheckCursorLook()
+    {
+        // It is closed for 8 ticks and open for 24.
+        var seen = new HashSet<bool>();
+        for (var i = 0; i < 20; i++)
+        {
+            await Seconds(0.05);
+            seen.Add(_map.Cursor.IsOpen);
+        }
+
+        Check(seen.Count == 2);
     }
 
     private async Task CheckCursorKeys()

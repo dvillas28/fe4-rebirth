@@ -15,7 +15,7 @@ public partial class Main : Control
         AddChild(map);
         try
         {
-            map.Open(Path.Combine(ProjectSettings.GlobalizePath(DataFolder), "maps", "prologue"));
+            map.Open(ProjectSettings.GlobalizePath(DataFolder), "prologue");
         }
         catch (Exception error) when (error is IOException or InvalidDataException)
         {
