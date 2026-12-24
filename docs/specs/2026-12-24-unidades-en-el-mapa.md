@@ -10,7 +10,7 @@ Ver las unidades del prólogo en su posición del primer turno, animadas y con e
 
 - Las 37 unidades del primer turno: 4 del jugador, 1 aliada y 32 enemigas, en su animación de espera. No se mueven ni se pueden elegir: eso es DAN-73.
 - Un panel con nombre, clase, nivel y HP al poner el cursor sobre una unidad, con mouse, teclado o control. Si no hay unidad, no hay panel. Se ubica en una esquina y cambia de lado para no tapar el cursor.
-- Los jugables tienen nombre en inglés. **Los enemigos y todas las clases saldrán en japonés**, porque sus nombres en inglés aún no se extraen (DAN-56).
+- Los nombres y las clases salen en inglés si se extrajo con la ROM inglesa (DAN-56 y DAN-84). Si no, en japonés.
 
 ## Cómo es el original
 
@@ -45,5 +45,4 @@ Ver las unidades del prólogo en su posición del primer turno, animadas y con e
 ## Fuera de alcance
 
 - Mover y elegir unidades (DAN-73), y las que llegan después (DAN-68).
-- Nombres en inglés de enemigos y clases (DAN-56).
 - Retratos, inventario y el resto de las estadísticas.

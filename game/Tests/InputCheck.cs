@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Fe4.Core.Data;
 using Fe4.Game.Map;
 using Godot;
 
@@ -32,6 +33,7 @@ public partial class InputCheck : Node
             await CheckMouse();
             await CheckGamepad();
             await CheckUnitPanel();
+            await CheckPanelWithoutEnglishNames();
         }
         catch (Exception error)
         {
@@ -168,7 +170,7 @@ public partial class InputCheck : Node
         await MoveMouse(ScreenPosition(sigurd), Vector2.One);
         Check(_map.Cursor.Tile == sigurd);
         Check(_map.Panel.Visible);
-        Check(PanelText == "Sigurd|ロードナイト|Lv 5|HP 35/35");
+        Check(PanelText == "Sigurd|Knight Lord|Lv 5|HP 35/35");
         Check(_map.Panel.GetGlobalRect().Position.X < 100);
 
         await Tap(PhysicalKey(Key.Down));
@@ -181,7 +183,7 @@ public partial class InputCheck : Node
         var gerrard = new Vector2I(5, 13);
         _map.Camera.Follow(gerrard.X * MapFrame.TileSize, gerrard.Y * MapFrame.TileSize);
         await MoveMouse(ScreenPosition(gerrard), Vector2.One);
-        Check(PanelText == "Gerrard|アクスファイター|Lv 20|HP 55/55");
+        Check(PanelText == "Gerrard|Fighter|Lv 20|HP 55/55");
         var screen = GetViewport().GetVisibleRect().Size;
         var panel = _map.Panel.GetGlobalRect();
         Check(panel.End.X > screen.X - 100 && panel.End.X <= screen.X && panel.End.Y <= screen.Y);
@@ -196,6 +198,33 @@ public partial class InputCheck : Node
         Check(_map.Camera.IsDragging);
         await Press(MouseButton.Left, point, false);
     }
+
+    private async Task CheckPanelWithoutEnglishNames()
+    {
+        // As older files had them, without the English names of the classes.
+        var data = GameData.Load(DataFolder);
+        var japaneseClasses = data with { Classes = [.. data.Classes.Select(row => row with { EnglishName = null })] };
+        await CheckPanelWith(japaneseClasses, "Sigurd|ロードナイト|Lv 5|HP 35/35", "Gerrard|アクスファイター|Lv 20|HP 55/55");
+
+        // As the extractor leaves them with only the Japanese ROM.
+        var japanese = japaneseClasses with { Characters = [.. data.Characters.Select(row => row with { EnglishName = null })] };
+        await CheckPanelWith(japanese, "シグルド|ロードナイト|Lv 5|HP 35/35", "ゲラルド|アクスファイター|Lv 20|HP 55/55");
+    }
+
+    private async Task CheckPanelWith(GameData data, string sigurd, string gerrard)
+    {
+        var sprites = Path.Combine(DataFolder, "map-sprites");
+        var chapter = ChapterData.Load(Path.Combine(DataFolder, "chapters", "prologue.json"));
+        _map.Units.Show(chapter, data, MapSpriteData.Load(sprites), sprites);
+        foreach (var (tile, text) in new[] { (new Vector2I(60, 13), sigurd), (new Vector2I(5, 13), gerrard) })
+        {
+            _map.Camera.Follow(tile.X * MapFrame.TileSize, tile.Y * MapFrame.TileSize);
+            await MoveMouse(ScreenPosition(tile), Vector2.One);
+            Check(PanelText == text);
+        }
+    }
+
+    private static string DataFolder => ProjectSettings.GlobalizePath("res://../extracted");
 
     private string PanelText => string.Join("|", _map.Panel.FindChildren("*", "Label", true, false).Select(label => ((Label)label).Text));
 
