@@ -18,10 +18,12 @@ try
     chapter.Save(Path.Combine(args[1], "chapters", "prologue.json"));
     var sprites = new MapSpriteExtractor(japanese).Extract();
     sprites.Save(Path.Combine(args[1], "map-sprites"));
+    var terrain = new TerrainExtractor(japanese).Extract();
+    terrain.Save(Path.Combine(args[1], "terrain.json"));
     Console.WriteLine(
         $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, "
-        + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units "
-        + $"and {sprites.Data.Sprites.Length} map sprites in {args[1]}");
+        + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, "
+        + $"{sprites.Data.Sprites.Length} map sprites and {terrain.Terrains.Length} terrains in {args[1]}");
     return 0;
 }
 catch (Exception error) when (error is RomException or IOException or InvalidDataException)
