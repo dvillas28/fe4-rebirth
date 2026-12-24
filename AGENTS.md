@@ -16,16 +16,41 @@ Un remake de *Fire Emblem: Genealogy of the Holy War* en Godot con C#, con las r
 
 # Ciclo de una tarea
 
-1. Tomar en Linear un ticket sin bloqueos, asignárselo y pasarlo a *In Progress*.
-2. Aclarar dudas con el usuario y proponer 2 o 3 enfoques, con una recomendación.
-3. Escribir el spec. **El usuario lo aprueba.**
-4. Escribir el plan: tareas, archivos y cómo se verifica cada una. **El usuario lo aprueba.**
-5. Crear rama y worktree, implementar y correr `tools/check.sh`.
-6. Si cambió algo visible, probarlo en el juego y anotarlo en `docs/PRUEBAS.md`: caso, pasos, esperado y obtenido.
-7. Abrir un PR a `dev` con el resultado de `tools/check.sh`, que GitHub no puede correr completo porque no tiene las ROMs. **El usuario autoriza la integración.**
-8. Comentar la evidencia en el ticket y pasarlo a *Done*.
+El usuario ya autorizó este ciclo completo, incluidos push, PR e integración en `dev`. No se le pide aprobación en cada paso, solo en los casos de [Cuándo preguntar](#cuándo-preguntar).
 
-En un cambio pequeño, los pasos 2 a 4 son una conversación corta, sin archivos. No se saltan.
+1. Tomar en Linear un ticket sin bloqueos, asignárselo y pasarlo a *In Progress*.
+2. Comparar 2 o 3 enfoques y elegir uno.
+3. Escribir el spec y el plan: qué hace el original, qué se eligió y por qué, tareas, archivos y cómo se verifica cada una.
+4. Crear rama y worktree, implementar y correr `tools/check.sh`.
+5. Si cambió algo visible, probarlo en el juego y anotarlo en `docs/PRUEBAS.md`: caso, pasos, esperado y obtenido.
+6. Abrir un PR a `dev` con el resultado de `tools/check.sh`, que GitHub no puede correr completo porque no tiene las ROMs.
+7. Pedir la [revisión](#revisión) y resolver lo que encuentre.
+8. Integrar en `dev` cuando la CI pase y no quede ningún hallazgo grave.
+9. Comentar la evidencia en el ticket y pasarlo a *Done*.
+10. Resumir al usuario qué se hizo, qué se decidió sin consultarle y qué no se pudo comprobar.
+
+En un cambio pequeño, los pasos 2 y 3 caben en la descripción del PR, sin archivos.
+
+## Cuándo preguntar
+
+Antes de seguir, consultar al usuario con una recomendación si:
+
+- cambia una decisión de `SPEC.md`, o el resultado se aparta del original;
+- es cuestión de gusto: cómo se ve, se siente o se controla el juego;
+- hay que instalar algo, descargar un paquete grande, borrar algo difícil de recuperar, publicar o integrar en `main`;
+- cambian las reglas de este archivo;
+- el revisor y el autor del cambio no se ponen de acuerdo en un hallazgo grave;
+- una comparación con el original falla y no se sabe por qué.
+
+## Revisión
+
+Revisa un agente nuevo, que no participó en el cambio. De preferencia, un modelo de otro proveedor; si no hay, otra instancia del mismo. Si no se puede revisar, el PR no se integra sin autorización del usuario.
+
+- **Recibe** el ticket, el spec y el plan, el PR y cómo consultar el desensamblado. No recibe el razonamiento del autor.
+- **Busca** errores, diferencias con el original, reglas de este archivo que no se cumplen, pruebas que no prueban lo que dicen y afirmaciones sin evidencia.
+- **Entrega** cada hallazgo con archivo, línea, un caso que falla y si es grave o menor. No cambia archivos ni integra.
+
+Un hallazgo es grave si da un resultado incorrecto, pierde datos, no cumple el ticket o afirma algo que no se comprobó. El informe y lo que se hizo con cada hallazgo se comentan en el PR. Si la corrección de un hallazgo grave cambia el código, se revisa otra vez.
 
 # Reglas de código
 
@@ -49,7 +74,7 @@ En un cambio pequeño, los pasos 2 a 4 son una conversación corta, sin archivos
 - `tipo/dan-51-nombre-en-ingles`: una sola tarea, sale de `dev`. Tipos: feat, fix, docs, refactor, test, chore.
 - Mensajes con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en inglés. El título del PR se vuelve el mensaje del squash, y su descripción termina en `Fixes DAN-51`.
 - Nunca `git add .`: agregar archivos específicos y revisar `git diff --cached`.
-- Push, PR, integración y publicación, solo con autorización del usuario.
+- Push, PR e integración en `dev`, según el [ciclo de una tarea](#ciclo-de-una-tarea). Integrar en `main` y publicar, solo cuando el usuario lo pide.
 
 Cada tarea usa su propio worktree. Git no copia las ROMs, así que hay que enlazarlas:
 
