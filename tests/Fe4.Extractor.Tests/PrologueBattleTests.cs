@@ -134,6 +134,47 @@ public sealed class PrologueBattleTests(ExtractedDataFixture fixture) : IClassFi
             gate => Assert.Equal(CastleGate, state.Map.TerrainAt(gate)));
     }
 
+    /// <summary>Both can be away from where they start. The tiles are those where they fight.</summary>
+    [Theory]
+    // Sigurd with a Steel Sword, and then with an Iron Lance, against a Barbarian with an Iron Axe.
+    [InlineData(60, 13, 52, 14, 0, 51, 14, 51, 14, false, "9 132 75 100 0 24 9 2", "-11 70 -32 0 0 19 5 1")]
+    [InlineData(60, 13, 52, 14, 1, 51, 14, 51, 14, false, "0 112 37 100 0 26 9 2", "-11 90 -12 53 0 19 5 1")]
+    // Alec with an Iron Sword.
+    [InlineData(61, 12, 51, 13, 0, 51, 14, 51, 14, false, "7 118 28 100 0 15 7 2", "-11 70 -32 42 0 19 5 1")]
+    // Sigurd against DiMaggio, who leads others.
+    [InlineData(60, 13, 35, 26, 0, 34, 26, 34, 26, false, "9 132 45 100 0 24 9 2", "-5 82 -20 37 0 29 11 1")]
+    // A Hunter with an Iron Bow against Arden, who cannot answer.
+    [InlineData(42, 22, 42, 22, 0, 60, 10, 44, 22, false, "-1 70 -2 65 0 17 5 1", "1 90 5 92 0 19 13 0")]
+    // A Barbarian with a Hand Axe against Alec, two tiles away.
+    [InlineData(36, 18, 36, 18, 0, 61, 12, 38, 18, false, "-10 56 -20 18 0 18 8 1", "7 118 38 100 0 15 7 0")]
+    // Arden assaults the castle that Gerrard guards.
+    [InlineData(60, 10, 5, 15, 0, 5, 13, 5, 13, true, "1 110 25 74 0 19 13 1", "-2 98 36 73 0 32 14 1")]
+    public void ForecastsAreTheOriginals(
+        int startX, int startY, int x, int y, int slot, int otherStartX, int otherStartY, int otherX, int otherY,
+        bool isAssault, string expectedAttacker, string expectedDefender)
+    {
+        var state = Start();
+        var attacker = state.UnitAt(new Tile(startX, startY))! with { Position = new Tile(x, y) };
+        var defender = state.UnitAt(new Tile(otherStartX, otherStartY))! with { Position = new Tile(otherX, otherY) };
+        var forecaster = new BattleForecaster(fixture.Combat, fixture.Terrain, fixture.HolyBlood, fixture.Data.Items);
+
+        var forecast = forecaster.Of(state.With(attacker).With(defender), attacker.Id, slot, defender.Id, isAssault);
+
+        Assert.Equal(expectedAttacker, Values(forecast.Attacker));
+        Assert.Equal(expectedDefender, Values(forecast.Defender));
+
+        static string Values(FighterForecast fighter) => string.Join(
+            ' ',
+            fighter.AttackSpeed,
+            fighter.Hit,
+            fighter.Avoid,
+            fighter.HitChance,
+            fighter.CriticalChance,
+            fighter.Might,
+            fighter.Defense,
+            fighter.Attacks);
+    }
+
     private BattleState Start()
     {
         var map = BattleMap.From(fixture.Maps.Extract(chapter: 0).Data);

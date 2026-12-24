@@ -12,6 +12,7 @@ public sealed class ExtractedDataFixture
     private readonly ChapterExtractor? _chapters;
     private readonly TerrainData? _terrain;
     private readonly HolyBloodData? _holyBlood;
+    private readonly CombatData? _combat;
 
     public ExtractedDataFixture()
     {
@@ -39,6 +40,7 @@ public sealed class ExtractedDataFixture
         _chapters = japanese is null ? null : new ChapterExtractor(japanese);
         _terrain = japanese is null ? null : new TerrainExtractor(japanese).Extract();
         _holyBlood = japanese is null ? null : new HolyBloodExtractor(japanese, _japaneseData!.Items).Extract();
+        _combat = japanese is null ? null : new CombatExtractor(japanese, _japaneseData!).Extract();
     }
 
     public ChapterData Prologue => Chapters.ExtractPrologue(Maps.Extract(chapter: 0).Data, Data.Characters);
@@ -104,6 +106,15 @@ public sealed class ExtractedDataFixture
         {
             Assert.SkipWhen(_holyBlood is null, "Needs the Japanese ROM in the repository's root.");
             return _holyBlood;
+        }
+    }
+
+    public CombatData Combat
+    {
+        get
+        {
+            Assert.SkipWhen(_combat is null, "Needs the Japanese ROM in the repository's root.");
+            return _combat;
         }
     }
 }
