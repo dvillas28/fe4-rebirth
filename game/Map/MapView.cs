@@ -43,29 +43,9 @@ public partial class MapView : TileMapLayer
         }
     }
 
-    private static ImageTexture? LoadPicture(string folder, string file, int columns, int rows)
-    {
-        // A map may have no animated tiles.
-        if (rows == 0)
-        {
-            return null;
-        }
-
-        var path = Path.Combine(folder, file);
-        var picture = new Image();
-        if (picture.LoadPngFromBuffer(File.ReadAllBytes(path)) != Error.Ok)
-        {
-            throw new InvalidDataException($"{path} is not a valid picture.");
-        }
-
-        var size = new Vector2I(columns, rows) * MapFrame.TileSize;
-        if (picture.GetSize() != size)
-        {
-            throw new InvalidDataException($"{path} measures {picture.GetSize()} instead of {size}.");
-        }
-
-        return ImageTexture.CreateFromImage(picture);
-    }
+    /// <summary>A map may have no animated tiles, and then there is no picture.</summary>
+    private static ImageTexture? LoadPicture(string folder, string file, int columns, int rows) =>
+        rows == 0 ? null : PictureFile.Load(Path.Combine(folder, file), new Vector2I(columns, rows) * MapFrame.TileSize);
 
     private static TileSetAtlasSource StillSource(ImageTexture? picture)
     {

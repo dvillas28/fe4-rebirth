@@ -21,9 +21,9 @@ public partial class CaptureMap : Node
             _folder = OS.GetCmdlineUserArgs().Single();
             _map = GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
             AddChild(_map);
-            _map.Open(ProjectSettings.GlobalizePath("res://../extracted/maps/prologue"));
+            _map.Open(ProjectSettings.GlobalizePath("res://../extracted"), "prologue");
 
-            // Only the map is compared, and the player's mouse must not move it.
+            // Some pictures have only the map. The player's mouse must not move it.
             _map.Cursor.Hide();
             _map.Camera.SetProcessUnhandledInput(false);
             foreach (var window in Windows)
@@ -58,7 +58,26 @@ public partial class CaptureMap : Node
             // From the corner to somewhere in the middle, off the grid.
             _map.Camera.Pan(new Vector2(203.4f, -77.7f));
             await Capture();
+            await CaptureCursor();
         }
+    }
+
+    private async Task CaptureCursor()
+    {
+        var cursor = _map.Cursor;
+        cursor.Show();
+        _map.Camera.Follow(cursor.Tile.X * MapFrame.TileSize, cursor.Tile.Y * MapFrame.TileSize);
+        foreach (var isOpen in new[] { true, false })
+        {
+            while (cursor.IsOpen != isOpen)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+
+            await Capture();
+        }
+
+        cursor.Hide();
     }
 
     private async Task Capture()
@@ -76,6 +95,9 @@ public partial class CaptureMap : Node
             zoom = frame.Zoom,
             left = (int)Math.Round(frame.Left * frame.Zoom),
             top = (int)Math.Round(frame.Top * frame.Zoom),
+            cursor = _map.Cursor.Visible
+                ? new { x = _map.Cursor.Tile.X, y = _map.Cursor.Tile.Y, isOpen = _map.Cursor.IsOpen }
+                : null,
         });
     }
 }

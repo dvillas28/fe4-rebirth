@@ -22,6 +22,7 @@ grep -qE '^ +skipped: 0$' <<<"$results" \
 
 echo "== Game"
 [[ -f extracted/maps/prologue/map.json ]] || fail "no extracted data. Run the extractor, as the README says."
+[[ -f extracted/map-sprites/map-sprites.json ]] || fail "no extracted map sprites. Run the extractor again, as the README says."
 [[ -d game/.godot/imported ]] || godot --headless --path game --import >/dev/null 2>&1
 
 # Godot exits with 0 even when a script fails, so its output decides.
