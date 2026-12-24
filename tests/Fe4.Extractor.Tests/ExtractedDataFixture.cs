@@ -7,6 +7,7 @@ public sealed class ExtractedDataFixture
 {
     private readonly GameData? _data;
     private readonly MapExtractor? _maps;
+    private readonly ExtractedMapSprites? _mapSprites;
 
     public ExtractedDataFixture()
     {
@@ -29,6 +30,7 @@ public sealed class ExtractedDataFixture
         }
 
         _maps = japanese is null ? null : new MapExtractor(japanese);
+        _mapSprites = japanese is null ? null : new MapSpriteExtractor(japanese).Extract();
     }
 
     public GameData Data
@@ -46,6 +48,15 @@ public sealed class ExtractedDataFixture
         {
             Assert.SkipWhen(_maps is null, "Needs the Japanese ROM in the repository's root.");
             return _maps;
+        }
+    }
+
+    public ExtractedMapSprites MapSprites
+    {
+        get
+        {
+            Assert.SkipWhen(_mapSprites is null, "Needs the Japanese ROM in the repository's root.");
+            return _mapSprites;
         }
     }
 }
