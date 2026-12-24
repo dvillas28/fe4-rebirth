@@ -22,7 +22,7 @@ Un remake de *Fire Emblem: Genealogy of the Holy War* en Godot con C#, con las r
 4. Escribir el plan: tareas, archivos y cómo se verifica cada una. **El usuario lo aprueba.**
 5. Crear rama y worktree, implementar y correr `tools/check.sh`.
 6. Si cambió algo visible, probarlo en el juego y anotarlo en `docs/PRUEBAS.md`: caso, pasos, esperado y obtenido.
-7. Integrar en `dev`. **El usuario lo autoriza.**
+7. Abrir un PR a `dev` con el resultado de `tools/check.sh`, que GitHub no puede correr completo porque no tiene las ROMs. **El usuario autoriza la integración.**
 8. Comentar la evidencia en el ticket y pasarlo a *Done*.
 
 En un cambio pequeño, los pasos 2 a 4 son una conversación corta, sin archivos. No se saltan.
@@ -47,7 +47,7 @@ En un cambio pequeño, los pasos 2 a 4 son una conversación corta, sin archivos
 - `main`: versiones que se pueden mostrar. Entra solo desde `dev`, con merge commit y cuando el usuario lo pide.
 - `dev`: integración. Las tareas entran con squash: una tarea, un commit.
 - `tipo/dan-51-nombre-en-ingles`: una sola tarea, sale de `dev`. Tipos: feat, fix, docs, refactor, test, chore.
-- Mensajes con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en inglés. El del squash termina en `Fixes DAN-51`.
+- Mensajes con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en inglés. El título del PR se vuelve el mensaje del squash, y su descripción termina en `Fixes DAN-51`.
 - Nunca `git add .`: agregar archivos específicos y revisar `git diff --cached`.
 - Push, PR, integración y publicación, solo con autorización del usuario.
 
@@ -72,7 +72,7 @@ Comentario de cierre:
 
 ```md
 **Evidencia**
-- Integrado en dev: abc1234.
+- PR #NN integrado en dev (squash abc1234).
 - tools/check.sh sin errores, N pruebas.
 - Comparación o prueba manual: qué se comparó y el resultado.
 
