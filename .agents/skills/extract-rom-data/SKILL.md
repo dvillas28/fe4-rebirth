@@ -28,6 +28,7 @@ It has no licence. Learn the format from it and write your own code, names and c
 - Addresses are for the Japanese 1.0 ROM. `SupportedRoms` rejects any other.
 - `Rom` reads by SNES address: `$C00000`-`$FFFFFF`, or the mirrors at `$8000` and up in banks `$80`-`$BF`. A read by file offset is only for the English ROM's data past 4 MB.
 - Values are little-endian.
+- `Decompressor` unpacks compressed streams, `TileGraphics` reads 8x8 graphics and palettes, and `PngWriter` saves pictures.
 - `OffsetTable` reads lists of offsets counted from the start of the list. Check where a new table counts from before using it.
 - Characters are numbered from 1; classes and items from 0. `$FF` usually means none.
 - Player units store player item IDs, which must be resolved to items. Enemies store item IDs directly.
@@ -43,7 +44,7 @@ It has no licence. Learn the format from it and write your own code, names and c
 ## 4. Prove it
 
 1. Add tests against the ROM for a few known values, and for the save and load round trip.
-2. Compare **every** value with the disassembly. `tools/compare_with_disassembly.py` does it for characters, classes and items: extend it. It must not share code with the extractor.
+2. Compare **every** value with the disassembly. `tools/compare_with_disassembly.py` does it for characters, classes and items, and `tools/compare_maps_with_disassembly.py` for maps and their graphics: extend them. They must not share code with the extractor.
 3. For graphics, also compare the picture with the game in an emulator.
 4. Run `tools/check.sh`.
 

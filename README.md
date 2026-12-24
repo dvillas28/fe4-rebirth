@@ -28,12 +28,16 @@ dotnet run --project src/Fe4.Extractor -- <rom japonesa> extracted [rom inglesa]
 dotnet test                 # las pruebas que leen datos necesitan ambas ROMs en la raíz
 dotnet build && godot --path game
 tools/check.sh              # todos los chequeos antes de integrar
+
+# Comparar lo extraído con el desensamblado (el segundo necesita Pillow)
+python3 tools/compare_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_maps_with_disassembly.py <carpeta del desensamblado>
 ```
 
 | Carpeta | Contenido |
 | --- | --- |
 | `src/Fe4.Core` | Datos y reglas del juego, sin dependencias de Godot |
-| `src/Fe4.Extractor` | Convierte la ROM en archivos JSON |
+| `src/Fe4.Extractor` | Convierte la ROM en archivos JSON y PNG |
 | `game` | Proyecto de Godot |
 | `tests` | Pruebas |
 | `tools` | Chequeos |
