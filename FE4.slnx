@@ -1,4 +1,9 @@
 <Solution>
+  <Folder Name="/game/">
+    <Project Path="game/Fe4.Game.csproj">
+      <BuildType Project="Debug" />
+    </Project>
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Fe4.Core/Fe4.Core.csproj" />
     <Project Path="src/Fe4.Extractor/Fe4.Extractor.csproj" />
