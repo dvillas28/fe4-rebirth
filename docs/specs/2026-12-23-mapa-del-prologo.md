@@ -20,7 +20,7 @@ En `extracted/maps/prologue/`:
 
 | Archivo | Contenido |
 | --- | --- |
-| `map.json` | Ancho, alto, y el número de casilla y el área de cada posición. También la duración de cada imagen de la animación y qué casillas se animan. |
+| `map.json` | Ancho, alto, y el número de casilla y el área de cada posición, y el terreno de cada casilla gráfica (DAN-85). También la duración de cada imagen de la animación y qué casillas se animan. |
 | `tiles.png` | Las 1024 casillas ya coloreadas, en una grilla de 32 × 32. La casilla *n* está en la columna *n* mod 32 y la fila *n* / 32. |
 | `animated-tiles.png` | Una fila por casilla animada, en el orden de `map.json`, y 32 columnas, una por imagen. |
 

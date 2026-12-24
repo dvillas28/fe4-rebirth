@@ -41,6 +41,10 @@ public sealed class BattleMap
         _terrain = [.. terrain.Select(row => row.ToImmutableArray())];
     }
 
+    /// <summary>Takes the terrain of each position from the tile that a chapter's map has there.</summary>
+    public static BattleMap From(MapData map) =>
+        new([.. map.Tiles.Select(row => row.Select(tile => map.Terrains[tile]).ToArray())]);
+
     /// <summary>In tiles.</summary>
     public int Width { get; }
 
