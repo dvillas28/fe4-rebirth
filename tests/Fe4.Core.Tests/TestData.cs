@@ -16,6 +16,20 @@ internal static class TestData
             bloodline, WeaponTypeOf(bloodline), HolyItemOf(bloodline), Zero, All((int)bloodline + 1))),
     ]);
 
+    /// <summary>
+    /// The first eight terrains cost 7, 10, 20, 30, 40, 50, 60 and 70 to everyone, and the rest cannot be entered.
+    /// </summary>
+    public static readonly TerrainData Terrain = new(
+        [.. Enumerable.Range(0, TerrainData.TerrainCount).Select(id => new TerrainInfo(id, "地"))],
+        [7, 10, 20, 30, 40, 50, 60, 70],
+        [
+            .. Enumerable.Range(0, TerrainData.MovementTypeCount).Select(_ => Enumerable
+                .Range(0, TerrainData.TerrainCount)
+                .Select(id => id < TerrainData.MoveCostCount ? id : (int?)null)
+                .ToArray()),
+        ],
+        [new int[TerrainData.TerrainCount], new int[TerrainData.TerrainCount]]);
+
     public static Stats All(int value) => new(value, value, value, value, value, value, value, value);
 
     public static int HolyItemOf(HolyBloodline bloodline) => 100 + (int)bloodline;
@@ -56,7 +70,9 @@ internal static class TestData
         WeaponRank rank = WeaponRank.C,
         int statBonusId = 0,
         int? durability = 50,
-        WeaponTrait trait = WeaponTrait.None) => new()
+        WeaponTrait trait = WeaponTrait.None,
+        int minRange = 1,
+        int maxRange = 1) => new()
         {
             Id = id,
             JapaneseName = "剣",
@@ -73,8 +89,8 @@ internal static class TestData
                 Might = 0,
                 Accuracy = 0,
                 Weight = 0,
-                MinRange = 1,
-                MaxRange = 1,
+                MinRange = minRange,
+                MaxRange = maxRange,
                 EffectiveAgainst = [],
                 Trait = trait,
                 AdditionalInfo = 0,

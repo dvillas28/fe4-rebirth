@@ -2,6 +2,29 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: el alcance de las unidades es el del juego (DAN-60)
+
+**Caso:** dónde puede entrar cada unidad, cuánto movimiento le queda y qué casillas se marcan para atacar, en el primer turno del prólogo.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1, empezar una partida nueva y llegar al primer turno.
+2. Llenar la tabla de movimiento del juego con un valor de prueba, para detectar si no se vuelve a calcular. Llevar el cursor a una unidad y presionar A. Se hizo con un script de Mesen.
+3. Leer la tabla y comparar sus valores en las 2048 casillas del mapa con los de `MovementRange`.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** ninguna diferencia en 11 alcances:
+
+- Sigurd, Noish y Alec.
+- Arden, al salir a la puerta del castillo.
+- Midir, dentro de su castillo, donde no puede moverse y ataca a distancia 2.
+- Seis enemigos a pie, en (51, 14), (43, 26), (42, 22), (36, 18), (36, 25) y (31, 28). Cubren armas de alcance 1, 2 y 1–2, y una partida desde un acantilado.
+
+Arden dentro del castillo también coincidió, en una corrida anterior sin el valor de prueba. Al alterar un costo de terreno a propósito, la comparación falla. En Gandolf, Gerrard y otros dos enemigos el script no logró seleccionar a la unidad, así que no se compararon.
+
+No se comparó con el juego: las rutas, `Canto`, las zonas cerradas ni las armas de 10 casillas, que no aparecen en este turno. Solo tienen pruebas automáticas.
+
 ## 2026-12-24: el terreno del mapa es el del juego original (DAN-85)
 
 **Caso:** el terreno de cada posición del prólogo es el que usa el original.
