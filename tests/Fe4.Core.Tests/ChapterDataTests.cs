@@ -1,0 +1,84 @@
+using Fe4.Core.Data;
+
+namespace Fe4.Core.Tests;
+
+public sealed class ChapterDataTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+
+    private static ChapterData Chapter => new(
+        10,
+        8,
+        [
+            new("軍", 0, [Allegiance.Own, Allegiance.Enemy]),
+            new(null, null, [Allegiance.Enemy, Allegiance.Own]),
+        ],
+        [new(0, LocationKind.Castle, "城", 2, 3), new(1, LocationKind.Village, null, 9, 7)],
+        [new(1, 2, 3, 0, false, null, null), new(69, 9, 0, 1, true, 4, 0)],
+        [new(69, 9, 0, 1, false, 7, 13)]);
+
+    private string FilePath => Path.Combine(_folder, "chapters", "test.json");
+
+    public static TheoryData<string, ChapterData> InvalidChapters => new()
+    {
+        { "size", Chapter with { MapWidth = 0 } },
+        { "no armies", Chapter with { Armies = [] } },
+        { "no starting units", Chapter with { StartingUnits = [] } },
+        { "Character 1 is at (10, 3), off", Chapter with { StartingUnits = [new(1, 10, 3, 0, false, null, null)] } },
+        { "Character 2 is at (0, 8), off", Chapter with { ArrivingUnits = [new(2, 0, 8, 0, false, null, null)] } },
+        { "army 2, which does not exist", Chapter with { StartingUnits = [new(1, 2, 3, 2, false, null, null)] } },
+        { "Two units start at (2, 3)", Chapter with { StartingUnits = [Chapter.StartingUnits[0], Chapter.StartingUnits[0]] } },
+        { "Location 0 is at (-1, 0)", Chapter with { Locations = [new(0, LocationKind.Castle, null, -1, 0)] } },
+        { "location is repeated", Chapter with { Locations = [Chapter.Locations[0], Chapter.Locations[0]] } },
+        { "location 1, which is not a castle", WithArmy(0, army => army with { HomeCastle = 1 }) },
+        { "relation with each of the 2", WithArmy(1, army => army with { Relations = [Allegiance.Enemy] }) },
+        { "do not agree", WithArmy(1, army => army with { Relations = [Allegiance.Allied, Allegiance.Own] }) },
+        { "its own", WithArmy(1, army => army with { Relations = [Allegiance.Enemy, Allegiance.Neutral] }) },
+    };
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SavedChapterLoadsTheSame()
+    {
+        Chapter.Save(FilePath);
+
+        Assert.Equivalent(Chapter, ChapterData.Load(FilePath), strict: true);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidChapters), DisableDiscoveryEnumeration = true)]
+    public void InvalidChapterIsRejected(string problem, ChapterData chapter)
+    {
+        chapter.Save(FilePath);
+
+        var error = Assert.Throws<InvalidDataException>(() => ChapterData.Load(FilePath));
+
+        Assert.Contains(problem, error.Message);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("not json")]
+    public void FileThatIsNotAChapterIsRejected(string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, text);
+
+        Assert.Throws<InvalidDataException>(() => ChapterData.Load(FilePath));
+    }
+
+    private static ChapterData WithArmy(int number, Func<ArmyData, ArmyData> change)
+    {
+        var armies = Chapter.Armies;
+        armies[number] = change(armies[number]);
+        return Chapter with { Armies = armies };
+    }
+}
