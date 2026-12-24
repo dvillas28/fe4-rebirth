@@ -31,6 +31,7 @@ public partial class InputCheck : Node
             await CheckZoomKeys();
             await CheckMouse();
             await CheckGamepad();
+            await CheckUnitPanel();
         }
         catch (Exception error)
         {
@@ -158,6 +159,48 @@ public partial class InputCheck : Node
         await Tilt(JoyAxis.RightX, 0);
         Check(Frame.Left > left + 50);
     }
+
+    private async Task CheckUnitPanel()
+    {
+        // Sigurd starts at (60, 13), near the right side of the map. The mouse takes the cursor to him.
+        var sigurd = new Vector2I(60, 13);
+        _map.Camera.Follow(sigurd.X * MapFrame.TileSize, sigurd.Y * MapFrame.TileSize);
+        await MoveMouse(ScreenPosition(sigurd), Vector2.One);
+        Check(_map.Cursor.Tile == sigurd);
+        Check(_map.Panel.Visible);
+        Check(PanelText == "Sigurd|ロードナイト|Lv 5|HP 35/35");
+        Check(_map.Panel.GetGlobalRect().Position.X < 100);
+
+        await Tap(PhysicalKey(Key.Down));
+        Check(_map.Cursor.Tile == sigurd + Vector2I.Down);
+        Check(!_map.Panel.Visible);
+        await Tap(PhysicalKey(Key.Up));
+        Check(_map.Panel.Visible);
+
+        // On the left half of the screen, the panel goes to the right.
+        var gerrard = new Vector2I(5, 13);
+        _map.Camera.Follow(gerrard.X * MapFrame.TileSize, gerrard.Y * MapFrame.TileSize);
+        await MoveMouse(ScreenPosition(gerrard), Vector2.One);
+        Check(PanelText == "ゲラルド|アクスファイター|Lv 20|HP 55/55");
+        var screen = GetViewport().GetVisibleRect().Size;
+        var panel = _map.Panel.GetGlobalRect();
+        Check(panel.End.X > screen.X - 100 && panel.End.X <= screen.X && panel.End.Y <= screen.Y);
+
+        // The panel does not keep the mouse from the map. It hides when the mouse leaves the unit, so its place is what counts.
+        var point = panel.GetCenter();
+        await MoveMouse(point, Vector2.One);
+        Check(_map.Cursor.Tile == _map.Camera.TileAt(point));
+        await MoveMouse(ScreenPosition(gerrard), Vector2.One);
+        await Press(MouseButton.Left, point, true);
+        await MoveMouse(point + new Vector2(-50, 0), new Vector2(-50, 0));
+        Check(_map.Camera.IsDragging);
+        await Press(MouseButton.Left, point, false);
+    }
+
+    private string PanelText => string.Join("|", _map.Panel.FindChildren("*", "Label", true, false).Select(label => ((Label)label).Text));
+
+    private Vector2 ScreenPosition(Vector2I tile) =>
+        (_map.Units.GetGlobalTransformWithCanvas() * ((tile + new Vector2(0.5f, 0.5f)) * MapFrame.TileSize));
 
     private static InputEventKey PhysicalKey(Key key) => new() { PhysicalKeycode = key };
 

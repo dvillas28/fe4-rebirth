@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that the game draws the prologue map and the cursor exactly, in several window sizes.
+"""Checks that the game draws the prologue map, the units and the cursor exactly, in several window sizes.
 
 Usage: check_map_view.py [folder for the pictures]
 
@@ -55,6 +55,48 @@ def view(picture, shot):
     return part.crop((x, y, x + shot["width"], y + shot["height"]))
 
 
+def draw_units(chapter, frame):
+    """Only the units, on a transparent picture as large as the map."""
+    chapter = json.loads(chapter.read_text(encoding="utf-8"))
+    folder = ROOT / "extracted/map-sprites"
+    looks = json.loads((folder / "map-sprites.json").read_text(encoding="utf-8"))
+    characters = {row["id"]: row for row in json.loads((ROOT / "extracted/characters.json").read_text(encoding="utf-8"))}
+    tall_sprites = {sprite["name"] for sprite in looks["sprites"] if sprite["isTall"]}
+    colors = {side: [tuple(bytes.fromhex(color[1:])) for color in row] for side, row in looks["colors"].items()}
+    colors["own"] = colors["player"]
+    lower, upper = [], []
+    for unit in chapter["startingUnits"]:
+        character = characters[unit["characterId"]]
+        rules = looks["classes"][character["classId"]]
+        name = next(
+            rule["sprite"]
+            for rule in rules
+            if rule.get("gender") in (None, character["gender"]) and rule.get("character") in (None, character["id"])
+        )
+        cell = looks["tall" if name in tall_sprites else "short"]
+        size = cell["size"]
+        change = dict(zip(colors["player"], colors[chapter["armies"][0]["relations"][unit["army"]]]))
+        picture = Image.open(folder / f"{name}.png").convert("RGBA").crop((frame * size, 0, (frame + 1) * size, size))
+        picture.putdata([(*change[pixel[:3]], 255) if pixel[3] else (0, 0, 0, 0) for pixel in picture.getdata()])
+        x, y = unit["x"] * TILE + cell["x"], unit["y"] * TILE + cell["y"]
+        if name in tall_sprites:
+            upper.append((picture.crop((0, 0, size, size // 2)), x, y))
+            lower.append((picture.crop((0, size // 2, size, size)), x, y + size // 2))
+        else:
+            lower.append((picture, x, y))
+    result = Image.new("RGBA", (chapter["mapWidth"] * TILE, chapter["mapHeight"] * TILE))
+    # The upper halves cover everything else, and the first units cover the ones after them.
+    for picture, x, y in lower[::-1] + upper[::-1]:
+        result.paste(picture, (x, y), picture)
+    return result
+
+
+def with_units(picture, units):
+    picture = picture.copy()
+    picture.paste(units, (0, 0), units)
+    return picture
+
+
 def with_cursor(picture, shot, folder):
     """The same map, with the cursor if the picture of the game has it."""
     if not shot["cursor"]:
@@ -76,7 +118,8 @@ def different_pixels(one, other):
 
 
 def check(folder):
-    command = ["godot", "--path", ROOT / "game", "res://Tests/CaptureMap.tscn", "--", folder]
+    # Waiting for the screen would take minutes if another window covers the game.
+    command = ["godot", "--disable-vsync", "--path", ROOT / "game", "res://Tests/CaptureMap.tscn", "--", folder]
     run = subprocess.run(command, capture_output=True, text=True, timeout=180)
     if run.returncode != 0 or not (folder / "pictures.json").exists():
         sys.exit(f"The game could not save its pictures.\n{run.stdout}{run.stderr}")
@@ -85,6 +128,10 @@ def check(folder):
     sprites = ROOT / "extracted/map-sprites"
     shots = json.loads((folder / "pictures.json").read_text(encoding="utf-8"))
     failures, frames, sizes, last = 0, set(), set(), 0
+    units = {key: draw_units(Path(key[0]), key[1]) for key in {(shot["chapter"], shot["unitFrame"]) for shot in shots}}
+    if len(units) != 6:
+        sys.exit("The pictures do not have the three frames of the units, both in the prologue and in the crowd.")
+    full = {}
     cursors = {shot["cursor"]["isOpen"] for shot in shots if shot["cursor"]}
     if cursors != {True, False}:
         sys.exit("The pictures do not have the cursor both closed and open.")
@@ -100,7 +147,10 @@ def check(folder):
         best = None
         for step in range(len(maps)):
             frame = (last + step) % len(maps)
-            count = different_pixels(view(with_cursor(maps[frame], shot, sprites), shot), actual)
+            key = (shot["chapter"], shot["unitFrame"], frame)
+            if key not in full:
+                full[key] = with_units(maps[frame], units[key[:2]])
+            count = different_pixels(view(with_cursor(full[key], shot, sprites), shot), actual)
             best = min(best or (count, frame), (count, frame))
             if count == 0:
                 break
@@ -110,7 +160,7 @@ def check(folder):
             failures += 1
             print(f"{name}: {best[0]} pixels differ")
 
-    print(f"{len(shots)} pictures compared, {len(sizes)} sizes and zooms, {len(frames)} animation frames, {failures} failures.")
+    print(f"{len(shots)} pictures compared, {len(sizes)} sizes and zooms, {len(frames)} animation frames, {len(units)} pictures of the units, {failures} failures.")
     return 1 if failures or not shots else 0
 
 

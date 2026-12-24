@@ -2,6 +2,47 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: el autor aprueba las unidades y el panel (DAN-65)
+
+**Caso:** el autor revisa las unidades y el panel antes de integrar.
+
+**Pasos:** `dotnet build && godot --path game`, y pasar el cursor sobre las unidades.
+
+**Esperado:** se ven las unidades, y el panel aparece al apuntar a una.
+
+**Obtenido:** aprobado, sin ajustes. No quedó registrado si se probó en el juego o con las capturas, ni con qué dispositivo.
+
+## 2026-12-24: las unidades del prólogo se ven como en el juego (DAN-65)
+
+**Caso:** las 37 unidades del primer turno están en su casilla, con el sprite, los colores y el HP del juego original.
+
+**Pasos**
+
+1. En Mesen 2.1.1, empezar una partida nueva y llegar al primer turno. Leer de la memoria la casilla y el HP de cada unidad.
+2. Recorrer el mapa con pausas y capturar la pantalla. Se hizo con un script de Mesen.
+3. Comparar, píxel a píxel, los 32 × 32 píxeles alrededor de cada unidad con la misma zona armada con los archivos extraídos.
+4. Correr `python3 tools/check_map_view.py`, que compara la ventana del remake con ese mismo armado.
+
+**Esperado:** ninguna diferencia, salvo lo que el juego dibuje encima.
+
+**Obtenido**
+
+- Las 37 casillas y los 37 HP son iguales.
+- 565 comparaciones: 516 idénticas, con al menos una de cada unidad. Las otras 49 tienen algo encima que no es la unidad: un cuadro de texto, el cursor o el estandarte del castillo.
+- 169 capturas de la ventana, idénticas al armado. Ocho muestran un grupo inventado de 64 unidades pegadas, de los cuatro bandos, para probar cómo se superponen.
+- En el primer turno ninguna unidad tapa a otra, así que el orden de superposición no se comparó con el juego. Sale del desensamblado.
+- Diferencia conocida: el original no cambia la imagen de todos los sprites en el mismo cuadro, y el remake sí.
+
+## 2026-12-24: el juego se cierra sin fallar (DAN-65)
+
+**Caso:** al cargar las unidades, Godot a veces fallaba al cerrarse (12 de 40 veces en una de las versiones probadas).
+
+**Pasos:** abrir y cerrar el juego 200 veces con `godot --headless --path game --quit-after 5`.
+
+**Esperado:** ningún error.
+
+**Obtenido:** 200 cierres sin errores, después de liberar los recursos en `Main`.
+
 ## 2026-12-24: las unidades del prólogo parten donde deben (DAN-53)
 
 **Caso:** `extracted/chapters/prologue.json` tiene las mismas unidades que el juego original en el primer turno.

@@ -25,4 +25,14 @@ public partial class Main : Control
             GD.PushError(error.Message);
         }
     }
+
+    /// <summary>
+    /// Godot sometimes crashes on closing if it meets textures or other resources that C# stopped using but
+    /// has not collected, so this collects them first.
+    /// </summary>
+    public override void _ExitTree()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+    }
 }

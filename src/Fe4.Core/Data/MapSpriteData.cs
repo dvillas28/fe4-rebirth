@@ -151,7 +151,17 @@ public sealed record MapSpriteWalkOffsets(
 
 /// <summary>The colors of each side, as #rrggbb. Pictures use the player's, and the color at the same place replaces it.</summary>
 /// <param name="Gray">Units asleep, and those of the player that have acted.</param>
-public sealed record MapSpriteColors(string[] Player, string[] Enemy, string[] Allied, string[] Neutral, string[] Gray);
+public sealed record MapSpriteColors(string[] Player, string[] Enemy, string[] Allied, string[] Neutral, string[] Gray)
+{
+    public string[] Of(Allegiance side) => side switch
+    {
+        Allegiance.Own => Player,
+        Allegiance.Enemy => Enemy,
+        Allegiance.Allied => Allied,
+        Allegiance.Neutral => Neutral,
+        _ => throw new ArgumentOutOfRangeException(nameof(side)),
+    };
+}
 
 /// <summary>The four corners around a tile, which close and open. Its picture has them together, and below them the ones for when a unit is selected.</summary>
 public sealed record MapCursorData(int CornerSize, MapCursorPosition Closed, MapCursorPosition Open);
