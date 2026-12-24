@@ -217,17 +217,70 @@ public sealed class BattleRunnerTests
     [Fact]
     public void OtherArmiesHealForFree()
     {
-        var state = Battle(Unit(0, Foes, Church) with { Hp = 10 }, Unit(1, Foes, Castle) with { Hp = 10 });
+        // The castle is the player's, their ally.
+        var state = Battle(Unit(0, Nameless, Church) with { Hp = 10 }, Unit(1, Nameless, Castle) with { Hp = 10 });
 
-        var result = Runner().Execute(state.WithPhase(turn: 1, army: Player), new EndPhaseOrder());
+        var result = Runner().Execute(state.WithPhase(turn: 1, army: Foes), new EndPhaseOrder());
 
         Assert.Equal(
             [
-                new PhaseStarted(Foes, IsAnnounced: true),
+                new PhaseStarted(Nameless, IsAnnounced: false),
                 new UnitHealed(0, 10, 40, HealingSource.Church, GoldPaid: 0),
                 new UnitHealed(1, 10, 17, HealingSource.GuardedCastle, GoldPaid: 0),
             ],
             result.Events);
+    }
+
+    [Theory]
+    [InlineData(Allegiance.Enemy, 10)]
+    [InlineData(Allegiance.Neutral, 10)]
+    [InlineData(Allegiance.Allied, 17)]
+    public void OnlyACastleOfItsSideHeals(Allegiance relation, int hpAfter)
+    {
+        ArmyData[] armies = [new("味方", null, [Allegiance.Own, relation]), new("城主", 0, [relation, Allegiance.Own])];
+        var battle = Battle(Unit(0, Player, Castle) with { Hp = 10, Gold = 1000 });
+        var state = new BattleState(battle.Map, armies, battle.Units, battle.Locations);
+
+        Assert.Equal(hpAfter, Runner().Begin(state).State.Unit(0).Hp);
+    }
+
+    [Fact]
+    public void CastleHealsTheSideThatTookIt()
+    {
+        var state = Battle(Unit(0, Foes, Castle) with { Hp = 10 }).WithPhase(turn: 1, army: Player);
+
+        Assert.Equal(10, Runner().Execute(state, new EndPhaseOrder()).State.Unit(0).Hp);
+
+        var taken = Runner().Execute(state.WithCastleOwner(castle: 0, Foes), new EndPhaseOrder()).State;
+
+        Assert.Equal(17, taken.Unit(0).Hp);
+        Assert.Equal(Foes, taken.CastleOwners[0]);
+    }
+
+    [Fact]
+    public void CastleWithoutAnOwnerDoesNotHeal()
+    {
+        var battle = Battle(Unit(0, Player, Castle) with { Hp = 10, Gold = 1000 });
+        var state = new BattleState(
+            battle.Map, [new("味方", null, [Allegiance.Own])], battle.Units, battle.Locations);
+
+        Assert.Equal(10, Runner().Begin(state).State.Unit(0).Hp);
+    }
+
+    [Fact]
+    public void StatusesEndFromTheLastArmyToTheFirst()
+    {
+        var state = Battle(
+            Asleep(0, Player, Field), Asleep(1, Foes, new Tile(1, 3)), Asleep(2, Player, new Tile(3, 3)),
+            Asleep(3, Nameless, new Tile(2, 2)), Asleep(4, Foes, new Tile(4, 2)));
+
+        var result = Runner().Begin(state);
+
+        Assert.Equal([3, 1, 4, 0, 2], result.Events.OfType<StatusEnded>().Select(ended => ended.UnitId));
+        Assert.Equal([0, 1, 2, 3, 4], result.State.Units.Select(unit => unit.Id));
+
+        static BattleUnit Asleep(int id, int army, Tile tile) =>
+            Unit(id, army, tile) with { Status = UnitStatus.Sleep, StatusTurnsLeft = 1 };
     }
 
     [Fact]
@@ -277,18 +330,26 @@ public sealed class BattleRunnerTests
     }
 
     [Fact]
-    public void SkillsAlsoComeFromTheClassAndWhatItCarries()
+    public void SkillsAlsoComeFromWhatItCarries()
     {
         var hurt = Unit() with { Hp = 10 };
         var ring = TestData.Ring(statBonusId: 0) with { Skills = [Skill.Recover] };
         var sword = TestData.Weapon() with { Skills = [Skill.Recover] };
         var armed = hurt with { Inventory = [new InventoryItem(TestData.Weapon(), 1), new InventoryItem(sword, 1)] };
 
-        Assert.Equal(40, AfterPhase(hurt with { Class = hurt.Class with { Skills = [Skill.Recover] } }).Hp);
         Assert.Equal(40, AfterPhase(hurt with { Inventory = [new InventoryItem(ring, null)] }).Hp);
         Assert.Equal(40, AfterPhase(armed with { EquippedSlot = 1 }).Hp);
         Assert.Equal(10, AfterPhase(armed with { EquippedSlot = 0 }).Hp);
         Assert.Equal(10, AfterPhase(armed).Hp);
+    }
+
+    [Fact]
+    public void SkillsAlsoComeFromTheClass()
+    {
+        var unit = Unit();
+
+        Assert.False(UnitSkills.Has(unit, Skill.Canto));
+        Assert.True(UnitSkills.Has(unit with { Class = unit.Class with { Skills = [Skill.Canto] } }, Skill.Canto));
     }
 
     [Theory]

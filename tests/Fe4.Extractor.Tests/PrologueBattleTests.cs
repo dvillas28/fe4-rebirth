@@ -112,6 +112,16 @@ public sealed class PrologueBattleTests(ExtractedDataFixture fixture) : IClassFi
         Assert.Equal(gold, Start().UnitAt(new Tile(x, y))!.Gold);
 
     [Fact]
+    public void ThreeUnitsStartGuardingACastle()
+    {
+        var state = Start();
+
+        Assert.Equal(
+            [new Tile(5, 13), new Tile(33, 23), new Tile(60, 10)],
+            state.Units.Where(state.IsGuarding).Select(unit => unit.Position).OrderBy(tile => tile.X));
+    }
+
+    [Fact]
     public void ArmiesWithAHomeKnowItsGate()
     {
         var state = Start();

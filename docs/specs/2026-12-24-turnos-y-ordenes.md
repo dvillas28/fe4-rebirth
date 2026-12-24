@@ -10,7 +10,7 @@ Definir en `Fe4.Core` cómo avanza una partida y la única forma de cambiar su e
 
 **Orden.** Cada turno, los ejércitos actúan en el orden de sus números. El jugador es el 0. El contador de turnos se detiene en 999.
 
-**Al comenzar un turno,** a todas las unidades se les descuenta un turno de su estado, sin importar su ejército. El que llega a cero termina.
+**Al comenzar un turno,** a todas las unidades se les descuenta un turno de su estado, del último ejército al primero. El que llega a cero termina.
 
 **Al comenzar la fase de un ejército,** se revisan sus unidades, en el orden en que se unieron:
 
@@ -32,9 +32,9 @@ Los estados sin duración no terminan solos.
 
 Solo paga el jugador. Si no le alcanza, se cura lo que pueda pagar. Con menos de 5 de oro pasa a la fuente siguiente. Paga el 20 % completo aunque le falte menos HP. Ninguna curación supera los 80 HP.
 
-`Recover` y `Renewal` pueden venir del personaje, de la clase o de lo que lleva. Un arma solo cuenta si está equipada.
+`Recover` y `Renewal` pueden venir del personaje o de lo que lleva. Otras habilidades también vienen de la clase. Un arma solo cuenta si está equipada.
 
-**Defender un castillo** es estar en la casilla del castillo, dos más arriba de su puerta. Quien termina ahí su acción queda defendiendo.
+**Defender un castillo** es estar en la casilla del castillo, dos más arriba de su puerta. Cuenta si el castillo es del ejército de la unidad o de un aliado. Al comenzar el capítulo, cada castillo es del ejército que lo tiene como propio. Después puede cambiar de dueño.
 
 **Actuar.** Cada unidad actúa una vez por fase, y no puede hacerlo dormida. Vuelve a estar disponible cuando termina la fase de su ejército. Una unidad no puede esperar en la puerta del castillo propio de su ejército: tiene que entrar o defender.
 
@@ -51,7 +51,7 @@ El original se comporta como A: el movimiento no es definitivo hasta que se elig
 
 ## Diseño
 
-**Estado.** El campo de batalla guarda además el turno, el ejército activo y los castillos. Cada unidad guarda si ya actuó, su oro, su estado y cuántos turnos le quedan de él.
+**Estado.** El campo de batalla guarda además el turno, el ejército activo, los castillos y de quién es cada uno. Cada unidad guarda si ya actuó, su oro, su estado y cuántos turnos le quedan de él.
 
 **Órdenes.** Por ahora, dos: esperar en una casilla y terminar la fase. Las demás se agregan con la regla que las necesita.
 
@@ -72,7 +72,7 @@ El original se comporta como A: el movimiento no es definitivo hasta que se elig
 ## Fuera de alcance
 
 - Atacar y `Canto` (DAN-61).
-- Entrar y salir de castillos, y curarse dentro (DAN-69). Hasta entonces, ninguna unidad puede terminar en la puerta de su castillo propio, tampoco las de la IA.
+- Tomar castillos, entrar y salir, y curarse dentro (DAN-69). Hasta entonces, ninguna unidad puede terminar en la puerta de su castillo propio, tampoco las de la IA.
 - Eventos de turno, y ejércitos cuya fase depende de un evento (DAN-68).
 - Puntos de amor al comenzar el turno (DAN-89).
 - Cómo se adquiere cada estado, y lo que hace una unidad con furia.

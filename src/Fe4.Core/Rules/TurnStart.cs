@@ -6,7 +6,6 @@ namespace Fe4.Core.Rules;
 /// <summary>What happens to the units when a turn or a phase begins.</summary>
 public static class TurnStart
 {
-    private const int CastleTerrain = 9;
     private const int ChurchTerrain = 22;
     private const int GoldPerHp = 5;
     private const int GuardHealingPercent = 20;
@@ -15,20 +14,27 @@ public static class TurnStart
     private const int MostGold = 50000;
 
     /// <summary>Counts down the status of every unit. Ending here gives no reward.</summary>
-    internal static BattleState BeginTurn(BattleState state, ICollection<BattleEvent> events) =>
-        state.WithUnits([.. state.Units.Select(unit => CountDown(unit, events, out _))]);
+    internal static BattleState BeginTurn(BattleState state, ICollection<BattleEvent> events)
+    {
+        // The original goes from the last army to the first.
+        var counted = state.Units
+            .OrderByDescending(unit => unit.Army)
+            .Select(unit => CountDown(unit, events, out _))
+            .ToDictionary(unit => unit.Id);
+        return state.WithUnits([.. state.Units.Select(unit => counted[unit.Id])]);
+    }
 
     /// <summary>Heals the units of the active army, and counts down again the statuses that give a reward.</summary>
     internal static BattleState BeginPhase(BattleState state, IRandomNumbers random, ICollection<BattleEvent> events) =>
         state.WithUnits(
         [
             .. state.Units.Select(unit => unit.Army == state.ActiveArmy
-                ? BeginPhase(unit, state.Map.TerrainAt(unit.Position), random, events)
+                ? BeginPhase(state, unit, random, events)
                 : unit),
         ]);
 
     private static BattleUnit BeginPhase(
-        BattleUnit unit, int terrain, IRandomNumbers random, ICollection<BattleEvent> events)
+        BattleState state, BattleUnit unit, IRandomNumbers random, ICollection<BattleEvent> events)
     {
         switch (unit.Status)
         {
@@ -42,7 +48,7 @@ public static class TurnStart
             case UnitStatus.Freelancer:
                 return CountDown(unit, events, out _, FreelancerPay);
             default:
-                return Heal(unit, terrain, random, events);
+                return Heal(state, unit, random, events);
         }
     }
 
@@ -62,7 +68,7 @@ public static class TurnStart
 
     /// <summary>Uses only the first source that the unit has and can pay.</summary>
     private static BattleUnit Heal(
-        BattleUnit unit, int terrain, IRandomNumbers random, ICollection<BattleEvent> events)
+        BattleState state, BattleUnit unit, IRandomNumbers random, ICollection<BattleEvent> events)
     {
         var maxHp = UnitStats.MaxHp(unit);
         if (unit.Hp >= maxHp)
@@ -70,7 +76,7 @@ public static class TurnStart
             return unit;
         }
 
-        if (terrain == ChurchTerrain && CanPay(unit))
+        if (state.Map.TerrainAt(unit.Position) == ChurchTerrain && CanPay(unit))
         {
             return HealForGold(maxHp - unit.Hp, HealingSource.Church);
         }
@@ -80,7 +86,7 @@ public static class TurnStart
             return HealBy(maxHp, HealingSource.Recover, goldPaid: 0);
         }
 
-        if (terrain == CastleTerrain && CanPay(unit))
+        if (state.IsGuarding(unit) && CanPay(unit))
         {
             // The original rounds twice.
             return HealForGold(maxHp * 256 / 100 * GuardHealingPercent / 256, HealingSource.GuardedCastle);
