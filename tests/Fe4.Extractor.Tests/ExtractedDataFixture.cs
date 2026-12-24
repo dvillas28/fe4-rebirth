@@ -9,6 +9,7 @@ public sealed class ExtractedDataFixture
     private readonly MapExtractor? _maps;
     private readonly ExtractedMapSprites? _mapSprites;
     private readonly ChapterExtractor? _chapters;
+    private readonly TerrainData? _terrain;
 
     public ExtractedDataFixture()
     {
@@ -33,6 +34,7 @@ public sealed class ExtractedDataFixture
         _maps = japanese is null ? null : new MapExtractor(japanese);
         _mapSprites = japanese is null ? null : new MapSpriteExtractor(japanese).Extract();
         _chapters = japanese is null ? null : new ChapterExtractor(japanese);
+        _terrain = japanese is null ? null : new TerrainExtractor(japanese).Extract();
     }
 
     public ChapterData Prologue => Chapters.ExtractPrologue(Maps.Extract(chapter: 0).Data, Data.Characters);
@@ -70,6 +72,15 @@ public sealed class ExtractedDataFixture
         {
             Assert.SkipWhen(_mapSprites is null, "Needs the Japanese ROM in the repository's root.");
             return _mapSprites;
+        }
+    }
+
+    public TerrainData Terrain
+    {
+        get
+        {
+            Assert.SkipWhen(_terrain is null, "Needs the Japanese ROM in the repository's root.");
+            return _terrain;
         }
     }
 }
