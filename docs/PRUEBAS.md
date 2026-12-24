@@ -2,6 +2,16 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: el autor aprueba las unidades y el panel (DAN-65)
+
+**Caso:** el autor revisa las unidades y el panel antes de integrar.
+
+**Pasos:** `dotnet build && godot --path game`, y pasar el cursor sobre las unidades.
+
+**Esperado:** se ven las unidades, y el panel aparece al apuntar a una.
+
+**Obtenido:** aprobado, sin ajustes. No quedó registrado si se probó en el juego o con las capturas, ni con qué dispositivo.
+
 ## 2026-12-24: las unidades del prólogo se ven como en el juego (DAN-65)
 
 **Caso:** las 37 unidades del primer turno están en su casilla, con el sprite, los colores y el HP del juego original.
