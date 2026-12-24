@@ -1,0 +1,44 @@
+# ROMs, partidas y parches: nunca se versionan
+*.smc
+*.sfc
+*.fig
+*.swc
+*.srm
+*.sav
+*.state
+*.ips
+*.bps
+*.ups
+*.zip
+*.7z
+*.rar
+
+# Assets extraídos de la ROM del jugador
+/extracted/
+
+# Godot
+.godot/
+.mono/
+android/build/
+*.apk
+*.aab
+*.keystore
+export_credentials.cfg
+
+# .NET
+bin/
+obj/
+*.user
+
+# Exportaciones
+/build/
+/dist/
+
+# Python
+__pycache__/
+
+# Editores y sistema
+.vs/
+.idea/
+.vscode/
+.DS_Store
