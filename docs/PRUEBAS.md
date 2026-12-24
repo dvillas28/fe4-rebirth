@@ -10,7 +10,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Esperado:** el cursor sigue al mouse, y arrastrar mueve la cámara.
 
-**Obtenido:** solo funcionaba la rueda, desde DAN-59. La escena principal se quedaba con los movimientos y los clics, y `InputCheck` no lo notaba porque abría el mapa sin ella. Ahora la prueba pasa por la escena principal: falló en 6 de 27 chequeos antes del arreglo y en ninguno después. Falta que el autor lo confirme a mano.
+**Obtenido:** solo funcionaba la rueda, desde DAN-59. La escena principal se quedaba con los movimientos y los clics, y `InputCheck` no lo notaba porque abría el mapa sin ella. Ahora la prueba pasa por la escena principal: falló en 6 de 27 chequeos antes del arreglo y en ninguno después. El autor autorizó la integración después del arreglo, sin detallar qué probó con su mouse.
 
 ## 2026-12-24: los sprites de mapa y el cursor se ven como en el juego (DAN-58)
 
