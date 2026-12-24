@@ -99,8 +99,8 @@ Cada hito de Linear termina en una versión: M1 es `v0.1.0`, M2 es `v0.2.0`, y e
 Cuando el usuario pide publicar una:
 
 1. En un PR a `dev`, poner el número en `config/version` de `game/project.godot` y actualizar en el README lo que ya se puede hacer.
-2. Abrir un PR de `dev` a `main` titulado `chore: release v0.1.0` e integrarlo con merge commit cuando pase la CI. No necesita otra revisión, porque solo trae tareas ya revisadas. Después, `git diff origin/dev origin/main` no debe mostrar nada.
-3. Crear el tag en ese merge commit: `git tag -a v0.1.0 -m "v0.1.0" <commit>` y `git push origin v0.1.0`.
+2. Abrir un PR de `dev` a `main` titulado `chore: release v0.1.0` e integrarlo con merge commit cuando pase la CI. No necesita otra revisión, porque solo trae tareas ya revisadas. Después de `git fetch origin`, `git diff origin/dev origin/main` no debe mostrar nada.
+3. Crear el tag en el merge commit de ese PR, que entrega `gh pr view <número> --json mergeCommit`: `git tag -a v0.1.0 -m "v0.1.0" <commit>` y `git push origin v0.1.0`.
 4. Publicar la release con un resumen en español y la lista de PRs: `gh release create v0.1.0 --verify-tag --prerelease --title v0.1.0 --notes-file <resumen> --generate-notes`. Desde `v1.0.0` va sin `--prerelease`.
 
 Un tag publicado no se mueve: si algo salió mal, se publica otra versión. Nunca se adjuntan ROMs, datos extraídos ni exportaciones de prueba, que incluyen rutas de la máquina.
