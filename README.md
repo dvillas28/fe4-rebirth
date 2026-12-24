@@ -43,8 +43,9 @@ python3 tools/compare_chapters_with_disassembly.py <carpeta del desensamblado>
 
 Los perfiles están en `game/export_presets.cfg`: x86-64, en modo de prueba. Además de lo anterior se necesitan las plantillas de exportación de Godot 4.8 .NET, en `~/.local/share/godot/export_templates/4.8.stable.mono/`. De [ese paquete](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz) (1,2 GB) bastan `version.txt`, `linux_debug.x86_64`, `windows_debug_x86_64.exe` y `windows_debug_x86_64_console.exe`. La primera exportación descarga unos 105 MB de NuGet con el runtime de .NET de cada plataforma.
 
+Ejecuta los comandos desde la raíz del repositorio. Para evitar confundir una exportación anterior con una nueva, mueve las carpetas de salida que quieras conservar antes de empezar.
+
 ```sh
-rm -rf build
 mkdir -p build/linux build/windows
 dotnet build FE4.slnx
 godot --headless --path game --import
