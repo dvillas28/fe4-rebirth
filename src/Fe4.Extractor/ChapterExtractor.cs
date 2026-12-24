@@ -1,0 +1,228 @@
+using Fe4.Core.Data;
+
+namespace Fe4.Extractor;
+
+/// <summary>Reads who is on the map of the prologue.</summary>
+public sealed class ChapterExtractor(Rom rom)
+{
+    private const int EventBank = 0x900000;
+    private const int EndOfList = 0xFFFF;
+
+    private const int ChapterScripts = 0x86C739;
+    private const int ChapterDescriptions = 0x86C760;
+    private const int ArmyDescriptions = 0x86C784;
+    private const int ArmyDescriptionCount = 4; // The prologue's. The rest are of other chapters.
+    private const int MaxArmies = 7;
+
+    private const int UnitGroups = 0x81C000;
+    private const int BytesPerUnit = 8;
+    private const int MaxUnits = 72;
+    private const int StartingGroup = 0;
+    private const int ArrivingGroup = 1;
+    private const int None = 0xFF;
+
+    private const int CastleType = 0;
+    private const int VillageType = 2;
+
+    // Sigurd, Naoise and Alec are in no group: the opening event puts them on the map.
+    private const int OpeningPlacements = 0xB18136;
+    private const int OpeningPlacementCount = 3;
+    private const int BytesPerPlacement = 7;
+
+    private readonly OffsetTable _armyNames = new(rom, 0x83D8E8, 55);
+    private readonly OffsetTable _castleNames = new(rom, 0x83F517, 46);
+
+    /// <param name="map">The prologue's.</param>
+    public ChapterData ExtractPrologue(MapData map, IReadOnlyList<CharacterData> characters)
+    {
+        var (armyIds, relations) = ReadScript(Pointer(Pointer(ChapterScripts) + 2));
+        var armies = armyIds.Select((id, number) => ReadArmy(id, relations[number])).ToArray();
+        var chapter = new ChapterData(
+            map.Width,
+            map.Height,
+            armies,
+            ReadLocations(EventBank | rom.Word(Pointer(ChapterDescriptions))),
+            [.. ReadOpeningPlacements(armyIds[ChapterData.PlayerArmy]), .. ReadGroup(StartingGroup)],
+            ReadGroup(ArrivingGroup));
+        chapter.Validate();
+
+        var known = characters.Select(character => character.Id).ToHashSet();
+        var unknown = chapter.StartingUnits.Concat(chapter.ArrivingUnits)
+            .FirstOrDefault(unit => !known.Contains(unit.CharacterId));
+        return unknown is null
+            ? chapter
+            : throw new RomException($"The prologue uses character {unknown.CharacterId}, which does not exist.");
+    }
+
+    /// <summary>Runs the commands that start a chapter, up to its first event.</summary>
+    private (int[] Armies, Allegiance[][] Relations) ReadScript(int address)
+    {
+        var armies = new SortedDictionary<int, int>();
+        var pairs = new List<(int One, int Other, Allegiance Relation)>();
+        while (true)
+        {
+            var command = rom.Byte(address);
+            switch (command)
+            {
+                case 0x36: // Remembers something for the rest of the game.
+                    address += 2;
+                    break;
+                case 0x4B: // Loads an army.
+                    armies.Add(rom.Byte(address + 1), rom.Byte(address + 2));
+                    address += 3;
+                    break;
+                case 0x4D: // Sets what two armies are to each other.
+                    var relation = rom.Byte(address + 1) switch
+                    {
+                        1 => Allegiance.Enemy,
+                        2 => Allegiance.Allied,
+                        3 => Allegiance.Neutral,
+                        var other => throw new RomException($"The armies of the prologue have the unknown relation {other}."),
+                    };
+                    pairs.Add((rom.Byte(address + 2), rom.Byte(address + 3), relation));
+                    address += 4;
+                    break;
+                case 0x50: // Puts a unit in a castle, until the opening event takes it out.
+                    address += 6;
+                    break;
+                case 0x30: // Runs an event.
+                    return (Numbered(armies), Relations(armies.Count, pairs));
+                default:
+                    throw new RomException($"The prologue starts with the unknown command ${command:X2}.");
+            }
+        }
+    }
+
+    private static int[] Numbered(SortedDictionary<int, int> armies) =>
+        armies.Count <= MaxArmies && armies.Keys.SequenceEqual(Enumerable.Range(0, armies.Count))
+            ? [.. armies.Values]
+            : throw new RomException("The armies of the prologue are not numbered in order.");
+
+    private static Allegiance[][] Relations(int count, List<(int One, int Other, Allegiance Relation)> pairs)
+    {
+        // Armies are neutral until the script says otherwise.
+        var relations = Enumerable.Range(0, count)
+            .Select(one => Enumerable.Range(0, count)
+                .Select(other => one == other ? Allegiance.Own : Allegiance.Neutral)
+                .ToArray())
+            .ToArray();
+        foreach (var (one, other, relation) in pairs)
+        {
+            if (one >= count || other >= count || one == other)
+            {
+                throw new RomException($"The prologue relates armies {one} and {other}, but has {count}.");
+            }
+
+            relations[one][other] = relation;
+            relations[other][one] = relation;
+        }
+
+        return relations;
+    }
+
+    private ArmyData ReadArmy(int id, Allegiance[] relations)
+    {
+        var army = ArmyDescription(id);
+        var name = rom.Byte(army);
+        var homes = ReadList(rom.Word(army + 5));
+        return homes.Length <= 1
+            ? new ArmyData(
+                name == None ? null : Names.Japanese(rom, _armyNames[name]),
+                homes.Length == 0 ? null : homes[0],
+                relations)
+            : throw new RomException($"Army {id} starts with {homes.Length} castles instead of one.");
+    }
+
+    private int ArmyDescription(int id) => id < ArmyDescriptionCount
+        ? Pointer(ArmyDescriptions + id * 3)
+        : throw new RomException($"The prologue has the unknown army {id}.");
+
+    /// <summary>Reads a list of words in the bank of the events. Zero stands for no list.</summary>
+    private int[] ReadList(int pointer)
+    {
+        var values = new List<int>();
+        for (var address = EventBank | pointer; pointer != 0 && rom.Word(address) != EndOfList; address += 2)
+        {
+            if (values.Count == MaxUnits)
+            {
+                throw new RomException($"The list at ${EventBank | pointer:X6} does not end.");
+            }
+
+            values.Add(rom.Word(address));
+        }
+
+        return [.. values];
+    }
+
+    private LocationData[] ReadLocations(int address) =>
+    [
+        .. Enumerable.Range(0, rom.Byte(address)).Select(i =>
+        {
+            var location = EventBank | rom.Word(address + 1 + i * 2);
+            var (x, y) = (rom.Byte(location + 3), rom.Byte(location + 4));
+            return rom.Byte(location + 2) switch
+            {
+                CastleType => new LocationData(
+                    rom.Byte(location),
+                    LocationKind.Castle,
+                    Names.Japanese(rom, _castleNames[rom.Byte(location + 1)]),
+                    x,
+                    y),
+                VillageType => new LocationData(rom.Byte(location), LocationKind.Village, null, x, y),
+                var type => throw new RomException($"Location {i} of the prologue has the unknown type {type}."),
+            };
+        }),
+    ];
+
+    private UnitPlacement[] ReadOpeningPlacements(int playerArmy)
+    {
+        var members = ReadList(rom.Word(ArmyDescription(playerArmy) + 3));
+        return
+        [
+            .. Enumerable.Range(0, OpeningPlacementCount).Select(i =>
+            {
+                // "Run a command", "place a unit", who, no castle, and the tile.
+                var address = OpeningPlacements + i * BytesPerPlacement;
+                var character = rom.Word(address + 2);
+                return rom.Word(address) == 0x504A && rom.Byte(address + 4) == None && members.Contains(character)
+                    ? new UnitPlacement(
+                        character,
+                        rom.Byte(address + 5),
+                        rom.Byte(address + 6),
+                        ChapterData.PlayerArmy,
+                        IsLeader: false,
+                        Ai: null,
+                        Formation: null)
+                    : throw new RomException($"The prologue's opening does not place a unit at ${address:X6}.");
+            }),
+        ];
+    }
+
+    private UnitPlacement[] ReadGroup(int group)
+    {
+        var units = new List<UnitPlacement>();
+        var address = UnitGroups + rom.Word(UnitGroups + group * 2);
+        for (; rom.Word(address) != EndOfList; address += BytesPerUnit)
+        {
+            if (units.Count == MaxUnits)
+            {
+                throw new RomException($"The group of units {group} does not end.");
+            }
+
+            var formation = rom.Byte(address + 7);
+            units.Add(new UnitPlacement(
+                rom.Word(address),
+                rom.Byte(address + 2),
+                rom.Byte(address + 3),
+                rom.Byte(address + 6),
+                // The original only looks at the lowest bit.
+                IsLeader: (rom.Byte(address + 4) & 1) != 0,
+                rom.Byte(address + 5),
+                formation == None ? null : formation));
+        }
+
+        return [.. units];
+    }
+
+    private int Pointer(int address) => rom.Word(address) | rom.Byte(address + 2) << 16;
+}
