@@ -2,6 +2,23 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: un comando compara el mapa con el juego (DAN-80)
+
+**Caso:** `tools/compare_map_with_game.py` repite la comparación de DAN-51 y falla cuando debe.
+
+**Pasos**
+
+1. Correr `python3 tools/compare_map_with_game.py` seis veces.
+2. Correrlo con una casilla cambiada en `map.json`, y con dos imágenes de la animación intercambiadas en `animated-tiles.png`.
+3. Correrlo sin Mesen, con otro programa en su lugar, sin la ROM, con la ROM inglesa y sin los datos extraídos.
+4. Revisar la carpeta de configuración del usuario y el repositorio.
+
+**Esperado:** ninguna diferencia en el paso 1, salvo el estandarte de los castillos; un error claro en los pasos 2 y 3; ningún archivo nuevo en el paso 4.
+
+**Obtenido:** lo esperado. Cada corrida compara 47 capturas, que cubren todo el mapa menos el borde de 8 píxeles que el juego no muestra, y las 32 imágenes de la animación en orden. Dos capturas tienen otro estandarte.
+
+El original cambia el agua en dos mitades, una en cada cuadro, así que uno de cada ocho cuadros mezcla dos imágenes. Las capturas evitan ese cuadro. El remake cambia todo a la vez.
+
 ## 2026-12-24: el panel muestra la clase en inglés (DAN-84)
 
 **Caso:** el panel usa el nombre inglés de la clase si se extrajo, y el japonés si no.

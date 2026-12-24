@@ -36,6 +36,9 @@ tools/check.sh              # todos los chequeos antes de integrar
 # Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
 python3 tools/check_map_view.py
 
+# Comparar el mapa extraído con el juego original (necesita Mesen y Pillow, y tarda medio minuto)
+python3 tools/compare_map_with_game.py [rom japonesa]
+
 # Comparar los nombres en inglés con los rótulos y textos de la ROM inglesa
 python3 tools/compare_english_names.py <rom inglesa>
 
@@ -47,6 +50,17 @@ python3 tools/compare_chapters_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_terrain_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_holy_blood_with_disassembly.py <carpeta del desensamblado>
 ```
+
+### Comparar con el juego original
+
+Algunas comparaciones abren la ROM japonesa en el emulador Mesen 2.1.1, sin ventana. Solo se han probado en Linux x86-64.
+
+1. Descargar `Mesen_2.1.1_Linux_x64.zip` de [su página](https://github.com/SourMesen/Mesen2/releases/tag/2.1.1) y descomprimirlo.
+2. Indicar dónde quedó con `export MESEN=/ruta/a/Mesen`, o dejarlo en el `PATH`.
+
+La ROM se busca en la raíz del repositorio si no se indica otra. Mesen usa una carpeta de configuración temporal, así que no cambia la del usuario. Las capturas también son temporales.
+
+Para otra comparación, agregar un script Lua en `tools/mesen/` y correrlo con `run` de `tools/mesen/emulator.py`. `start_game.lua` ya empieza la partida y llega al primer turno del prólogo; ahí mismo se explica qué puede usar el script.
 
 ### Exportar para Linux y Windows
 
