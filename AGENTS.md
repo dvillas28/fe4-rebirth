@@ -25,10 +25,10 @@ El usuario ya autorizó este ciclo completo, incluidos push, PR e integración e
 5. Si cambió algo visible, probarlo en el juego y anotarlo en `docs/PRUEBAS.md`: caso, pasos, esperado y obtenido.
 6. Abrir un PR a `dev` con el resultado de `tools/check.sh`, que GitHub no puede correr completo porque no tiene las ROMs.
 7. Pedir la [revisión](#revisión) y resolver lo que encuentre.
-8. Integrar en `dev` solo si se cumple todo esto:
+8. Integrar en `dev` solo si el último commit cumple todo esto:
    - `tools/check.sh` pasó sin pruebas omitidas, igual que las comprobaciones del plan;
    - la CI pasó;
-   - el informe de la revisión llegó, cubre el último commit y no deja hallazgos graves sin resolver.
+   - el informe de la revisión llegó, lo cubre y no deja hallazgos graves sin resolver.
 9. Comentar la evidencia en el ticket y pasarlo a *Done*.
 10. Resumir al usuario qué se hizo, qué se decidió sin consultarle y qué no se pudo comprobar.
 
@@ -44,7 +44,7 @@ Antes de seguir, consultar al usuario con una recomendación si:
 - la acción es difícil de deshacer, como borrar o sobrescribir algo sin respaldo, o reescribir una rama compartida;
 - hay que publicar o integrar en `main`;
 - cambian las reglas de este archivo;
-- el revisor y el autor del cambio no se ponen de acuerdo en un hallazgo grave, o quedan hallazgos graves tras tres revisiones;
+- el revisor y el autor del cambio no se ponen de acuerdo en un hallazgo grave o en si lo es, o quedan hallazgos graves tras tres revisiones;
 - una comparación con el original falla y no se sabe por qué.
 
 ## Revisión
