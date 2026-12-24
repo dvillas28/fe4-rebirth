@@ -25,7 +25,10 @@ El usuario ya autorizó este ciclo completo, incluidos push, PR e integración e
 5. Si cambió algo visible, probarlo en el juego y anotarlo en `docs/PRUEBAS.md`: caso, pasos, esperado y obtenido.
 6. Abrir un PR a `dev` con el resultado de `tools/check.sh`, que GitHub no puede correr completo porque no tiene las ROMs.
 7. Pedir la [revisión](#revisión) y resolver lo que encuentre.
-8. Integrar en `dev` cuando la CI pase y no quede ningún hallazgo grave.
+8. Integrar en `dev` solo si se cumple todo esto:
+   - `tools/check.sh` pasó sin pruebas omitidas, igual que las comprobaciones del plan;
+   - la CI pasó;
+   - el informe de la revisión llegó, cubre el último commit y no deja hallazgos graves sin resolver.
 9. Comentar la evidencia en el ticket y pasarlo a *Done*.
 10. Resumir al usuario qué se hizo, qué se decidió sin consultarle y qué no se pudo comprobar.
 
@@ -37,20 +40,24 @@ Antes de seguir, consultar al usuario con una recomendación si:
 
 - cambia una decisión de `SPEC.md`, o el resultado se aparta del original;
 - es cuestión de gusto: cómo se ve, se siente o se controla el juego;
-- hay que instalar algo, descargar un paquete grande, borrar algo difícil de recuperar, publicar o integrar en `main`;
+- hay que instalar algo o descargar un paquete grande;
+- la acción es difícil de deshacer, como borrar o sobrescribir algo sin respaldo, o reescribir una rama compartida;
+- hay que publicar o integrar en `main`;
 - cambian las reglas de este archivo;
-- el revisor y el autor del cambio no se ponen de acuerdo en un hallazgo grave;
+- el revisor y el autor del cambio no se ponen de acuerdo en un hallazgo grave, o quedan hallazgos graves tras tres revisiones;
 - una comparación con el original falla y no se sabe por qué.
 
 ## Revisión
 
-Revisa un agente nuevo, que no participó en el cambio. De preferencia, un modelo de otro proveedor; si no hay, otra instancia del mismo. Si no se puede revisar, el PR no se integra sin autorización del usuario.
+Revisa un agente nuevo, que no participó en el cambio. De preferencia, un modelo de otro proveedor; si no hay, otra instancia de Claude. Si nadie puede revisar, el PR espera: solo el usuario puede decidir integrarlo así.
 
-- **Recibe** el ticket, el spec y el plan, el PR y cómo consultar el desensamblado. No recibe el razonamiento del autor.
+- **Recibe** el ticket, el spec y el plan, el PR y cómo consultar el desensamblado. No recibe la conversación ni qué conclusión se espera.
 - **Busca** errores, diferencias con el original, reglas de este archivo que no se cumplen, pruebas que no prueban lo que dicen y afirmaciones sin evidencia.
 - **Entrega** cada hallazgo con archivo, línea, un caso que falla y si es grave o menor. No cambia archivos ni integra.
 
-Un hallazgo es grave si da un resultado incorrecto, pierde datos, no cumple el ticket o afirma algo que no se comprobó. El informe y lo que se hizo con cada hallazgo se comentan en el PR. Si la corrección de un hallazgo grave cambia el código, se revisa otra vez.
+Un hallazgo es grave si da un resultado incorrecto, pierde datos, no cumple el ticket o afirma algo que no se comprobó. Un hallazgo menor se corrige o se descarta con el motivo.
+
+Todo commit posterior al informe se revisa antes de integrar. Basta con revisar lo que cambió desde el último commit revisado. El informe y lo que se hizo con cada hallazgo se comentan en el PR.
 
 # Reglas de código
 
