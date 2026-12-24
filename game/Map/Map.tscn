@@ -1,0 +1,18 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://Map/MapScreen.cs" id="1"]
+[ext_resource type="Script" path="res://Map/MapCamera.cs" id="2"]
+[ext_resource type="Script" path="res://Map/MapView.cs" id="3"]
+[ext_resource type="Script" path="res://Map/MapCursor.cs" id="4"]
+
+[node name="Map" type="Node"]
+script = ExtResource("1")
+
+[node name="Camera" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="View" type="TileMapLayer" parent="."]
+script = ExtResource("3")
+
+[node name="Cursor" type="Node2D" parent="View"]
+script = ExtResource("4")

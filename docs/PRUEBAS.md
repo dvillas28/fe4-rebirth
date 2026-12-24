@@ -2,6 +2,26 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: recorrer el mapa se siente bien (DAN-59)
+
+**Caso:** el autor recorre el mapa del prólogo a mano.
+
+**Pasos:** `dotnet build && godot --path game`. Mover el cursor y la cámara, y acercar y alejar.
+
+**Esperado:** velocidad, bordes y acercamiento cómodos.
+
+**Obtenido:** aprobado, sin ajustes. No quedó registrado con qué dispositivos se probó. Mouse, teclado y control están cubiertos con eventos simulados en `game/Tests/InputCheck.cs`.
+
+## 2026-12-24: el juego dibuja el mapa sin deformarlo (DAN-59)
+
+**Caso:** el mapa se ve igual a los archivos extraídos, sin líneas entre casillas ni píxeles deformados, en 16:9 y 21:9.
+
+**Pasos:** `python3 tools/check_map_view.py`. Abre el juego en ventanas de 1280 × 720, 1600 × 900, 1366 × 768, 1680 × 720 y 1511 × 647. En cada una, y con cada acercamiento, captura las cuatro esquinas y un punto intermedio, y compara cada píxel.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** 115 capturas idénticas. Al cambiar una casilla a propósito, o al ignorar el escalado de la ventana, la comparación falla.
+
 ## 2026-12-23: el mapa del prólogo se ve como en el juego (DAN-51)
 
 **Caso:** el mapa armado con los archivos de `extracted/maps/prologue/` es igual al que muestra el juego original, incluida el agua en movimiento.
