@@ -118,7 +118,8 @@ def different_pixels(one, other):
 
 
 def check(folder):
-    command = ["godot", "--path", ROOT / "game", "res://Tests/CaptureMap.tscn", "--", folder]
+    # Waiting for the screen would take minutes if another window covers the game.
+    command = ["godot", "--disable-vsync", "--path", ROOT / "game", "res://Tests/CaptureMap.tscn", "--", folder]
     run = subprocess.run(command, capture_output=True, text=True, timeout=180)
     if run.returncode != 0 or not (folder / "pictures.json").exists():
         sys.exit(f"The game could not save its pictures.\n{run.stdout}{run.stderr}")

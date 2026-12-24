@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://Map/MapScreen.cs" id="1"]
 [ext_resource type="Script" path="res://Map/MapCamera.cs" id="2"]
@@ -6,6 +6,13 @@
 [ext_resource type="Script" path="res://Map/MapCursor.cs" id="4"]
 [ext_resource type="Script" path="res://Map/MapUnits.cs" id="5"]
 [ext_resource type="Script" path="res://Map/UnitPanel.cs" id="6"]
+
+[sub_resource type="StyleBoxFlat" id="1"]
+bg_color = Color(0.05, 0.06, 0.1, 0.88)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [node name="Map" type="Node"]
 script = ExtResource("1")
@@ -29,6 +36,7 @@ script = ExtResource("4")
 visible = false
 custom_minimum_size = Vector2(260, 0)
 mouse_filter = 2
+theme_override_styles/panel = SubResource("1")
 script = ExtResource("6")
 
 [node name="Margin" type="MarginContainer" parent="Interface/UnitPanel"]
