@@ -34,8 +34,15 @@ public sealed record GameData(
     private static List<T> Read<T>(string folder, string file)
     {
         var path = Path.Combine(folder, file);
-        using var stream = File.OpenRead(path);
-        return JsonSerializer.Deserialize<List<T>>(stream, JsonFormat.Options)
-            ?? throw new InvalidDataException($"{path} is empty.");
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return JsonSerializer.Deserialize<List<T>>(stream, JsonFormat.Options)
+                ?? throw new InvalidDataException($"{path} is empty.");
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"{path} is not valid. {error.Message}", error);
+        }
     }
 }

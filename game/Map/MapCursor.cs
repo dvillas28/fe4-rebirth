@@ -12,7 +12,7 @@ public partial class MapCursor : Node2D
     private MapCamera _camera = null!;
     private CursorMotion _motion = null!;
     private MapCursorData _look = null!;
-    private Texture2D _picture = null!;
+    private Texture2D? _picture;
     private double _ticks;
 
     public Vector2I Tile => new(_motion.Tile.X, _motion.Tile.Y);
@@ -24,6 +24,7 @@ public partial class MapCursor : Node2D
     public void LoadLook(MapCursorData look, string folder)
     {
         _look = look;
+        _picture?.Dispose();
         // The lower half is for when a unit is selected.
         _picture = PictureFile.Load(Path.Combine(folder, "cursor.png"), new Vector2I(2, 4) * look.CornerSize);
         QueueRedraw();
@@ -36,6 +37,9 @@ public partial class MapCursor : Node2D
         _motion.Place(width / 2, height / 2);
         Apply();
     }
+
+    // The script still has it when the game closes. See Main.
+    public override void _ExitTree() => _picture?.Dispose();
 
     public override void _Process(double delta)
     {
@@ -62,6 +66,11 @@ public partial class MapCursor : Node2D
 
     public override void _Draw()
     {
+        if (_picture is null)
+        {
+            return;
+        }
+
         var position = IsOpen ? _look.Open : _look.Closed;
         var size = new Vector2(_look.CornerSize, _look.CornerSize);
         foreach (var corner in new Vector2[] { new(0, 0), new(1, 0), new(0, 1), new(1, 1) })

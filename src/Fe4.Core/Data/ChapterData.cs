@@ -18,6 +18,9 @@ public sealed record ChapterData(
 {
     public const int PlayerArmy = 0;
 
+    /// <summary>What a unit is to the player.</summary>
+    public Allegiance SideOf(UnitPlacement unit) => Armies[PlayerArmy].Relations[unit.Army];
+
     public void Save(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);

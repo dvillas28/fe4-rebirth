@@ -52,6 +52,10 @@ public sealed class ChapterDataTests : IDisposable
         Assert.Equivalent(Chapter, ChapterData.Load(FilePath), strict: true);
     }
 
+    [Fact]
+    public void SideOfAUnitIsItsArmysRelationWithThePlayer() =>
+        Assert.Equal([Allegiance.Own, Allegiance.Enemy], Chapter.StartingUnits.Select(Chapter.SideOf));
+
     [Theory]
     [MemberData(nameof(InvalidChapters), DisableDiscoveryEnumeration = true)]
     public void InvalidChapterIsRejected(string problem, ChapterData chapter)

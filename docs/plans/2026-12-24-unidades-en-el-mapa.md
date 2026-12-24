@@ -20,7 +20,7 @@ Rama `feat/dan-65-map-units`, en su propio worktree. Cada tarea termina con sus 
 
 ## 3. Panel
 
-- Archivos: `game/Map/UnitPanel.cs`, `PanelPlace.cs`, `Map.tscn`, `tests/Fe4.Game.Tests/PanelPlaceTests.cs`.
+- Archivos: `game/Map/UnitPanel.cs`, `MapFrame.cs`, `Map.tscn`, `tests/Fe4.Game.Tests/MapFrameTests.cs`.
 - Muestra nombre, clase, nivel y HP actual y máximo. Aparece abajo a la izquierda, o a la derecha si el cursor está en la mitad izquierda de la pantalla.
 - No recibe el mouse, para no volver a bloquear el mapa como pasó con `Main`.
 - Verificación: pruebas del lado que ocupa. `game/Tests/InputCheck.cs` apunta a Sigurd y a una casilla vacía con mouse y teclado, revisa los textos, y comprueba que el mouse mueve el cursor y arrastra el mapa también sobre el panel.

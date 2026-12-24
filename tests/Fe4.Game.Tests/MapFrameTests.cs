@@ -170,6 +170,20 @@ public class MapFrameTests
         Assert.Equal((23, 12), frame.NearestVisible(40, 31));
     }
 
+    [Fact]
+    public void LeftHalfOfTheScreenMovesWithTheMap()
+    {
+        var frame = Frame(1920, 1080);
+
+        // The screen shows 24 tiles.
+        frame.Pan(-1e6, 0);
+        Assert.True(frame.IsOnLeft(11));
+        Assert.False(frame.IsOnLeft(12));
+        frame.Pan(10 * 16, 0);
+        Assert.True(frame.IsOnLeft(21));
+        Assert.False(frame.IsOnLeft(22));
+    }
+
     private static MapFrame Frame(int width, int height) => new(64, 32, width, height);
 
     private static (double X, double Y) PointAt(MapFrame frame, double x, double y) =>

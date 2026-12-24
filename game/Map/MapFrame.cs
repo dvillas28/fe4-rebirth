@@ -80,6 +80,9 @@ public sealed class MapFrame
         TileAt(Left + screenX / Zoom, _mapWidth),
         TileAt(Top + screenY / Zoom, _mapHeight));
 
+    /// <summary>Whether a tile is on the left half of the screen.</summary>
+    public bool IsOnLeft(int tileX) => (tileX + 0.5) * TileSize < Left + Width / 2;
+
     /// <summary>The nearest tile that the screen shows whole.</summary>
     public (int X, int Y) NearestVisible(int tileX, int tileY) =>
         (NearestVisible(tileX, Left, Width), NearestVisible(tileY, Top, Height));

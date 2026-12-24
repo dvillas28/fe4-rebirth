@@ -15,8 +15,8 @@ Ver las unidades del prólogo en su posición del primer turno, animadas y con e
 ## Cómo es el original
 
 - El color del bando reemplaza los colores del jugador en el mismo sprite.
-- Todas las unidades cambian de imagen a la vez.
-- La mitad superior de los sprites altos queda delante de todas las unidades. En lo demás, queda delante la unidad que está después en la lista del juego. El cursor va encima de todo.
+- Las unidades cambian de imagen cada 16 cuadros. El original reparte el cambio de cada sprite en unos cuadros, porque la consola no alcanza a copiarlos todos juntos. El remake los cambia a la vez.
+- La mitad superior de los sprites altos queda delante de todas las unidades. En lo demás, queda delante la unidad que entró antes al mapa. El cursor va encima de todo.
 - El HP máximo de un personaje viene en sus datos, con tope de 80. El de un enemigo genérico se calcula: HP base de su clase + crecimiento de HP de la clase × nivel / 100, sin decimales. Un Axe Fighter de nivel 10 tiene 45.
 
 ## Alternativas para dibujar
