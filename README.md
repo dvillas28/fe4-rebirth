@@ -1,18 +1,15 @@
+<p align="center">
+  <img src="docs/assets/fe4.png" alt="FE4 en dorado sobre un estandarte azul con una espada" width="128" height="128">
+</p>
+
 # FE4
 
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
 Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
 
-**Estado:** se extraen personajes, clases e ítems de la ROM. Todavía no hay nada jugable.
+Por ahora se puede recorrer el mapa del prólogo; todavía no hay nada jugable. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
 
-## Objetivos
-
-- Reglas fieles al original por defecto. Todo cambio de balance o comodidad es opcional.
-- Widescreen, iluminación dinámica y efectos 3D.
-- Controles clásicos y modernos (mouse y táctil).
-- Windows, Linux y Android.
-
-La primera meta es el prólogo, jugable de principio a fin.
+El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
 
 ## ROMs
 
@@ -34,19 +31,72 @@ dotnet run --project src/Fe4.Extractor -- <rom japonesa> extracted [rom inglesa]
 
 dotnet test                 # las pruebas que leen datos necesitan ambas ROMs en la raíz
 dotnet build && godot --path game
+tools/check.sh              # todos los chequeos antes de integrar
+
+# Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
+python3 tools/check_map_view.py
+
+# Comparar el mapa extraído con el juego original (necesita Mesen y Pillow, y tarda cerca de un minuto)
+python3 tools/compare_map_with_game.py [rom japonesa]
+
+# Comparar los nombres en inglés con los rótulos y textos de la ROM inglesa
+python3 tools/compare_english_names.py <rom inglesa>
+
+# Comparar lo extraído con el desensamblado (los de mapas y sprites necesitan Pillow)
+python3 tools/compare_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_maps_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_sprites_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_chapters_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_terrain_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_holy_blood_with_disassembly.py <carpeta del desensamblado>
 ```
+
+### Comparar con el juego original
+
+Algunas comparaciones abren la ROM japonesa en el emulador Mesen 2.1.1, sin ventana. Solo se han probado en Linux x86-64.
+
+1. Descargar `Mesen_2.1.1_Linux_x64.zip` de [su página](https://github.com/SourMesen/Mesen2/releases/tag/2.1.1) y descomprimirlo.
+2. Indicar dónde quedó con `export MESEN=/ruta/a/Mesen`, o dejarlo en el `PATH`.
+
+La ROM se busca en la raíz del repositorio si no se indica otra. Mesen usa una carpeta de configuración temporal, así que no cambia la del usuario. Las capturas también son temporales.
+
+Para otra comparación, agregar un script Lua en `tools/mesen/` y correrlo con `run` de `tools/mesen/emulator.py`. `start_game.lua` ya empieza la partida y llega al primer turno del prólogo; ahí mismo se explica qué puede usar el script.
+
+### Exportar para Linux y Windows
+
+Los perfiles están en `game/export_presets.cfg`: x86-64, en modo de prueba. Además de lo anterior se necesitan las plantillas de exportación de Godot 4.8 .NET, en `~/.local/share/godot/export_templates/4.8.stable.mono/`. De [ese paquete](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz) (1,2 GB) bastan `version.txt`, `linux_debug.x86_64`, `windows_debug_x86_64.exe` y `windows_debug_x86_64_console.exe`. La primera exportación descarga unos 105 MB de NuGet con el runtime de .NET de cada plataforma.
+
+Ejecuta los comandos desde la raíz del repositorio. Para evitar confundir una exportación anterior con una nueva, mueve las carpetas de salida que quieras conservar antes de empezar.
+
+```sh
+mkdir -p build/linux build/windows
+dotnet build FE4.slnx
+godot --headless --path game --import
+godot --headless --path game --export-debug "Linux x86_64" "$PWD/build/linux/FE4.x86_64"
+godot --headless --path game --export-debug "Windows x86_64" "$PWD/build/windows/FE4.exe"
+```
+
+Godot puede terminar con código 0 aunque la exportación falle: hay que revisar que no imprima `ERROR` y que cada carpeta tenga su `data_Fe4.Game_*`. Para mover el juego se copia la carpeta completa.
+
+El juego exportado todavía no extrae los datos de la ROM: sin ellos solo muestra un aviso. Una exportación de prueba incluye rutas de la máquina donde se compiló, así que no es para distribuir.
+
+### Controles
+
+| Acción | Mouse | Teclado | Control |
+| --- | --- | --- | --- |
+| Mover el cursor | Apuntar | Flechas (Shift: más rápido) | Cruceta o palanca izquierda (X: más rápido) |
+| Mover la cámara | Arrastrar, o llevar el mouse al borde | WASD | Palanca derecha |
+| Acercar y alejar | Rueda | + y - | Gatillos |
+
+### Carpetas
 
 | Carpeta | Contenido |
 | --- | --- |
 | `src/Fe4.Core` | Datos y reglas del juego, sin dependencias de Godot |
-| `src/Fe4.Extractor` | Convierte la ROM en archivos JSON |
+| `src/Fe4.Extractor` | Convierte la ROM en archivos JSON y PNG |
 | `game` | Proyecto de Godot |
 | `tests` | Pruebas |
-
-## Commits
-
-Se usa [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), en inglés:
-`type(scope): description`, por ejemplo `feat(extractor): read character table`.
+| `tools` | Chequeos |
 
 ## Referencias
 

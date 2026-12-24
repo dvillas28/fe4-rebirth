@@ -1,0 +1,125 @@
+using Fe4.Core.Data;
+using Godot;
+
+namespace Fe4.Game.Map;
+
+/// <summary>Marks the tile the player points at, with the original's four corners.</summary>
+public partial class MapCursor : Node2D
+{
+    private const int Size = MapFrame.TileSize;
+    private const double TicksPerSecond = 60;
+
+    private MapCamera _camera = null!;
+    private CursorMotion _motion = null!;
+    private MapCursorData _look = null!;
+    private Texture2D? _picture;
+    private double _ticks;
+
+    public Vector2I Tile => new(_motion.Tile.X, _motion.Tile.Y);
+
+    /// <summary>The corners close and open all the time.</summary>
+    public bool IsOpen { get; private set; }
+
+    /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the picture is not usable.</summary>
+    public void LoadLook(MapCursorData look, string folder)
+    {
+        _look = look;
+        _picture?.Dispose();
+        // The lower half is for when a unit is selected.
+        _picture = PictureFile.Load(Path.Combine(folder, "cursor.png"), new Vector2I(2, 4) * look.CornerSize);
+        QueueRedraw();
+    }
+
+    public void Start(MapCamera camera, int width, int height)
+    {
+        _camera = camera;
+        _motion = new CursorMotion(width, height);
+        _motion.Place(width / 2, height / 2);
+        Apply();
+    }
+
+    // The script still has it when the game closes. See Main.
+    public override void _ExitTree() => _picture?.Dispose();
+
+    public override void _Process(double delta)
+    {
+        var x = Direction("cursor_left", "cursor_right");
+        var y = Direction("cursor_up", "cursor_down");
+        if (x != 0 || y != 0)
+        {
+            _camera.ReleaseMouse();
+        }
+
+        if (_camera.Mouse is { } mouse)
+        {
+            var tile = _camera.TileAt(mouse);
+            _motion.Place(tile.X, tile.Y);
+        }
+        else
+        {
+            MoveWithButtons(delta, x, y);
+        }
+
+        Apply();
+        Animate(delta);
+    }
+
+    public override void _Draw()
+    {
+        if (_picture is null)
+        {
+            return;
+        }
+
+        var position = IsOpen ? _look.Open : _look.Closed;
+        var size = new Vector2(_look.CornerSize, _look.CornerSize);
+        foreach (var corner in new Vector2[] { new(0, 0), new(1, 0), new(0, 1), new(1, 1) })
+        {
+            var place = new Vector2(position.Near, position.Near) + corner * (position.Far - position.Near);
+            DrawTextureRectRegion(_picture, new Rect2(place, size), new Rect2(corner * size, size));
+        }
+    }
+
+    private static int Direction(StringName negative, StringName positive) =>
+        (IsPressed(positive) ? 1 : 0) - (IsPressed(negative) ? 1 : 0);
+
+    /// <summary>Also true for a press shorter than a frame.</summary>
+    private static bool IsPressed(StringName action) =>
+        Input.IsActionPressed(action) || Input.IsActionJustPressed(action);
+
+    private void MoveWithButtons(double delta, int x, int y)
+    {
+        if (!_motion.IsMoving)
+        {
+            // The camera may have moved away on its own.
+            var visible = _camera.Frame.NearestVisible(_motion.Tile.X, _motion.Tile.Y);
+            if (visible != _motion.Tile)
+            {
+                _motion.Place(visible.X, visible.Y);
+            }
+        }
+
+        _motion.Advance(delta, x, y, Input.IsActionPressed("cursor_fast"));
+        if (_motion.IsMoving || x != 0 || y != 0)
+        {
+            _camera.Follow(_motion.X, _motion.Y);
+        }
+    }
+
+    private void Animate(double delta)
+    {
+        _ticks = (_ticks + delta * TicksPerSecond) % (_look.Closed.Ticks + _look.Open.Ticks);
+        var isOpen = _ticks >= _look.Closed.Ticks;
+        if (isOpen != IsOpen)
+        {
+            IsOpen = isOpen;
+            QueueRedraw();
+        }
+    }
+
+    private void Apply()
+    {
+        Position = new Vector2((float)_motion.X, (float)_motion.Y);
+        _camera.Focus = Position + new Vector2(Size, Size) / 2;
+    }
+}

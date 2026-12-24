@@ -1,0 +1,333 @@
+# Pruebas a mano
+
+Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
+
+## 2026-12-24: un comando compara el mapa con el juego (DAN-80)
+
+**Caso:** `tools/compare_map_with_game.py` repite la comparación de DAN-51 y falla cuando debe.
+
+**Pasos**
+
+1. Correr `python3 tools/compare_map_with_game.py` tres veces.
+2. Correrlo con los datos alterados: una casilla del mapa, la del estandarte de cada castillo, la duración de la animación, y dos de sus imágenes intercambiadas. Además, con las capturas de una corrida, alterar una por una las 45 casillas animadas que usa el mapa, cada una en una sola imagen al azar.
+3. Correrlo sin Mesen, con otro programa en su lugar, sin la ROM, con la ROM inglesa y sin los datos extraídos.
+4. Revisar la carpeta de configuración del usuario y el repositorio.
+
+**Esperado:** ninguna diferencia en el paso 1; un error claro en los pasos 2 y 3; ningún archivo nuevo en el paso 4.
+
+**Obtenido:** lo esperado. Cada corrida compara 495 capturas desde 15 lugares, que cubren todo el mapa menos el borde de 8 píxeles que el juego no muestra. En cada lugar se ven las 32 imágenes de la animación, en orden. Los 45 cambios se detectaron.
+
+El mapa extraído tiene en todos los castillos el estandarte del jugador, y el juego pone el de cada dueño. La comparación calcula cuál corresponde con la tabla de la ROM, así que también revisa esas casillas. Con eso se explican las 14 diferencias de DAN-51.
+
+El original cambia el agua en dos mitades, una en cada cuadro, así que uno de cada ocho cuadros mezcla dos imágenes. Las capturas evitan ese cuadro. El remake cambia todo a la vez.
+
+## 2026-12-24: el panel muestra la clase en inglés (DAN-84)
+
+**Caso:** el panel usa el nombre inglés de la clase si se extrajo, y el japonés si no.
+
+**Pasos**
+
+1. Extraer con ambas ROMs, abrir el juego y poner el cursor sobre Sigurd.
+2. Correr `godot --headless --path game res://Tests/InputCheck.tscn`, que apunta a Sigurd y a Gerrard con los datos completos, sin las clases en inglés y sin ningún nombre en inglés.
+3. Repetir el paso 2 con los datos extraídos solo con la ROM japonesa.
+
+**Esperado:** "Knight Lord" y "Fighter" con ambas ROMs; "ロードナイト" y "アクスファイター" en los demás casos.
+
+**Obtenido:** lo esperado. En el paso 3 fallan solo las cuatro comprobaciones que piden nombres en inglés; las dos con todo en japonés pasan.
+
+## 2026-12-24: los números al azar son los del juego (DAN-55)
+
+**Caso:** la secuencia que da el juego desde que se enciende, y los números con límite.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1. Se hizo con un script de Mesen.
+2. Cuando el juego termina de preparar su tabla, hacer que ejecute su propia rutina 500 veces seguidas, y después la de números con límite una vez con cada límite de 0 a 255. En una partida normal se pide un número cada tanto, así que se forzó.
+3. Anotar cada resultado y la posición en la tabla. Anotar la tabla completa al comienzo, tras las 500 tiradas y al final.
+4. Comparar con `RandomNumbers`.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** ninguna diferencia en las 759 comprobaciones. La tabla se mezcló 13 veces. Al alterar la mezcla a propósito, 750 fallan. No se comparó cargar una partida guardada en el original.
+
+## 2026-12-24: las fases comienzan como en el juego (DAN-62)
+
+**Caso:** el oro inicial, quién defiende un castillo, el orden de las fases y lo que les pasa a las unidades al comenzar cada una.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1 y empezar una partida nueva. Se hizo con un script de Mesen.
+2. Anotar las 37 unidades antes de la primera fase.
+3. Justo antes de los efectos de cada fase, cambiar el HP, el oro, el estado y el terreno de las unidades del ejército, con 16 combinaciones que se van turnando. Anotarlas antes y después.
+4. Terminar cada fase con el mismo aviso interno que usan el menú y la IA, para que nadie ataque.
+5. Comparar con `BattleSetup` y `BattleRunner`.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** ninguna diferencia.
+
+- Las 37 unidades empiezan con el mismo oro, y las mismas tres defienden un castillo.
+- Las fases siguieron el orden 0, 1, 2 y 3 en dos turnos completos.
+- 105 casos, a lo largo de 10 fases: curación en iglesias y castillos, con oro suficiente, escaso y menos de 5; ejércitos que se curan gratis, y el fin de *Cured* y *Freelancer*. No se compararon 7 casos de unidades que llegaron después.
+- En la fase del ejército 1, DiMaggio defiende el castillo de Yngvi, que un evento del turno 1 le da a su ejército. Los eventos llegan con DAN-68, así que ese cambio de dueño se hizo a mano en la comparación.
+- Al cambiar el costo por HP en una copia, la comparación falla.
+
+No se comparó con el juego: `Recover`, `Renewal`, el descuento de estados al comenzar el turno, esperar, ni las órdenes que se rechazan. Se tomaron del desensamblado y tienen pruebas automáticas.
+
+## 2026-12-24: el alcance de las unidades es el del juego (DAN-60)
+
+**Caso:** dónde puede entrar cada unidad, cuánto movimiento le queda y qué casillas se marcan para atacar, en el primer turno del prólogo.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1, empezar una partida nueva y llegar al primer turno.
+2. Llenar la tabla de movimiento del juego con un valor de prueba, para detectar si no se vuelve a calcular. Llevar el cursor a una unidad y presionar A. Se hizo con un script de Mesen.
+3. Leer la tabla y comparar sus valores en las 2048 casillas del mapa con los de `MovementRange`.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** ninguna diferencia en 11 alcances:
+
+- Sigurd, Noish y Alec.
+- Arden, al salir a la puerta del castillo.
+- Midir, dentro de su castillo, donde no puede moverse y ataca a distancia 2.
+- Seis enemigos a pie, en (51, 14), (43, 26), (42, 22), (36, 18), (36, 25) y (31, 28). Cubren armas de alcance 1, 2 y 1–2, y una partida desde un acantilado.
+
+Arden dentro del castillo también coincidió, en una corrida anterior sin el valor de prueba. Al alterar un costo de terreno a propósito, la comparación falla. En Gandolf, Gerrard y otros dos enemigos el script no logró seleccionar a la unidad, así que no se compararon.
+
+No se comparó con el juego: las rutas, `Canto`, las zonas cerradas ni las armas de 10 casillas, que no aparecen en este turno. Solo tienen pruebas automáticas.
+
+## 2026-12-24: el terreno del mapa es el del juego original (DAN-85)
+
+**Caso:** el terreno de cada posición del prólogo es el que usa el original.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1 y llegar al primer turno del prólogo, con un script temporal.
+2. Leer de la memoria el terreno de las 2048 posiciones y compararlo con el que sale de `map.json`.
+3. Poner el cursor sobre una posición de cada terreno del mapa, menos el castillo, y comparar el nombre y la evasión de la ventana con `terrain.json`.
+
+**Esperado:** los mismos terrenos, nombres y evasión.
+
+**Obtenido**
+
+- Las 2048 posiciones coinciden.
+- De los 15 terrenos visitados, 12 muestran su nombre. En la muralla, la puerta y la parte del río junto a Yngvi, la ventana muestra el nombre del castillo.
+- La evasión coincide donde la ventana la muestra. En la cima, el acantilado y la muralla no muestra ninguna.
+- Un Brigand empieza en (43, 26), un acantilado donde su clase no puede entrar. El juego lo muestra igual: una unidad puede empezar en un terreno prohibido para ella.
+
+## 2026-12-24: las unidades empiezan como en el juego original (DAN-54)
+
+**Caso:** las 37 unidades del primer turno, armadas por `BattleSetup`, tienen el HP, los ítems y las estadísticas del original.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1 y llegar al primer turno del prólogo, con un script temporal.
+2. Leer de la memoria de cada unidad el personaje, la casilla, el HP, los ítems, el arma equipada y los bonos de anillos y armas. Compararlos con lo que arma `BattleSetup` desde `extracted/`.
+3. Abrir con X las fichas de Sigurd, Gandolf y un Barbarian de nivel 1, y compararlas con `UnitStats`.
+
+**Esperado:** los mismos valores, con el bono de Gandolf separado de su base.
+
+**Obtenido**
+
+- Las 37 unidades coinciden en todos esos campos.
+- Las tres fichas coinciden:
+
+| Unidad | HP | Fue | Mag | Hab | Vel | Sue | Def | Res |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sigurd, nivel 5 | 35 | 14 | 0 | 11 | 12 | 7 | 9 | 3 |
+| Gandolf, nivel 20 | 60 | 17 | 0 | 11+5 | 18 | 0 | 16 | 5 |
+| Barbarian, nivel 1 | 36 | 5 | 0 | 0 | 7 | 0 | 5 | 0 |
+
+- La ficha escribe suerte 0 en los enemigos genéricos. `UnitStats.Luck` devuelve nulo, porque no tienen: al mostrarla hay que escribir 0.
+- En la ficha, los ítems de los enemigos no tienen usos: no se gastan.
+- Las armas sagradas, los rangos con sangre menor y las dos espadas con bono no salen en el primer turno. Se comprobaron solo con pruebas automáticas y con el desensamblado.
+
+## 2026-12-24: el juego exportado abre sin datos (DAN-57)
+
+**Caso:** las exportaciones de Linux y Windows se generan desde cero, y la de Linux avisa que faltan los datos al abrirla fuera del repositorio.
+
+**Entorno:** Ubuntu 24.04.5, KDE en X11, Vulkan sobre Intel UHD 620, Godot 4.8 .NET y .NET 10.0.16.
+
+**Pasos**
+
+1. Borrar `build/`, `game/.godot/` y las carpetas `bin` y `obj`, y seguir los comandos de exportación del README.
+2. Revisar los binarios con `file`, la lista de archivos empaquetados y el contenido de `build/`.
+3. Copiar `build/linux/` a una carpeta fuera del repositorio, sin `extracted/` al lado, y ejecutar `./FE4.x86_64`.
+4. Capturar la ventana, cambiarle el tamaño a 900 × 600, capturarla de nuevo y pedirle al gestor de ventanas que la cierre. Se hizo con un script.
+
+**Esperado:** dos exportaciones x86-64 sin datos de la ROM. En Linux se ve el aviso con instrucciones, la ventana responde y se cierra sin fallar.
+
+**Obtenido**
+
+- Linux, generación: ELF x86-64, con el runtime de .NET incluido. Pesa 159 MB.
+- Linux, ejecución: se ve "The game's data is missing or damaged", la ruta que falta y "Run the extractor, as the README explains". Al cambiar el tamaño, el aviso se vuelve a dibujar centrado. Se cierra con código 0. El único error en la salida es el de los datos ausentes. No se probó con mouse, teclado ni control.
+- Windows, generación: PE32+ x86-64, con el runtime de .NET incluido. Pesa 178 MB.
+- Windows, ejecución: **no se probó**, porque no había un equipo con Windows.
+- Ninguna de las dos lleva ROMs, parches ni datos extraídos. Sí llevan las escenas de `game/Tests` y los símbolos de depuración.
+- El primer intento falló aunque Godot terminó con código 0: buscaba la solución en `game/`. Se arregló con `project/solution_directory` en `project.godot`.
+- El juego busca los datos en `extracted/`, junto a la carpeta del ejecutable y no dentro de ella. Elegir la ROM y extraerla al primer inicio es de DAN-71.
+
+## 2026-12-24: el autor aprueba las unidades y el panel (DAN-65)
+
+**Caso:** el autor revisa las unidades y el panel antes de integrar.
+
+**Pasos:** `dotnet build && godot --path game`, y pasar el cursor sobre las unidades.
+
+**Esperado:** se ven las unidades, y el panel aparece al apuntar a una.
+
+**Obtenido:** aprobado, sin ajustes. No quedó registrado si se probó en el juego o con las capturas, ni con qué dispositivo.
+
+## 2026-12-24: los nombres en inglés son los del menú del juego (DAN-56)
+
+**Caso:** los nombres extraídos de personajes, clases e ítems son los que muestra la ficha de cada unidad en Project Naga.
+
+**Pasos**
+
+1. Abrir la ROM de Project Naga en Mesen 2.1.1, llegar al primer turno del prólogo y abrir con X la ficha de ocho unidades: Sigurd, Midir, el jefe Gandolf y cinco enemigos "Verdane", tres de ellos con el mismo personaje. Se hizo con un script que además anota qué entradas de las tablas de rótulos lee el juego.
+2. Comparar esas entradas con las que corresponden a cada unidad de `extracted/`, y los nombres con la pantalla.
+3. En una copia temporal de la ROM, cambiar el nombre, la clase y los ítems de cuatro enemigos por otros que no salen en el prólogo, y repetir.
+
+**Esperado:** los mismos nombres, y que el juego los elija por el ID del nombre, la clase y el ítem.
+
+**Obtenido**
+
+- Las ocho fichas muestran el nombre, la clase y los ítems extraídos, y el juego leyó justo esas entradas.
+- En la copia modificada se ven "Commander", "Dithorba's", "André" y "Lopt. Bishop"; "Paladin", "Armr. Sword", "Armr. Lance" y "Pegasus Kn."; y "Gáe Bolg", "Mjölnir", "Circlet" y "Broken sword", entre otros. El juego siguió el ID del nombre y no el del personaje.
+- Los demás nombres no se vieron en el emulador. `tools/compare_english_names.py` los comprobó dibujando cada uno con la fuente de la ROM: los 779 son idénticos a su rótulo.
+
+## 2026-12-24: el panel muestra los nombres en inglés de los enemigos (DAN-56)
+
+**Caso:** el panel del mapa usa los nombres nuevos, y sigue funcionando con solo la ROM japonesa.
+
+**Pasos:** extraer con ambas ROMs, abrir el juego y poner el cursor sobre Sigurd, Gandolf, un enemigo "Verdane" y Gerrard. Repetir con los datos extraídos solo de la ROM japonesa. Se hizo con un script que captura la ventana.
+
+**Esperado:** nombres en inglés en el primer caso y en japonés en el segundo.
+
+**Obtenido:** como se esperaba. La clase sigue en japonés en ambos, porque el panel todavía no usa su nombre en inglés: cambiarlo queda fuera de DAN-56.
+
+## 2026-12-24: las unidades del prólogo se ven como en el juego (DAN-65)
+
+**Caso:** las 37 unidades del primer turno están en su casilla, con el sprite, los colores y el HP del juego original.
+
+**Pasos**
+
+1. En Mesen 2.1.1, empezar una partida nueva y llegar al primer turno. Leer de la memoria la casilla y el HP de cada unidad.
+2. Recorrer el mapa con pausas y capturar la pantalla. Se hizo con un script de Mesen.
+3. Comparar, píxel a píxel, los 32 × 32 píxeles alrededor de cada unidad con la misma zona armada con los archivos extraídos.
+4. Correr `python3 tools/check_map_view.py`, que compara la ventana del remake con ese mismo armado.
+
+**Esperado:** ninguna diferencia, salvo lo que el juego dibuje encima.
+
+**Obtenido**
+
+- Las 37 casillas y los 37 HP son iguales.
+- 565 comparaciones: 516 idénticas, con al menos una de cada unidad. Las otras 49 tienen algo encima que no es la unidad: un cuadro de texto, el cursor o el estandarte del castillo.
+- 169 capturas de la ventana, idénticas al armado. Ocho muestran un grupo inventado de 64 unidades pegadas, de los cuatro bandos, para probar cómo se superponen.
+- En el primer turno ninguna unidad tapa a otra, así que el orden de superposición no se comparó con el juego. Sale del desensamblado.
+- Diferencia conocida: el original no cambia la imagen de todos los sprites en el mismo cuadro, y el remake sí.
+
+## 2026-12-24: el juego se cierra sin fallar (DAN-65)
+
+**Caso:** al cargar las unidades, Godot a veces fallaba al cerrarse (12 de 40 veces en una de las versiones probadas).
+
+**Pasos:** abrir y cerrar el juego 200 veces con `godot --headless --path game --quit-after 5`.
+
+**Esperado:** ningún error.
+
+**Obtenido:** 200 cierres sin errores, después de liberar los recursos en `Main`.
+
+## 2026-12-24: las unidades del prólogo parten donde deben (DAN-53)
+
+**Caso:** `extracted/chapters/prologue.json` tiene las mismas unidades que el juego original en el primer turno.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1, llegar al primer turno del prólogo y anotar, con un script, la casilla, el bando y el sprite de cada unidad en la memoria del juego.
+2. Elegir el sprite de cada unidad extraída con las reglas de `map-sprites.json`, y su bando con las relaciones entre ejércitos.
+3. Comparar ambas listas.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** 37 unidades en las mismas casillas, con el mismo bando y el mismo sprite: 4 del jugador, 1 aliada y 32 enemigas. El segundo grupo de Evans todavía no aparece en ese turno, así que quedó comprobado solo con el desensamblado.
+
+## 2026-12-24: el mouse mueve el cursor y la cámara (DAN-58)
+
+**Caso:** el autor prueba el mapa con el mouse.
+
+**Pasos:** `dotnet build && godot --path game`. Mover el mouse, arrastrar y usar la rueda.
+
+**Esperado:** el cursor sigue al mouse, y arrastrar mueve la cámara.
+
+**Obtenido:** solo funcionaba la rueda, desde DAN-59. La escena principal se quedaba con los movimientos y los clics, y `InputCheck` no lo notaba porque abría el mapa sin ella. Ahora la prueba pasa por la escena principal: falló en 6 de 27 chequeos antes del arreglo y en ninguno después. El autor autorizó la integración después del arreglo, sin detallar qué probó con su mouse.
+
+## 2026-12-24: los sprites de mapa y el cursor se ven como en el juego (DAN-58)
+
+**Caso:** los sprites, los colores de cada bando y el cursor de `extracted/map-sprites/` son iguales a los que muestra el juego original, en su lugar y con su ritmo.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1 y llegar al primer turno del prólogo.
+2. Con un script, mover a Sigurd, a un jinete y a Arden, y dejar a los tres esperando. Capturar cada cuadro sin el fondo y anotar la posición y el estado de cada unidad.
+3. Dibujar cada cuadro con los archivos extraídos y compararlo, píxel a píxel, con la captura.
+
+**Esperado:** ninguna diferencia en los sprites ni en el cursor.
+
+**Obtenido:** 1798 cuadros seguidos.
+
+- 1345 son idénticos.
+- 435 solo difieren en la mano que señala el menú, que no es parte de lo extraído.
+- 18 caen justo al elegir una unidad o al terminar su turno. En los que se revisaron a la vista, el juego muestra unos cuadros más la imagen anterior de la unidad mientras carga la nueva.
+- Aparecen los colores de jugador, enemigo y gris, las tres imágenes en espera, el cursor normal y el de unidad elegida, y unidades caminando en las cuatro direcciones.
+- Duraciones: unos 10 cuadros por imagen al caminar, 16 en espera, y 8 cerrado y 24 abierto para el cursor. El juego se atrasa a veces uno o dos cuadros.
+- No aparecen en esta partida los colores de aliado y neutral ni los voladores, que son los que más se corren al caminar. Eso quedó comprobado solo con el desensamblado.
+
+## 2026-12-24: el juego dibuja el cursor original (DAN-58)
+
+**Caso:** el cursor se ve igual a la imagen extraída, en 16:9 y 21:9 y con cada acercamiento.
+
+**Pasos:** `python3 tools/check_map_view.py`, que ahora también captura el cursor abierto y cerrado.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** 161 capturas idénticas, 46 de ellas con el cursor.
+
+## 2026-12-24: recorrer el mapa se siente bien (DAN-59)
+
+**Caso:** el autor recorre el mapa del prólogo a mano.
+
+**Pasos:** `dotnet build && godot --path game`. Mover el cursor y la cámara, y acercar y alejar.
+
+**Esperado:** velocidad, bordes y acercamiento cómodos.
+
+**Obtenido:** aprobado, sin ajustes. No quedó registrado con qué dispositivos se probó. Mouse, teclado y control están cubiertos con eventos simulados en `game/Tests/InputCheck.cs`.
+
+## 2026-12-24: el juego dibuja el mapa sin deformarlo (DAN-59)
+
+**Caso:** el mapa se ve igual a los archivos extraídos, sin líneas entre casillas ni píxeles deformados, en 16:9 y 21:9.
+
+**Pasos:** `python3 tools/check_map_view.py`. Abre el juego en ventanas de 1280 × 720, 1600 × 900, 1366 × 768, 1680 × 720 y 1511 × 647. En cada una, y con cada acercamiento, captura las cuatro esquinas y un punto intermedio, y compara cada píxel.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** 115 capturas idénticas. Al cambiar una casilla a propósito, o al ignorar el escalado de la ventana, la comparación falla.
+
+## 2026-12-23: el mapa del prólogo se ve como en el juego (DAN-51)
+
+**Caso:** el mapa armado con los archivos de `extracted/maps/prologue/` es igual al que muestra el juego original, incluida el agua en movimiento.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1 y empezar una partida nueva. Saltar la introducción con Start.
+2. Ocultar los sprites y las capas 2 y 3, para ver solo el mapa.
+3. Recorrer el mapa entero con la cámara y capturar la pantalla cada 8 cuadros. Se hizo con un script de Mesen.
+4. Comparar cada captura, píxel a píxel, con la misma zona del mapa armado, en cada una de las 32 imágenes de la animación.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** 195 capturas.
+
+- 181 son idénticas. En dos de ellas la cámara estaba en movimiento y hubo que correr la zona 16 píxeles para que calzaran.
+- 14 difieren en 20 o 28 píxeles, siempre en el estandarte de los castillos de las casillas (6, 15) y (34, 25). El juego lo cambia según el dueño del castillo, así que no es parte del mapa inicial.
+- Aparecen las 32 imágenes de la animación, y cada una dura 8 cuadros.
+- El borde exterior del mapa, de 8 píxeles, no se pudo comparar: el juego nunca lo muestra. Sí coincide con el desensamblado.

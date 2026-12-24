@@ -11,7 +11,7 @@ public sealed class TableExtractor
     private const int PlayerItemCount = 140;
 
     private readonly Rom _japanese;
-    private readonly Rom? _english;
+    private readonly EnglishNameExtractor? _englishNames;
     private readonly OffsetTable _classNames;
     private readonly OffsetTable _classes;
     private readonly OffsetTable _characterNames;
@@ -24,7 +24,7 @@ public sealed class TableExtractor
     public TableExtractor(Rom japanese, Rom? english = null)
     {
         _japanese = japanese;
-        _english = english;
+        _englishNames = english is null ? null : new EnglishNameExtractor(english);
         _classNames = new OffsetTable(japanese, 0x838AB3, 72);
         _classes = new OffsetTable(japanese, 0x838F35, 72);
         _characterNames = new OffsetTable(japanese, 0x839A59, 570);
@@ -57,14 +57,15 @@ public sealed class TableExtractor
     private CharacterData ReadFullCharacter(int address, CharacterKind kind)
     {
         var id = _japanese.Word(address + 0x0D);
+        var nameId = _japanese.Word(address + 0x0F);
         // Only the player's units carry items that exist once in the whole game.
         var usesPlayerItems = kind == CharacterKind.Static;
         return new CharacterData
         {
             Id = id,
             Kind = kind,
-            JapaneseName = CharacterName(_japanese.Word(address + 0x0F)),
-            EnglishName = EnglishName(id),
+            JapaneseName = CharacterName(nameId),
+            EnglishName = _englishNames?.OfCharacter(id, nameId),
             PersonalStats = ReadStats(address + 0x01, hasLuck: true),
             ClassId = _japanese.Byte(address + 0x09),
             Level = _japanese.Byte(address + 0x0A),
@@ -84,12 +85,13 @@ public sealed class TableExtractor
     private CharacterData ReadChild(int address)
     {
         var id = _japanese.Word(address + 0x03);
+        var nameId = _japanese.Word(address + 0x05);
         return new CharacterData
         {
             Id = id,
             Kind = CharacterKind.Child,
-            JapaneseName = CharacterName(_japanese.Word(address + 0x05)),
-            EnglishName = EnglishName(id),
+            JapaneseName = CharacterName(nameId),
+            EnglishName = _englishNames?.OfCharacter(id, nameId),
             ClassId = _japanese.Byte(address + 0x01),
             Level = _japanese.Byte(address + 0x02),
             GenerationId = _japanese.Byte(address + 0x07),
@@ -101,13 +103,14 @@ public sealed class TableExtractor
     private CharacterData ReadEnemy(int address)
     {
         var id = _japanese.Word(address + 0x01);
+        var nameId = _japanese.Word(address + 0x03);
         var drop = _japanese.Byte(address + 0x0C);
         return new CharacterData
         {
             Id = id,
             Kind = CharacterKind.Enemy,
-            JapaneseName = CharacterName(_japanese.Word(address + 0x03)),
-            EnglishName = EnglishName(id),
+            JapaneseName = CharacterName(nameId),
+            EnglishName = _englishNames?.OfCharacter(id, nameId),
             ClassId = _japanese.Byte(address + 0x05),
             Gender = Defined<Gender>(_japanese.Byte(address + 0x06)),
             Level = _japanese.Byte(address + 0x07),
@@ -124,6 +127,7 @@ public sealed class TableExtractor
         {
             Id = id,
             JapaneseName = Names.Japanese(_japanese, _classNames[id]),
+            EnglishName = _englishNames?.OfClass(id),
             PromotionLevel = _japanese.Byte(address),
             BaseStats = ReadStats(address + 0x01, hasLuck: false),
             Growths = ReadStats(address + 0x08, hasLuck: false),
@@ -141,12 +145,14 @@ public sealed class TableExtractor
     private ItemData ReadItem(int id)
     {
         var address = _items[id];
+        var nameId = _japanese.Byte(address);
         var type = Defined<EquipmentType>(_japanese.Byte(address + 0x01));
         var durability = _japanese.Byte(address + 0x02);
         return new ItemData
         {
             Id = id,
-            JapaneseName = Names.Japanese(_japanese, _itemNames[_japanese.Byte(address)]),
+            JapaneseName = Names.Japanese(_japanese, _itemNames[nameId]),
+            EnglishName = _englishNames?.OfItem(id, nameId),
             EquipmentType = type,
             Durability = durability == Unbreakable ? null : durability,
             Cost = _japanese.Word(address + 0x03),
@@ -220,8 +226,6 @@ public sealed class TableExtractor
         : throw new RomException($"Unknown player item {playerItemId}.");
 
     private string CharacterName(int nameId) => Names.Japanese(_japanese, _characterNames[nameId]);
-
-    private string? EnglishName(int id) => _english is null ? null : Names.English(_english, id);
 
     private static T Defined<T>(int value) where T : struct, Enum
     {

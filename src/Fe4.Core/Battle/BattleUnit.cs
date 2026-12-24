@@ -1,0 +1,53 @@
+using System.Collections.Immutable;
+using Fe4.Core.Data;
+
+namespace Fe4.Core.Battle;
+
+/// <summary>A unit on the battlefield. It never changes: an order replaces it with another.</summary>
+public sealed record BattleUnit
+{
+    /// <summary>Its own number in the battle, because many enemies share a character.</summary>
+    public required int Id { get; init; }
+
+    public required CharacterData Character { get; init; }
+
+    /// <summary>Starts as the character's, and changes with a promotion.</summary>
+    public required ClassData Class { get; init; }
+
+    public required int Level { get; init; }
+
+    /// <summary>Added to the class's. Null for a generic enemy, whose stats come from its class and level.</summary>
+    public Stats? PersonalStats { get; init; }
+
+    public required int Hp { get; init; }
+
+    /// <summary>The number of its army in the chapter.</summary>
+    public required int Army { get; init; }
+
+    public required Tile Position { get; init; }
+
+    public ImmutableArray<InventoryItem> Inventory { get; init; } = [];
+
+    /// <summary>The place in the inventory of the equipped weapon, counted from 0. Null if there is none.</summary>
+    public int? EquippedSlot { get; init; }
+
+    /// <summary>Whether it already acted in its army's phase.</summary>
+    public bool HasActed { get; init; }
+
+    public int Gold { get; init; }
+
+    public UnitStatus Status { get; init; }
+
+    /// <summary>0 if the status does not end by itself.</summary>
+    public int StatusTurnsLeft { get; init; }
+
+    public bool IsLeader { get; init; }
+
+    /// <summary>Which of its army's plans it follows, as a raw number. Null if the original gives none.</summary>
+    public int? Ai { get; init; }
+
+    /// <summary>Its place around a leader, as a raw number. Null if it has none.</summary>
+    public int? Formation { get; init; }
+
+    public ItemData? EquippedWeapon => EquippedSlot is { } slot ? Inventory[slot].Item : null;
+}

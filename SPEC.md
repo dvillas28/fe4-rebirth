@@ -1,0 +1,40 @@
+# FE4 Remake
+
+Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) para jugarlo en equipos actuales, a partir de la ROM de cada jugador.
+
+Este documento dice **qué** es el producto. El avance vive en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0), y el detalle de cada funcionalidad, en `docs/specs/`.
+
+## Alcance
+
+- El juego completo: doce capítulos y dos generaciones. La primera meta es el prólogo, jugable de principio a fin.
+- Windows, Linux y Android.
+- Widescreen, iluminación dinámica y efectos 3D.
+- Controles clásicos (cursor y botones) y modernos (mouse y táctil).
+- Textos en inglés y japonés, tomados de las ROMs.
+
+## Decisiones
+
+| Fecha | Decisión |
+| --- | --- |
+| 2026-12-23 | Godot con C#. |
+| 2026-12-23 | Las reglas son fieles al original. Todo cambio de balance o comodidad es opcional y viene apagado. |
+| 2026-12-23 | Los datos salen de la ROM japonesa 1.0; el texto en inglés, de la ROM con Project Naga. |
+
+## Fidelidad
+
+Desde el mismo estado y con las mismas órdenes, el resultado es el del original: movimiento, combate, azar, experiencia, IA y eventos. Se comprueba contra el juego original en un emulador.
+
+No se reproducen la lentitud de la consola ni la protección anticopia, que altera los números aleatorios.
+
+## Fuera de alcance
+
+- Distribuir ROMs, parches o assets del juego.
+- Otras versiones de la ROM.
+- Importar partidas guardadas del original.
+- Contenido nuevo: capítulos, personajes u objetos.
+
+## Por definir
+
+- Estilo visual: mapa 2D con luces o terreno 3D (DAN-70).
+- Cómo se convierte la música (DAN-64).
+- Nombre definitivo y licencia del proyecto.

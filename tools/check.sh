@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Runs every check a change must pass. Needs both ROMs in the repository's root.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fail() {
+  echo "FAILED: $1" >&2
+  exit 1
+}
+
+echo "== Format"
+dotnet format FE4.slnx --verify-no-changes || fail "run 'dotnet format FE4.slnx'."
+
+echo "== Build"
+dotnet build FE4.slnx
+
+echo "== Tests"
+results=$(dotnet test 2>&1) || { echo "$results"; fail "tests."; }
+echo "$results" | tail -n 6
+grep -qE '^ +skipped: 0$' <<<"$results" \
+  || fail "some tests were skipped. Put or link both ROMs in the repository's root."
+
+echo "== Game"
+[[ -f extracted/maps/prologue/map.json ]] || fail "no extracted data. Run the extractor, as the README says."
+[[ -f extracted/map-sprites/map-sprites.json ]] || fail "no extracted map sprites. Run the extractor again, as the README says."
+[[ -f extracted/chapters/prologue.json ]] || fail "no extracted chapter. Run the extractor again, as the README says."
+[[ -d game/.godot/imported ]] || godot --headless --path game --import >/dev/null 2>&1
+
+# Godot exits with 0 even when a script fails, so its output decides.
+run_game() {
+  local output
+  output=$(timeout 90 godot --headless --path game "$@" 2>&1) || { echo "$output"; fail "the game did not run."; }
+  echo "$output"
+  ! grep -qE '^(SCRIPT )?ERROR:' <<<"$output" || fail "the game reported errors."
+}
+
+run_game --quit-after 5
+run_game res://Tests/InputCheck.tscn
+
+echo "All checks passed."

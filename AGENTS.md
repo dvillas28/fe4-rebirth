@@ -1,53 +1,142 @@
-# Guía para agentes
+# Qué estamos construyendo
 
-Remake de *Fire Emblem: Genealogy of the Holy War* en Godot con C#. El [README](README.md) explica qué es, cómo se extraen los datos y qué hay en cada carpeta.
+Un remake de *Fire Emblem: Genealogy of the Holy War* en Godot con C#, con las reglas del original. Alcance y decisiones en [SPEC.md](SPEC.md); instalación y comandos en [README.md](README.md).
 
-## Tickets
+# Stack y estructura
 
-El trabajo se organiza en el proyecto [FE4 Remake](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0) de Linear.
+.NET 10, Godot 4.8 (versión .NET) y xUnit.
 
-- Tomar solo tickets sin bloqueos pendientes. Asignárselo y pasarlo a *In Progress* antes de empezar, para que nadie más lo tome.
-- Respetar el alcance del ticket. Lo que aparezca fuera de él va en un ticket nuevo.
-- Al terminar, comentar en el ticket qué se hizo, cómo se verificó y qué quedó pendiente. Pasa a *Done* cuando está integrado en `main`.
+- `src/Fe4.Core`: datos y reglas. No depende de Godot.
+- `src/Fe4.Extractor`: convierte la ROM en archivos abiertos, en `extracted/`.
+- `game`: proyecto de Godot. Muestra el estado y envía órdenes; no calcula reglas.
+- `tests`: pruebas.
+- `tools`: chequeos.
+- `docs/specs`, `docs/plans`: un spec y un plan por funcionalidad, `AAAA-MM-DD-tema.md`.
+- `docs/PRUEBAS.md`: pruebas hechas a mano en el juego.
 
-## Trabajo en paralelo
+# Ciclo de una tarea
 
-Cada ticket se trabaja en su propia rama y su propio worktree:
+El usuario ya autorizó este ciclo completo, incluidos push, PR e integración en `dev`. No se le pide aprobación en cada paso, solo en los casos de [Cuándo preguntar](#cuándo-preguntar).
+
+1. Tomar en Linear un ticket sin bloqueos, asignárselo y pasarlo a *In Progress*.
+2. Comparar 2 o 3 enfoques y elegir uno.
+3. Escribir el spec y el plan: qué hace el original, qué se eligió y por qué, tareas, archivos y cómo se verifica cada una.
+4. Crear rama y worktree, implementar y correr `tools/check.sh`.
+5. Si cambió algo visible, probarlo en el juego y anotarlo en `docs/PRUEBAS.md`: caso, pasos, esperado y obtenido.
+6. Abrir un PR a `dev` con el resultado de `tools/check.sh`, que GitHub no puede correr completo porque no tiene las ROMs.
+7. Pedir la [revisión](#revisión) y resolver lo que encuentre.
+8. Integrar en `dev` solo si el último commit cumple todo esto:
+   - `tools/check.sh` pasó sin pruebas omitidas, igual que las comprobaciones del plan;
+   - la CI pasó;
+   - el informe de la revisión llegó, lo cubre y no deja hallazgos graves sin resolver.
+9. Comentar la evidencia en el ticket y pasarlo a *Done*.
+10. Resumir al usuario qué se hizo, qué se decidió sin consultarle y qué no se pudo comprobar.
+
+En un cambio pequeño, los pasos 2 y 3 caben en la descripción del PR, sin archivos.
+
+## Cuándo preguntar
+
+Antes de seguir, consultar al usuario con una recomendación si:
+
+- cambia una decisión de `SPEC.md`, o el resultado se aparta del original;
+- es cuestión de gusto: cómo se ve, se siente o se controla el juego;
+- hay que instalar algo o descargar un paquete grande;
+- la acción es difícil de deshacer, como borrar o sobrescribir algo sin respaldo, o reescribir una rama compartida;
+- hay que publicar o integrar en `main`;
+- cambian las reglas de este archivo;
+- el revisor y el autor del cambio no se ponen de acuerdo en un hallazgo grave o en si lo es, o quedan hallazgos graves tras tres revisiones;
+- una comparación con el original falla y no se sabe por qué.
+
+## Revisión
+
+Revisa un agente nuevo, que no participó en el cambio. De preferencia, un modelo de otro proveedor; si no hay, otra instancia de Claude. Si nadie puede revisar, el PR espera: solo el usuario puede decidir integrarlo así.
+
+- **Recibe** el ticket, el spec y el plan, el PR y cómo consultar el desensamblado. No recibe la conversación ni qué conclusión se espera.
+- **Busca** errores, diferencias con el original, reglas de este archivo que no se cumplen, pruebas que no prueban lo que dicen y afirmaciones sin evidencia.
+- **Entrega** cada hallazgo con archivo, línea, un caso que falla y si es grave o menor. No cambia archivos ni integra.
+
+Un hallazgo es grave si da un resultado incorrecto, pierde datos, no cumple el ticket o afirma algo que no se comprobó. Un hallazgo menor se corrige o se descarta con el motivo.
+
+Todo commit posterior al informe se revisa antes de integrar. Basta con revisar lo que cambió desde el último commit revisado. El informe y lo que se hizo con cada hallazgo se comentan en el PR.
+
+# Reglas de código
+
+- Código, comentarios y commits en inglés. Documentación y tickets en español.
+- Las advertencias del compilador son errores.
+- Las pruebas de `Fe4.Core` arman sus propios datos y corren sin ROM.
+- El azar se recibe como dependencia. Nada usa `System.Random` ni estado global.
+- Cada formato de datos y cada extractor nuevo va en su propio archivo, para chocar menos con otras ramas.
+- Un error dice qué falta y cómo seguir.
+
+# Datos y dominio
+
+- Los valores salen de la ROM, nunca de la memoria ni de una wiki.
+- Un valor desconocido en la ROM detiene la extracción. No se adivina ni se omite.
+- El [desensamblado](https://github.com/oliverwstein/FireEmblem4Disassembly) dice qué hace el original y dónde está cada dato. No tiene licencia: se consulta, pero no se copian su código ni sus textos. Lo mismo vale para Super Metroid: Rebirth.
+
+# Git
+
+- `main`: versiones que se pueden mostrar. Entra solo desde `dev`, con merge commit y cuando el usuario lo pide.
+- `dev`: integración. Las tareas entran con squash: una tarea, un commit.
+- `tipo/dan-51-nombre-en-ingles`: una sola tarea, sale de `dev`. Tipos: feat, fix, docs, refactor, test, chore.
+- Mensajes con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en inglés. El título del PR se vuelve el mensaje del squash, y su descripción termina en `Fixes DAN-51`.
+- Nunca `git add .`: agregar archivos específicos y revisar `git diff --cached`.
+- Push, PR e integración en `dev`, según el [ciclo de una tarea](#ciclo-de-una-tarea). Integrar en `main` y publicar, solo cuando el usuario lo pide.
+
+Cada tarea usa su propio worktree. Git no copia las ROMs, así que hay que enlazarlas:
 
 ```sh
-git worktree add ../FE4-dan-51 -b dan-51-prologue-map
-```
-
-Git no copia las ROMs al worktree nuevo. Sin ellas, las pruebas que leen datos se saltan y no verifican nada. Enlazarlas y extraer los datos ahí:
-
-```sh
+git worktree add ../FE4-dan-51 -b feat/dan-51-prologue-map dev
 cd ../FE4-dan-51
 ln -s ../FE4/*.smc ../FE4/*.zip .
 dotnet run --project src/Fe4.Extractor -- *.zip extracted fe4_english.smc
 ```
 
-Para chocar menos con otras ramas, cada formato de datos y cada extractor nuevo va en su propio archivo.
+## Versiones
 
-## Reglas del proyecto
+Cada hito de Linear termina en una versión: M1 es `v0.1.0`, M2 es `v0.2.0`, y el juego completo será `v1.0.0`. Un arreglo entre hitos sube el último número: `v0.1.1`.
 
-- **Fidelidad:** las reglas son las del juego original. Un cambio de balance o comodidad es siempre una opción, apagada por defecto.
-- **Capas:** `Fe4.Core` tiene datos y reglas, y no depende de Godot. `game` muestra el estado y envía órdenes, sin calcular reglas.
-- **Nada del juego original en Git ni en Linear:** ni ROMs, ni parches, ni partidas, ni archivos de `extracted/`.
-- **Referencias sin licencia:** el [desensamblado](https://github.com/oliverwstein/FireEmblem4Disassembly) y Super Metroid: Rebirth se consultan para entender, pero no se copia su código ni sus textos.
-- **Errores explícitos:** un valor desconocido en la ROM detiene la extracción. No se adivina ni se omite.
+Cuando el usuario pide publicar una:
 
-## Código
+1. En un PR a `dev`, poner el número en `config/version` de `game/project.godot` y actualizar en el README lo que ya se puede hacer.
+2. Abrir un PR de `dev` a `main` titulado `chore: release v0.1.0` e integrarlo con merge commit cuando pase la CI. No necesita otra revisión, porque solo trae tareas ya revisadas. Después de `git fetch origin`, `git diff origin/dev origin/main` no debe mostrar nada.
+3. Crear el tag en el merge commit de ese PR, que entrega `gh pr view <número> --json mergeCommit`: `git tag -a v0.1.0 -m "v0.1.0" <commit>` y `git push origin v0.1.0`.
+4. Publicar la release con un resumen en español y la lista de PRs: `gh release create v0.1.0 --verify-tag --prerelease --title v0.1.0 --notes-file <resumen> --generate-notes`. Desde `v1.0.0` va sin `--prerelease`.
 
-- Código y comentarios en inglés; documentación y tickets en español.
-- Commits con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), en inglés, con el ticket al final del mensaje: `Refs DAN-51`.
-- Las advertencias del compilador son errores.
+Un tag publicado no se mueve: si algo salió mal, se publica otra versión. Nunca se adjuntan ROMs, datos extraídos ni exportaciones de prueba, que incluyen rutas de la máquina.
 
-## Antes de dar algo por terminado
+# Seguimiento
 
-```sh
-dotnet build
-dotnet test                                      # sin pruebas saltadas
-godot --headless --path game --quit-after 5      # sin errores
+El avance vive solo en el proyecto [FE4 Remake](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0) de Linear. En el repositorio no hay listas de pendientes ni estados.
+
+- Lo que aparece fuera del alcance de un ticket va en un ticket nuevo.
+- Lo que se descarta pasa a *Canceled* con el motivo. No se borra.
+- Una decisión del usuario se anota en el ticket como **Decisión del autor**. Si cambia el producto, también en `SPEC.md`.
+
+Comentario de cierre:
+
+```md
+**Evidencia**
+- PR #NN integrado en dev (squash abc1234).
+- tools/check.sh sin errores, N pruebas.
+- Comparación o prueba manual: qué se comparó y el resultado.
+
+**Queda pendiente:** nada, o el ticket que lo cubre.
 ```
 
-Los datos extraídos se comparan además con las tablas del desensamblado. Lo que no se pudo probar se dice en el ticket.
+# Está prohibido
+
+- Subir a Git o a Linear ROMs, parches, partidas, capturas de memoria o archivos de `extracted/`.
+- Dar por verificado algo que no se ejecutó, o contar como aprobadas pruebas que se saltaron.
+- Cambiar decisiones de `SPEC.md` sin preguntar.
+- Instalar programas o descargar paquetes grandes sin preguntar.
+
+# Tareas y skills
+
+Las skills del repositorio están en `.agents/skills/`. Las marcadas con * son personales del usuario: si no están disponibles, seguir las reglas de este archivo.
+
+| Tarea | Skill |
+| --- | --- |
+| Extraer un dato nuevo de la ROM | `extract-rom-data` |
+| Commits | `autocommit`* |
+| Descripción de un PR | `pr-description`* |

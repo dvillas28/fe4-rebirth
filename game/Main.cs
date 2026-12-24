@@ -1,9 +1,9 @@
-using Fe4.Core.Data;
+using Fe4.Game.Map;
 using Godot;
 
 namespace Fe4.Game;
 
-/// <summary>A placeholder that shows the extracted data reaches the game.</summary>
+/// <summary>Opens the prologue's map, or says why it cannot.</summary>
 public partial class Main : Control
 {
     // Only valid when run from the repository. Exported builds will need a user folder.
@@ -11,19 +11,28 @@ public partial class Main : Control
 
     public override void _Ready()
     {
-        var status = GetNode<Label>("Status");
+        var map = GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
+        AddChild(map);
         try
         {
-            var data = GameData.Load(ProjectSettings.GlobalizePath(DataFolder));
-            var first = data.Characters[0];
-            status.Text = $"{data.Characters.Count} characters, {data.Classes.Count} classes, "
-                + $"{data.Items.Count} items\n{first.EnglishName ?? first.JapaneseName}, level {first.Level}";
-            GD.Print(status.Text);
+            map.Open(ProjectSettings.GlobalizePath(DataFolder), "prologue");
         }
-        catch (IOException error)
+        catch (Exception error) when (error is IOException or InvalidDataException)
         {
-            status.Text = "No game data found. Run the extractor first.";
+            map.Free();
+            GetNode<Label>("Status").Text =
+                $"The game's data is missing or damaged.\n{error.Message}\n\nRun the extractor, as the README explains.";
             GD.PushError(error.Message);
         }
+    }
+
+    /// <summary>
+    /// Godot sometimes crashes on closing if it meets textures or other resources that C# stopped using but
+    /// has not collected, so this collects them first.
+    /// </summary>
+    public override void _ExitTree()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
     }
 }

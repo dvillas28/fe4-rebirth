@@ -1,6 +1,4 @@
-using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Fe4.Core.Data;
 
@@ -13,17 +11,6 @@ public sealed record GameData(
     private const string CharactersFile = "characters.json";
     private const string ClassesFile = "classes.json";
     private const string ItemsFile = "items.json";
-
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        // Leaves Japanese names readable. The files are never embedded in HTML.
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        // An unknown value is an error, not a bare number.
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
-    };
 
     public void Save(string folder)
     {
@@ -41,14 +28,21 @@ public sealed record GameData(
     private static void Write<T>(string folder, string file, IReadOnlyList<T> rows)
     {
         using var stream = File.Create(Path.Combine(folder, file));
-        JsonSerializer.Serialize(stream, rows, Options);
+        JsonSerializer.Serialize(stream, rows, JsonFormat.Options);
     }
 
     private static List<T> Read<T>(string folder, string file)
     {
         var path = Path.Combine(folder, file);
-        using var stream = File.OpenRead(path);
-        return JsonSerializer.Deserialize<List<T>>(stream, Options)
-            ?? throw new InvalidDataException($"{path} is empty.");
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return JsonSerializer.Deserialize<List<T>>(stream, JsonFormat.Options)
+                ?? throw new InvalidDataException($"{path} is empty.");
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"{path} is not valid. {error.Message}", error);
+        }
     }
 }

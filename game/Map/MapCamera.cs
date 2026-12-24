@@ -1,0 +1,211 @@
+using Godot;
+
+namespace Fe4.Game.Map;
+
+/// <summary>Moves and zooms the map with the player's input, by placing the node that holds it.</summary>
+public partial class MapCamera : Node
+{
+    // In pixels of the map per second: as fast as the original's camera with the fast button.
+    private const float PanSpeed = 8 * 60;
+
+    // In pixels of the window, before Godot scales it.
+    private const float EdgeSize = 12;
+    private const float DragStart = 6;
+
+    private readonly HashSet<StringName> _heldZooms = [];
+    private Node2D _map = null!;
+    private Vector2 _pressPosition;
+    private bool _isPressed;
+    private bool _isMouseInside;
+
+    /// <summary>Set once the map opens.</summary>
+    public MapFrame Frame { get; private set; } = null!;
+
+    /// <summary>Where the mouse points, or null if the player is using something else.</summary>
+    public Vector2? Mouse { get; private set; }
+
+    public bool IsDragging { get; private set; }
+
+    /// <summary>Where zooming aims without a mouse, in pixels of the map.</summary>
+    public Vector2 Focus { get; set; }
+
+    /// <summary>How many screen pixels Godot draws for each unit of the window. The axes may differ slightly.</summary>
+    private Vector2 WindowScale => GetViewport().GetFinalTransform().Scale;
+
+    public void Start(Node2D map, int width, int height)
+    {
+        _map = map;
+        var screen = GetWindow().Size;
+        Frame = new MapFrame(width, height, screen.X, screen.Y);
+        Apply();
+    }
+
+    public override void _EnterTree() => GetViewport().SizeChanged += Resize;
+
+    public override void _ExitTree() => GetViewport().SizeChanged -= Resize;
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMMouseEnter)
+        {
+            _isMouseInside = true;
+        }
+        else if (what == NotificationWMMouseExit)
+        {
+            _isMouseInside = false;
+        }
+        else if (what == NotificationWMWindowFocusOut)
+        {
+            // The button may be released where the game cannot see it.
+            _isPressed = false;
+            IsDragging = false;
+        }
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event is InputEventMouseMotion motion)
+        {
+            MoveMouse(motion);
+        }
+        else if (@event is InputEventMouseButton button && button.IsAction("camera_drag"))
+        {
+            _isPressed = button.Pressed;
+            _pressPosition = button.Position;
+            IsDragging = false;
+        }
+        else if (IsNewPress(@event, "zoom_in"))
+        {
+            Zoom(1, @event);
+        }
+        else if (IsNewPress(@event, "zoom_out"))
+        {
+            Zoom(-1, @event);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        var direction = Input.GetVector("camera_left", "camera_right", "camera_up", "camera_down");
+        if (direction == Vector2.Zero)
+        {
+            direction = EdgeDirection();
+        }
+
+        if (direction != Vector2.Zero)
+        {
+            Pan(direction * PanSpeed * (float)delta);
+        }
+    }
+
+    /// <summary>The keyboard or a gamepad takes over until the mouse moves again.</summary>
+    public void ReleaseMouse() => Mouse = null;
+
+    /// <summary>Moves by a distance in pixels of the map.</summary>
+    public void Pan(Vector2 distance)
+    {
+        Frame.Pan(distance.X, distance.Y);
+        Apply();
+    }
+
+    public void Follow(double x, double y)
+    {
+        Frame.Follow(x, y);
+        Apply();
+    }
+
+    public Vector2I TileAt(Vector2 position)
+    {
+        var (x, y) = Frame.TileAt(position.X * WindowScale.X, position.Y * WindowScale.Y);
+        return new Vector2I(x, y);
+    }
+
+    private void MoveMouse(InputEventMouseMotion motion)
+    {
+        // Some systems report the mouse when the window opens or moves.
+        if (motion.Relative == Vector2.Zero)
+        {
+            return;
+        }
+
+        _isMouseInside = true;
+        Mouse = motion.Position;
+        if (_isPressed && !IsDragging && motion.Position.DistanceTo(_pressPosition) >= DragStart)
+        {
+            // Catches up with the mouse, so that what was pressed stays under it.
+            IsDragging = true;
+            Drag(motion.Position - _pressPosition);
+        }
+        else if (IsDragging)
+        {
+            Drag(motion.Relative);
+        }
+    }
+
+    private void Drag(Vector2 distance) => Pan(-distance * WindowScale / Frame.Zoom);
+
+    /// <summary>A trigger sends many events while it is held. Only the first one counts.</summary>
+    private bool IsNewPress(InputEvent @event, StringName action)
+    {
+        if (!@event.IsAction(action))
+        {
+            return false;
+        }
+
+        if (@event is not InputEventJoypadMotion)
+        {
+            return @event.IsActionPressed(action, allowEcho: true);
+        }
+
+        if (@event.IsActionPressed(action))
+        {
+            return _heldZooms.Add(action);
+        }
+
+        _heldZooms.Remove(action);
+        return false;
+    }
+
+    private void Zoom(int steps, InputEvent @event)
+    {
+        var target = @event is InputEventMouseButton button
+            ? button.Position * WindowScale
+            : (Focus - new Vector2((float)Frame.Left, (float)Frame.Top)) * Frame.Zoom;
+        Frame.ZoomBy(steps, target.X, target.Y);
+        Apply();
+    }
+
+    private Vector2 EdgeDirection()
+    {
+        if (Mouse is not { } mouse || !_isMouseInside || _isPressed || !GetWindow().HasFocus())
+        {
+            return Vector2.Zero;
+        }
+
+        var size = GetViewport().GetVisibleRect().Size;
+        return new Vector2(Side(mouse.X, size.X), Side(mouse.Y, size.Y));
+
+        static float Side(float position, float length) =>
+            position < EdgeSize ? -1 : position >= length - EdgeSize ? 1 : 0;
+    }
+
+    private void Resize()
+    {
+        if (Frame is null)
+        {
+            return;
+        }
+
+        var screen = GetWindow().Size;
+        Frame.Resize(screen.X, screen.Y);
+        Apply();
+    }
+
+    private void Apply()
+    {
+        // Undoes Godot's scaling, so that each pixel of the map takes Zoom pixels of the screen.
+        var scale = new Vector2(Frame.Zoom, Frame.Zoom) / WindowScale;
+        _map.Scale = scale;
+        _map.Position = -new Vector2((float)Frame.Left, (float)Frame.Top) * scale;
+    }
+}

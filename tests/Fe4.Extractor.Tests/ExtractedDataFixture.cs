@@ -6,6 +6,12 @@ namespace Fe4.Extractor.Tests;
 public sealed class ExtractedDataFixture
 {
     private readonly GameData? _data;
+    private readonly GameData? _japaneseData;
+    private readonly MapExtractor? _maps;
+    private readonly ExtractedMapSprites? _mapSprites;
+    private readonly ChapterExtractor? _chapters;
+    private readonly TerrainData? _terrain;
+    private readonly HolyBloodData? _holyBlood;
 
     public ExtractedDataFixture()
     {
@@ -26,6 +32,24 @@ public sealed class ExtractedDataFixture
         {
             _data = new TableExtractor(japanese, english).Extract();
         }
+
+        _japaneseData = japanese is null ? null : new TableExtractor(japanese).Extract();
+        _maps = japanese is null ? null : new MapExtractor(japanese);
+        _mapSprites = japanese is null ? null : new MapSpriteExtractor(japanese).Extract();
+        _chapters = japanese is null ? null : new ChapterExtractor(japanese);
+        _terrain = japanese is null ? null : new TerrainExtractor(japanese).Extract();
+        _holyBlood = japanese is null ? null : new HolyBloodExtractor(japanese, _japaneseData!.Items).Extract();
+    }
+
+    public ChapterData Prologue => Chapters.ExtractPrologue(Maps.Extract(chapter: 0).Data, Data.Characters);
+
+    public ChapterExtractor Chapters
+    {
+        get
+        {
+            Assert.SkipWhen(_chapters is null, "Needs the Japanese ROM in the repository's root.");
+            return _chapters;
+        }
     }
 
     public GameData Data
@@ -34,6 +58,52 @@ public sealed class ExtractedDataFixture
         {
             Assert.SkipWhen(_data is null, "Needs both ROMs in the repository's root.");
             return _data;
+        }
+    }
+
+    /// <summary>What is extracted without the English ROM.</summary>
+    public GameData JapaneseData
+    {
+        get
+        {
+            Assert.SkipWhen(_japaneseData is null, "Needs the Japanese ROM in the repository's root.");
+            return _japaneseData;
+        }
+    }
+
+    public MapExtractor Maps
+    {
+        get
+        {
+            Assert.SkipWhen(_maps is null, "Needs the Japanese ROM in the repository's root.");
+            return _maps;
+        }
+    }
+
+    public ExtractedMapSprites MapSprites
+    {
+        get
+        {
+            Assert.SkipWhen(_mapSprites is null, "Needs the Japanese ROM in the repository's root.");
+            return _mapSprites;
+        }
+    }
+
+    public TerrainData Terrain
+    {
+        get
+        {
+            Assert.SkipWhen(_terrain is null, "Needs the Japanese ROM in the repository's root.");
+            return _terrain;
+        }
+    }
+
+    public HolyBloodData HolyBlood
+    {
+        get
+        {
+            Assert.SkipWhen(_holyBlood is null, "Needs the Japanese ROM in the repository's root.");
+            return _holyBlood;
         }
     }
 }
