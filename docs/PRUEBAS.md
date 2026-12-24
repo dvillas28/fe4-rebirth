@@ -20,7 +20,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 - Las 37 unidades empiezan con el mismo oro, y las mismas tres defienden un castillo.
 - Las fases siguieron el orden 0, 1, 2 y 3 en dos turnos completos.
-- 105 casos, a lo largo de 10 fases: curación en iglesias y castillos, con oro suficiente, escaso y sin oro; ejércitos que se curan gratis, y el fin de *Cured* y *Freelancer*. No se compararon 7 casos de unidades que llegaron después.
+- 105 casos, a lo largo de 10 fases: curación en iglesias y castillos, con oro suficiente, escaso y menos de 5; ejércitos que se curan gratis, y el fin de *Cured* y *Freelancer*. No se compararon 7 casos de unidades que llegaron después.
 - En la fase del ejército 1, DiMaggio defiende el castillo de Yngvi, que un evento del turno 1 le da a su ejército. Los eventos llegan con DAN-68, así que ese cambio de dueño se hizo a mano en la comparación.
 - Al cambiar el costo por HP en una copia, la comparación falla.
 
