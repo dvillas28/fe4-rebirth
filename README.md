@@ -36,7 +36,7 @@ tools/check.sh              # todos los chequeos antes de integrar
 # Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
 python3 tools/check_map_view.py
 
-# Comparar el mapa extraído con el juego original (necesita Mesen y Pillow, y tarda medio minuto)
+# Comparar el mapa extraído con el juego original (necesita Mesen y Pillow, y tarda cerca de un minuto)
 python3 tools/compare_map_with_game.py [rom japonesa]
 
 # Comparar los nombres en inglés con los rótulos y textos de la ROM inglesa

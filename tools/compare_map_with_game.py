@@ -5,7 +5,8 @@ Usage: compare_map_with_game.py [Japanese ROM]
 
 Starts a new game without a window, takes the camera over the whole map and
 compares every picture, pixel by pixel, with the same part of the map put
-together from extracted/maps/prologue. It takes half a minute. The banners of the
+together from extracted/maps/prologue. Each part is seen with every frame of
+the animation. It takes a minute or two. The banners of the
 castles are the only change to the extracted map: the game puts those of each
 owner. Exits with 1 if anything differs, or if part of the map was not seen.
 
@@ -63,41 +64,42 @@ def compare(folder, maps, ticks):
     width, height = maps[0].size
     seen = Image.new("L", (width, height))
     failures = 0
-    cycle = []
-    times = []
+    stops = {}
     pictures = [line.split() for line in (folder / "pictures.txt").read_text().splitlines()]
-    for name, left, top, time, kind in pictures:
-        actual = Image.open(folder / name).convert("RGB").crop(VIEW)
-        x, y = int(left) + VIEW[0], int(top) + VIEW[1]
-        box = (x, y, x + actual.width, y + actual.height)
-        seen.paste(255, box)
-        # Any frame of the animation will do, but all the tiles must show the same one.
-        counts = [different_pixels(picture.crop(box), actual) for picture in maps]
-        if min(counts):
+    for name, stop, left, top, time in pictures:
+        stops.setdefault(int(stop), []).append((name, int(left), int(top), int(time)))
+    for stop in stops.values():
+        name, left, top, _ = stop[0]
+        x, y = left + VIEW[0], top + VIEW[1]
+        box = (x, y, x + VIEW[2] - VIEW[0], y + VIEW[3] - VIEW[1])
+        place = f"From pixel {x}, {y}"
+        times = [time for *_, time in stop]
+        if len(stop) != len(maps) + 1 or any(shot[1:3] != (left, top) for shot in stop):
             failures += 1
-            print(f"{name}, from pixel {x}, {y}: {min(counts)} pixels differ")
-        if kind == "cycle":
-            cycle.append([frame for frame, different in enumerate(counts) if different == 0])
-            times.append(int(time))
-
-    # Taken once for each change, so each picture must show the frame after the last one's.
-    steps = len(maps) + 1
-    if len(cycle) != steps or any(len(frames) != 1 for frames in cycle):
-        failures += 1
-        print("The last stop does not show one frame of the animation in each picture.")
-    elif any(after != [(before[0] + 1) % len(maps)] for before, after in zip(cycle, cycle[1:])):
-        failures += 1
-        print(f"The animation goes in another order: {[frame for frames in cycle for frame in frames]}")
-    elif any(after - before != ticks for before, after in zip(times, times[1:])):
-        failures += 1
-        print(f"Each frame of the animation lasts {(times[-1] - times[0]) / len(maps):g} ticks in the game, not {ticks}.")
+            print(f"{place}: the pictures do not follow a whole cycle of the animation from the same place.")
+            continue
+        seen.paste(255, box)
+        expected = [picture.crop(box) for picture in maps]
+        actual = [Image.open(folder / shot[0]).convert("RGB").crop(VIEW) for shot in stop]
+        # Taken once for each change of the animation, so whatever the first one shows, the rest go in order.
+        counts = min(
+            ([different_pixels(expected[(first + i) % len(maps)], picture) for i, picture in enumerate(actual)] for first in range(len(maps))),
+            key=sum,
+        )
+        wrong = [(shot[0], different) for shot, different in zip(stop, counts) if different]
+        if wrong:
+            failures += 1
+            print(f"{place}: {len(wrong)} of {len(stop)} pictures differ, {wrong[0][0]} in {wrong[0][1]} pixels")
+        if any(after - before != ticks for before, after in zip(times, times[1:])):
+            failures += 1
+            print(f"{place}: each frame of the animation lasts {(times[-1] - times[0]) / len(maps):g} ticks in the game, not {ticks}.")
 
     inside = seen.crop((BORDER, 0, width - BORDER, height - BORDER))
     unseen = inside.histogram()[0]
     if unseen:
         failures += 1
         print(f"{unseen} pixels of the map were not seen.")
-    print(f"{len(pictures)} pictures compared, {len(maps)} animation frames, {failures} failures.")
+    print(f"{len(pictures)} pictures compared, from {len(stops)} places and with {len(maps)} animation frames, {failures} failures.")
     return failures
 
 
