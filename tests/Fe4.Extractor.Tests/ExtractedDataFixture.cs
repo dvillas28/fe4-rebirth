@@ -6,6 +6,7 @@ namespace Fe4.Extractor.Tests;
 public sealed class ExtractedDataFixture
 {
     private readonly GameData? _data;
+    private readonly MapExtractor? _maps;
 
     public ExtractedDataFixture()
     {
@@ -26,6 +27,8 @@ public sealed class ExtractedDataFixture
         {
             _data = new TableExtractor(japanese, english).Extract();
         }
+
+        _maps = japanese is null ? null : new MapExtractor(japanese);
     }
 
     public GameData Data
@@ -34,6 +37,15 @@ public sealed class ExtractedDataFixture
         {
             Assert.SkipWhen(_data is null, "Needs both ROMs in the repository's root.");
             return _data;
+        }
+    }
+
+    public MapExtractor Maps
+    {
+        get
+        {
+            Assert.SkipWhen(_maps is null, "Needs the Japanese ROM in the repository's root.");
+            return _maps;
         }
     }
 }

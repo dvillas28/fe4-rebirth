@@ -9,6 +9,7 @@
     <Project Path="src/Fe4.Extractor/Fe4.Extractor.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Fe4.Core.Tests/Fe4.Core.Tests.csproj" />
     <Project Path="tests/Fe4.Extractor.Tests/Fe4.Extractor.Tests.csproj" />
   </Folder>
 </Solution>
