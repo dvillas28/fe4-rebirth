@@ -8,6 +8,7 @@ namespace Fe4.Extractor.Tests;
 public sealed class PrologueBattleTests(ExtractedDataFixture fixture) : IClassFixture<ExtractedDataFixture>
 {
     private const int Castle = 9;
+    private const int CastleGate = 12;
     private const int Village = 18;
 
     [Theory]
@@ -101,6 +102,27 @@ public sealed class PrologueBattleTests(ExtractedDataFixture fixture) : IClassFi
 
     private MovementRange Range(BattleState state, Tile tile) =>
         MovementRange.Of(state, state.UnitAt(tile)!.Id, fixture.Terrain, fixture.HolyBlood);
+
+    [Theory]
+    [InlineData(60, 13, 5000)] // Sigurd
+    [InlineData(60, 10, 2000)] // Arden
+    [InlineData(5, 13, 2000)] // Gerrard, whose gold is his class's
+    [InlineData(35, 4, 5000)] // A Thief
+    public void UnitsStartWithTheirGold(int x, int y, int gold) =>
+        Assert.Equal(gold, Start().UnitAt(new Tile(x, y))!.Gold);
+
+    [Fact]
+    public void ArmiesWithAHomeKnowItsGate()
+    {
+        var state = Start();
+
+        Assert.Equal(
+            [new Tile(60, 12), new Tile(5, 15), new Tile(33, 25), null],
+            Enumerable.Range(0, 4).Select(state.HomeGateOf));
+        Assert.All(
+            Enumerable.Range(0, 3).Select(army => state.HomeGateOf(army)!.Value),
+            gate => Assert.Equal(CastleGate, state.Map.TerrainAt(gate)));
+    }
 
     private BattleState Start()
     {

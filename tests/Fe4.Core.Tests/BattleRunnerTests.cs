@@ -1,0 +1,403 @@
+using Fe4.Core.Battle;
+using Fe4.Core.Data;
+using Fe4.Core.Rules;
+
+namespace Fe4.Core.Tests;
+
+public sealed class BattleRunnerTests
+{
+    private const int Player = 0;
+    private const int Foes = 1;
+    private const int Nameless = 2;
+
+    private const int Plains = 1;
+    private const int CastleTerrain = 9;
+    private const int ChurchTerrain = 22;
+
+    private static readonly Tile Church = new(3, 1);
+    private static readonly Tile Castle = new(5, 1);
+    private static readonly Tile Gate = new(5, 3);
+    private static readonly Tile Field = new(1, 1);
+
+    private static readonly ArmyData[] Armies =
+    [
+        new("味方", 0, [Allegiance.Own, Allegiance.Enemy, Allegiance.Allied]),
+        new("敵", null, [Allegiance.Enemy, Allegiance.Own, Allegiance.Enemy]),
+        new(null, null, [Allegiance.Allied, Allegiance.Enemy, Allegiance.Own]),
+    ];
+
+    [Fact]
+    public void BeginsWithThePlayersPhase()
+    {
+        var result = Runner().Begin(Battle(Unit()));
+
+        Assert.Equal((1, Player), (result.State.Turn, result.State.ActiveArmy));
+        Assert.Equal([new TurnStarted(1), new PhaseStarted(Player, IsAnnounced: true)], result.Events);
+        Assert.Throws<InvalidOperationException>(() => Runner().Begin(result.State));
+    }
+
+    [Fact]
+    public void EveryArmyHasItsPhaseAndThenTheTurnEnds()
+    {
+        var runner = Runner();
+        var state = runner.Begin(Battle(Unit(), Unit(1, Foes, new Tile(1, 3)), Unit(2, Nameless, new Tile(3, 3)))).State;
+        var events = new List<BattleEvent>();
+        for (var i = 0; i < 3; i++)
+        {
+            var result = runner.Execute(state, new EndPhaseOrder());
+            events.AddRange(result.Events);
+            state = result.State;
+        }
+
+        Assert.Equal(
+            [
+                new PhaseStarted(Foes, IsAnnounced: true),
+                new PhaseStarted(Nameless, IsAnnounced: false),
+                new TurnStarted(2),
+                new PhaseStarted(Player, IsAnnounced: true),
+            ],
+            events);
+        Assert.Equal((2, Player), (state.Turn, state.ActiveArmy));
+    }
+
+    [Fact]
+    public void ArmyWithoutUnitsHasAPhaseThatIsNotAnnounced()
+    {
+        var result = Runner().Execute(Started(Unit()), new EndPhaseOrder());
+
+        Assert.Equal([new PhaseStarted(Foes, IsAnnounced: false)], result.Events);
+    }
+
+    [Fact]
+    public void TurnsStopAt999()
+    {
+        var state = Battle(Unit()).WithPhase(turn: 999, army: Nameless);
+
+        Assert.Equal(999, Runner().Execute(state, new EndPhaseOrder()).State.Turn);
+    }
+
+    [Fact]
+    public void UnitMovesAndEndsItsAction()
+    {
+        var before = Started(Unit());
+
+        var result = Runner().Execute(before, new WaitOrder(0, new Tile(2, 2)));
+
+        var unit = result.State.Unit(0);
+        Assert.Equal((new Tile(2, 2), true), (unit.Position, unit.HasActed));
+        Assert.Equal(2, result.Events.Length);
+        Assert.Equal([new(2, 1), new(2, 2)], Assert.IsType<UnitMoved>(result.Events[0]).Path);
+        Assert.Equal(new ActionEnded(0), result.Events[1]);
+        Assert.Equal((Field, false), (before.Unit(0).Position, before.Unit(0).HasActed));
+    }
+
+    [Fact]
+    public void UnitCanWaitWhereItIs()
+    {
+        var result = Runner().Execute(Started(Unit()), new WaitOrder(0, Field));
+
+        Assert.Equal([new ActionEnded(0)], result.Events);
+        Assert.True(result.State.Unit(0).HasActed);
+    }
+
+    [Fact]
+    public void UnitsCanActAgainWhenTheirOwnPhaseEnds()
+    {
+        var foe = Unit(1, Foes, new Tile(1, 3)) with { HasActed = true };
+        var state = Started(Unit() with { HasActed = true }, foe);
+
+        var next = Runner().Execute(state, new EndPhaseOrder()).State;
+
+        Assert.False(next.Unit(0).HasActed);
+        Assert.True(next.Unit(1).HasActed);
+    }
+
+    public static TheoryData<string, BattleState, Order> InvalidOrders => new()
+    {
+        { "has not begun", Battle(Unit()), new WaitOrder(0, Field) },
+        { "has not begun", Battle(Unit()), new EndPhaseOrder() },
+        { "no unit 7", Started(Unit()), new WaitOrder(7, Field) },
+        { "belongs to army 1", Started(Unit(), Unit(1, Foes, Church)), new WaitOrder(1, Church) },
+        { "already acted", Started(Unit() with { HasActed = true }), new WaitOrder(0, Field) },
+        { "is asleep", Started(Unit() with { Status = UnitStatus.Sleep }), new WaitOrder(0, Field) },
+        { "cannot stop at (0, 0)", Started(Unit()), new WaitOrder(0, new Tile(0, 0)) },
+        { "cannot stop at (3, 1)", Started(Unit(), Unit(1, Player, Church)), new WaitOrder(0, Church) },
+        { "cannot wait at (5, 3), the gate", Started(Unit()), new WaitOrder(0, Gate) },
+        { "cannot wait at (5, 3), the gate", Started(Unit(0, Player, Gate)), new WaitOrder(0, Gate) },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidOrders), DisableDiscoveryEnumeration = true)]
+    public void InvalidOrderIsRejected(string problem, BattleState state, Order order)
+    {
+        var error = Assert.Throws<InvalidOrderException>(() => Runner().Execute(state, order));
+
+        Assert.Contains(problem, error.Message);
+    }
+
+    [Fact]
+    public void AnotherArmyCanWaitAtTheGate()
+    {
+        var state = Battle(Unit(0, Foes, Gate)).WithPhase(turn: 1, army: Foes);
+
+        Assert.True(Runner().Execute(state, new WaitOrder(0, Gate)).State.Unit(0).HasActed);
+    }
+
+    [Fact]
+    public void SameOrdersAlwaysEndTheSame()
+    {
+        Order[] orders =
+        [
+            new WaitOrder(0, new Tile(2, 2)), new EndPhaseOrder(), new WaitOrder(1, new Tile(2, 3)),
+            new EndPhaseOrder(), new EndPhaseOrder(), new WaitOrder(0, new Tile(3, 2)),
+        ];
+
+        var (first, second) = (Play(), Play());
+
+        Assert.Contains(first.Events, happened => happened is UnitHealed { Source: HealingSource.Renewal });
+        Assert.Equal(first.Events.Select(Describe), second.Events.Select(Describe));
+        Assert.Equal(first.State.Units.AsEnumerable(), second.State.Units.AsEnumerable());
+
+        (BattleState State, List<BattleEvent> Events) Play()
+        {
+            var runner = Runner(luck: [10, 90, 50]);
+            var foe = WithSkill(Unit(1, Foes, new Tile(1, 3)), Skill.Renewal) with { Hp = 10 };
+            // Its units are the same objects each time, so equal records mean equal contents.
+            var begun = runner.Begin(Battle(SharedUnit, foe with { Character = SharedCharacter, Class = SharedUnit.Class }));
+            var state = begun.State;
+            var events = begun.Events.ToList();
+            foreach (var order in orders)
+            {
+                var result = runner.Execute(state, order);
+                state = result.State;
+                events.AddRange(result.Events);
+            }
+
+            return (state, events);
+        }
+
+        static string Describe(BattleEvent happened) =>
+            happened is UnitMoved moved ? $"{moved.UnitId}: {string.Join(' ', moved.Path)}" : happened.ToString();
+    }
+
+    [Fact]
+    public void HealthyUnitWithAllItsHpIsLeftAlone()
+    {
+        var result = Runner().Begin(Battle(Unit(0, Player, Church) with { Gold = 100 }));
+
+        Assert.Equal(2, result.Events.Length);
+        Assert.Equal((40, 100), (result.State.Unit(0).Hp, result.State.Unit(0).Gold));
+    }
+
+    [Theory]
+    [InlineData(10, 1000, 40, 850)]
+    [InlineData(10, 150, 40, 0)] // Just enough
+    [InlineData(10, 149, 39, 4)] // It buys what it can
+    [InlineData(10, 5, 11, 0)]
+    [InlineData(10, 4, 10, 4)] // Not even one
+    public void ChurchHealsForGold(int hp, int gold, int hpAfter, int goldAfter)
+    {
+        var after = AfterPhase(Unit(0, Player, Church) with { Hp = hp, Gold = gold });
+
+        Assert.Equal((hpAfter, goldAfter), (after.Hp, after.Gold));
+    }
+
+    [Theory]
+    [InlineData(10, 1000, 17, 965)] // 40 / 5 is 8, but the original rounds twice
+    [InlineData(38, 1000, 40, 965)] // It pays for more than it needs
+    [InlineData(10, 12, 12, 2)]
+    [InlineData(10, 4, 10, 4)]
+    public void GuardingACastleHealsAFifth(int hp, int gold, int hpAfter, int goldAfter)
+    {
+        var after = AfterPhase(Unit(0, Player, Castle) with { Hp = hp, Gold = gold });
+
+        Assert.Equal((hpAfter, goldAfter), (after.Hp, after.Gold));
+    }
+
+    [Fact]
+    public void OtherArmiesHealForFree()
+    {
+        var state = Battle(Unit(0, Foes, Church) with { Hp = 10 }, Unit(1, Foes, Castle) with { Hp = 10 });
+
+        var result = Runner().Execute(state.WithPhase(turn: 1, army: Player), new EndPhaseOrder());
+
+        Assert.Equal(
+            [
+                new PhaseStarted(Foes, IsAnnounced: true),
+                new UnitHealed(0, 10, 40, HealingSource.Church, GoldPaid: 0),
+                new UnitHealed(1, 10, 17, HealingSource.GuardedCastle, GoldPaid: 0),
+            ],
+            result.Events);
+    }
+
+    [Fact]
+    public void NoHealingIsAbove80()
+    {
+        var unit = Unit(0, Foes, Church);
+        var strong = unit with
+        {
+            PersonalStats = null,
+            Class = unit.Class with { BaseStats = TestData.All(120), Growths = TestData.Zero },
+            Hp = 10,
+        };
+
+        var after = Runner().Execute(Battle(strong).WithPhase(turn: 1, army: Player), new EndPhaseOrder()).State.Unit(0);
+
+        Assert.Equal(90, after.Hp);
+    }
+
+    [Fact]
+    public void FirstSourceItCanPayIsTheOnlyOne()
+    {
+        var both = WithSkill(WithSkill(Unit() with { Hp = 10, Gold = 1000 }, Skill.Recover), Skill.Renewal);
+        var renewal = WithSkill(Unit() with { Hp = 10, Gold = 1000 }, Skill.Renewal);
+
+        Assert.Equal(HealingSource.Church, SourceOf(both with { Position = Church }));
+        Assert.Equal(HealingSource.Recover, SourceOf(both with { Position = Church, Gold = 4 }));
+        Assert.Equal(HealingSource.Recover, SourceOf(both with { Position = Castle }));
+        Assert.Equal(HealingSource.GuardedCastle, SourceOf(renewal with { Position = Castle }));
+        Assert.Equal(HealingSource.Renewal, SourceOf(renewal with { Position = Castle, Gold = 4 }));
+
+        static HealingSource SourceOf(BattleUnit unit) =>
+            Assert.Single(Runner(luck: [0]).Begin(Battle(unit)).Events.OfType<UnitHealed>()).Source;
+    }
+
+    [Theory]
+    [InlineData(0, 15)]
+    [InlineData(16, 15)]
+    [InlineData(17, 16)]
+    [InlineData(83, 19)]
+    [InlineData(84, 20)]
+    [InlineData(99, 20)]
+    public void RenewalHealsFrom5To10(int luck, int hpAfter)
+    {
+        var unit = WithSkill(Unit() with { Hp = 10 }, Skill.Renewal);
+
+        Assert.Equal(hpAfter, Runner(luck: [luck]).Begin(Battle(unit)).State.Unit(0).Hp);
+    }
+
+    [Fact]
+    public void SkillsAlsoComeFromTheClassAndWhatItCarries()
+    {
+        var hurt = Unit() with { Hp = 10 };
+        var ring = TestData.Ring(statBonusId: 0) with { Skills = [Skill.Recover] };
+        var sword = TestData.Weapon() with { Skills = [Skill.Recover] };
+        var armed = hurt with { Inventory = [new InventoryItem(TestData.Weapon(), 1), new InventoryItem(sword, 1)] };
+
+        Assert.Equal(40, AfterPhase(hurt with { Class = hurt.Class with { Skills = [Skill.Recover] } }).Hp);
+        Assert.Equal(40, AfterPhase(hurt with { Inventory = [new InventoryItem(ring, null)] }).Hp);
+        Assert.Equal(40, AfterPhase(armed with { EquippedSlot = 1 }).Hp);
+        Assert.Equal(10, AfterPhase(armed with { EquippedSlot = 0 }).Hp);
+        Assert.Equal(10, AfterPhase(armed).Hp);
+    }
+
+    [Theory]
+    [InlineData(UnitStatus.Silence)]
+    [InlineData(UnitStatus.Sleep)]
+    [InlineData(UnitStatus.Berserk)]
+    public void StatusEndsAtTheStartOfATurnAndDoesNotStopHealing(UnitStatus status)
+    {
+        var unit = Unit(0, Player, Castle) with { Hp = 10, Gold = 1000, Status = status, StatusTurnsLeft = 2 };
+        var runner = Runner();
+
+        var first = runner.Begin(Battle(unit));
+
+        Assert.Equal((status, 1, 17), Condition(first.State.Unit(0)));
+
+        var second = NextTurn(runner, first.State);
+
+        Assert.Equal((UnitStatus.Healthy, 0, 24), Condition(second.State.Unit(0)));
+        Assert.Equal(new StatusEnded(0, status, GoldEarned: 0), second.Events[1]);
+    }
+
+    [Fact]
+    public void StatusWithoutTurnsDoesNotEnd()
+    {
+        var unit = Unit() with { Status = UnitStatus.Sleep };
+
+        Assert.Equal((UnitStatus.Sleep, 0, 40), Condition(AfterPhase(unit)));
+    }
+
+    [Theory]
+    [InlineData(1, 10, UnitStatus.Healthy)] // It ends with the turn, without the reward
+    [InlineData(2, 40, UnitStatus.Healthy)] // It ends with the phase
+    [InlineData(3, 10, UnitStatus.Cured)]
+    public void CuredCountsDownTwiceAndRecoversOnlyInItsPhase(int turnsLeft, int hpAfter, UnitStatus statusAfter)
+    {
+        var after = AfterPhase(Unit() with { Hp = 10, Status = UnitStatus.Cured, StatusTurnsLeft = turnsLeft });
+
+        Assert.Equal((hpAfter, statusAfter), (after.Hp, after.Status));
+    }
+
+    [Theory]
+    [InlineData(1, 500, 500)]
+    [InlineData(2, 500, 3500)]
+    [InlineData(2, 48000, 50000)]
+    [InlineData(3, 500, 500)]
+    public void FreelancerIsPaidOnlyInItsPhase(int turnsLeft, int gold, int goldAfter)
+    {
+        var after = AfterPhase(
+            Unit(0, Player, Church) with { Gold = gold, Status = UnitStatus.Freelancer, StatusTurnsLeft = turnsLeft });
+
+        Assert.Equal(goldAfter, after.Gold);
+    }
+
+    [Fact]
+    public void CaptiveDoesNotHeal() => Assert.Equal(
+        10, AfterPhase(Unit(0, Player, Church) with { Hp = 10, Gold = 1000, Status = UnitStatus.Captive }).Hp);
+
+    private static readonly CharacterData SharedCharacter = TestData.Character() with { Skills = [Skill.Renewal] };
+    private static readonly BattleUnit SharedUnit = Unit();
+
+    private static (UnitStatus Status, int TurnsLeft, int Hp) Condition(BattleUnit unit) =>
+        (unit.Status, unit.StatusTurnsLeft, unit.Hp);
+
+    private static BattleUnit AfterPhase(BattleUnit unit) => Runner().Begin(Battle(unit)).State.Unit(0);
+
+    private static OrderResult NextTurn(BattleRunner runner, BattleState state)
+    {
+        for (var i = 1; i < Armies.Length; i++)
+        {
+            state = runner.Execute(state, new EndPhaseOrder()).State;
+        }
+
+        return runner.Execute(state, new EndPhaseOrder());
+    }
+
+    private static BattleRunner Runner(params int[] luck) =>
+        new(TestData.Terrain, TestData.HolyBlood, new FixedNumbers(luck));
+
+    private static BattleUnit Unit(int id = 0, int army = Player, Tile? position = null) => TestData.Unit(id) with
+    {
+        Army = army,
+        Position = position ?? Field,
+        PersonalStats = TestData.All(1) with { Hp = 40 },
+        Hp = 40,
+    };
+
+    private static BattleUnit WithSkill(BattleUnit unit, Skill skill) =>
+        unit with { Character = unit.Character with { Skills = [.. unit.Character.Skills, skill] } };
+
+    private static BattleState Started(params BattleUnit[] units) => Battle(units).WithPhase(turn: 1, army: Player);
+
+    /// <summary>All plains, but for a church and the castle of the player's army.</summary>
+    private static BattleState Battle(params BattleUnit[] units)
+    {
+        var terrain = Enumerable.Range(0, 5).Select(_ => Enumerable.Repeat(Plains, 7).ToArray()).ToArray();
+        terrain[Church.Y][Church.X] = ChurchTerrain;
+        terrain[Castle.Y][Castle.X] = CastleTerrain;
+        return new BattleState(
+            new BattleMap(terrain),
+            Armies,
+            units,
+            [new LocationData(0, LocationKind.Castle, "城", Castle.X, Castle.Y)]);
+    }
+
+    /// <summary>Gives the numbers it is told, and fails if a rule asks for more.</summary>
+    private sealed class FixedNumbers(int[] numbers) : IRandomNumbers
+    {
+        private readonly Queue<int> _numbers = new(numbers);
+
+        public int Next() => _numbers.Dequeue();
+    }
+}

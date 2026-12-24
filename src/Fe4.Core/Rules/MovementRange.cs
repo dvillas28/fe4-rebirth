@@ -119,7 +119,7 @@ public sealed class MovementRange
     }
 
     private bool IsClosed(Tile tile) =>
-        _unit.Army == BattleState.PlayerArmy && (_state.Map.AreasAt(tile) & ~_state.OpenAreas) != 0;
+        _unit.Army == ChapterData.PlayerArmy && (_state.Map.AreasAt(tile) & ~_state.OpenAreas) != 0;
 
     /// <summary>Returns the shortest and longest range of each weapon the unit can use, all together.</summary>
     private static HashSet<int> WeaponRanges(BattleUnit unit, HolyBloodData holyBlood) =>

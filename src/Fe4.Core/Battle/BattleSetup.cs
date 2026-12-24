@@ -7,6 +7,9 @@ namespace Fe4.Core.Battle;
 /// <summary>Puts a chapter's units on its map, as they are in the first turn.</summary>
 public sealed class BattleSetup(GameData data, HolyBloodData holyBlood)
 {
+    private const int GoldPerCharacterMoney = 1000;
+    private const int GoldPerClassMoney = 100;
+
     private readonly Dictionary<int, CharacterData> _characters = data.Characters.ToDictionary(row => row.Id);
     private readonly Dictionary<int, ClassData> _classes = data.Classes.ToDictionary(row => row.Id);
     private readonly Dictionary<int, ItemData> _items = data.Items.ToDictionary(row => row.Id);
@@ -19,7 +22,11 @@ public sealed class BattleSetup(GameData data, HolyBloodData holyBlood)
                 $"The chapter needs a {chapter.MapWidth}x{chapter.MapHeight} map, but this one is {map.Width}x{map.Height}.");
         }
 
-        return new BattleState(map, chapter.Armies, chapter.StartingUnits.Select((placement, id) => Create(id, placement)));
+        return new BattleState(
+            map,
+            chapter.Armies,
+            chapter.StartingUnits.Select((placement, id) => Create(id, placement)),
+            chapter.Locations);
     }
 
     /// <summary>Creates a unit with all its HP and its first usable weapon equipped.</summary>
@@ -34,17 +41,21 @@ public sealed class BattleSetup(GameData data, HolyBloodData holyBlood)
                 + "That is not implemented yet: it is part of milestone M5.");
         }
 
+        var unitClass = Find(_classes, character.ClassId, "class");
         var unit = new BattleUnit
         {
             Id = id,
             Character = character,
-            Class = Find(_classes, character.ClassId, "class"),
+            Class = unitClass,
             Level = character.Level,
             PersonalStats = character.PersonalStats,
             Hp = 0,
             Army = placement.Army,
             Position = new Tile(placement.X, placement.Y),
             Inventory = InventoryOf(character),
+            Gold = character.Kind == CharacterKind.Static
+                ? (character.RawMoney ?? 0) * GoldPerCharacterMoney
+                : unitClass.RawMoney * GoldPerClassMoney,
             IsLeader = placement.IsLeader,
             Ai = placement.Ai,
             Formation = placement.Formation,

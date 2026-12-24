@@ -2,6 +2,29 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: las fases comienzan como en el juego (DAN-62)
+
+**Caso:** el oro inicial, quién defiende un castillo, el orden de las fases y lo que les pasa a las unidades al comenzar cada una.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1 y empezar una partida nueva. Se hizo con un script de Mesen.
+2. Anotar las 37 unidades antes de la primera fase.
+3. Justo antes de los efectos de cada fase, cambiar el HP, el oro, el estado y el terreno de las unidades del ejército, con 16 combinaciones que se van turnando. Anotarlas antes y después.
+4. Terminar cada fase con el mismo aviso interno que usan el menú y la IA, para que nadie ataque.
+5. Comparar con `BattleSetup` y `BattleRunner`.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** ninguna diferencia.
+
+- Las 37 unidades empiezan con el mismo oro, y las mismas tres defienden un castillo.
+- Las fases siguieron el orden 0, 1, 2 y 3 en dos turnos completos.
+- 105 casos, a lo largo de 10 fases: curación en iglesias y castillos, con oro suficiente, escaso y sin oro; ejércitos que se curan gratis, y el fin de *Cured* y *Freelancer*. No se compararon 7 casos de unidades que llegaron después.
+- Al cambiar el costo por HP en una copia, la comparación falla.
+
+No se comparó con el juego: `Recover`, `Renewal`, el descuento de estados al comenzar el turno, esperar, ni las órdenes que se rechazan. Se tomaron del desensamblado y tienen pruebas automáticas.
+
 ## 2026-12-24: el alcance de las unidades es el del juego (DAN-60)
 
 **Caso:** dónde puede entrar cada unidad, cuánto movimiento le queda y qué casillas se marcan para atacar, en el primer turno del prólogo.
