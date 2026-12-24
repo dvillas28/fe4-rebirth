@@ -2,6 +2,20 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: el panel muestra la clase en inglés (DAN-84)
+
+**Caso:** el panel usa el nombre inglés de la clase si se extrajo, y el japonés si no.
+
+**Pasos**
+
+1. Extraer con ambas ROMs, abrir el juego y poner el cursor sobre Sigurd.
+2. Correr `godot --headless --path game res://Tests/InputCheck.tscn`, que apunta a Sigurd y a Gerrard con los datos completos, sin las clases en inglés y sin ningún nombre en inglés.
+3. Repetir el paso 2 con los datos extraídos solo con la ROM japonesa.
+
+**Esperado:** "Knight Lord" y "Fighter" con ambas ROMs; "ロードナイト" y "アクスファイター" en los demás casos.
+
+**Obtenido:** lo esperado. En el paso 3 fallan solo las cuatro comprobaciones que piden nombres en inglés; las dos con todo en japonés pasan.
+
 ## 2026-12-24: los números al azar son los del juego (DAN-55)
 
 **Caso:** la secuencia que da el juego desde que se enciende, y los números con límite.

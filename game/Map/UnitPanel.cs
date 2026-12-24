@@ -48,7 +48,7 @@ public partial class UnitPanel : PanelContainer
     {
         var character = unit.Character;
         SetLine("Name", character.EnglishName ?? character.JapaneseName);
-        SetLine("Class", unit.Class.JapaneseName);
+        SetLine("Class", unit.Class.EnglishName ?? unit.Class.JapaneseName);
         SetLine("Numbers/Level", $"Lv {character.Level}");
         SetLine("Numbers/Hp", $"HP {unit.Hp}/{unit.MaxHp}");
     }
