@@ -3,16 +3,9 @@
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
 Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
 
-**Estado:** se extraen personajes, clases e ítems de la ROM. Todavía no hay nada jugable.
+Todavía no hay nada jugable. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
 
-## Objetivos
-
-- Reglas fieles al original por defecto. Todo cambio de balance o comodidad es opcional.
-- Widescreen, iluminación dinámica y efectos 3D.
-- Controles clásicos y modernos (mouse y táctil).
-- Windows, Linux y Android.
-
-La primera meta es el prólogo, jugable de principio a fin.
+El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
 
 ## ROMs
 
@@ -34,6 +27,7 @@ dotnet run --project src/Fe4.Extractor -- <rom japonesa> extracted [rom inglesa]
 
 dotnet test                 # las pruebas que leen datos necesitan ambas ROMs en la raíz
 dotnet build && godot --path game
+tools/check.sh              # todos los chequeos antes de integrar
 ```
 
 | Carpeta | Contenido |
@@ -42,11 +36,7 @@ dotnet build && godot --path game
 | `src/Fe4.Extractor` | Convierte la ROM en archivos JSON |
 | `game` | Proyecto de Godot |
 | `tests` | Pruebas |
-
-## Commits
-
-Se usa [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), en inglés:
-`type(scope): description`, por ejemplo `feat(extractor): read character table`.
+| `tools` | Chequeos |
 
 ## Referencias
 

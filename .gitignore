@@ -27,6 +27,7 @@ android/build/
 export_credentials.cfg
 
 # .NET
+TestResults/
 bin/
 obj/
 *.user
