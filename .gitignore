@@ -18,6 +18,7 @@
 
 # Godot
 .godot/
+*.csproj.old
 .mono/
 android/build/
 *.apk

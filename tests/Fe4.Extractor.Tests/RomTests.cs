@@ -1,0 +1,86 @@
+using System.IO.Compression;
+
+namespace Fe4.Extractor.Tests;
+
+public class RomTests
+{
+    private const int BankSize = 0x10000;
+
+    [Fact]
+    public void CopierHeaderIsRemoved()
+    {
+        var image = Image();
+        byte[] withHeader = [.. new byte[512], .. image];
+
+        Assert.Equal(new Rom(image).Sha1, new Rom(withHeader).Sha1);
+        Assert.Equal(0x12, new Rom(withHeader).Byte(0xC08000));
+    }
+
+    [Fact]
+    public void MirroredBanksReadTheSameByte()
+    {
+        var rom = new Rom(Image());
+
+        Assert.Equal(rom.Byte(0xC08000), rom.Byte(0x808000));
+        Assert.Equal(0x3412, rom.Word(0x808000));
+    }
+
+    [Theory]
+    [InlineData(0x7E0000)]
+    [InlineData(0x800000)]
+    [InlineData(0xC10000)]
+    public void AddressesOutsideTheRomAreRejected(int address)
+    {
+        var rom = new Rom(Image());
+
+        Assert.Throws<RomException>(() => rom.Byte(address));
+    }
+
+    [Fact]
+    public void ZipWithOneRomIsOpened()
+    {
+        WithZip(["readme.txt", "game.smc"], path => Assert.Equal(new Rom(Image()).Sha1, Rom.Open(path).Sha1));
+    }
+
+    [Fact]
+    public void ZipWithSeveralRomsIsRejected()
+    {
+        WithZip(["one.smc", "two.sfc"], path => Assert.Throws<RomException>(() => Rom.Open(path)));
+    }
+
+    [Fact]
+    public void UnsupportedRomIsRejected()
+    {
+        WithZip(["game.smc"], path => Assert.Throws<RomException>(() => SupportedRoms.OpenJapanese(path)));
+    }
+
+    private static byte[] Image()
+    {
+        var image = new byte[BankSize];
+        image[0x8000] = 0x12;
+        image[0x8001] = 0x34;
+        return image;
+    }
+
+    private static void WithZip(string[] entries, Action<string> test)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.zip");
+        try
+        {
+            using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            {
+                foreach (var entry in entries)
+                {
+                    using var stream = zip.CreateEntry(entry).Open();
+                    stream.Write(Image());
+                }
+            }
+
+            test(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Fe4.Core/Fe4.Core.csproj" />
+    <Project Path="src/Fe4.Extractor/Fe4.Extractor.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Fe4.Extractor.Tests/Fe4.Extractor.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,111 @@
+using Fe4.Core.Data;
+
+namespace Fe4.Extractor.Tests;
+
+public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<ExtractedDataFixture>
+{
+    [Fact]
+    public void EveryRowIsExtracted()
+    {
+        var data = fixture.Data;
+
+        Assert.Equal(569, data.Characters.Count);
+        Assert.Equal(72, data.Classes.Count);
+        Assert.Equal(138, data.Items.Count);
+    }
+
+    [Fact]
+    public void SigurdIsAsInTheOriginal()
+    {
+        var sigurd = fixture.Data.Characters[0];
+
+        Assert.Equal("シグルド", sigurd.JapaneseName);
+        Assert.Equal("Sigurd", sigurd.EnglishName);
+        Assert.Equal(CharacterKind.Static, sigurd.Kind);
+        Assert.Equal(5, sigurd.Level);
+        Assert.Equal(new Stats(35, 4, 0, 4, 5, 2, 0, 7), sigurd.PersonalStats);
+        Assert.Equal(new Stats(70, 30, 5, 30, 30, 40, 5, 20), sigurd.PersonalGrowths);
+        Assert.Equal([Skill.Pursuit], sigurd.Skills);
+        Assert.Equal([new HolyBlood(HolyBloodline.Baldr, IsMajor: true)], sigurd.HolyBlood);
+        // Player item IDs are resolved: a Steel Sword and an Iron Lance.
+        Assert.Equal(["はがねの剣", "てつのやり"], sigurd.ItemIds.Select(id => fixture.Data.Items[id].JapaneseName));
+    }
+
+    [Fact]
+    public void BloodFromBothWordsIsRead()
+    {
+        var deirdre = fixture.Data.Characters.Single(character => character.EnglishName == "Deirdre");
+
+        Assert.Equal(
+            [new HolyBlood(HolyBloodline.Naga, IsMajor: true), new HolyBlood(HolyBloodline.Loptous, IsMajor: false)],
+            deirdre.HolyBlood);
+    }
+
+    [Fact]
+    public void ChildrenHaveNoStatsOfTheirOwn()
+    {
+        var seliph = fixture.Data.Characters.Single(character => character.EnglishName == "Seliph");
+
+        Assert.Equal(CharacterKind.Child, seliph.Kind);
+        Assert.Null(seliph.PersonalStats);
+    }
+
+    [Fact]
+    public void CavalierIsAsInTheOriginal()
+    {
+        var cavalier = fixture.Data.Classes[0];
+
+        Assert.Equal(new Stats(30, 7, 0, 6, 6, 6, 0, 0), cavalier.BaseStats);
+        Assert.Equal(8, cavalier.Movement);
+        Assert.Equal(MovementType.Tier1Mounted, cavalier.MovementType);
+        Assert.Equal(WeaponRank.B, cavalier.WeaponRanks[WeaponType.Sword]);
+        Assert.Equal([Skill.Canto], cavalier.Skills);
+    }
+
+    [Fact]
+    public void WeaponsAndRingsAreToldApart()
+    {
+        var ironSword = fixture.Data.Items[0];
+        var ring = fixture.Data.Items.First(item => item.EquipmentType == EquipmentType.Ring);
+
+        Assert.Equal(50, ironSword.Durability);
+        Assert.Equal(1000, ironSword.Cost);
+        Assert.Equal((6, 80, 3), (ironSword.Weapon!.Might, ironSword.Weapon.Accuracy, ironSword.Weapon.Weight));
+        Assert.Null(ring.Weapon);
+        Assert.Null(ring.Durability);
+    }
+
+    [Fact]
+    public void EveryReferenceExists()
+    {
+        var data = fixture.Data;
+
+        Assert.All(data.Characters, character =>
+        {
+            Assert.InRange(character.ClassId, 0, data.Classes.Count - 1);
+            Assert.All(character.ItemIds, id => Assert.InRange(id, 0, data.Items.Count - 1));
+        });
+    }
+
+    [Fact]
+    public void SavedDataLoadsBackTheSame()
+    {
+        var folder = Directory.CreateTempSubdirectory("fe4-").FullName;
+        var copy = Directory.CreateTempSubdirectory("fe4-").FullName;
+        try
+        {
+            fixture.Data.Save(folder);
+            GameData.Load(folder).Save(copy);
+
+            foreach (var file in Directory.GetFiles(folder))
+            {
+                Assert.Equal(File.ReadAllText(file), File.ReadAllText(Path.Combine(copy, Path.GetFileName(file))));
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+            Directory.Delete(copy, recursive: true);
+        }
+    }
+}
