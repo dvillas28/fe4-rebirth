@@ -2,6 +2,16 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: el autor aprueba las unidades y el panel (DAN-65)
+
+**Caso:** el autor revisa las unidades y el panel antes de integrar.
+
+**Pasos:** `dotnet build && godot --path game`, y pasar el cursor sobre las unidades.
+
+**Esperado:** se ven las unidades, y el panel aparece al apuntar a una.
+
+**Obtenido:** aprobado, sin ajustes. No quedó registrado si se probó en el juego o con las capturas, ni con qué dispositivo.
+
 ## 2026-12-24: los nombres en inglés son los del menú del juego (DAN-56)
 
 **Caso:** los nombres extraídos de personajes, clases e ítems son los que muestra la ficha de cada unidad en Project Naga.
@@ -29,16 +39,6 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Esperado:** nombres en inglés en el primer caso y en japonés en el segundo.
 
 **Obtenido:** como se esperaba. La clase sigue en japonés en ambos, porque el panel todavía no usa su nombre en inglés: cambiarlo queda fuera de DAN-56.
-
-## 2026-12-24: el autor aprueba las unidades y el panel (DAN-65)
-
-**Caso:** el autor revisa las unidades y el panel antes de integrar.
-
-**Pasos:** `dotnet build && godot --path game`, y pasar el cursor sobre las unidades.
-
-**Esperado:** se ven las unidades, y el panel aparece al apuntar a una.
-
-**Obtenido:** aprobado, sin ajustes. No quedó registrado si se probó en el juego o con las capturas, ni con qué dispositivo.
 
 ## 2026-12-24: las unidades del prólogo se ven como en el juego (DAN-65)
 
