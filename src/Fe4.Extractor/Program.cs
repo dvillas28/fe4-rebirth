@@ -14,11 +14,13 @@ try
     data.Save(args[1]);
     var prologue = new MapExtractor(japanese).Extract(chapter: 0);
     prologue.Save(Path.Combine(args[1], "maps", "prologue"));
+    var chapter = new ChapterExtractor(japanese).ExtractPrologue(prologue.Data, data.Characters);
+    chapter.Save(Path.Combine(args[1], "chapters", "prologue.json"));
     var sprites = new MapSpriteExtractor(japanese).Extract();
     sprites.Save(Path.Combine(args[1], "map-sprites"));
     Console.WriteLine(
         $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, "
-        + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map "
+        + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units "
         + $"and {sprites.Data.Sprites.Length} map sprites in {args[1]}");
     return 0;
 }
