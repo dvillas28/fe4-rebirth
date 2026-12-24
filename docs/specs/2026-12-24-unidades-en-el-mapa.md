@@ -45,5 +45,4 @@ Ver las unidades del prólogo en su posición del primer turno, animadas y con e
 ## Fuera de alcance
 
 - Mover y elegir unidades (DAN-73), y las que llegan después (DAN-68).
-- Nombres en inglés de enemigos y clases (DAN-56).
 - Retratos, inventario y el resto de las estadísticas.
