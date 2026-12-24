@@ -2,6 +2,20 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: las unidades del prólogo parten donde deben (DAN-53)
+
+**Caso:** `extracted/chapters/prologue.json` tiene las mismas unidades que el juego original en el primer turno.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1, llegar al primer turno del prólogo y anotar, con un script, la casilla, el bando y el sprite de cada unidad en la memoria del juego.
+2. Elegir el sprite de cada unidad extraída con las reglas de `map-sprites.json`, y su bando con las relaciones entre ejércitos.
+3. Comparar ambas listas.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** 37 unidades en las mismas casillas, con el mismo bando y el mismo sprite: 4 del jugador, 1 aliada y 32 enemigas. El segundo grupo de Evans todavía no aparece en ese turno, así que quedó comprobado solo con el desensamblado.
+
 ## 2026-12-24: el mouse mueve el cursor y la cámara (DAN-58)
 
 **Caso:** el autor prueba el mapa con el mouse.
