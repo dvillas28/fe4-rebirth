@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/fe4.png" alt="FE4 en dorado sobre un estandarte azul con una espada" width="128" height="128">
+</p>
+
 # FE4
 
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
