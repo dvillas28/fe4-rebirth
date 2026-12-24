@@ -12,6 +12,34 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Obtenido:** aprobado, sin ajustes. No quedó registrado si se probó en el juego o con las capturas, ni con qué dispositivo.
 
+## 2026-12-24: los nombres en inglés son los del menú del juego (DAN-56)
+
+**Caso:** los nombres extraídos de personajes, clases e ítems son los que muestra la ficha de cada unidad en Project Naga.
+
+**Pasos**
+
+1. Abrir la ROM de Project Naga en Mesen 2.1.1, llegar al primer turno del prólogo y abrir con X la ficha de ocho unidades: Sigurd, Midir, el jefe Gandolf y cinco enemigos "Verdane", tres de ellos con el mismo personaje. Se hizo con un script que además anota qué entradas de las tablas de rótulos lee el juego.
+2. Comparar esas entradas con las que corresponden a cada unidad de `extracted/`, y los nombres con la pantalla.
+3. En una copia temporal de la ROM, cambiar el nombre, la clase y los ítems de cuatro enemigos por otros que no salen en el prólogo, y repetir.
+
+**Esperado:** los mismos nombres, y que el juego los elija por el ID del nombre, la clase y el ítem.
+
+**Obtenido**
+
+- Las ocho fichas muestran el nombre, la clase y los ítems extraídos, y el juego leyó justo esas entradas.
+- En la copia modificada se ven "Commander", "Dithorba's", "André" y "Lopt. Bishop"; "Paladin", "Armr. Sword", "Armr. Lance" y "Pegasus Kn."; y "Gáe Bolg", "Mjölnir", "Circlet" y "Broken sword", entre otros. El juego siguió el ID del nombre y no el del personaje.
+- Los demás nombres no se vieron en el emulador. `tools/compare_english_names.py` los comprobó dibujando cada uno con la fuente de la ROM: los 779 son idénticos a su rótulo.
+
+## 2026-12-24: el panel muestra los nombres en inglés de los enemigos (DAN-56)
+
+**Caso:** el panel del mapa usa los nombres nuevos, y sigue funcionando con solo la ROM japonesa.
+
+**Pasos:** extraer con ambas ROMs, abrir el juego y poner el cursor sobre Sigurd, Gandolf, un enemigo "Verdane" y Gerrard. Repetir con los datos extraídos solo de la ROM japonesa. Se hizo con un script que captura la ventana.
+
+**Esperado:** nombres en inglés en el primer caso y en japonés en el segundo.
+
+**Obtenido:** como se esperaba. La clase sigue en japonés en ambos, porque el panel todavía no usa su nombre en inglés: cambiarlo queda fuera de DAN-56.
+
 ## 2026-12-24: las unidades del prólogo se ven como en el juego (DAN-65)
 
 **Caso:** las 37 unidades del primer turno están en su casilla, con el sprite, los colores y el HP del juego original.

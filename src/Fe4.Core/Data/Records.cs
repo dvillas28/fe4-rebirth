@@ -22,7 +22,7 @@ public sealed record CharacterData
 
     public required string JapaneseName { get; init; }
 
-    /// <summary>Only known for playable characters, and only with the English ROM.</summary>
+    /// <summary>Only known with the English ROM.</summary>
     public string? EnglishName { get; init; }
 
     public required int ClassId { get; init; }
@@ -64,6 +64,9 @@ public sealed record ClassData
 
     public required string JapaneseName { get; init; }
 
+    /// <summary>Only known with the English ROM.</summary>
+    public string? EnglishName { get; init; }
+
     public required int PromotionLevel { get; init; }
 
     public required Stats BaseStats { get; init; }
@@ -91,6 +94,9 @@ public sealed record ItemData
     public required int Id { get; init; }
 
     public required string JapaneseName { get; init; }
+
+    /// <summary>Only known with the English ROM.</summary>
+    public string? EnglishName { get; init; }
 
     public required EquipmentType EquipmentType { get; init; }
 

@@ -34,8 +34,9 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
     [Fact]
     public void BloodFromBothWordsIsRead()
     {
-        var deirdre = fixture.Data.Characters.Single(character => character.EnglishName == "Deirdre");
+        var deirdre = fixture.Data.Characters[15];
 
+        Assert.Equal("Deirdre", deirdre.EnglishName);
         Assert.Equal(
             [new HolyBlood(HolyBloodline.Naga, IsMajor: true), new HolyBlood(HolyBloodline.Loptous, IsMajor: false)],
             deirdre.HolyBlood);
@@ -44,8 +45,9 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
     [Fact]
     public void ChildrenHaveNoStatsOfTheirOwn()
     {
-        var seliph = fixture.Data.Characters.Single(character => character.EnglishName == "Seliph");
+        var seliph = fixture.Data.Characters[24];
 
+        Assert.Equal("Seliph", seliph.EnglishName);
         Assert.Equal(CharacterKind.Child, seliph.Kind);
         Assert.Null(seliph.PersonalStats);
     }
@@ -85,6 +87,76 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
             Assert.InRange(character.ClassId, 0, data.Classes.Count - 1);
             Assert.All(character.ItemIds, id => Assert.InRange(id, 0, data.Items.Count - 1));
         });
+    }
+
+    [Fact]
+    public void EverythingHasAnEnglishName()
+    {
+        Assert.All(fixture.Data.Characters, character => Assert.False(string.IsNullOrEmpty(character.EnglishName)));
+        Assert.All(fixture.Data.Classes, unitClass => Assert.False(string.IsNullOrEmpty(unitClass.EnglishName)));
+        Assert.All(fixture.Data.Items, item => Assert.False(string.IsNullOrEmpty(item.EnglishName)));
+    }
+
+    [Theory]
+    [InlineData(27, "Rodolbahn")]
+    [InlineData(34, "Finn")]
+    [InlineData(64, "Gerrard")]
+    [InlineData(65, "DiMaggio")]
+    [InlineData(66, "Verdane")]
+    [InlineData(67, "Verdane")]
+    [InlineData(78, "Commander")]
+    [InlineData(91, "Cross Knight")]
+    [InlineData(203, "André")]
+    [InlineData(322, "Ishtar")]
+    [InlineData(382, "Lopt. Bishop")]
+    public void CharactersHaveTheNameOfTheirMenu(int id, string name) =>
+        Assert.Equal(name, fixture.Data.Characters[id - 1].EnglishName);
+
+    [Theory]
+    [InlineData(6, "Knight Lord")]
+    [InlineData(9, "Paladin")]
+    [InlineData(10, "Paladin")]
+    [InlineData(16, "Pegasus Kn.")]
+    [InlineData(34, "Armr. Lance")]
+    [InlineData(71, "Dark Prince")]
+    public void ClassesHaveTheNameOfTheirMenu(int id, string name) =>
+        Assert.Equal(name, fixture.Data.Classes[id].EnglishName);
+
+    [Theory]
+    [InlineData(0, "Iron sword")]
+    [InlineData(28, "Iron lance")]
+    [InlineData(36, "Gáe Bolg")]
+    [InlineData(70, "Mjölnir")]
+    [InlineData(122, "Broken sword")]
+    [InlineData(137, "Circlet")]
+    public void ItemsHaveTheNameOfTheirMenu(int id, string name) =>
+        Assert.Equal(name, fixture.Data.Items[id].EnglishName);
+
+    [Fact]
+    public void TheEnglishRomOnlyAddsNames()
+    {
+        var folder = Directory.CreateTempSubdirectory("fe4-").FullName;
+        var japaneseFolder = Directory.CreateTempSubdirectory("fe4-").FullName;
+        try
+        {
+            var data = fixture.Data;
+            new GameData(
+                [.. data.Characters.Select(character => character with { EnglishName = null })],
+                [.. data.Classes.Select(unitClass => unitClass with { EnglishName = null })],
+                [.. data.Items.Select(item => item with { EnglishName = null })]).Save(folder);
+            fixture.JapaneseData.Save(japaneseFolder);
+
+            foreach (var file in Directory.GetFiles(folder))
+            {
+                Assert.Equal(
+                    File.ReadAllText(file), File.ReadAllText(Path.Combine(japaneseFolder, Path.GetFileName(file))));
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+            Directory.Delete(japaneseFolder, recursive: true);
+        }
     }
 
     [Fact]

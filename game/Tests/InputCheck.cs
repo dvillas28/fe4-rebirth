@@ -181,7 +181,7 @@ public partial class InputCheck : Node
         var gerrard = new Vector2I(5, 13);
         _map.Camera.Follow(gerrard.X * MapFrame.TileSize, gerrard.Y * MapFrame.TileSize);
         await MoveMouse(ScreenPosition(gerrard), Vector2.One);
-        Check(PanelText == "ゲラルド|アクスファイター|Lv 20|HP 55/55");
+        Check(PanelText == "Gerrard|アクスファイター|Lv 20|HP 55/55");
         var screen = GetViewport().GetVisibleRect().Size;
         var panel = _map.Panel.GetGlobalRect();
         Check(panel.End.X > screen.X - 100 && panel.End.X <= screen.X && panel.End.Y <= screen.Y);
