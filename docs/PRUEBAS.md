@@ -2,6 +2,31 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: el juego exportado abre sin datos (DAN-57)
+
+**Caso:** las exportaciones de Linux y Windows se generan desde cero, y la de Linux avisa que faltan los datos al abrirla fuera del repositorio.
+
+**Entorno:** Ubuntu 24.04.5, KDE en X11, Vulkan sobre Intel UHD 620, Godot 4.8 .NET y .NET 10.0.16.
+
+**Pasos**
+
+1. Borrar `build/`, `game/.godot/` y las carpetas `bin` y `obj`, y seguir los comandos de exportación del README.
+2. Revisar los binarios con `file`, la lista de archivos empaquetados y el contenido de `build/`.
+3. Copiar `build/linux/` a una carpeta fuera del repositorio, sin `extracted/` al lado, y ejecutar `./FE4.x86_64`.
+4. Capturar la ventana, cambiarle el tamaño a 900 × 600, capturarla de nuevo y pedirle al gestor de ventanas que la cierre. Se hizo con un script.
+
+**Esperado:** dos exportaciones x86-64 sin datos de la ROM. En Linux se ve el aviso con instrucciones, la ventana responde y se cierra sin fallar.
+
+**Obtenido**
+
+- Linux, generación: ELF x86-64, con el runtime de .NET incluido. Pesa 159 MB.
+- Linux, ejecución: se ve "The game's data is missing or damaged", la ruta que falta y "Run the extractor, as the README explains". Al cambiar el tamaño, el aviso se vuelve a dibujar centrado. Se cierra con código 0. El único error en la salida es el de los datos ausentes. No se probó con mouse, teclado ni control.
+- Windows, generación: PE32+ x86-64, con el runtime de .NET incluido. Pesa 178 MB.
+- Windows, ejecución: **no se probó**, porque no había un equipo con Windows.
+- Ninguna de las dos lleva ROMs, parches ni datos extraídos. Sí llevan las escenas de `game/Tests` y los símbolos de depuración.
+- El primer intento falló aunque Godot terminó con código 0: buscaba la solución en `game/`. Se arregló con `project/solution_directory` en `project.godot`.
+- El juego busca los datos en `extracted/`, junto a la carpeta del ejecutable y no dentro de ella. Elegir la ROM y extraerla al primer inicio es de DAN-71.
+
 ## 2026-12-24: el autor aprueba las unidades y el panel (DAN-65)
 
 **Caso:** el autor revisa las unidades y el panel antes de integrar.
