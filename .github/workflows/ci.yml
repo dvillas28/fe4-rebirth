@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Format
+        run: dotnet format FE4.slnx --verify-no-changes
+
+      - name: Build
+        run: dotnet build FE4.slnx
+
+      # The ROMs are never uploaded, so the tests that read them are skipped here.
+      # tools/check.sh runs everything locally.
+      - name: Test
+        run: dotnet test --no-build
