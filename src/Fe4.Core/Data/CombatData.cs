@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Fe4.Core.Data;
 
@@ -94,4 +95,7 @@ public sealed record CombatData(
     }
 }
 
-public sealed record CriticalBonuses(int Sibling, int Lover, int TriangleAttack);
+public sealed record CriticalBonuses(
+    [property: JsonRequired] int Sibling,
+    [property: JsonRequired] int Lover,
+    [property: JsonRequired] int TriangleAttack);

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Fe4.Core.Data;
 
 namespace Fe4.Core.Tests;
@@ -53,6 +54,23 @@ public sealed class CombatDataTests : IDisposable
         var error = Assert.Throws<InvalidDataException>(() => CombatData.Load(FilePath));
 
         Assert.Contains(problem, error.Message);
+        Assert.Contains("Run the extractor again", error.Message);
+    }
+
+    [Theory]
+    [InlineData("sibling")]
+    [InlineData("lover")]
+    [InlineData("triangleAttack")]
+    public void AMissingCriticalBonusIsNotZero(string name)
+    {
+        Data.Save(FilePath);
+        var json = JsonNode.Parse(File.ReadAllText(FilePath))!;
+        Assert.True(json["criticalBonuses"]!.AsObject().Remove(name));
+        File.WriteAllText(FilePath, json.ToJsonString());
+
+        var error = Assert.Throws<InvalidDataException>(() => CombatData.Load(FilePath));
+
+        Assert.Contains($"'{name}'", error.Message);
         Assert.Contains("Run the extractor again", error.Message);
     }
 }

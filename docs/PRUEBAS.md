@@ -19,7 +19,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Obtenido:** ninguna diferencia.
 
 - Los 10 combates del prólogo coinciden. Siete quedaron como pruebas automáticas, en `PrologueBattleTests`.
-- Los 2000 combates al azar coinciden. Hay 163 asaltos a un castillo, 158 atacantes con una espada mágica usada de lejos, 128 armas sin contraataque, 120 defensores sin arma, y 916 atacantes con un crítico por amante, hermano o trío.
+- Los 2000 combates al azar coinciden. Hay 163 asaltos a un castillo, 158 atacantes con una espada mágica usada de lejos, 128 armas sin contraataque, 120 defensores sin arma, y 916 atacantes con el bono de crítico por amante, hermano o trío.
 - La cantidad de ataques se comparó en los 1233 combates en que nadie tiene `Adept`, `Accost` ni `Astra`, que agregan ataques al azar.
 - Al cambiar la ayuda de `Charm` de 10 a 11 en el código, fallan 72 de 500.
 - No se comparó el daño contra el emulador, porque la ventana del juego no lo muestra. Tampoco los anillos, los hijos de la segunda generación, ni la ventana en pantalla: se leyeron los valores que ella dibuja.
