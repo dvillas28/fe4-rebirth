@@ -43,8 +43,10 @@ It has no licence. Learn the format from it and write your own code, names and c
 
 ## 4. Prove it
 
+`tools/compare_english_names.py` compares English names with the English ROM, as the disassembly has none. Keep this comparison independent of the extractor.
+
 1. Add tests against the ROM for a few known values, and for the save and load round trip.
-2. Compare **every** value with the disassembly. `tools/compare_with_disassembly.py` does it for characters, classes and items, `tools/compare_maps_with_disassembly.py` for maps and their graphics, `tools/compare_sprites_with_disassembly.py` for map sprites and the cursor, and `tools/compare_chapters_with_disassembly.py` for armies, locations and units: extend them. `tools/compare_english_names.py` compares English names with the English ROM, as the disassembly has none. They must not share code with the extractor.
+2. Compare **every** value with the disassembly. `tools/compare_with_disassembly.py` does it for characters, classes and items, `tools/compare_maps_with_disassembly.py` for maps and their graphics, `tools/compare_sprites_with_disassembly.py` for map sprites and the cursor, and `tools/compare_chapters_with_disassembly.py` for armies, locations and units: extend them. They must not share code with the extractor.
 3. For graphics, also compare the picture with the game in an emulator.
 4. Run `tools/check.sh`.
 

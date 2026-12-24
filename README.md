@@ -32,14 +32,14 @@ tools/check.sh              # todos los chequeos antes de integrar
 # Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
 python3 tools/check_map_view.py
 
+# Comparar los nombres en inglés con los rótulos y textos de la ROM inglesa
+python3 tools/compare_english_names.py <rom inglesa>
+
 # Comparar lo extraído con el desensamblado (los de mapas y sprites necesitan Pillow)
 python3 tools/compare_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_maps_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_sprites_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_chapters_with_disassembly.py <carpeta del desensamblado>
-
-# Comparar los nombres en inglés con los rótulos y textos de la ROM inglesa
-python3 tools/compare_english_names.py <rom inglesa>
 ```
 
 ### Controles

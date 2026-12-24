@@ -10,7 +10,7 @@ Completar los nombres en inglés para que la interfaz pueda mostrarlos cuando se
 
 El extractor lee 63 nombres de personajes jugables en la tabla de texto de `0x505C00`. Los datos locales contienen 569 personajes, 72 clases y 138 ítems. Varios personajes comparten un nombre. En personajes e ítems, el identificador del nombre puede diferir del identificador del registro.
 
-FE4Builder describe nombres de menú almacenados como gráficos para los jugables. Falta comprobar por separado qué representación usa cada grupo restante y cómo lo selecciona el juego. Una coincidencia de texto en un diálogo no demuestra que sea el nombre de menú.
+FE4Builder describe nombres de menú almacenados como gráficos para los jugables. La sección sobre el origen de los nombres detalla qué representación usa cada grupo y cómo la selecciona el juego. Una coincidencia de texto en un diálogo no demuestra que sea el nombre de menú.
 
 ## Alternativas
 
@@ -42,7 +42,7 @@ Comprobado en la ROM de Project Naga. Las posiciones son del archivo sin header.
 - **Rótulo.** Cada tabla tiene entradas de 16 bytes: ancho en tiles de 8 × 8 (1 byte), posición de la imagen (3 bytes), datos que no se usan aquí y, en los últimos 8, el nombre como texto. La imagen tiene dos filas de tiles y dos bits por píxel.
 - **El texto de la entrada no sirve como nombre.** Está cortado a 8 letras, falta en 215 personajes y a veces es de otra versión: el personaje 78 dice "Kinbaith" y su rótulo, "Commander"; el 368 dice "Imperial" y su rótulo, "Grannvale".
 - **Lectura.** Las letras son las de la fuente en `0x128000`, con sus anchos en `0x119971`. Cada letra se dibuja sobre la última columna de la anterior, y el trazo tapa el borde. Se exige que todos los píxeles calcen y que haya una sola lectura.
-- **La I y la l son idénticas en la fuente.** Se lee I al comienzo del rótulo y l en el resto. El comparador lo confirma con los textos de la ROM.
+- **La I y la l son idénticas en la fuente.** Se lee I al comienzo del rótulo y l en el resto. El comparador comprueba las iniciales con los registros que comparten la misma imagen. También coteja los textos disponibles para jugables, clases e ítems. En los demás personajes, una l interior se interpreta por posición. La coincidencia de píxeles por sí sola no distingue las dos letras.
 - **Letras aceptadas.** Las que ya leía `Names.cs`, el espacio, á (Gáe Bolg), é (André) y ö (Mjölnir). Cualquier otra detiene la extracción.
 
 ### Diferencias entre el menú y los textos

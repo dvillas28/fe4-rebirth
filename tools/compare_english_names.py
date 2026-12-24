@@ -7,7 +7,8 @@ The extractor finds letters in each picture. This goes the other way: it draws
 each extracted name with the ROM's font and compares every pixel with the picture
 that the menus show. It follows the references of the English ROM's own records,
 and shares nothing with the extractor on purpose. The font draws "I" and "l"
-alike, so those are compared with the names that the ROM also keeps as text.
+alike. Text confirms initials and names with a separate text entry. For other
+characters, an interior lowercase l follows the positional convention only.
 Exits with 1 if anything differs.
 """
 

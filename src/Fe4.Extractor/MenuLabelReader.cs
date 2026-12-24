@@ -80,7 +80,7 @@ public sealed class MenuLabelReader
 
         foreach (var glyph in _glyphs)
         {
-            // The font draws both letters alike. Names start with a capital, and none has another I.
+            // The font draws I and l alike. Use capital I initially and lowercase l elsewhere.
             if (glyph.Letter == (text == "" ? 'l' : 'I'))
             {
                 continue;
