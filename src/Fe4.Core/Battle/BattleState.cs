@@ -6,20 +6,35 @@ namespace Fe4.Core.Battle;
 /// <summary>A battlefield at one moment. It never changes: whatever happens gives a new one.</summary>
 public sealed class BattleState
 {
-    /// <summary>The number of the player's army.</summary>
-    public const int PlayerArmy = 0;
+    /// <summary>How far below a castle its gate is. The castle's own tile is where a unit stands to guard it.</summary>
+    private const int GateDistance = 2;
 
     private readonly ImmutableDictionary<int, BattleUnit> _unitsById;
     private readonly ImmutableDictionary<Tile, BattleUnit> _unitsByTile;
 
     /// <param name="armies">In the order of their numbers. The player's is the first.</param>
     /// <param name="openAreas">See <see cref="OpenAreas"/>. A chapter starts with all of them closed.</param>
-    public BattleState(BattleMap map, IEnumerable<ArmyData> armies, IEnumerable<BattleUnit> units, int openAreas = 0)
+    /// <param name="castleOwners">See <see cref="CastleOwners"/>. If null, each army has its home castle, as chapters start.</param>
+    /// <param name="turn">See <see cref="Turn"/>.</param>
+    /// <param name="activeArmy">See <see cref="ActiveArmy"/>.</param>
+    public BattleState(
+        BattleMap map,
+        IEnumerable<ArmyData> armies,
+        IEnumerable<BattleUnit> units,
+        IEnumerable<LocationData>? locations = null,
+        int openAreas = 0,
+        ImmutableDictionary<int, int>? castleOwners = null,
+        int turn = 0,
+        int activeArmy = ChapterData.PlayerArmy)
     {
         Map = map;
+        Locations = [.. locations ?? []];
+        Turn = turn;
+        ActiveArmy = activeArmy;
         OpenAreas = openAreas;
         Armies = [.. armies];
         Units = [.. units];
+        CastleOwners = castleOwners ?? HomeCastles(Armies);
 
         var byId = ImmutableDictionary.CreateBuilder<int, BattleUnit>();
         var byTile = ImmutableDictionary.CreateBuilder<Tile, BattleUnit>();
@@ -45,6 +60,18 @@ public sealed class BattleState
     /// <summary>The areas of the map where the player's units can stop, one per bit, as <see cref="BattleMap.AreasAt"/>.</summary>
     public int OpenAreas { get; }
 
+    /// <summary>Castles and villages.</summary>
+    public ImmutableArray<LocationData> Locations { get; }
+
+    /// <summary>The army that has each castle, by their numbers. A castle that nobody has is not here.</summary>
+    public ImmutableDictionary<int, int> CastleOwners { get; }
+
+    /// <summary>Counted from 1. 0 if the battle has not begun.</summary>
+    public int Turn { get; }
+
+    /// <summary>The army whose phase it is, by its number.</summary>
+    public int ActiveArmy { get; }
+
     public ImmutableArray<ArmyData> Armies { get; }
 
     /// <summary>In the order they joined the battle.</summary>
@@ -59,8 +86,51 @@ public sealed class BattleState
     /// <summary>What a unit's army is to another's. It decides who can fight and who lets whom through.</summary>
     public Allegiance RelationBetween(BattleUnit unit, BattleUnit other) => Armies[unit.Army].Relations[other.Army];
 
+    /// <summary>Whether a unit stands on the tile of a castle that is its army's or an ally's.</summary>
+    public bool IsGuarding(BattleUnit unit)
+    {
+        var castle = Locations.FirstOrDefault(location =>
+            location.Kind == LocationKind.Castle && new Tile(location.X, location.Y) == unit.Position);
+        return castle is not null
+            && CastleOwners.TryGetValue(castle.Id, out var owner)
+            && Armies[owner].Relations[unit.Army] is Allegiance.Own or Allegiance.Allied;
+    }
+
     /// <summary>Returns the battlefield with a unit in place of the one with its same number.</summary>
-    public BattleState With(BattleUnit unit) => new(Map, Armies, Units.Replace(Unit(unit.Id), unit), OpenAreas);
+    public BattleState With(BattleUnit unit) => WithUnits(Units.Replace(Unit(unit.Id), unit));
+
+    /// <summary>Returns the battlefield with other units.</summary>
+    public BattleState WithUnits(IEnumerable<BattleUnit> units) =>
+        new(Map, Armies, units, Locations, OpenAreas, CastleOwners, Turn, ActiveArmy);
+
+    /// <summary>Returns the same battlefield in the phase of an army.</summary>
+    public BattleState WithPhase(int turn, int army) =>
+        new(Map, Armies, Units, Locations, OpenAreas, CastleOwners, turn, army);
+
+    /// <summary>Returns the battlefield after an army takes a castle.</summary>
+    /// <param name="castle">The number of its location.</param>
+    public BattleState WithCastleOwner(int castle, int army) =>
+        new(Map, Armies, Units, Locations, OpenAreas, CastleOwners.SetItem(castle, army), Turn, ActiveArmy);
+
+    /// <summary>Returns the tile by which an army's units enter its home castle, or null if it has none.</summary>
+    public Tile? HomeGateOf(int army) => Armies[army].HomeCastle is { } home
+        && Locations.FirstOrDefault(location => location.Id == home) is { } castle
+            ? new Tile(castle.X, castle.Y + GateDistance)
+            : null;
+
+    private static ImmutableDictionary<int, int> HomeCastles(ImmutableArray<ArmyData> armies)
+    {
+        var owners = ImmutableDictionary.CreateBuilder<int, int>();
+        for (var i = 0; i < armies.Length; i++)
+        {
+            if (armies[i].HomeCastle is { } home)
+            {
+                owners[home] = i;
+            }
+        }
+
+        return owners.ToImmutable();
+    }
 
     private static void Require(bool condition, string problem)
     {

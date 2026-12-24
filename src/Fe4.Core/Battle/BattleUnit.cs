@@ -31,6 +31,16 @@ public sealed record BattleUnit
     /// <summary>The place in the inventory of the equipped weapon, counted from 0. Null if there is none.</summary>
     public int? EquippedSlot { get; init; }
 
+    /// <summary>Whether it already acted in its army's phase.</summary>
+    public bool HasActed { get; init; }
+
+    public int Gold { get; init; }
+
+    public UnitStatus Status { get; init; }
+
+    /// <summary>0 if the status does not end by itself.</summary>
+    public int StatusTurnsLeft { get; init; }
+
     public bool IsLeader { get; init; }
 
     /// <summary>Which of its army's plans it follows, as a raw number. Null if the original gives none.</summary>

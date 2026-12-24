@@ -109,7 +109,7 @@ public sealed class MovementRangeTests
         var terrain = Enumerable.Repeat(Enumerable.Repeat(1, 7).ToArray(), 3).ToArray();
         int[][] areas = [new int[7], [0, 0, 1, 2, 3, 0, 0], new int[7]];
         var unit = Unit(movement: 4) with { Army = army, Position = new Tile(1, 1) };
-        var state = new BattleState(new BattleMap(terrain, areas), Armies, [unit], openAreas);
+        var state = new BattleState(new BattleMap(terrain, areas), Armies, [unit], openAreas: openAreas);
 
         Assert.Equal([expected], Render(state, Range(state)));
         Assert.Equal(expected[1] == '+', Range(state).CanMove);
