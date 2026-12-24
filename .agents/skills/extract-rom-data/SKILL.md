@@ -1,0 +1,50 @@
+---
+name: extract-rom-data
+description: Extract a new kind of data from the FE4 ROM and prove it is correct. Use when adding or changing anything in src/Fe4.Extractor, or when a ticket needs a table, graphic, text or script from the ROM.
+---
+
+# Extract ROM data
+
+A wrong offset still yields plausible numbers, so extraction is done only when an independent comparison agrees.
+
+## 1. Find the format
+
+Clone the disassembly outside this repository, at the commit the comparisons were written for:
+
+```sh
+git clone https://github.com/oliverwstein/FireEmblem4Disassembly <folder>
+git -C <folder> checkout 2bf7b75
+```
+
+- `build.asm`: the address of every table, as a comment (`; 83/8FC5` is `$838FC5`).
+- `include/*.h`: the layout of each record and the meaning of each value.
+- `docs/guide/` and `docs/reference/`: how the original uses the data.
+- `data/`, `gfx/`, `events/`: the values, to compare against.
+
+It has no licence. Learn the format from it and write your own code, names and comments.
+
+## 2. Know the ROM
+
+- Addresses are for the Japanese 1.0 ROM. `SupportedRoms` rejects any other.
+- `Rom` reads by SNES address: `$C00000`-`$FFFFFF`, or the mirrors at `$8000` and up in banks `$80`-`$BF`. A read by file offset is only for the English ROM's data past 4 MB.
+- Values are little-endian.
+- `OffsetTable` reads lists of offsets counted from the start of the list. Check where a new table counts from before using it.
+- Characters are numbered from 1; classes and items from 0. `$FF` usually means none.
+- Player units store player item IDs, which must be resolved to items. Enemies store item IDs directly.
+- Japanese names are Shift-JIS. English names use the encoding in `Names.cs`.
+
+## 3. Write it
+
+- Records go in `src/Fe4.Core/Data`, and each extractor in its own class.
+- Name what is understood. Keep what is not as a raw number, and say so in its comment.
+- Throw `RomException` on any value outside the known set.
+- A nullable property must not be `required`: nulls are left out of the JSON, and loading would fail.
+
+## 4. Prove it
+
+1. Add tests against the ROM for a few known values, and for the save and load round trip.
+2. Compare **every** value with the disassembly. `tools/compare_with_disassembly.py` does it for characters, classes and items: extend it. It must not share code with the extractor.
+3. For graphics, also compare the picture with the game in an emulator.
+4. Run `tools/check.sh`.
+
+Report how many values were compared and every mismatch. A mismatch is explained, never dropped from the comparison.
