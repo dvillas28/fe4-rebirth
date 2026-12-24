@@ -2,6 +2,16 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: recorrer el mapa se siente bien (DAN-59)
+
+**Caso:** el autor recorre el mapa del prólogo a mano.
+
+**Pasos:** `dotnet build && godot --path game`. Mover el cursor y la cámara, y acercar y alejar.
+
+**Esperado:** velocidad, bordes y acercamiento cómodos.
+
+**Obtenido:** aprobado, sin ajustes. No quedó registrado con qué dispositivos se probó. Mouse, teclado y control están cubiertos con eventos simulados en `game/Tests/InputCheck.cs`.
+
 ## 2026-12-24: el juego dibuja el mapa sin deformarlo (DAN-59)
 
 **Caso:** el mapa se ve igual a los archivos extraídos, sin líneas entre casillas ni píxeles deformados, en 16:9 y 21:9.
