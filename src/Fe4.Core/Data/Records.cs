@@ -53,7 +53,7 @@ public sealed record CharacterData
     /// <summary>As stored in the ROM, not yet converted to gold.</summary>
     public int? RawMoney { get; init; }
 
-    /// <summary>The item an enemy drops, if any.</summary>
+    /// <summary>An item that exists once in the game and goes to who defeats this character, if any.</summary>
     public int? DropItemId { get; init; }
 }
 
@@ -102,6 +102,9 @@ public sealed record ItemData
 
     /// <summary>Null when the item never breaks.</summary>
     public int? Durability { get; init; }
+
+    /// <summary>The item it becomes when it runs out of uses. Null for rings.</summary>
+    public int? BrokenItemId { get; init; }
 
     public required int Cost { get; init; }
 

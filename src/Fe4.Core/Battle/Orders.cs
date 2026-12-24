@@ -7,6 +7,15 @@ public abstract record Order;
 /// <param name="Destination">Its own tile to stay in place.</param>
 public sealed record WaitOrder(int UnitId, Tile Destination) : Order;
 
+/// <summary>Moves a unit and makes it attack.</summary>
+/// <param name="Destination">Its own tile to stay in place.</param>
+/// <param name="Slot">The place in its inventory of the weapon to use, counted from 0.</param>
+/// <param name="IsAssault">
+/// Whether it fights between a castle and its gate, two tiles below. A weapon that reaches two tiles can also attack
+/// without an assault.
+/// </param>
+public sealed record AttackOrder(int UnitId, Tile Destination, int Slot, int TargetId, bool IsAssault = false) : Order;
+
 /// <summary>Gives the turn to the next army.</summary>
 public sealed record EndPhaseOrder : Order;
 

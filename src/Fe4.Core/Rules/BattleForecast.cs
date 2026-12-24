@@ -5,7 +5,7 @@ using Fe4.Core.Data;
 namespace Fe4.Core.Rules;
 
 /// <summary>What the player sees before attacking. Nothing in it depends on chance.</summary>
-/// <param name="Distance">The tiles between both. 0 in an assault on a castle.</param>
+/// <param name="Distance">The tiles between both. 1 in an assault, whatever the map says.</param>
 public sealed record BattleForecast(int Distance, FighterForecast Attacker, FighterForecast Defender);
 
 /// <summary>What one side of a fight can do to the other.</summary>
@@ -48,6 +48,7 @@ public sealed class BattleForecaster(
     private const int SigurdId = 1;
     private const int SeliphId = 25;
 
+    private const int AssaultDistance = 1;
     private const int RangedDistance = 2;
     private const int AuraDistance = 3;
     private const int TriangleBonus = 20;
@@ -63,7 +64,7 @@ public sealed class BattleForecaster(
 
     /// <summary>Returns what would happen if a unit attacked another from where both are.</summary>
     /// <param name="slot">The place in the attacker's inventory of the weapon to use, counted from 0.</param>
-    /// <param name="isAssault">Whether it goes from the gate of a castle against the unit that guards it.</param>
+    /// <param name="isAssault">Whether it fights between a castle and its gate.</param>
     public BattleForecast Of(BattleState state, int attackerId, int slot, int defenderId, bool isAssault = false)
     {
         var (attacker, defender) = (state.Unit(attackerId), state.Unit(defenderId));
@@ -74,8 +75,8 @@ public sealed class BattleForecaster(
             throw new ArgumentException($"The item in place {slot} of unit {attackerId} is not a weapon.", nameof(slot));
         }
 
-        // The original brings both together in an assault, so any weapon reaches.
-        var distance = isAssault ? 0 : DistanceBetween(attacker, defender);
+        // The original brings the attacker a tile closer in an assault.
+        var distance = isAssault ? AssaultDistance : DistanceBetween(attacker, defender);
         var attacking = Arm(attacker, slot, distance);
         var defending = Arm(defender, DefendingSlot(defender, distance), distance);
 
@@ -98,7 +99,7 @@ public sealed class BattleForecaster(
 
     /// <summary>
     /// The player's units answer with what they have equipped. The rest choose the first weapon that reaches, even one
-    /// they could not equip. In an assault none is chosen this way, not even a drained tome, whose range is 0.
+    /// they could not equip.
     /// </summary>
     private static int? DefendingSlot(BattleUnit unit, int distance)
     {
@@ -107,7 +108,7 @@ public sealed class BattleForecaster(
             for (var slot = 0; slot < unit.Inventory.Length; slot++)
             {
                 if (unit.Inventory[slot].Item is { EquipmentType: EquipmentType.Weapon, Weapon: { } weapon }
-                    && distance > 0 && distance >= weapon.MinRange && distance <= weapon.MaxRange)
+                    && distance >= weapon.MinRange && distance <= weapon.MaxRange)
                 {
                     return slot;
                 }
@@ -254,7 +255,7 @@ public sealed class BattleForecaster(
             return 0;
         }
 
-        var reaches = distance == 0 || (distance >= used.MinRange && distance <= used.MaxRange);
+        var reaches = distance >= used.MinRange && distance <= used.MaxRange;
         var isPrevented = own.Unit.Status == UnitStatus.Sleep
             || (own.Unit.Status == UnitStatus.Silence && IsMagic(carried.Type));
         return !reaches || isPrevented ? 0 : carried.Trait == WeaponTrait.Brave ? 2 : 1;

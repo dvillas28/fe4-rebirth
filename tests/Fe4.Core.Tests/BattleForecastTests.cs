@@ -376,24 +376,23 @@ public sealed class BattleForecastTests
     }
 
     [Fact]
-    public void InAnAssaultEveryWeaponReaches()
+    public void AnAssaultIsFoughtFromOneTileAway()
     {
-        var guard = With(Defender, Bow()) with { Position = new Tile(5, 3) };
+        var guard = Defender with { Position = new Tile(5, 3) };
         var state = State(null, Attacker, guard);
 
         var forecast = Forecaster().Of(state, 0, 0, 1, isAssault: true);
 
-        Assert.Equal((0, 1, 1), (forecast.Distance, forecast.Attacker.Attacks, forecast.Defender.Attacks));
+        Assert.Equal((1, 1, 1), (forecast.Distance, forecast.Attacker.Attacks, forecast.Defender.Attacks));
         Assert.Equal(0, Forecaster().Of(state, 0, 0, 1).Attacker.Attacks);
     }
 
     [Fact]
-    public void InAnAssaultTheGuardKeepsWhatItHasEquipped()
+    public void AGuardWithABowCannotAnswerAnAssault()
     {
-        var drained = Weapon(minRange: 0, maxRange: 0);
-        var guard = With(Defender, drained, Sword) with { Position = new Tile(5, 3), EquippedSlot = 1 };
+        var guard = With(Defender, Bow()) with { Position = new Tile(5, 3) };
 
-        Assert.Equal(1, Forecaster().Of(State(null, Attacker, guard), 0, 0, 1, isAssault: true).Defender.WeaponSlot);
+        Assert.Equal(0, Forecaster().Of(State(null, Attacker, guard), 0, 0, 1, isAssault: true).Defender.Attacks);
     }
 
     [Fact]

@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using Fe4.Core.Data;
+using Fe4.Core.Rules;
 
 namespace Fe4.Core.Battle;
 
@@ -15,6 +17,49 @@ public sealed record UnitMoved(int UnitId, ImmutableArray<Tile> Path) : BattleEv
 
 public sealed record ActionEnded(int UnitId) : BattleEvent;
 
+/// <summary>The unit can still move, with a <see cref="WaitOrder"/>, but nothing else.</summary>
+public sealed record CantoStarted(int UnitId) : BattleEvent;
+
+/// <summary>What follows, until the attacker ends its action or starts Canto, is the fight.</summary>
+public sealed record FightStarted(BattleForecast Forecast) : BattleEvent;
+
+/// <param name="Skill">One of the sword skills: Astra, Luna, Sol, Holy or Darkness.</param>
+public sealed record SkillActivated(int UnitId, Skill Skill) : BattleEvent;
+
+/// <param name="HpLost">What the target had, if it was less than the damage.</param>
+public sealed record Struck(int UnitId, int TargetId, StrikeResult Result, int HpLost) : BattleEvent;
+
+public enum StrikeResult
+{
+    Missed,
+
+    /// <summary>Stopped by <see cref="Skill.Pavise"/>.</summary>
+    Blocked,
+    Hit,
+    Critical,
+}
+
+/// <param name="Amount">All that the target had. The thief may keep less.</param>
+public sealed record GoldStolen(int UnitId, int TargetId, int Amount) : BattleEvent;
+
+/// <param name="Slot">The place in the inventory, counted from 0.</param>
+public sealed record WeaponBroke(int UnitId, int Slot) : BattleEvent;
+
+public sealed record StatusInflicted(int UnitId, UnitStatus Status, int Turns) : BattleEvent;
+
+/// <summary>The unit is no longer on the battlefield.</summary>
+public sealed record UnitDefeated(int UnitId, int DefeatedBy, Defeat Outcome) : BattleEvent;
+
+public enum Defeat
+{
+    Died,
+    Captured,
+    Escaped,
+}
+
+/// <summary>A unit got what the enemy it defeated had.</summary>
+public sealed record ItemObtained(int UnitId, ItemData Item) : BattleEvent;
+
 /// <param name="GoldPaid">0 if it was free.</param>
 public sealed record UnitHealed(int UnitId, int HpBefore, int HpAfter, HealingSource Source, int GoldPaid) : BattleEvent;
 
@@ -30,6 +75,9 @@ public enum HealingSource
 
     /// <summary>The end of <see cref="UnitStatus.Cured"/>.</summary>
     Cured,
+
+    /// <summary>A strike of its own, with <see cref="Skill.Sol"/> or a weapon that drains.</summary>
+    Strike,
 }
 
 /// <summary>A battle after an order, and what happened on the way, in order.</summary>

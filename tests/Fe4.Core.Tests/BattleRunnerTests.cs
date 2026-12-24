@@ -122,8 +122,8 @@ public sealed class BattleRunnerTests
         { "is asleep", Started(Unit() with { Status = UnitStatus.Sleep }), new WaitOrder(0, Field) },
         { "cannot stop at (0, 0)", Started(Unit()), new WaitOrder(0, new Tile(0, 0)) },
         { "cannot stop at (3, 1)", Started(Unit(), Unit(1, Player, Church)), new WaitOrder(0, Church) },
-        { "cannot wait at (5, 3), the gate", Started(Unit()), new WaitOrder(0, Gate) },
-        { "cannot wait at (5, 3), the gate", Started(Unit(0, Player, Gate)), new WaitOrder(0, Gate) },
+        { "cannot end at (5, 3), the gate", Started(Unit()), new WaitOrder(0, Gate) },
+        { "cannot end at (5, 3), the gate", Started(Unit(0, Player, Gate)), new WaitOrder(0, Gate) },
     };
 
     [Theory]
@@ -404,6 +404,16 @@ public sealed class BattleRunnerTests
     }
 
     [Fact]
+    public void MiracleEndsWithTheTurn()
+    {
+        var runner = Runner();
+        var state = Started(Unit() with { IsMiracleReady = true });
+
+        Assert.True(runner.Execute(state, new EndPhaseOrder()).State.Unit(0).IsMiracleReady);
+        Assert.False(NextTurn(runner, state).State.Unit(0).IsMiracleReady);
+    }
+
+    [Fact]
     public void CaptiveDoesNotHeal() => Assert.Equal(
         10, AfterPhase(Unit(0, Player, Church) with { Hp = 10, Gold = 1000, Status = UnitStatus.Captive }).Hp);
 
@@ -426,7 +436,7 @@ public sealed class BattleRunnerTests
     }
 
     private static BattleRunner Runner(params int[] luck) =>
-        new(TestData.Terrain, TestData.HolyBlood, new FixedNumbers(luck));
+        new(TestData.Combat, TestData.Terrain, TestData.HolyBlood, [], new FixedNumbers(luck));
 
     private static BattleUnit Unit(int id = 0, int army = Player, Tile? position = null) => TestData.Unit(id) with
     {
@@ -452,13 +462,5 @@ public sealed class BattleRunnerTests
             Armies,
             units,
             [new LocationData(0, LocationKind.Castle, "城", Castle.X, Castle.Y)]);
-    }
-
-    /// <summary>Gives the numbers it is told, and fails if a rule asks for more.</summary>
-    private sealed class FixedNumbers(int[] numbers) : IRandomNumbers
-    {
-        private readonly Queue<int> _numbers = new(numbers);
-
-        public int Next() => _numbers.Dequeue();
     }
 }

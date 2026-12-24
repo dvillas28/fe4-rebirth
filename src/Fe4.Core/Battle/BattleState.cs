@@ -96,6 +96,10 @@ public sealed class BattleState
             && Armies[owner].Relations[unit.Army] is Allegiance.Own or Allegiance.Allied;
     }
 
+    /// <summary>Whether a unit guards a castle and another is at the gate of that same castle.</summary>
+    public bool IsAcrossGate(BattleUnit guard, BattleUnit other) =>
+        IsGuarding(guard) && other.Position == guard.Position with { Y = guard.Position.Y + GateDistance };
+
     /// <summary>Returns the battlefield with a unit in place of the one with its same number.</summary>
     public BattleState With(BattleUnit unit) => WithUnits(Units.Replace(Unit(unit.Id), unit));
 

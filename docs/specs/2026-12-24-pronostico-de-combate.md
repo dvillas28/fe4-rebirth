@@ -56,7 +56,7 @@ Al atacante se le suma además un solo bono, con tope de 100. Las otras unidades
 
 **Ataques.** Cada lado ataca una vez, o dos con un arma *Brave*. Con `Pursuit` y más velocidad de ataque, repite. No ataca quien no tiene arma, no alcanza, está dormido, tiene un arma mágica y está en silencio, o defiende contra un arma que no admite contraataque.
 
-**Asalto a un castillo.** El atacante está en la puerta, a dos casillas del defensor. El combate se calcula a distancia 0, donde toda arma alcanza. El terreno y las ayudas usan las casillas reales.
+**Asalto a un castillo.** El atacante está en la puerta, a dos casillas del defensor. El juego acerca una casilla al atacante, así que el combate se calcula a distancia 1. El terreno y las ayudas usan las casillas reales. Este párrafo decía distancia 0; se corrigió en DAN-91.
 
 ## Alternativas
 
@@ -84,5 +84,5 @@ Al atacante se le suma además un solo bono, con tope de 100. Las otras unidades
 ## Fuera de alcance
 
 - Resolver el combate y las habilidades que actúan en cada golpe, como `Adept`, `Wrath` o `Nihil`, y el efecto de `Hel` (DAN-91).
-- Mostrar el pronóstico y ordenar el ataque (DAN-92).
+- Ordenar el ataque (DAN-91) y mostrar el pronóstico (DAN-73).
 - Cómo se forman las parejas (DAN-89).

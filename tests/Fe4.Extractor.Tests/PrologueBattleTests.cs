@@ -1,3 +1,4 @@
+using Fe4.Core;
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
@@ -173,6 +174,40 @@ public sealed class PrologueBattleTests(ExtractedDataFixture fixture) : IClassFi
             fighter.Might,
             fighter.Defense,
             fighter.Attacks);
+    }
+
+    /// <summary>With the luck of a console that was just turned on. "A" is who attacks, and "used" how many numbers it took.</summary>
+    [Theory]
+    // The same fights as above.
+    [InlineData(60, 13, 52, 14, 0, 51, 14, 51, 14, false, "A Hit 19; D Missed 0; A Hit 17", 35, 0, 3)]
+    [InlineData(60, 13, 52, 14, 1, 51, 14, 51, 14, false, "A Hit 21; D Hit 10; A Hit 15", 25, 0, 3)]
+    [InlineData(61, 12, 51, 13, 0, 51, 14, 51, 14, false, "A Hit 10; D Hit 12; A Hit 10", 20, 16, 3)]
+    [InlineData(60, 13, 35, 26, 0, 34, 26, 34, 26, false, "A Hit 13; D Hit 20; A Hit 13", 15, 19, 3)]
+    [InlineData(42, 22, 42, 22, 0, 60, 10, 44, 22, false, "A Hit 4", 36, 32, 1)]
+    [InlineData(36, 18, 36, 18, 0, 61, 12, 38, 18, false, "A Hit 11", 45, 21, 1)]
+    [InlineData(60, 10, 5, 15, 0, 5, 13, 5, 13, true, "A Hit 5; D Hit 19", 17, 50, 2)]
+    // Gandolf assaults the castle that Midir guards.
+    [InlineData(33, 25, 33, 25, 0, 33, 23, 33, 23, true, "A Hit 20", 60, 12, 1)]
+    public void FightsAreTheOriginals(
+        int startX, int startY, int x, int y, int slot, int otherStartX, int otherStartY, int otherX, int otherY,
+        bool isAssault, string strikes, int attackerHp, int defenderHp, int used)
+    {
+        var state = Start();
+        var attacker = state.UnitAt(new Tile(startX, startY))! with { Position = new Tile(x, y) };
+        var defender = state.UnitAt(new Tile(otherStartX, otherStartY))! with { Position = new Tile(otherX, otherY) };
+        var luck = RandomNumbers.AtPowerOn();
+        var runner = new BattleRunner(fixture.Combat, fixture.Terrain, fixture.HolyBlood, fixture.Data.Items, luck);
+
+        var result = runner.Execute(
+            state.With(attacker).With(defender).WithPhase(turn: 1, attacker.Army),
+            new AttackOrder(attacker.Id, attacker.Position, slot, defender.Id, isAssault));
+
+        Assert.Equal(strikes, string.Join("; ", result.Events.OfType<Struck>().Select(
+            strike => $"{(strike.UnitId == attacker.Id ? "A" : "D")} {strike.Result} {strike.HpLost}")));
+        Assert.Equal((attackerHp, defenderHp), (HpOf(attacker), HpOf(defender)));
+        Assert.Equal(used, luck.State.Position);
+
+        int HpOf(BattleUnit unit) => result.State.Units.FirstOrDefault(other => other.Id == unit.Id)?.Hp ?? 0;
     }
 
     private BattleState Start()
