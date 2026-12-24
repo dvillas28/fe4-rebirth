@@ -20,10 +20,13 @@ try
     sprites.Save(Path.Combine(args[1], "map-sprites"));
     var terrain = new TerrainExtractor(japanese).Extract();
     terrain.Save(Path.Combine(args[1], "terrain.json"));
+    var holyBlood = new HolyBloodExtractor(japanese, data.Items).Extract();
+    holyBlood.Save(Path.Combine(args[1], "holy-blood.json"));
     Console.WriteLine(
         $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, "
         + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, "
-        + $"{sprites.Data.Sprites.Length} map sprites and {terrain.Terrains.Length} terrains in {args[1]}");
+        + $"{sprites.Data.Sprites.Length} map sprites, {terrain.Terrains.Length} terrains "
+        + $"and {holyBlood.Bloodlines.Length} holy bloodlines in {args[1]}");
     return 0;
 }
 catch (Exception error) when (error is RomException or IOException or InvalidDataException)
