@@ -51,11 +51,14 @@ internal static class Names
         }
 
         var name = new StringBuilder();
-        foreach (var code in rom.FileBytes(EnglishNamesOffset + (characterId - 1) * EnglishNameSize, EnglishNameSize))
+        var offset = EnglishNamesOffset + (characterId - 1) * EnglishNameSize;
+        foreach (var code in rom.FileBytes(offset, EnglishNameSize))
         {
             if (code == EndOfText)
             {
-                break;
+                return name.Length > 0
+                    ? name.ToString()
+                    : throw new RomException($"Empty English name of character {characterId} at 0x{offset:X}.");
             }
 
             // Codes 9 to 15 change the font.
@@ -66,12 +69,12 @@ internal static class Names
 
             if (!LettersByCode.TryGetValue(code, out var letter))
             {
-                throw new RomException($"Unknown character ${code:X2} in the English name of character {characterId}.");
+                throw new RomException($"Unknown character ${code:X2} in the English name of character {characterId} at 0x{offset:X}.");
             }
 
             name.Append(letter);
         }
 
-        return name.ToString();
+        throw new RomException($"Unterminated English name of character {characterId} at 0x{offset:X}.");
     }
 }

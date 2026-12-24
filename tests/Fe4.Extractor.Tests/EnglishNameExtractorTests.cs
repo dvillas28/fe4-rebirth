@@ -113,6 +113,21 @@ public class EnglishNameExtractorTests
         Assert.Equal("Label", names.OfCharacter(64, nameId: 0));
     }
 
+    [Theory]
+    [InlineData(1, "Empty")]
+    [InlineData(0x10, "Unterminated")]
+    public void APlayableNameNeedsLettersAndATerminator(byte code, string reason)
+    {
+        var rom = new SyntheticLabelRom();
+        rom.Image.AsSpan(CharacterTextsOffset, 16).Fill(code);
+        var names = new EnglishNameExtractor(new Rom(rom.Image));
+
+        var error = Assert.Throws<RomException>(() => names.OfCharacter(1, nameId: 0));
+        Assert.Contains(reason, error.Message);
+        Assert.Contains("character 1", error.Message);
+        Assert.Contains("0x505C00", error.Message);
+    }
+
     [Fact]
     public void AnUnknownCodeInTheTextIsRejected()
     {
