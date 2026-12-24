@@ -21,11 +21,18 @@ grep -qE '^ +skipped: 0$' <<<"$results" \
   || fail "some tests were skipped. Put or link both ROMs in the repository's root."
 
 echo "== Game"
-[[ -f extracted/characters.json ]] || fail "no extracted data. Run the extractor, as the README says."
-# Godot exits with 0 even when a script fails, so its output decides.
+[[ -f extracted/maps/prologue/map.json ]] || fail "no extracted data. Run the extractor, as the README says."
 [[ -d game/.godot/imported ]] || godot --headless --path game --import >/dev/null 2>&1
-output=$(timeout 60 godot --headless --path game --quit-after 5 2>&1) || { echo "$output"; fail "the game did not run."; }
-echo "$output"
-! grep -qE '^(SCRIPT )?ERROR:' <<<"$output" || fail "the game reported errors."
+
+# Godot exits with 0 even when a script fails, so its output decides.
+run_game() {
+  local output
+  output=$(timeout 90 godot --headless --path game "$@" 2>&1) || { echo "$output"; fail "the game did not run."; }
+  echo "$output"
+  ! grep -qE '^(SCRIPT )?ERROR:' <<<"$output" || fail "the game reported errors."
+}
+
+run_game --quit-after 5
+run_game res://Tests/InputCheck.tscn
 
 echo "All checks passed."

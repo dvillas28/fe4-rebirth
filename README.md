@@ -3,7 +3,7 @@
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
 Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
 
-Todavía no hay nada jugable. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
+Por ahora se puede recorrer el mapa del prólogo; todavía no hay nada jugable. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
 
 El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
 
@@ -29,10 +29,23 @@ dotnet test                 # las pruebas que leen datos necesitan ambas ROMs en
 dotnet build && godot --path game
 tools/check.sh              # todos los chequeos antes de integrar
 
+# Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
+python3 tools/check_map_view.py
+
 # Comparar lo extraído con el desensamblado (el segundo necesita Pillow)
 python3 tools/compare_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_maps_with_disassembly.py <carpeta del desensamblado>
 ```
+
+### Controles
+
+| Acción | Mouse | Teclado | Control |
+| --- | --- | --- | --- |
+| Mover el cursor | Apuntar | Flechas (Shift: más rápido) | Cruceta o palanca izquierda (X: más rápido) |
+| Mover la cámara | Arrastrar, o llevar el mouse al borde | WASD | Palanca derecha |
+| Acercar y alejar | Rueda | + y - | Gatillos |
+
+### Carpetas
 
 | Carpeta | Contenido |
 | --- | --- |

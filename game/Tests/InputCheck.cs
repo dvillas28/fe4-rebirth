@@ -1,0 +1,223 @@
+using System.Runtime.CompilerServices;
+using Fe4.Game.Map;
+using Godot;
+
+namespace Fe4.Game.Tests;
+
+/// <summary>Plays the map with made-up input and checks where the camera and the cursor end up.</summary>
+/// <remarks>Runs without a screen: <c>godot --headless --path game res://Tests/InputCheck.tscn</c>.</remarks>
+public partial class InputCheck : Node
+{
+    private readonly List<string> _failures = [];
+    private int _checks;
+    private MapScreen _map = null!;
+
+    private MapFrame Frame => _map.Camera.Frame;
+
+    public override async void _Ready()
+    {
+        try
+        {
+            // Without a screen, the window starts almost without size.
+            GetWindow().Size = new Vector2I(1280, 720);
+            _map = GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
+            AddChild(_map);
+            _map.Open(ProjectSettings.GlobalizePath("res://../extracted/maps/prologue"));
+            await Frames(2);
+            await CheckCursorKeys();
+            await CheckCameraKeys();
+            await CheckZoomKeys();
+            await CheckMouse();
+            await CheckGamepad();
+        }
+        catch (Exception error)
+        {
+            _failures.Add(error.ToString());
+        }
+
+        foreach (var failure in _failures)
+        {
+            GD.PrintErr($"FAILED: {failure}");
+        }
+
+        GD.Print($"{_checks} input checks, {_failures.Count} failures.");
+        GetTree().Quit(_failures.Count == 0 ? 0 : 1);
+    }
+
+    private async Task CheckCursorKeys()
+    {
+        var start = _map.Cursor.Tile;
+        await Tap(PhysicalKey(Key.Right));
+        Check(_map.Cursor.Tile == start + Vector2I.Right);
+        await Tap(PhysicalKey(Key.Up));
+        Check(_map.Cursor.Tile == start + new Vector2I(1, -1));
+
+        await Hold(PhysicalKey(Key.Left), 6);
+        Check(_map.Cursor.Tile.X == 0);
+        Check(Frame.Left == 0);
+        await Hold(PhysicalKey(Key.Down), 6);
+        Check(_map.Cursor.Tile == new Vector2I(0, 31));
+        Check(Math.Abs(Frame.Top + Frame.Height - 512) < 0.01);
+    }
+
+    private async Task CheckCameraKeys()
+    {
+        // The cursor is at the bottom left and comes along when it would be left behind.
+        await Hold(PhysicalKey(Key.D), 0.5);
+        Check(Frame.Left > 100);
+        Check(_map.Cursor.Tile.X * 16 >= Frame.Left);
+        await Hold(PhysicalKey(Key.W), 3);
+        Check(Frame.Top == 0);
+        await Hold(PhysicalKey(Key.A), 3);
+        Check(Frame.Left == 0);
+    }
+
+    private async Task CheckZoomKeys()
+    {
+        var zoom = Frame.Zoom;
+        await Tap(new InputEventKey { Keycode = Key.Plus });
+        Check(Frame.Zoom == zoom + 1);
+        await Tap(new InputEventKey { Keycode = Key.Minus });
+        Check(Frame.Zoom == zoom);
+    }
+
+    private async Task CheckMouse()
+    {
+        var center = GetViewport().GetVisibleRect().Size / 2;
+        await MoveMouse(center, Vector2.One);
+        Check(_map.Cursor.Tile == _map.Camera.TileAt(center));
+
+        // A click that barely moves does not drag.
+        var left = Frame.Left;
+        var tile = _map.Cursor.Tile;
+        await Press(MouseButton.Left, center, true);
+        await MoveMouse(center + new Vector2(-3, 0), new Vector2(-3, 0));
+        Check(!_map.Camera.IsDragging && Frame.Left == left);
+        await MoveMouse(center + new Vector2(-150, -90), new Vector2(-147, -90));
+        Check(_map.Camera.IsDragging);
+        Check(_map.Cursor.Tile == tile);
+        Check(Math.Abs(Frame.Left - left - 150.0 / Frame.Zoom) < 1);
+        await Press(MouseButton.Left, center, false);
+        Check(!_map.Camera.IsDragging);
+
+        // The wheel zooms on the mouse, so the tile under it stays.
+        var zoom = Frame.Zoom;
+        var point = center + new Vector2(200, 100);
+        await MoveMouse(point, Vector2.One);
+        tile = _map.Cursor.Tile;
+        await Press(MouseButton.WheelUp, point, true);
+        await Press(MouseButton.WheelUp, point, false);
+        Check(Frame.Zoom == zoom + 1);
+        Check(_map.Cursor.Tile == tile);
+
+        // An arrow takes the cursor from the mouse, and the mouse takes it back.
+        await Tap(PhysicalKey(Key.Right));
+        Check(_map.Camera.Mouse is null && _map.Cursor.Tile == tile + Vector2I.Right);
+        await MoveMouse(point, Vector2.One);
+        Check(_map.Cursor.Tile == tile);
+    }
+
+    private async Task CheckGamepad()
+    {
+        var tile = _map.Cursor.Tile;
+        await Tap(new InputEventJoypadButton { ButtonIndex = JoyButton.DpadRight });
+        Check(_map.Cursor.Tile == tile + Vector2I.Right);
+        await Tilt(JoyAxis.LeftX, -1);
+        await Frames(2);
+        await Tilt(JoyAxis.LeftX, 0);
+        await Seconds(0.2);
+        Check(_map.Cursor.Tile == tile);
+
+        // A trigger zooms once, however many events it sends.
+        var zoom = Frame.Zoom;
+        foreach (var value in new[] { 0.3f, 0.6f, 0.8f, 1, 0.7f, 0 })
+        {
+            await Tilt(JoyAxis.TriggerLeft, value);
+        }
+
+        Check(Frame.Zoom == zoom - 1);
+
+        var left = Frame.Left;
+        await Tilt(JoyAxis.RightX, 1);
+        await Seconds(0.3);
+        await Tilt(JoyAxis.RightX, 0);
+        Check(Frame.Left > left + 50);
+    }
+
+    private static InputEventKey PhysicalKey(Key key) => new() { PhysicalKeycode = key };
+
+    private async Task Tap(InputEvent press)
+    {
+        await Send(press, true);
+        await Send(press, false);
+        await Seconds(0.2);
+    }
+
+    private async Task Hold(InputEvent press, double seconds)
+    {
+        await Send(press, true);
+        await Seconds(seconds);
+        await Send(press, false);
+        await Seconds(0.2);
+    }
+
+    private async Task Send(InputEvent press, bool isPressed)
+    {
+        var copy = (InputEvent)press.Duplicate();
+        copy.Set("pressed", isPressed);
+        Input.ParseInputEvent(copy);
+        await Frames(2);
+    }
+
+    private async Task Tilt(JoyAxis axis, float value)
+    {
+        Input.ParseInputEvent(new InputEventJoypadMotion { Axis = axis, AxisValue = value });
+        await Frames(2);
+    }
+
+    // The mouse's events are in screen pixels, which Godot turns into units of the window.
+    private async Task MoveMouse(Vector2 position, Vector2 relative)
+    {
+        var toScreen = GetViewport().GetFinalTransform();
+        Input.ParseInputEvent(new InputEventMouseMotion
+        {
+            Position = toScreen * position,
+            Relative = toScreen.BasisXform(relative),
+        });
+        await Frames(2);
+    }
+
+    private async Task Press(MouseButton button, Vector2 position, bool isPressed)
+    {
+        Input.ParseInputEvent(new InputEventMouseButton
+        {
+            ButtonIndex = button,
+            Position = GetViewport().GetFinalTransform() * position,
+            Pressed = isPressed,
+        });
+        await Frames(2);
+    }
+
+    private async Task Frames(int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+    }
+
+    private async Task Seconds(double seconds) =>
+        await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+
+    private void Check(
+        bool condition,
+        [CallerArgumentExpression(nameof(condition))] string text = "",
+        [CallerLineNumber] int line = 0)
+    {
+        _checks++;
+        if (!condition)
+        {
+            _failures.Add($"line {line}: {text}. Cursor {_map.Cursor.Tile}, left {Frame.Left}, top {Frame.Top}, zoom {Frame.Zoom}.");
+        }
+    }
+}
