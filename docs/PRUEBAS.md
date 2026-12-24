@@ -2,6 +2,16 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: el mouse mueve el cursor y la cámara (DAN-58)
+
+**Caso:** el autor prueba el mapa con el mouse.
+
+**Pasos:** `dotnet build && godot --path game`. Mover el mouse, arrastrar y usar la rueda.
+
+**Esperado:** el cursor sigue al mouse, y arrastrar mueve la cámara.
+
+**Obtenido:** solo funcionaba la rueda, desde DAN-59. La escena principal se quedaba con los movimientos y los clics, y `InputCheck` no lo notaba porque abría el mapa sin ella. Ahora la prueba pasa por la escena principal: falló en 6 de 27 chequeos antes del arreglo y en ninguno después. Falta que el autor lo confirme a mano.
+
 ## 2026-12-24: los sprites de mapa y el cursor se ven como en el juego (DAN-58)
 
 **Caso:** los sprites, los colores de cada bando y el cursor de `extracted/map-sprites/` son iguales a los que muestra el juego original, en su lugar y con su ritmo.

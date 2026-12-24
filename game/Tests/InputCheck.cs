@@ -20,9 +20,10 @@ public partial class InputCheck : Node
         {
             // Without a screen, the window starts almost without size.
             GetWindow().Size = new Vector2I(1280, 720);
-            _map = GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
-            AddChild(_map);
-            _map.Open(ProjectSettings.GlobalizePath("res://../extracted"), "prologue");
+            // The whole game, because what surrounds the map could keep the input from it.
+            var main = GD.Load<PackedScene>("res://Main.tscn").Instantiate();
+            AddChild(main);
+            _map = main.GetChildren().OfType<MapScreen>().Single();
             await Frames(2);
             await CheckCursorLook();
             await CheckCursorKeys();
