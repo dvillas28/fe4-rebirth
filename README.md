@@ -41,6 +41,7 @@ python3 tools/compare_maps_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_sprites_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_chapters_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_terrain_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_holy_blood_with_disassembly.py <carpeta del desensamblado>
 ```
 
 ### Exportar para Linux y Windows

@@ -2,6 +2,33 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: las unidades empiezan como en el juego original (DAN-54)
+
+**Caso:** las 37 unidades del primer turno, armadas por `BattleSetup`, tienen el HP, los ítems y las estadísticas del original.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1 y llegar al primer turno del prólogo, con un script temporal.
+2. Leer de la memoria de cada unidad el personaje, la casilla, el HP, los ítems, el arma equipada y los bonos de anillos y armas. Compararlos con lo que arma `BattleSetup` desde `extracted/`.
+3. Abrir con X las fichas de Sigurd, Gandolf y un Barbarian de nivel 1, y compararlas con `UnitStats`.
+
+**Esperado:** los mismos valores, con el bono de Gandolf separado de su base.
+
+**Obtenido**
+
+- Las 37 unidades coinciden en todos esos campos.
+- Las tres fichas coinciden:
+
+| Unidad | HP | Fue | Mag | Hab | Vel | Sue | Def | Res |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sigurd, nivel 5 | 35 | 14 | 0 | 11 | 12 | 7 | 9 | 3 |
+| Gandolf, nivel 20 | 60 | 17 | 0 | 11+5 | 18 | 0 | 16 | 5 |
+| Barbarian, nivel 1 | 36 | 5 | 0 | 0 | 7 | 0 | 5 | 0 |
+
+- La ficha escribe suerte 0 en los enemigos genéricos. `UnitStats.Luck` devuelve nulo, porque no tienen: al mostrarla hay que escribir 0.
+- En la ficha, los ítems de los enemigos no tienen usos: no se gastan.
+- Las armas sagradas, los rangos con sangre menor y las dos espadas con bono no salen en el primer turno. Se comprobaron solo con pruebas automáticas y con el desensamblado.
+
 ## 2026-12-24: el juego exportado abre sin datos (DAN-57)
 
 **Caso:** las exportaciones de Linux y Windows se generan desde cero, y la de Linux avisa que faltan los datos al abrirla fuera del repositorio.
