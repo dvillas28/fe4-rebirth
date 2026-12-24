@@ -2,6 +2,21 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: los números al azar son los del juego (DAN-55)
+
+**Caso:** la secuencia que da el juego desde que se enciende, y los números con límite.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1. Se hizo con un script de Mesen.
+2. Cuando el juego termina de preparar su tabla, hacer que ejecute su propia rutina 500 veces seguidas, y después la de números con límite una vez con cada límite de 0 a 255. En una partida normal se pide un número cada tanto, así que se forzó.
+3. Anotar cada resultado y la posición en la tabla. Anotar la tabla completa al comienzo, tras las 500 tiradas y al final.
+4. Comparar con `RandomNumbers`.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** ninguna diferencia en las 759 comprobaciones. La tabla se mezcló 13 veces. Al alterar la mezcla a propósito, 750 fallan. No se comparó cargar una partida guardada en el original.
+
 ## 2026-12-24: las fases comienzan como en el juego (DAN-62)
 
 **Caso:** el oro inicial, quién defiende un castillo, el orden de las fases y lo que les pasa a las unidades al comenzar cada una.
