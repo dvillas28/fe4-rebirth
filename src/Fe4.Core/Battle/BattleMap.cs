@@ -3,13 +3,15 @@ using Fe4.Core.Data;
 
 namespace Fe4.Core.Battle;
 
-/// <summary>The terrain of each tile of a battlefield.</summary>
+/// <summary>The terrain and the areas of each tile of a battlefield.</summary>
 public sealed class BattleMap
 {
     private readonly ImmutableArray<ImmutableArray<int>> _terrain;
+    private readonly ImmutableArray<ImmutableArray<int>>? _areas;
 
     /// <param name="terrain">The terrain's number for each tile, by row and then by column.</param>
-    public BattleMap(IReadOnlyList<IReadOnlyList<int>> terrain)
+    /// <param name="areas">Same order. See <see cref="AreasAt"/>. Null if the map has none.</param>
+    public BattleMap(IReadOnlyList<IReadOnlyList<int>> terrain, IReadOnlyList<IReadOnlyList<int>>? areas = null)
     {
         if (terrain.Count == 0 || terrain[0].Count == 0)
         {
@@ -18,32 +20,13 @@ public sealed class BattleMap
 
         Height = terrain.Count;
         Width = terrain[0].Count;
-        for (var y = 0; y < Height; y++)
-        {
-            if (terrain[y].Count != Width)
-            {
-                throw new ArgumentException(
-                    $"Row {y} has {terrain[y].Count} tiles instead of {Width}.", nameof(terrain));
-            }
-
-            for (var x = 0; x < Width; x++)
-            {
-                if (terrain[y][x] is < 0 or >= TerrainData.TerrainCount)
-                {
-                    throw new ArgumentException(
-                        $"Tile ({x}, {y}) has terrain {terrain[y][x]}, "
-                        + $"which is not between 0 and {TerrainData.TerrainCount - 1}.",
-                        nameof(terrain));
-                }
-            }
-        }
-
-        _terrain = [.. terrain.Select(row => row.ToImmutableArray())];
+        _terrain = Copy(terrain, "terrain", TerrainData.TerrainCount, nameof(terrain));
+        _areas = areas is null ? null : Copy(areas, "areas", MapData.AreaCount, nameof(areas));
     }
 
-    /// <summary>Takes the terrain of each position from the tile that a chapter's map has there.</summary>
+    /// <summary>Takes the terrain of each position from the tile that a chapter's map has there, and its areas.</summary>
     public static BattleMap From(MapData map) =>
-        new([.. map.Tiles.Select(row => row.Select(tile => map.Terrains[tile]).ToArray())]);
+        new([.. map.Tiles.Select(row => row.Select(tile => map.Terrains[tile]).ToArray())], map.Areas);
 
     /// <summary>In tiles.</summary>
     public int Width { get; }
@@ -54,8 +37,54 @@ public sealed class BattleMap
     public bool Contains(Tile tile) => tile.X >= 0 && tile.X < Width && tile.Y >= 0 && tile.Y < Height;
 
     /// <summary>The number of a tile's terrain, as <see cref="TerrainData"/> counts them.</summary>
-    public int TerrainAt(Tile tile) => Contains(tile)
-        ? _terrain[tile.Y][tile.X]
-        : throw new ArgumentOutOfRangeException(
-            nameof(tile), $"({tile.X}, {tile.Y}) is off the {Width}x{Height} map.");
+    public int TerrainAt(Tile tile)
+    {
+        RequireInside(tile);
+        return _terrain[tile.Y][tile.X];
+    }
+
+    /// <summary>The areas a tile belongs to, one per bit. A chapter closes them to the player; 0 is always open.</summary>
+    public int AreasAt(Tile tile)
+    {
+        RequireInside(tile);
+        return _areas is { } areas ? areas[tile.Y][tile.X] : 0;
+    }
+
+    private void RequireInside(Tile tile)
+    {
+        if (!Contains(tile))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(tile), $"({tile.X}, {tile.Y}) is off the {Width}x{Height} map.");
+        }
+    }
+
+    private ImmutableArray<ImmutableArray<int>> Copy(
+        IReadOnlyList<IReadOnlyList<int>> rows, string name, int limit, string parameter)
+    {
+        if (rows.Count != Height)
+        {
+            throw new ArgumentException($"There are {rows.Count} rows of {name} instead of {Height}.", parameter);
+        }
+
+        for (var y = 0; y < Height; y++)
+        {
+            if (rows[y].Count != Width)
+            {
+                throw new ArgumentException(
+                    $"Row {y} of {name} has {rows[y].Count} tiles instead of {Width}.", parameter);
+            }
+
+            for (var x = 0; x < Width; x++)
+            {
+                if (rows[y][x] < 0 || rows[y][x] >= limit)
+                {
+                    throw new ArgumentException(
+                        $"Tile ({x}, {y}) has {name} {rows[y][x]}, which is not between 0 and {limit - 1}.", parameter);
+                }
+            }
+        }
+
+        return [.. rows.Select(row => row.ToImmutableArray())];
+    }
 }

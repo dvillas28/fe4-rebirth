@@ -30,7 +30,7 @@ public sealed class BattleStateTests
     {
         { "no tiles", [] },
         { "no tiles", [[]] },
-        { "Row 1 has 1 tiles instead of 2", [[3, 3], [3]] },
+        { "Row 1 of terrain has 1 tiles instead of 2", [[3, 3], [3]] },
         { "Tile (1, 0) has terrain 26", [[3, 26]] },
         { "Tile (0, 1) has terrain -1", [[3], [-1]] },
     };
@@ -90,19 +90,43 @@ public sealed class BattleStateTests
         Assert.Contains(problem, error.Message);
     }
 
+    [Theory]
+    [InlineData("There are 1 rows of areas instead of 2", new[] { 0, 0 })]
+    [InlineData("Row 1 of areas has 1 tiles instead of 2", new[] { 0, 0 }, new[] { 0 })]
+    [InlineData("Tile (1, 1) has areas 64", new[] { 0, 0 }, new[] { 0, 64 })]
+    [InlineData("Tile (0, 0) has areas -1", new[] { -1, 0 }, new[] { 0, 0 })]
+    public void InvalidAreasAreRejected(string problem, params int[][] areas)
+    {
+        var error = Assert.Throws<ArgumentException>(() => new BattleMap([[3, 3], [3, 3]], areas));
+
+        Assert.Contains(problem, error.Message);
+    }
+
     [Fact]
-    public void MapTakesTheTerrainOfEachTile()
+    public void AreasStartClosedAndStayAsTheyWereWhenAUnitChanges()
+    {
+        Assert.Equal(0, new BattleState(Map, Armies, [Ally]).OpenAreas);
+
+        var state = new BattleState(Map, Armies, [Ally], openAreas: 5);
+
+        Assert.Equal(5, state.With(Ally with { Hp = 7 }).OpenAreas);
+    }
+
+    [Fact]
+    public void MapTakesTheTerrainAndAreasOfEachTile()
     {
         var terrains = new int[MapData.TileCount];
         (terrains[7], terrains[1023]) = (4, 25);
 
         var map = BattleMap.From(new MapData(
-            2, 2, [[7, 1023], [0, 7]], [[0, 0], [0, 0]], terrains, new TileAnimation(1, 1, [])));
+            2, 2, [[7, 1023], [0, 7]], [[0, 1], [32, 0]], terrains, new TileAnimation(1, 1, [])));
 
         Assert.Equal((2, 2), (map.Width, map.Height));
-        Assert.Equal(
-            [4, 25, 0, 4],
-            new Tile[] { new(0, 0), new(1, 0), new(0, 1), new(1, 1) }.Select(map.TerrainAt));
+        Tile[] tiles = [new(0, 0), new(1, 0), new(0, 1), new(1, 1)];
+        Assert.Equal([4, 25, 0, 4], tiles.Select(map.TerrainAt));
+        Assert.Equal([0, 1, 32, 0], tiles.Select(map.AreasAt));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.AreasAt(new Tile(2, 0)));
+        Assert.Equal(0, Map.AreasAt(new Tile(0, 0)));
     }
 
     [Fact]

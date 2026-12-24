@@ -6,13 +6,18 @@ namespace Fe4.Core.Battle;
 /// <summary>A battlefield at one moment. It never changes: whatever happens gives a new one.</summary>
 public sealed class BattleState
 {
+    /// <summary>The number of the player's army.</summary>
+    public const int PlayerArmy = 0;
+
     private readonly ImmutableDictionary<int, BattleUnit> _unitsById;
     private readonly ImmutableDictionary<Tile, BattleUnit> _unitsByTile;
 
     /// <param name="armies">In the order of their numbers. The player's is the first.</param>
-    public BattleState(BattleMap map, IEnumerable<ArmyData> armies, IEnumerable<BattleUnit> units)
+    /// <param name="openAreas">See <see cref="OpenAreas"/>. A chapter starts with all of them closed.</param>
+    public BattleState(BattleMap map, IEnumerable<ArmyData> armies, IEnumerable<BattleUnit> units, int openAreas = 0)
     {
         Map = map;
+        OpenAreas = openAreas;
         Armies = [.. armies];
         Units = [.. units];
 
@@ -37,6 +42,9 @@ public sealed class BattleState
 
     public BattleMap Map { get; }
 
+    /// <summary>The areas of the map where the player's units can stop, one per bit, as <see cref="BattleMap.AreasAt"/>.</summary>
+    public int OpenAreas { get; }
+
     public ImmutableArray<ArmyData> Armies { get; }
 
     /// <summary>In the order they joined the battle.</summary>
@@ -52,7 +60,7 @@ public sealed class BattleState
     public Allegiance RelationBetween(BattleUnit unit, BattleUnit other) => Armies[unit.Army].Relations[other.Army];
 
     /// <summary>Returns the battlefield with a unit in place of the one with its same number.</summary>
-    public BattleState With(BattleUnit unit) => new(Map, Armies, Units.Replace(Unit(unit.Id), unit));
+    public BattleState With(BattleUnit unit) => new(Map, Armies, Units.Replace(Unit(unit.Id), unit), OpenAreas);
 
     private static void Require(bool condition, string problem)
     {

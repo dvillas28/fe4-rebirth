@@ -66,6 +66,42 @@ public sealed class PrologueBattleTests(ExtractedDataFixture fixture) : IClassFi
             map.TerrainAt(new Tile(location.X, location.Y))));
     }
 
+    [Theory]
+    [InlineData(60, 13, 142, 46)] // Sigurd
+    [InlineData(60, 10, 1, 4)] // Arden, inside the castle
+    [InlineData(43, 26, 56, 31)] // A Brigand on a cliff that it could not enter
+    [InlineData(42, 22, 88, 72)] // A Hunter with a bow
+    [InlineData(36, 18, 70, 67)] // A Barbarian with a Hand axe
+    public void RangesHaveAsManyTilesAsTheOriginals(int x, int y, int entered, int attacked)
+    {
+        var state = Start();
+        var range = Range(state, new Tile(x, y));
+        var tiles = Enumerable.Range(0, state.Map.Width * state.Map.Height)
+            .Select(i => new Tile(i % state.Map.Width, i / state.Map.Width))
+            .ToArray();
+
+        Assert.Equal(entered, tiles.Count(tile => range.MovementLeftAt(tile) is not null));
+        Assert.Equal(attacked, tiles.Count(range.CanAttack));
+    }
+
+    [Fact]
+    public void ArdenWalksOutOfTheGate()
+    {
+        var state = Start();
+        var arden = state.UnitAt(new Tile(60, 10))!;
+        var gate = new Tile(60, 12);
+
+        Assert.False(Range(state, arden.Position).CanMove);
+
+        var range = Range(state.With(arden with { Position = gate }), gate);
+
+        Assert.Equal((50, 40), (range.MovementLeftAt(gate), range.MovementLeftAt(new Tile(59, 12))));
+        Assert.False(range.CanStopAt(new Tile(59, 12)));
+    }
+
+    private MovementRange Range(BattleState state, Tile tile) =>
+        MovementRange.Of(state, state.UnitAt(tile)!.Id, fixture.Terrain, fixture.HolyBlood);
+
     private BattleState Start()
     {
         var map = BattleMap.From(fixture.Maps.Extract(chapter: 0).Data);
