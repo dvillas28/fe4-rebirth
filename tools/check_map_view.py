@@ -26,8 +26,9 @@ TILE = 16
 PER_ROW = 32
 
 
-def draw_map(folder):
-    """The whole map, once for each frame of the animation."""
+def draw_map(folder, changes=None):
+    """The whole map, once for each frame of the animation. Changes has other tiles for some places."""
+    changes = changes or {}
     data = json.loads((folder / "map.json").read_text(encoding="utf-8"))
     still = Image.open(folder / "tiles.png").convert("RGB")
     animated = Image.open(folder / "animated-tiles.png").convert("RGB")
@@ -37,6 +38,7 @@ def draw_map(folder):
         picture = Image.new("RGB", (data["width"] * TILE, data["height"] * TILE))
         for y, line in enumerate(data["tiles"]):
             for x, tile in enumerate(line):
+                tile = changes.get((x, y), tile)
                 source, column, row = (animated, frame, rows[tile]) if tile in rows else (still, tile % PER_ROW, tile // PER_ROW)
                 box = (column * TILE, row * TILE, (column + 1) * TILE, (row + 1) * TILE)
                 picture.paste(source.crop(box), (x * TILE, y * TILE))

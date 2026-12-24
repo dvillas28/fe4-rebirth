@@ -1,6 +1,6 @@
 -- Takes the camera over the whole map and saves what it sees from each stop.
--- pictures.txt has a line for each picture: its file, the camera's place in pixels, and
--- whether it is one of the last stop's, which follow the animation for a whole cycle.
+-- pictures.txt has a line for each picture: its file, the camera's place in pixels, the console's
+-- frame, and whether it is one of the last stop's, which follow the animation for a whole cycle.
 
 -- Close enough for the pictures to overlap.
 local LEFTS = { 0, 192, 384, 576, 768 }
@@ -24,7 +24,7 @@ for row, top in ipairs(TOPS) do
 end
 
 local list = io.open(OUTPUT .. "pictures.txt", "w")
-local count, stop, waited, still = 0, 1, 0, 0
+local frames, count, stop, waited, still = 0, 0, 1, 0, 0
 local lastLeft, lastTop
 local way   -- Which way the camera still has to go, on each axis.
 local cycle -- How many pictures the last stop has.
@@ -44,10 +44,11 @@ local function save(left, top, kind)
   local file = io.open(OUTPUT .. name, "wb")
   file:write(emu.takeScreenshot())
   file:close()
-  list:write(string.format("%s %d %d %s\n", name, left, top, kind))
+  list:write(string.format("%s %d %d %d %s\n", name, left, top, frames, kind))
 end
 
 onMapFrame(function()
+  frames = frames + 1
   local left, top = camera()
   still = left == lastLeft and top == lastTop and still + 1 or 0
   lastLeft, lastTop = left, top
