@@ -24,6 +24,7 @@ window/stretch/aspect="expand"
 [dotnet]
 
 project/assembly_name="Fe4.Game"
+project/solution_directory=".."
 
 [input]
 

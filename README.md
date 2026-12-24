@@ -39,6 +39,23 @@ python3 tools/compare_sprites_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_chapters_with_disassembly.py <carpeta del desensamblado>
 ```
 
+### Exportar para Linux y Windows
+
+Los perfiles están en `game/export_presets.cfg`: x86-64, en modo de prueba. Además de lo anterior se necesitan las plantillas de exportación de Godot 4.8 .NET, en `~/.local/share/godot/export_templates/4.8.stable.mono/`. De [ese paquete](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz) (1,2 GB) bastan `version.txt`, `linux_debug.x86_64`, `windows_debug_x86_64.exe` y `windows_debug_x86_64_console.exe`. La primera exportación descarga unos 105 MB de NuGet con el runtime de .NET de cada plataforma.
+
+```sh
+rm -rf build
+mkdir -p build/linux build/windows
+dotnet build FE4.slnx
+godot --headless --path game --import
+godot --headless --path game --export-debug "Linux x86_64" "$PWD/build/linux/FE4.x86_64"
+godot --headless --path game --export-debug "Windows x86_64" "$PWD/build/windows/FE4.exe"
+```
+
+Godot puede terminar con código 0 aunque la exportación falle: hay que revisar que no imprima `ERROR` y que cada carpeta tenga su `data_Fe4.Game_*`. Para mover el juego se copia la carpeta completa.
+
+El juego exportado todavía no extrae los datos de la ROM: sin ellos solo muestra un aviso. Una exportación de prueba incluye rutas de la máquina donde se compiló, así que no es para distribuir.
+
 ### Controles
 
 | Acción | Mouse | Teclado | Control |
