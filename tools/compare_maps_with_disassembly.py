@@ -4,8 +4,8 @@
 Usage: compare_maps_with_disassembly.py <disassembly folder> [extracted folder]
        compare_maps_with_disassembly.py --render <picture> [extracted folder]
 
-The first form compares every position of the map and every pixel of its tiles,
-in every frame. It builds them from the disassembly's own files, not from the
+The first form compares every position of the map, the terrain of every tile and
+every pixel of its tiles, in every frame. It builds them from the disassembly's own files, not from the
 ROM, and shares nothing with the extractor on purpose. Exits with 1 if anything
 differs. The second one draws the whole map from the extracted files.
 
@@ -64,6 +64,16 @@ def read_tiles(folder):
     return [entries[start:start + 4] for start in range(0, len(entries), 4)]
 
 
+def read_terrains(folder):
+    """The terrain of each tile. The disassembly names the known ones and leaves the rest as numbers."""
+    text = (folder / "include/Terrain.h").read_text(encoding="utf-8")
+    numbers = {name: int(value, 16) for name, value in re.findall(r"^\s*(Terrain\w+)\s*=\s*\$(\w+)", text, re.M)}
+    with open(folder / "gfx/maps/acChapterMapPrologueTerrain.csv", encoding="utf-8") as file:
+        rows = list(csv.reader(file))[1:]
+    assert [int(tile) for tile, _ in rows] == list(range(1024)), "the terrains are not those of tiles 0 to 1023"
+    return [int(value[1:], 16) if value.startswith("$") else numbers[value] for _, value in rows]
+
+
 def draw(tile, pieces, palettes):
     pixels = [TRANSPARENT] * (TILE * TILE)
     corners = [(0, 0), (0, 8), (8, 0), (8, 8)]
@@ -109,6 +119,11 @@ def compare(source, extracted):
         for x in range(64):
             check(f"tile at {x}, {y}", data["tiles"][y][x], layout[y][x] % 1024)
             check(f"area at {x}, {y}", data["areas"][y][x], layout[y][x] // 1024)
+
+    terrains = read_terrains(source)
+    check("number of terrains", len(data["terrains"]), len(terrains))
+    for tile, (actual, expected) in enumerate(zip(data["terrains"], terrains)):
+        check(f"terrain of tile {tile}", actual, expected)
 
     tiles = read_tiles(source)
     palettes = read_palettes(source / "data/palettes/BackgroundPalettes.asm", "aChapterMapProloguePalette")

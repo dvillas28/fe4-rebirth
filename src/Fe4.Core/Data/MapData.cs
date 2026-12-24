@@ -8,12 +8,17 @@ namespace Fe4.Core.Data;
 /// <param name="Height">In tiles.</param>
 /// <param name="Tiles">Tile numbers, by row and then by column.</param>
 /// <param name="Areas">Same order. Each bit is an area that a chapter can close to the player; 0 is always open.</param>
+/// <param name="Terrains">
+/// The terrain of each tile number, as <see cref="TerrainData"/> counts them. Some tiles that no map starts with
+/// have a higher number, whose meaning is unknown.
+/// </param>
 /// <param name="Animation">The tiles that move, such as water.</param>
 public sealed record MapData(
     int Width,
     int Height,
     [property: JsonConverter(typeof(RowsConverter))] int[][] Tiles,
     [property: JsonConverter(typeof(RowsConverter))] int[][] Areas,
+    int[] Terrains,
     TileAnimation Animation)
 {
     public const int TileCount = 1024;
@@ -41,7 +46,8 @@ public sealed record MapData(
         }
         catch (Exception error) when (error is JsonException or InvalidDataException)
         {
-            throw new InvalidDataException($"{path} is not a valid map. {error.Message}", error);
+            throw new InvalidDataException(
+                $"{path} is not a valid map. {error.Message} Run the extractor again, as the README says.", error);
         }
     }
 
@@ -55,6 +61,7 @@ public sealed record MapData(
 
         ValidateGrid(Tiles, nameof(Tiles), TileCount);
         ValidateGrid(Areas, nameof(Areas), AreaCount);
+        ValidateTerrains();
         if (Animation?.Tiles is null)
         {
             throw new InvalidDataException("The animation is missing.");
@@ -69,6 +76,29 @@ public sealed record MapData(
         if (Animation.FrameCount <= 0 || Animation.TicksPerFrame <= 0)
         {
             throw new InvalidDataException("The animation needs at least one frame, and one tick per frame.");
+        }
+    }
+
+    private void ValidateTerrains()
+    {
+        if (Terrains?.Length != TileCount)
+        {
+            throw new InvalidDataException(
+                $"{nameof(Terrains)} has {Terrains?.Length ?? 0} tiles instead of {TileCount}.");
+        }
+
+        ValidateRange(Terrains, nameof(Terrains), byte.MaxValue + 1);
+        for (var y = 0; y < Height; y++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                var tile = Tiles[y][x];
+                if (Terrains[tile] >= TerrainData.TerrainCount)
+                {
+                    throw new InvalidDataException(
+                        $"Tile {tile}, at ({x}, {y}), has the unknown terrain {Terrains[tile]}.");
+                }
+            }
         }
     }
 

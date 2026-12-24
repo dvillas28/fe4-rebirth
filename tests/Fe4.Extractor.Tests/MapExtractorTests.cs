@@ -13,6 +13,17 @@ public class MapExtractorTests(ExtractedDataFixture fixture) : IClassFixture<Ext
     }
 
     [Fact]
+    public void TilesHaveTheirTerrain()
+    {
+        var terrains = fixture.Maps.Extract(chapter: 0).Data.Terrains;
+
+        // Plains, village ruins, thicket and rampart.
+        Assert.Equal([3, 19, 1, 13], new[] { 0, 6, 8, 10 }.Select(tile => terrains[tile]));
+        // The numbers without a name stay as they are.
+        Assert.Equal([26, 27, 46], terrains.Where(terrain => terrain > 25).Distinct().Order());
+    }
+
+    [Fact]
     public void AnimationHasAPictureForEachTileAndFrame()
     {
         var map = fixture.Maps.Extract(chapter: 0);

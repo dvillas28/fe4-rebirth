@@ -2,6 +2,25 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: el terreno del mapa es el del juego original (DAN-85)
+
+**Caso:** el terreno de cada posición del prólogo es el que usa el original.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1 y llegar al primer turno del prólogo, con un script temporal.
+2. Leer de la memoria el terreno de las 2048 posiciones y compararlo con el que sale de `map.json`.
+3. Poner el cursor sobre una posición de cada terreno del mapa, menos el castillo, y comparar el nombre y la evasión de la ventana con `terrain.json`.
+
+**Esperado:** los mismos terrenos, nombres y evasión.
+
+**Obtenido**
+
+- Las 2048 posiciones coinciden.
+- De los 15 terrenos visitados, 12 muestran su nombre. En la muralla, la puerta y la parte del río junto a Yngvi, la ventana muestra el nombre del castillo.
+- La evasión coincide donde la ventana la muestra. En la cima, el acantilado y la muralla no muestra ninguna.
+- Un Brigand empieza en (43, 26), un acantilado donde su clase no puede entrar. El juego lo muestra igual: una unidad puede empezar en un terreno prohibido para ella.
+
 ## 2026-12-24: las unidades empiezan como en el juego original (DAN-54)
 
 **Caso:** las 37 unidades del primer turno, armadas por `BattleSetup`, tienen el HP, los ítems y las estadísticas del original.

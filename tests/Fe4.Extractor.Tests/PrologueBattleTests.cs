@@ -7,7 +7,8 @@ namespace Fe4.Extractor.Tests;
 /// <summary>Starts the prologue with the real data. The expected values are the ones the original shows in Mesen.</summary>
 public sealed class PrologueBattleTests(ExtractedDataFixture fixture) : IClassFixture<ExtractedDataFixture>
 {
-    private const int Plains = 3;
+    private const int Castle = 9;
+    private const int Village = 18;
 
     [Theory]
     [InlineData(60, 13, 35, 14, 0, 11, 0, 12, 7, 9, 3)] // Sigurd
@@ -54,12 +55,20 @@ public sealed class PrologueBattleTests(ExtractedDataFixture fixture) : IClassFi
             WeaponRanks.Of(sigurd.Class, sigurd.Character.HolyBlood, type, fixture.HolyBlood);
     }
 
-    /// <summary>The real terrains are not extracted yet, so everything is plains.</summary>
+    [Fact]
+    public void CastlesAndVillagesAreOnTheirTerrain()
+    {
+        var map = Start().Map;
+
+        Assert.Equal(8, fixture.Prologue.Locations.Length);
+        Assert.All(fixture.Prologue.Locations, location => Assert.Equal(
+            location.Kind == LocationKind.Castle ? Castle : Village,
+            map.TerrainAt(new Tile(location.X, location.Y))));
+    }
+
     private BattleState Start()
     {
-        var chapter = fixture.Prologue;
-        var map = new BattleMap(
-            [.. Enumerable.Range(0, chapter.MapHeight).Select(_ => Enumerable.Repeat(Plains, chapter.MapWidth).ToArray())]);
-        return new BattleSetup(fixture.Data, fixture.HolyBlood).Start(chapter, map);
+        var map = BattleMap.From(fixture.Maps.Extract(chapter: 0).Data);
+        return new BattleSetup(fixture.Data, fixture.HolyBlood).Start(fixture.Prologue, map);
     }
 }

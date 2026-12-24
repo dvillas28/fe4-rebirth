@@ -91,6 +91,21 @@ public sealed class BattleStateTests
     }
 
     [Fact]
+    public void MapTakesTheTerrainOfEachTile()
+    {
+        var terrains = new int[MapData.TileCount];
+        (terrains[7], terrains[1023]) = (4, 25);
+
+        var map = BattleMap.From(new MapData(
+            2, 2, [[7, 1023], [0, 7]], [[0, 0], [0, 0]], terrains, new TileAnimation(1, 1, [])));
+
+        Assert.Equal((2, 2), (map.Width, map.Height));
+        Assert.Equal(
+            [4, 25, 0, 4],
+            new Tile[] { new(0, 0), new(1, 0), new(0, 1), new(1, 1) }.Select(map.TerrainAt));
+    }
+
+    [Fact]
     public void MapDoesNotChangeWithTheRowsItCameFrom()
     {
         int[][] rows = [[3]];

@@ -77,6 +77,7 @@ public sealed class MapExtractor(Rom rom)
             height,
             Grid(width, height, layout, entry => entry & 0x3FF),
             Grid(width, height, layout, entry => entry >> 10),
+            [.. Decompressor.Decompress(rom, Pointer(map + 24), MapData.TileCount)],
             new TileAnimation(FrameCount, TicksPerFrame, animated));
         data.Validate();
 
