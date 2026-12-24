@@ -2,6 +2,28 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: el pronóstico de combate es el del juego (DAN-90)
+
+**Caso:** los valores que el juego calcula antes de atacar, para el atacante y el defensor.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1, empezar una partida nueva y llegar al primer turno. Se hizo con un script de Mesen.
+2. Cambiar en la memoria la posición de las unidades y hacer que el juego ejecute su propia rutina del pronóstico. Anotar velocidad de ataque, golpe, evasión, probabilidad de acertar, crítico, poder y defensa de cada lado.
+3. Dejar el golpe en negativo, para que nadie muera, y ejecutar la rutina que arma el combate. Contar los ataques de cada lado.
+4. Repetir con 10 combates entre unidades del prólogo, y con 2000 al azar en que también cambian clases, niveles, personajes, armas, muertes, estados, líderes, amantes, hermanos y tríos.
+5. Comparar con `BattleForecaster`.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** ninguna diferencia.
+
+- Los 10 combates del prólogo coinciden. Siete quedaron como pruebas automáticas, en `PrologueBattleTests`.
+- Los 2000 combates al azar coinciden. Hay 163 asaltos a un castillo, 158 atacantes con una espada mágica usada de lejos, 128 armas sin contraataque, 120 defensores sin arma, y 916 atacantes con un crítico por amante, hermano o trío.
+- La cantidad de ataques se comparó en los 1233 combates en que nadie tiene `Adept`, `Accost` ni `Astra`, que agregan ataques al azar.
+- Al cambiar la ayuda de `Charm` de 10 a 11 en el código, fallan 72 de 500.
+- No se comparó el daño contra el emulador, porque la ventana del juego no lo muestra. Tampoco los anillos, los hijos de la segunda generación, ni la ventana en pantalla: se leyeron los valores que ella dibuja.
+
 ## 2026-12-24: un comando compara el mapa con el juego (DAN-80)
 
 **Caso:** `tools/compare_map_with_game.py` repite la comparación de DAN-51 y falla cuando debe.

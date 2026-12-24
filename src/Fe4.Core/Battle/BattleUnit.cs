@@ -49,5 +49,8 @@ public sealed record BattleUnit
     /// <summary>Its place around a leader, as a raw number. Null if it has none.</summary>
     public int? Formation { get; init; }
 
+    /// <summary>The ID of the character it is in love with. Null if there is none.</summary>
+    public int? LoverId { get; init; }
+
     public ItemData? EquippedWeapon => EquippedSlot is { } slot ? Inventory[slot].Item : null;
 }
