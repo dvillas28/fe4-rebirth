@@ -3,7 +3,7 @@
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
 Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
 
-**Estado:** inicio del proyecto. Todavía no hay nada jugable.
+**Estado:** se extraen personajes, clases e ítems de la ROM. Todavía no hay nada jugable.
 
 ## Objetivos
 
@@ -23,6 +23,25 @@ Los hashes se calculan sin el header de 512 bytes, si lo hay.
 | --- | --- | --- |
 | Japonesa 1.0 | Datos, gráficos y audio | `90f0bdeaf0151899f96281258fcb30899fbd0d44` |
 | Inglesa (Project Naga) | Texto en inglés | `2b6eb74646a527ba293b0e004db3e0134a28dc6c` |
+
+## Desarrollo
+
+Se necesitan el SDK de .NET 10 y Godot 4.8 (versión .NET). Desde la raíz del repositorio:
+
+```sh
+# Extraer los datos a extracted/ (la ROM inglesa es opcional y agrega nombres en inglés)
+dotnet run --project src/Fe4.Extractor -- <rom japonesa> extracted [rom inglesa]
+
+dotnet test                 # las pruebas que leen datos necesitan ambas ROMs en la raíz
+dotnet build && godot --path game
+```
+
+| Carpeta | Contenido |
+| --- | --- |
+| `src/Fe4.Core` | Datos y reglas del juego, sin dependencias de Godot |
+| `src/Fe4.Extractor` | Convierte la ROM en archivos JSON |
+| `game` | Proyecto de Godot |
+| `tests` | Pruebas |
 
 ## Commits
 
