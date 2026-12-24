@@ -8,9 +8,24 @@ internal static class Names
     private const int EnglishNameSize = 16;
     private const int EnglishNameCount = 63;
     private const int EndOfText = 0x01;
-    private const int FirstGlyph = 0x10;
-    private const string Glyphs =
+    private const string BasicLetters =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,?!'-\"·:;()0123456789$%&*+/";
+
+    /// <summary>The code of 'A', where the English font starts.</summary>
+    public const int FirstLetterCode = 0x10;
+
+    /// <summary>The letters of the English font that names use. Any other stops the extraction.</summary>
+    public static readonly IReadOnlyList<(int Code, char Letter)> EnglishLetters =
+    [
+        .. BasicLetters.Select((letter, index) => (FirstLetterCode + index, letter)),
+        (0x89, 'á'),
+        (0x91, 'é'),
+        (0x9E, 'ö'),
+        (0xBF, ' '),
+    ];
+
+    private static readonly Dictionary<int, char> LettersByCode =
+        EnglishLetters.ToDictionary(letter => letter.Code, letter => letter.Letter);
 
     private static readonly Encoding ShiftJis = CodePagesEncodingProvider.Instance.GetEncoding(
         932, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!;
@@ -27,7 +42,7 @@ internal static class Names
         return ShiftJis.GetString(rom.Bytes(address, length));
     }
 
-    /// <summary>Project Naga's name for a playable character, or null for any other.</summary>
+    /// <summary>Project Naga's name for a playable character, which it keeps as text, or null for any other.</summary>
     public static string? English(Rom rom, int characterId)
     {
         if (characterId is < 1 or > EnglishNameCount)
@@ -44,18 +59,17 @@ internal static class Names
             }
 
             // Codes 9 to 15 change the font.
-            if (code is >= 9 and < FirstGlyph)
+            if (code is >= 9 and < FirstLetterCode)
             {
                 continue;
             }
 
-            var glyph = code - FirstGlyph;
-            if (glyph < 0 || glyph >= Glyphs.Length)
+            if (!LettersByCode.TryGetValue(code, out var letter))
             {
                 throw new RomException($"Unknown character ${code:X2} in the English name of character {characterId}.");
             }
 
-            name.Append(Glyphs[glyph]);
+            name.Append(letter);
         }
 
         return name.ToString();

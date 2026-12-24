@@ -6,6 +6,7 @@ namespace Fe4.Extractor.Tests;
 public sealed class ExtractedDataFixture
 {
     private readonly GameData? _data;
+    private readonly GameData? _japaneseData;
     private readonly MapExtractor? _maps;
     private readonly ExtractedMapSprites? _mapSprites;
     private readonly ChapterExtractor? _chapters;
@@ -30,6 +31,7 @@ public sealed class ExtractedDataFixture
             _data = new TableExtractor(japanese, english).Extract();
         }
 
+        _japaneseData = japanese is null ? null : new TableExtractor(japanese).Extract();
         _maps = japanese is null ? null : new MapExtractor(japanese);
         _mapSprites = japanese is null ? null : new MapSpriteExtractor(japanese).Extract();
         _chapters = japanese is null ? null : new ChapterExtractor(japanese);
@@ -52,6 +54,16 @@ public sealed class ExtractedDataFixture
         {
             Assert.SkipWhen(_data is null, "Needs both ROMs in the repository's root.");
             return _data;
+        }
+    }
+
+    /// <summary>What is extracted without the English ROM.</summary>
+    public GameData JapaneseData
+    {
+        get
+        {
+            Assert.SkipWhen(_japaneseData is null, "Needs the Japanese ROM in the repository's root.");
+            return _japaneseData;
         }
     }
 
