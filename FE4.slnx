@@ -11,5 +11,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/Fe4.Core.Tests/Fe4.Core.Tests.csproj" />
     <Project Path="tests/Fe4.Extractor.Tests/Fe4.Extractor.Tests.csproj" />
+    <Project Path="tests/Fe4.Game.Tests/Fe4.Game.Tests.csproj" />
   </Folder>
 </Solution>
