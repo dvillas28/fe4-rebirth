@@ -69,6 +69,46 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
             .Select(arrival => $"{arrival.Unit.Character.Id} at {arrival.Unit.Position.X},{arrival.Unit.Position.Y}")));
     }
 
+    /// <summary>The tiles through which the R button took the cursor in the original, in Mesen, from where it starts.</summary>
+    [Fact]
+    public void CursorGoesThroughTheUnitsInTheOriginalsOrder()
+    {
+        var state = At(turn: 3, Player);
+
+        Assert.Equal("60,13 > 59,12 > 61,12 > 60,10 > 44,3 > 43,3 > 59,14 > 60,14 > 61,14 > 60,13", Stops(state, 10));
+
+        // Quan and Ethlyn inside the castle.
+        foreach (var id in new[] { Quan, Ethlyn })
+        {
+            state = state.With(Find(state, id)! with { InsideCastle = 0, Position = new Tile(60, 12) });
+        }
+
+        Assert.Equal("60,13 > 59,12 > 61,12 > 60,10 > 44,3 > 43,3 > 60,14 > 60,12 > 60,13", Stops(state, 9));
+
+        // Right after both went in, Quan the last one.
+        foreach (var unit in state.UnitsInside.Where(unit => unit.Character.Id is Quan or Ethlyn))
+        {
+            state = state.With(unit with { HasActed = true });
+        }
+
+        var quan = state.UnitsInside.Single(unit => unit.Character.Id == Quan).Id;
+        Assert.Equal(
+            "60,12 > 60,14 > 60,13 > 59,12 > 61,12 > 60,10 > 44,3 > 43,3 > 60,14 > 60,13",
+            Stops(state, 10, new ReadyStop(quan, new Tile(60, 12))));
+
+        // At the start of a turn, the original has the cursor on Sigurd.
+        static string Stops(BattleState state, int count, ReadyStop? first = null)
+        {
+            List<ReadyStop> stops = [first ?? new(0, new Tile(60, 13))];
+            while (stops.Count < count)
+            {
+                stops.Add(ReadyStops.NextTo(state, stops[^1].Tile, stops[^1].Id, 1)!.Value);
+            }
+
+            return string.Join(" > ", stops.Select(stop => $"{stop.Tile.X},{stop.Tile.Y}"));
+        }
+    }
+
     [Fact]
     public void FriendsComeToTalkToSigurd()
     {

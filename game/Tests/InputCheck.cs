@@ -58,6 +58,7 @@ public partial class InputCheck : Node
             await CheckClicksOnTargets();
             await CheckSheetKeys();
             await CheckHomeGate();
+            await CheckJumps();
 
             await CheckRoute();
             await CheckClassicAttack();
@@ -505,11 +506,135 @@ public partial class InputCheck : Node
         Check(_map.Battle.State.Unit(0) is { Position: { X: 51, Y: 13 }, HasActed: true });
     }
 
+    /// <summary>Goes through the units that can still act without the arrows, and does nothing when none is left.</summary>
+    private async Task CheckJumps()
+    {
+        await OpenGame();
+        var (keyboard, mouse) = (new Keyboard(this), new Mouse(this));
+        var start = _map.Battle.State;
+        var (sigurd, noish, alec, arden) = (new Vector2I(60, 13), new Vector2I(59, 12), new Vector2I(61, 12), Post);
+        InputEvent tab = PhysicalKey(Key.Tab);
+        var shiftTab = new InputEventKey { PhysicalKeycode = Key.Tab, ShiftPressed = true };
+        var (left, right) = (JoyButton.LeftShoulder, JoyButton.RightShoulder);
+        foreach (var (next, previous) in new (InputEvent, InputEvent)[]
+            {
+                (tab, shiftTab),
+                (PhysicalKey(Key.E), PhysicalKey(Key.Q)),
+                (new InputEventJoypadButton { ButtonIndex = right }, new InputEventJoypadButton { ButtonIndex = left }),
+            })
+        {
+            // The mouse is far from them, and must not take the cursor back.
+            Restart(start);
+            await mouse.Point(new Vector2I(5, 13));
+            foreach (var tile in new[] { sigurd, noish, alec, arden, sigurd })
+            {
+                await Tap(next);
+                Check(_map.Cursor.Tile == tile && _map.Battle.Step == BattleStep.Free);
+                Check(GetViewport().GetVisibleRect().Encloses(_map.PlaceOf(tile)));
+            }
+
+            foreach (var tile in new[] { arden, alec, noish })
+            {
+                await Tap(previous);
+                Check(_map.Cursor.Tile == tile);
+            }
+        }
+
+        // From the unit under the cursor, and otherwise from the last one, which chooses it too.
+        Restart(start);
+        await mouse.Point(alec);
+        await Tap(tab);
+        Check(_map.Cursor.Tile == arden);
+        await keyboard.Choose(noish);
+        await Tap(tab);
+        Check(_map.Cursor.Tile == noish && _map.Battle.Step == BattleStep.Moving);
+        await keyboard.Back();
+        await keyboard.Point(new Vector2I(57, 14));
+        await Tap(tab);
+        Check(_map.Cursor.Tile == alec);
+
+        // Neither who has acted nor who is inside, but the castle if someone there can act. Accept opens it.
+        Restart(start.With(start.Unit(0) with { HasActed = true }).With(Home(start.Unit(1))).With(Home(start.Unit(2))));
+        foreach (var tile in new[] { arden, HomeGate, arden, HomeGate })
+        {
+            await Tap(tab);
+            Check(_map.Cursor.Tile == tile);
+        }
+
+        await keyboard.Accept();
+        Check(_map.Battle.Step == BattleStep.Castle);
+        await Tap(tab);
+        Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 5);
+        await keyboard.Back();
+
+        // Back from the castle, also after moving the cursor away.
+        await keyboard.Point(new Vector2I(57, 14));
+        await Tap(shiftTab);
+        Check(_map.Cursor.Tile == arden);
+
+        // Who goes into the castle leaves the cursor at the gate, and the next one is the one after them.
+        Restart(start);
+        await keyboard.Choose(noish);
+        await keyboard.Choose(HomeGate);
+        await UntilReady();
+        await keyboard.ChooseOption("Enter");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(1).InsideCastle == 0 && _map.Cursor.Tile == HomeGate);
+        await Tap(tab);
+        Check(_map.Cursor.Tile == alec);
+
+        // The same goes for who guards from inside.
+        var away = start.Unit(ArdenId) with { Position = new Tile(57, 14) };
+        Restart(start.With(away).With(Home(start.Unit(1))));
+        await keyboard.Choose(HomeGate);
+        await keyboard.ChooseSeat(5);
+        await keyboard.ChooseCommand("Guard");
+        await keyboard.ChooseOption("Wait");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(1) is { InsideCastle: null, HasActed: true });
+        await Tap(tab);
+        Check(_map.Cursor.Tile == alec);
+
+        // Without the arrows, everybody waits. Then there is nowhere to go, and the next turn starts from the first one.
+        Restart(start.With(start.Unit(ArdenId) with { HasActed = true }));
+        foreach (var id in new[] { 0, 1, 2 })
+        {
+            await Tap(tab);
+            Check(_map.Cursor.Tile == VectorOf(_map.Battle.State.Unit(id).Position));
+            await keyboard.Accept();
+            await keyboard.Accept();
+            await UntilReady();
+            await keyboard.ChooseOption("Wait");
+            await UntilReady();
+            Check(_map.Battle.State.Unit(id).HasActed);
+        }
+
+        await keyboard.Point(new Vector2I(57, 14));
+        foreach (var key in new[] { tab, shiftTab, PhysicalKey(Key.E), PhysicalKey(Key.Q) })
+        {
+            await Tap(key);
+            Check(_map.Cursor.Tile == new Vector2I(57, 14) && _map.Battle.Step == BattleStep.Free);
+        }
+
+        await Tap(new InputEventJoypadButton { ButtonIndex = JoyButton.Start });
+        Check(MenuText == "Options|End turn");
+        await keyboard.Back();
+        await Tap(PhysicalKey(Key.M));
+        Check(MenuText == "Options|End turn");
+        await Tap(tab);
+        Check(MenuText == "Options|End turn");
+        await keyboard.ChooseOption("End turn");
+        await UntilReady();
+        await keyboard.Point(new Vector2I(57, 14));
+        await Tap(tab);
+        Check(_map.Battle.State.Turn == 2 && _map.Cursor.Tile == sigurd);
+    }
+
     private async Task CheckOptions()
     {
         await OpenGame();
         var keyboard = new Keyboard(this);
-        await Tap(PhysicalKey(Key.Tab));
+        await Tap(PhysicalKey(Key.M));
         await keyboard.ChooseOption("Options");
         Check(MenuText == "Forecast|At the side|Damage and HP left|Off|Castle|Full screen");
         await keyboard.ChooseOption("Forecast");
@@ -763,7 +888,7 @@ public partial class InputCheck : Node
 
         // The menu of the map opens here too, and goes back to the same seat.
         await Tap(PhysicalKey(Key.Right));
-        await Tap(PhysicalKey(Key.Tab));
+        await Tap(PhysicalKey(Key.M));
         Check(MenuText == "Options|End turn");
         await keyboard.ChooseOption("Options");
         await keyboard.Back();
@@ -774,7 +899,7 @@ public partial class InputCheck : Node
         // From the commands, back goes to the seats.
         await keyboard.Accept();
         Check(Castle.IsChoosingCommand);
-        await Tap(PhysicalKey(Key.Tab));
+        await Tap(PhysicalKey(Key.M));
         Check(_map.Battle.Step == BattleStep.Castle && Castle.IsChoosingCommand);
         await keyboard.Back();
         Check(_map.Battle.Step == BattleStep.Castle && !Castle.IsChoosingCommand);
@@ -1715,13 +1840,13 @@ public partial class InputCheck : Node
                 continue;
             }
 
-            await Tap(PhysicalKey(Key.Tab));
+            await Tap(PhysicalKey(Key.M));
             await keyboard.ChooseOption("End turn");
         }
 
         Check(_map.Battle.State.Units.All(unit => unit.Character.Id != 1));
         Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Game over");
-        await Tap(PhysicalKey(Key.Tab));
+        await Tap(PhysicalKey(Key.M));
         await keyboard.Accept();
         Check(_map.Battle.Step == BattleStep.Over);
     }
@@ -1761,7 +1886,7 @@ public partial class InputCheck : Node
 
             if (_map.Battle.Step == BattleStep.Free)
             {
-                await Tap(PhysicalKey(Key.Tab));
+                await Tap(PhysicalKey(Key.M));
                 await keyboard.ChooseOption("End turn");
                 await UntilOver();
             }
