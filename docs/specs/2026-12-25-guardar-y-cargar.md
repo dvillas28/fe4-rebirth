@@ -54,5 +54,5 @@ Fuente: `engine/save/save.asm`, `engine/menus/main_map_menu.asm`, `engine/map/ma
 ## Fuera de alcance
 
 - Pantallas, espacios, cursor y opciones: DAN-114.
-- Bajas y tiempo de juego, que el núcleo todavía no cuenta, el autoguardado y guardar entre capítulos: ticket aparte.
+- Bajas y tiempo de juego, que el núcleo todavía no cuenta, el autoguardado y guardar entre capítulos: DAN-121.
 - Importar partidas del original.
