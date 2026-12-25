@@ -26,7 +26,7 @@ Los hashes se calculan sin el header de 512 bytes, si lo hay.
 Se necesitan el SDK de .NET 10 y Godot 4.8 (versión .NET). Desde la raíz del repositorio:
 
 ```sh
-# Extraer los datos a extracted/ (la ROM inglesa es opcional y agrega nombres en inglés)
+# Extraer los datos a extracted/ (la ROM inglesa es opcional y agrega nombres y diálogos en inglés)
 dotnet run --project src/Fe4.Extractor -- <rom japonesa> extracted [rom inglesa]
 
 dotnet test                 # las pruebas que leen datos necesitan ambas ROMs en la raíz
@@ -37,8 +37,9 @@ tools/heavy.py <comando>    # correr algo pesado cuando no haya otra tarea pesad
 # Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
 python3 tools/check_map_view.py
 
-# Comparar el mapa extraído con el juego original (necesita Mesen y Pillow, y tarda cerca de un minuto)
+# Comparar el mapa y los retratos de la apertura con el juego original (necesitan Mesen y Pillow)
 python3 tools/compare_map_with_game.py [rom japonesa]
+python3 tools/compare_portraits_with_game.py
 
 # Comparar los nombres en inglés con los rótulos y textos de la ROM inglesa
 python3 tools/compare_english_names.py <rom inglesa>
@@ -50,6 +51,8 @@ python3 tools/compare_sprites_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_chapters_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_plans_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_events_with_disassembly.py <carpeta del desensamblado>
+# Diálogos y retratos necesitan Pillow y fe4_english.smc en la raíz
+python3 tools/compare_dialogue_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_terrain_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_holy_blood_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_combat_with_disassembly.py <carpeta del desensamblado>

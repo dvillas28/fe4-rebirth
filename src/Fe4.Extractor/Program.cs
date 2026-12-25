@@ -21,6 +21,8 @@ try
     plans.Save(Path.Combine(args[1], "chapters", "prologue-plans.json"));
     var events = new EventExtractor(japanese, chapters).ExtractPrologue(chapter, data);
     events.Save(Path.Combine(args[1], "chapters", "prologue-events.json"));
+    var dialogue = new DialogueExtractor(japanese, english).ExtractPrologue(events);
+    dialogue.Save(args[1]);
     var sprites = new MapSpriteExtractor(japanese).Extract();
     sprites.Save(Path.Combine(args[1], "map-sprites"));
     var terrain = new TerrainExtractor(japanese).Extract();
@@ -34,6 +36,7 @@ try
     Console.WriteLine(
         $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, "
         + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, {plans.Armies.Sum(army => army.Count)} plans and {events.Rules.Length} events, "
+        + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, "
         + $"{sprites.Data.Sprites.Length} map sprites, {terrain.Terrains.Length} terrains, "
         + $"{holyBlood.Bloodlines.Length} holy bloodlines, the weaknesses of {combat.ClassWeaknesses.Length} classes "
         + $"and {castleSeats.FirstGeneration.Length + castleSeats.SecondGeneration.Length} castle seats in {args[1]}");

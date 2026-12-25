@@ -1,0 +1,91 @@
+using System.Text;
+using Fe4.Core.Data;
+
+namespace Fe4.Extractor;
+
+/// <summary>Reads one script. Font pages change the encoding, not the current speaker.</summary>
+public sealed class DialogueReader(Rom rom, bool english)
+{
+    private static readonly Dictionary<int, char> English = Names.EnglishLetters.ToDictionary(pair => pair.Code, pair => pair.Letter);
+
+    public DialogueCue[] Read(int address)
+    {
+        var position = address;
+        var page = 0;
+        var text = new StringBuilder();
+        var cues = new List<DialogueCue>();
+
+        int Next() => english ? rom.FileBytes(position++, 1)[0] : rom.Byte(position++);
+
+        void Flush()
+        {
+            if (text.Length > 0)
+            {
+                cues.Add(new DialogueText(text.ToString()));
+                text.Clear();
+            }
+        }
+
+        RomException Unknown(string kind, int code) =>
+            new($"Unknown {kind} ${code:X2} at ${position - 1:X6} in {(english ? "English" : "Japanese")} dialogue ${address:X6}. Check the script and font page {page}.");
+
+        while (position - address < 0x2000)
+        {
+            var code = Next();
+            if (code is >= 9 and <= 14)
+            {
+                page = code - 9;
+                if (english && page != 0)
+                {
+                    throw Unknown("font", code);
+                }
+                continue;
+            }
+
+            if (code >= 0x10)
+            {
+                if (!english && page == 1 && code == 0x18)
+                {
+                    Flush();
+                    cues.Add(new DialogueCommand(DialogueAction.SpaceOnePixel));
+                    continue;
+                }
+
+                char? letter = english
+                    ? English.TryGetValue(code, out var value) ? value : null
+                    : DialogueFont.Japanese(page, code);
+                text.Append(letter ?? throw Unknown("letter", code));
+                continue;
+            }
+
+            Flush();
+            if (code == 1)
+            {
+                return [.. cues];
+            }
+
+            cues.Add(code switch
+            {
+                0 => Next() switch
+                {
+                    0x1D => new DialoguePause(Next()),
+                    0x29 => new DialogueCommand(DialogueAction.ScrollAll),
+                    0x3D => new DialogueCommand(DialogueAction.OpenBox),
+                    0x3E => new DialogueCommand(DialogueAction.CloseBox),
+                    0x3F => new LoadPortrait(Next() | Next() << 8),
+                    0x40 => new DialogueCommand(DialogueAction.UnloadPortrait),
+                    var other => throw Unknown("command", other),
+                },
+                2 => new DialogueCommand(DialogueAction.NewLine),
+                3 => new DialogueCommand(DialogueAction.Clear),
+                4 => new DialogueCommand(DialogueAction.Scroll),
+                6 => new DialogueCommand(DialogueAction.SelectLeft),
+                7 => new DialogueCommand(DialogueAction.SelectRight),
+                8 => new DialogueCommand(DialogueAction.WaitForInput),
+                _ => throw Unknown("control", code),
+            });
+        }
+
+        throw new RomException($"Missing end of dialogue at ${address:X6}. Check the event pointer.");
+    }
+}
