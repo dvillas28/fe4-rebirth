@@ -126,16 +126,31 @@ public sealed class UnitChoicesTests
     }
 
     [Fact]
-    public void CannotEndOnTheGateOfItsHomeCastle()
+    public void CannotWaitOnTheGateOfItsHomeCastle()
     {
         // Castle 0, of the player, is at (3, 7).
         var gate = new Tile(3, 9);
         var choices = Choices(State(Unit(0, Player, Center, Sword), Unit(1, Foes, new Tile(3, 10))));
 
-        Assert.True(choices.Range.CanStopAt(gate));
-        Assert.False(choices.CanEndAt(gate));
-        Assert.Empty(choices.AttacksFrom(gate));
+        Assert.True(choices.CanEndAt(gate));
+        Assert.False(choices.CanWaitAt(gate));
+        Assert.Equal([PlaceAction.Enter, PlaceAction.Guard], choices.PlaceActionsAt(gate));
+        // It can attack from there, but it is not the first choice.
+        Assert.Single(choices.AttacksFrom(gate));
         Assert.NotEqual(gate, Assert.Single(choices.AttacksOn(1)).Destination);
+    }
+
+    [Fact]
+    public void AttacksFromTheGateOfItsHomeCastleIfThereIsNoOtherTile()
+    {
+        var gate = new Tile(3, 9);
+        var foe = new Tile(3, 10);
+        var state = State(
+            tile => Math.Abs(tile.X - foe.X) + Math.Abs(tile.Y - foe.Y) == 1 && tile != gate ? Wall : Plains,
+            Unit(0, Player, Center, Sword),
+            Unit(1, Foes, foe));
+
+        Assert.Equal(gate, Assert.Single(Choices(state).AttacksOn(1)).Destination);
     }
 
     [Fact]
@@ -186,13 +201,11 @@ public sealed class UnitChoicesTests
             for (var x = 0; x < Side; x++)
             {
                 var tile = new Tile(x, y);
-                Assert.Equal(IsAccepted(state, new WaitOrder(0, tile)), choices.CanEndAt(tile));
+                Assert.Equal(IsAccepted(state, new WaitOrder(0, tile)), choices.CanWaitAt(tile));
 
-                // The rules let it attack from its home gate, but then it has to go in or guard: not offered yet.
                 var accepted = from isAssault in new[] { true, false }
                                from slot in Enumerable.Range(0, 4)
                                from target in Enumerable.Range(1, 4)
-                               where !state.IsOwnHomeGate(tile, Player)
                                where IsAccepted(state, new AttackOrder(0, tile, slot, target, isAssault))
                                select new AttackChoice(tile, slot, target, isAssault);
                 Assert.Equal(accepted.ToHashSet(), choices.AttacksFrom(tile).ToHashSet());

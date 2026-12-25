@@ -7,7 +7,7 @@ namespace Fe4.Core.Battle;
 public sealed class BattleState
 {
     /// <summary>How far below a castle its gate is. The castle's own tile is where a unit stands to guard it.</summary>
-    internal const int GateDistance = 2;
+    public const int GateDistance = 2;
 
     private ImmutableDictionary<int, BattleUnit> _unitsById;
     private ImmutableDictionary<Tile, BattleUnit> _unitsByTile;

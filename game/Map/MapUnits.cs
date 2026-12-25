@@ -52,10 +52,29 @@ public partial class MapUnits : Node2D
         }
     }
 
+    /// <summary>Whether a unit is drawn, by its number in the battle.</summary>
+    public bool Has(int id) => _units.ContainsKey(id);
+
     /// <summary>Puts one more unit, behind the others.</summary>
     /// <remarks>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if its files are not usable.</remarks>
     /// <param name="side">What it is to the player.</param>
     public void Add(BattleUnit unit, Allegiance side)
+    {
+        var look = LookOf(unit, side);
+        var node = new MapUnit(unit, look);
+        _units.Add(unit.Id, (node, look));
+        AddChild(node);
+        // Among equals, the one that came first is in front, and Godot draws the last one in front.
+        MoveChild(node, 0);
+        node.ShowFrame(Frame);
+    }
+
+    /// <summary>Draws a unit to put it somewhere else than on the map. Whoever asks for it moves its frames.</summary>
+    /// <remarks>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if its files are not usable.</remarks>
+    /// <param name="side">What it is to the player.</param>
+    public MapUnit PictureOf(BattleUnit unit, Allegiance side) => new(unit, LookOf(unit, side));
+
+    private MapUnitLook LookOf(BattleUnit unit, Allegiance side)
     {
         if (unit.Class.Id >= _sprites.Classes.Length)
         {
@@ -77,14 +96,8 @@ public partial class MapUnits : Node2D
             _pictures.Add(sprite.Name, picture);
         }
 
-        var look = new MapUnitLook(
+        return new MapUnitLook(
             cell, sprite.IsTall, picture, _colors[side], _gray, sprite.WalkOffsets is { } set ? _sprites.WalkOffsets[set] : null);
-        var node = new MapUnit(unit, look);
-        _units.Add(unit.Id, (node, look));
-        AddChild(node);
-        // Among equals, the one that came first is in front, and Godot draws the last one in front.
-        MoveChild(node, 0);
-        node.ShowFrame(Frame);
     }
 
     /// <summary>Shows that nobody has acted yet.</summary>

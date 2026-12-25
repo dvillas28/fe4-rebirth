@@ -26,6 +26,7 @@ echo "== Game"
 [[ -f extracted/chapters/prologue.json ]] || fail "no extracted chapter. Run the extractor again, as the README says."
 [[ -f extracted/chapters/prologue-plans.json ]] || fail "no extracted plans of the armies. Run the extractor again, as the README says."
 [[ -f extracted/chapters/prologue-events.json ]] || fail "no extracted events. Run the extractor again, as the README says."
+[[ -f extracted/castle-seats.json ]] || fail "no extracted seats of the castle. Run the extractor again, as the README says."
 [[ -d game/.godot/imported ]] || godot --headless --path game --import >/dev/null 2>&1
 
 # Godot exits with 0 even when a script fails, so its output decides.
@@ -37,6 +38,7 @@ run_game() {
 }
 
 run_game --quit-after 5
-run_game res://Tests/InputCheck.tscn
+# It plays for many turns, so it does not wait for the clock.
+run_game --fixed-fps 60 res://Tests/InputCheck.tscn
 
 echo "All checks passed."

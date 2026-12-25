@@ -215,13 +215,114 @@ public sealed class CastlesTests
         var state = Started(inside, foe);
 
         Assert.True(UnitChoices.CanAct(state, inside));
-        var forecaster = new BattleForecaster(TestData.Combat, TestData.Terrain, TestData.HolyBlood, []);
-        var attack = Assert.Single(
-            new UnitChoices(state, 1, TestData.Terrain, TestData.HolyBlood, forecaster).AttacksFrom(NearHome));
+        var attack = Assert.Single(Choices(state, 1).AttacksFrom(NearHome));
         Assert.Equal(foe.Id, attack.TargetId);
         Execute(state, new AttackOrder(1, NearHome, attack.Slot, foe.Id), Hit);
         Assert.False(UnitChoices.CanAct(Started(inside, Unit(2, Player, HomeGate)), inside));
         Assert.False(UnitChoices.CanAct(state, inside with { InsideCastle = FoesCastle, Status = UnitStatus.Captive }));
+    }
+
+    /// <summary>Tries every order about a place on every tile, and compares what the rules accept with the choices.</summary>
+    [Fact]
+    public void PlaceActionsAreTheOrdersThatTheRulesAccept()
+    {
+        var between = new Tile(7, 5);
+        BattleState[] cases =
+        [
+            Started(Lord(0, between)),
+            Started(Unit(0, Player, between)),
+            Started(Lord(0, between) with { CantoMovement = 60 }),
+            Started(Lord(0, between), Unit(1, Player, HomeCastle), Unit(2, Foes, new Tile(FoesGate.X, 1))),
+            Started(Lord(0, between), Unit(1, Friends, FriendsGate)),
+            Started(Lord(0, between)).WithDestroyed(VillageId).WithCastleOwner(Home, Foes),
+            Started(Lord(0, HomeCastle)),
+            Started(Lord(0, HomeCastle) with { CantoMovement = 60 }),
+            Started(Lord(0, HomeCastle), Unit(1, Player, HomeGate)),
+            Started(Lord(0, HomeGate) with { CantoMovement = 0, MustLeaveGate = true }),
+            Started(Lord(0, HomeGate) with { CantoMovement = 0, MustLeaveGate = true }, Unit(1, Player, HomeCastle)),
+            Started(Inside(Lord(0, HomeGate), Home)),
+            Battle(Unit(0, Foes, between)).WithPhase(1, Foes),
+        ];
+        var found = new HashSet<PlaceAction>();
+        foreach (var state in cases)
+        {
+            var unit = state.Unit(0);
+            List<UnitChoices> choices = [Choices(state)];
+            if (UnitChoices.CanLeavePost(state, unit))
+            {
+                choices.Add(Choices(state, goesOut: true));
+            }
+
+            for (var y = 0; y < 10; y++)
+            {
+                for (var x = 0; x < 15; x++)
+                {
+                    var tile = new Tile(x, y);
+                    var accepted = Enum.GetValues<PlaceAction>().Where(action => IsAccepted(state, OrderOf(action, tile))).ToHashSet();
+                    if (unit.InsideCastle is not null && tile == HomeCastle)
+                    {
+                        // From inside, it goes to its place to guard without going out.
+                        Assert.Equal([PlaceAction.Guard], accepted);
+                        continue;
+                    }
+
+                    Assert.Equal(accepted, choices.SelectMany(choice => choice.PlaceActionsAt(tile)).ToHashSet());
+                    Assert.Equal(IsAccepted(state, new WaitOrder(0, tile)), choices.Any(choice => choice.CanWaitAt(tile)));
+                    found.UnionWith(accepted);
+                }
+            }
+        }
+
+        Assert.Equal(Enum.GetValues<PlaceAction>().Length, found.Count);
+
+        static Order OrderOf(PlaceAction action, Tile tile) => action switch
+        {
+            PlaceAction.Enter => new EnterCastleOrder(0, tile),
+            PlaceAction.Seize => new SeizeOrder(0, tile),
+            PlaceAction.Visit => new VisitVillageOrder(0, tile),
+            PlaceAction.Guard => new GuardCastleOrder(0, tile),
+            _ => throw new ArgumentOutOfRangeException(nameof(action)),
+        };
+    }
+
+    [Fact]
+    public void HomeCastleTakesTwelveTiles()
+    {
+        var state = Started(Unit(0, Player, NearHome));
+        var tiles = from y in Enumerable.Range(0, 10)
+                    from x in Enumerable.Range(0, 15)
+                    where Castles.IsAtHome(state, new Tile(x, y), Player)
+                    select (x, y);
+
+        // Around the castle at (3, 1), and down to its gate at (3, 3).
+        Assert.Equal(from y in Enumerable.Range(0, 4) from x in Enumerable.Range(2, 3) select (x, y), tiles);
+        Assert.False(Castles.IsAtHome(state.WithCastleOwner(Home, Foes), HomeGate, Player));
+    }
+
+    [Fact]
+    public void OnlyWhoIsAwakeAndFreeActsInside()
+    {
+        var unit = Inside(Unit(0, Player, HomeGate), Home);
+
+        AssertCanAct(true, unit);
+        // It can still guard.
+        AssertCanAct(true, unit, Unit(1, Player, HomeGate));
+        AssertCanAct(false, unit with { InsideCastle = null });
+        AssertCanAct(false, unit with { HasActed = true });
+        AssertCanAct(false, unit with { Status = UnitStatus.Sleep });
+        AssertCanAct(false, unit with { Status = UnitStatus.Captive });
+        AssertCanAct(false, unit with { Army = Foes });
+        AssertCanAct(false, unit, Unit(1, Player, NearHome) with { CantoMovement = 10 });
+
+        static void AssertCanAct(bool expected, params BattleUnit[] units)
+        {
+            var state = Started(units);
+            Assert.Equal(expected, Castles.CanActInside(state, units[0]));
+            if (units[0].InsideCastle is not null)
+            {
+                Assert.Equal(expected, IsAccepted(state, new GuardCastleOrder(0, HomeCastle)));
+            }
+        }
     }
 
     [Theory]
@@ -505,6 +606,27 @@ public sealed class CastlesTests
 
     private static void AssertRejected(string problem, BattleState state, Order order) =>
         Assert.Contains(problem, Assert.Throws<InvalidOrderException>(() => Execute(state, order)).Message);
+
+    private static bool IsAccepted(BattleState state, Order order)
+    {
+        try
+        {
+            Execute(state, order);
+            return true;
+        }
+        catch (InvalidOrderException)
+        {
+            return false;
+        }
+    }
+
+    private static UnitChoices Choices(BattleState state, int unitId = 0, bool goesOut = false) => new(
+        state,
+        unitId,
+        TestData.Terrain,
+        TestData.HolyBlood,
+        new BattleForecaster(TestData.Combat, TestData.Terrain, TestData.HolyBlood, []),
+        goesOut);
 
     private static OrderResult Execute(BattleState state, Order order, params int[] luck) =>
         Runner(null, luck).Execute(state, order);

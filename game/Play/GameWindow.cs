@@ -15,6 +15,7 @@ public partial class GameWindow : PanelContainer
 
     protected static readonly Color Dim = new(0.76f, 0.78f, 0.85f);
     protected static readonly Color Highlight = new(0.21f, 0.35f, 0.77f);
+    protected static readonly Color ProblemColor = new(1, 0.72f, 0.45f);
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     protected GameWindow()

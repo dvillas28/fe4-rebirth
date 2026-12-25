@@ -2,6 +2,26 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: el prólogo se puede ganar en el juego (DAN-107)
+
+**Caso:** con los menús del castillo y de la unidad se juega el prólogo completo, hasta tomar Evans.
+
+**Pasos**
+
+1. Correr `godot --headless --fixed-fps 60 --path game res://Tests/InputCheck.tscn`. `CheckVictory` juega solo con teclas simuladas: visita aldeas, ataca, vuelve a Chalphy a curarse, sale y toma Evans. No cambia el estado de la batalla.
+2. La misma prueba repite cada acción del castillo con mouse, teclado y control, en las dos vistas.
+3. Abrir el castillo con cuatro unidades adentro en ventanas de 1280×720 y 1600×720, y en una de 1680×720 con todas ya usadas. Repetir a 1280×720 con *Castle: Over the map*, en los dos casos.
+
+**Esperado:** aparece *Chapter complete*. En el castillo todo cabe y se lee, y lo que no se puede hacer dice por qué.
+
+**Obtenido:** lo esperado. El prólogo se ganó en el turno 60, con 2 aldeas visitadas y 14 entradas a Chalphy para curarse. En el camino los enemigos recuperaron Yngvi después de que Sigurd lo tomó; el castillo quedó destruido y la partida siguió.
+
+**Límites**
+
+- La ventana se abrió en un PC. No se probó en un teléfono ni con un control real.
+- La visita a la aldea y la toma de Evans con cada dispositivo parten con las unidades ya cerca. Lo mismo el ataque desde la puerta de la sede.
+- Nada de esto se comparó con el original en Mesen. DAN-102 comparó tomar, visitar y entrar. Defender, salir y atacar desde la puerta sin segundo movimiento salen solo del desensamblado.
+
 ## 2026-12-25: los servicios de la ciudad cuestan lo mismo que en el juego (DAN-103)
 
 **Caso:** comprar, vender, reparar, guardar objetos, visitar un castillo y dar oro tienen el mismo resultado que en el original.

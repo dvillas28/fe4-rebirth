@@ -48,6 +48,14 @@ public sealed class MovementRange
                 weaponRanges);
     }
 
+    /// <summary>Returns the range of a unit that stays where it is, such as one that guards a castle.</summary>
+    public static MovementRange InPlace(BattleState state, int unitId, HolyBloodData holyBlood)
+    {
+        var unit = state.Unit(unitId);
+        return new MovementRange(
+            state, unit, ImmutableDictionary<Tile, int>.Empty.Add(unit.Position, 0), WeaponRanges(unit, holyBlood));
+    }
+
     /// <summary>Returns the range of the second move that Canto gives. It never attacks.</summary>
     /// <param name="movementLeft">What <see cref="MovementLeftAt"/> gave, in the first move, for the tile where the unit stopped.</param>
     public static MovementRange OfCanto(BattleState state, int unitId, TerrainData terrain, int movementLeft)

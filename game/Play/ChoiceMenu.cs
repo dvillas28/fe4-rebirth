@@ -3,20 +3,24 @@ using Godot;
 namespace Fe4.Game.Play;
 
 /// <param name="Detail">Smaller, at the end of the line.</param>
-/// <param name="IsEnabled">If not, it is shown but cannot be chosen.</param>
-public sealed record Choice(string Text, Action Choose, string? Detail = null, bool IsEnabled = true);
+/// <param name="Problem">Why it cannot be chosen, or null if it can.</param>
+public sealed record Choice(string Text, Action Choose, string? Detail = null, string? Problem = null)
+{
+    public bool IsEnabled => Problem is null;
+}
 
 /// <summary>A list to choose from, with the buttons or the mouse.</summary>
 public partial class ChoiceMenu : GameWindow
 {
     private readonly List<(PanelContainer Row, StyleBoxFlat Style)> _rows = [];
     private readonly IReadOnlyList<Choice> _choices;
+    private readonly Label? _problem;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private ChoiceMenu() => _choices = [];
 
-    /// <param name="choices">At least one enabled.</param>
-    /// <param name="selected">The one marked at first. If it is not enabled, the next one that is.</param>
+    /// <param name="choices">At least one. Below them it tells why the marked one cannot be chosen, if there is a reason.</param>
+    /// <param name="selected">The one marked at first.</param>
     public ChoiceMenu(IReadOnlyList<Choice> choices, int selected = 0)
         : base(null)
     {
@@ -28,8 +32,16 @@ public partial class ChoiceMenu : GameWindow
             AddRow(i);
         }
 
-        Selected = selected - 1;
-        Move(1);
+        if (choices.Any(choice => !choice.IsEnabled))
+        {
+            _problem = Text(" ", color: ProblemColor);
+            // As wide as the longest one from the start, so that the window stays as it is.
+            _problem.CustomMinimumSize = new Vector2(
+                choices.Max(choice => _problem.GetThemeDefaultFont().GetStringSize(choice.Problem ?? "", fontSize: SmallText).X), 0);
+            Lines.AddChild(_problem);
+        }
+
+        Select(selected);
     }
 
     /// <summary>Tells that another one is marked.</summary>
@@ -39,21 +51,20 @@ public partial class ChoiceMenu : GameWindow
 
     public string SelectedText => _choices[Selected].Text;
 
-    public void Choose() => _choices[Selected].Choose();
+    /// <summary>Whether another menu came out of this one. The mouse then marks nothing here, but it can still choose.</summary>
+    public bool IsBehind { get; set; }
 
-    /// <summary>Marks the next enabled choice, down with 1 and up with -1, and around at the ends.</summary>
-    public void Move(int step)
+    /// <summary>Does nothing if it cannot be chosen.</summary>
+    public void Choose()
     {
-        for (var i = 1; i <= _choices.Count; i++)
+        if (_choices[Selected].IsEnabled)
         {
-            var next = Mathf.PosMod(Selected + i * step, _choices.Count);
-            if (_choices[next].IsEnabled)
-            {
-                Select(next);
-                return;
-            }
+            _choices[Selected].Choose();
         }
     }
+
+    /// <summary>Marks the next choice, down with 1 and up with -1, and around at the ends.</summary>
+    public void Move(int step) => Select(Mathf.PosMod(Selected + step, _choices.Count));
 
     private void AddRow(int index)
     {
@@ -74,12 +85,7 @@ public partial class ChoiceMenu : GameWindow
 
     private void ReadMouse(int index, PanelContainer row, InputEvent input)
     {
-        if (!_choices[index].IsEnabled)
-        {
-            return;
-        }
-
-        if (input is InputEventMouseMotion && index != Selected)
+        if (input is InputEventMouseMotion && index != Selected && !IsBehind)
         {
             Select(index);
         }
@@ -97,6 +103,12 @@ public partial class ChoiceMenu : GameWindow
         for (var i = 0; i < _rows.Count; i++)
         {
             _rows[i].Style.BgColor = i == index ? Highlight : Colors.Transparent;
+        }
+
+        if (_problem is not null)
+        {
+            // A space keeps the height of the line.
+            _problem.Text = _choices[index].Problem ?? " ";
         }
 
         Changed?.Invoke();

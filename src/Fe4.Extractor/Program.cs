@@ -29,11 +29,14 @@ try
     holyBlood.Save(Path.Combine(args[1], "holy-blood.json"));
     var combat = new CombatExtractor(japanese, data).Extract();
     combat.Save(Path.Combine(args[1], "combat.json"));
+    var castleSeats = new CastleSeatExtractor(japanese).Extract();
+    castleSeats.Save(Path.Combine(args[1], "castle-seats.json"));
     Console.WriteLine(
         $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, "
         + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, {plans.Armies.Sum(army => army.Count)} plans and {events.Rules.Length} events, "
         + $"{sprites.Data.Sprites.Length} map sprites, {terrain.Terrains.Length} terrains, "
-        + $"{holyBlood.Bloodlines.Length} holy bloodlines and the weaknesses of {combat.ClassWeaknesses.Length} classes in {args[1]}");
+        + $"{holyBlood.Bloodlines.Length} holy bloodlines, the weaknesses of {combat.ClassWeaknesses.Length} classes "
+        + $"and {castleSeats.FirstGeneration.Length + castleSeats.SecondGeneration.Length} castle seats in {args[1]}");
     return 0;
 }
 catch (Exception error) when (error is RomException or IOException or InvalidDataException)
