@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://Map/MapScreen.cs" id="1"]
 [ext_resource type="Script" path="res://Map/MapCamera.cs" id="2"]
@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://Map/MapCursor.cs" id="4"]
 [ext_resource type="Script" path="res://Map/MapUnits.cs" id="5"]
 [ext_resource type="Script" path="res://Map/UnitPanel.cs" id="6"]
+[ext_resource type="Script" path="res://Map/RangeOverlay.cs" id="7"]
+[ext_resource type="Script" path="res://Play/BattleControl.cs" id="8"]
 
 [sub_resource type="StyleBoxFlat" id="1"]
 bg_color = Color(0.05, 0.06, 0.1, 0.88)
@@ -23,6 +25,9 @@ script = ExtResource("2")
 [node name="View" type="TileMapLayer" parent="."]
 script = ExtResource("3")
 
+[node name="Range" type="Node2D" parent="View"]
+script = ExtResource("7")
+
 [node name="Units" type="Node2D" parent="View"]
 script = ExtResource("5")
 
@@ -31,6 +36,9 @@ z_index = 2
 script = ExtResource("4")
 
 [node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="Battle" type="Node" parent="."]
+script = ExtResource("8")
 
 [node name="UnitPanel" type="PanelContainer" parent="Interface"]
 visible = false

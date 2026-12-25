@@ -1,0 +1,332 @@
+using System.Text.RegularExpressions;
+using Fe4.Core.Battle;
+using Fe4.Core.Data;
+using Fe4.Core.Rules;
+using Fe4.Game.Map;
+using Godot;
+
+namespace Fe4.Game.Play;
+
+/// <summary>Shows on the map what happened in a battle, one event after another.</summary>
+public partial class BattlePlayback : Node
+{
+    // In pixels of the map per second. The original moves 3 or 1 in each of its 60 frames.
+    private const double WalkSpeed = 3 * 60;
+    private const double SlowWalkSpeed = 60;
+    private const int SpeedToWalkFast = 5;
+
+    private const double MessageTime = 0.9;
+    private const double StrikeTime = 0.55;
+    private const double ExperienceTime = 0.9;
+
+    private MapScreen _map = null!;
+    private Dictionary<int, HpWindow> _hpWindows = [];
+    private BattleSession _session = null!;
+    private bool _isHurried;
+    private int _turn;
+
+    public void Start(MapScreen map, BattleSession session) => (_map, _session) = (map, session);
+
+    /// <summary>Cuts short what is being shown, or closes what waits for the player.</summary>
+    public void Hurry() => _isHurried = true;
+
+    /// <summary>Whether a window stays until the player closes it.</summary>
+    public bool IsWaitingForPlayer { get; private set; }
+
+    /// <param name="before">The battle before the events, with the units where the map has them.</param>
+    /// <param name="after">The battle once they all happened.</param>
+    public async Task Show(IReadOnlyList<BattleEvent> events, BattleState before, BattleState after)
+    {
+        var units = before.Units.ToDictionary(unit => unit.Id);
+        foreach (var happened in events)
+        {
+            switch (happened)
+            {
+                case TurnStarted turn:
+                    // The phase that follows gives time to read it.
+                    _turn = turn.Turn;
+                    break;
+                case PhaseStarted phase:
+                    await ShowPhase(phase, after);
+                    break;
+                case UnitMoved moved:
+                    await Walk(units[moved.UnitId], moved.Path);
+                    break;
+                case FightStarted fight:
+                    await StartFight(fight.Forecast, units);
+                    break;
+                case SkillActivated skill:
+                    await ShowOver(skill.UnitId, Spaced(skill.Skill), Colors.White);
+                    break;
+                case Struck struck:
+                    await ShowStrike(struck, units);
+                    break;
+                case UnitHealed healed:
+                    units[healed.UnitId] = units[healed.UnitId] with { Hp = healed.HpAfter };
+                    _hpWindows.GetValueOrDefault(healed.UnitId)?.Set(healed.HpAfter);
+                    LookAt(healed.UnitId);
+                    await ShowOver(healed.UnitId, $"+{healed.HpAfter - healed.HpBefore}", new Color(0.48f, 0.88f, 0.54f));
+                    break;
+                case GoldStolen stolen:
+                    await ShowMessage($"{Names.Of(units[stolen.UnitId])} stole {stolen.Amount} gold");
+                    break;
+                case WeaponBroke broke:
+                    await ShowMessage($"{Names.Of(before.Unit(broke.UnitId).Inventory[broke.Slot].Item)} broke");
+                    break;
+                case StatusInflicted status:
+                    await ShowOver(status.UnitId, Spaced(status.Status), Colors.White);
+                    break;
+                case StatusEnded ended:
+                    LookAt(ended.UnitId);
+                    await ShowOver(ended.UnitId, $"{Spaced(ended.Status)} ended", Colors.White);
+                    break;
+                case UnitDefeated defeated:
+                    await ShowDefeat(defeated, units);
+                    break;
+                case ExperienceGained gained:
+                    await ShowExperience(gained, after);
+                    break;
+                case LevelGained level:
+                    await ShowLevel(level, after);
+                    break;
+                case ItemObtained item:
+                    await ShowMessage($"Got {Names.Of(item.Item)}");
+                    break;
+                case ActionEnded or CantoStarted:
+                    break;
+                default:
+                    throw new NotSupportedException($"The game does not show {happened.GetType().Name} yet.");
+            }
+        }
+
+        EndFight();
+        _map.Units.Update(after);
+    }
+
+    /// <summary>Makes a unit walk from where it is drawn.</summary>
+    /// <param name="path">Without the tile it leaves.</param>
+    public async Task Walk(BattleUnit unit, IReadOnlyList<Tile> path)
+    {
+        var node = _map.Units.Of(unit.Id);
+        if (path.Count == 0 || node.Tile == VectorOf(path[^1]))
+        {
+            return;
+        }
+
+        Vector2I[] stops = [node.Tile, .. path.Select(VectorOf)];
+        var speed = _session.SpeedOf(unit) >= SpeedToWalkFast ? WalkSpeed : SlowWalkSpeed;
+        var length = (stops.Length - 1) * MapFrame.TileSize;
+        var (seconds, walked) = (0.0, 0.0);
+        _isHurried = false;
+        while (walked < length && !_isHurried)
+        {
+            var step = (int)(walked / MapFrame.TileSize);
+            var direction = stops[step + 1] - stops[step];
+            var position = (Vector2)stops[step] * MapFrame.TileSize + (Vector2)direction * (float)(walked - step * MapFrame.TileSize);
+            _map.Units.Walk(unit.Id, position, direction, seconds);
+            _map.Camera.Follow(position.X, position.Y);
+            var passed = await NextFrame();
+            seconds += passed;
+            walked += passed * speed;
+        }
+
+        node.PlaceAt(stops[^1]);
+        LookAt(unit.Id);
+    }
+
+    private async Task ShowPhase(PhaseStarted phase, BattleState after)
+    {
+        // The units that were tired can act again.
+        _map.Units.Update(after);
+        if (!phase.IsAnnounced)
+        {
+            return;
+        }
+
+        var side = after.Armies[ChapterData.PlayerArmy].Relations[phase.Army];
+        var text = side switch
+        {
+            Allegiance.Own => $"Turn {_turn}\nPlayer phase",
+            Allegiance.Enemy => "Enemy phase",
+            Allegiance.Allied => "Ally phase",
+            _ => "Neutral phase",
+        };
+        await ShowMessage(text, side);
+    }
+
+    private async Task StartFight(BattleForecast forecast, Dictionary<int, BattleUnit> units)
+    {
+        var (attacker, defender) = (units[forecast.Attacker.UnitId], units[forecast.Defender.UnitId]);
+        LookAt(defender.Id);
+        LookAt(attacker.Id);
+        // One window goes above and the other below, so that neither covers a fighter.
+        var (one, other) = (_map.Units.Of(attacker.Id).Tile, _map.Units.Of(defender.Id).Tile);
+        var isAttackerAbove = one.Y < other.Y || (one.Y == other.Y && one.X < other.X);
+        AddHpWindow(attacker, isAttackerAbove);
+        AddHpWindow(defender, !isAttackerAbove);
+        await Wait(StrikeTime);
+    }
+
+    private void AddHpWindow(BattleUnit unit, bool isAbove)
+    {
+        var side = _session.State.Armies[ChapterData.PlayerArmy].Relations[unit.Army];
+        var window = new HpWindow(Names.Of(unit), unit.Hp, UnitStats.MaxHp(unit), side);
+        _map.Interface.AddChild(window);
+        var size = window.GetCombinedMinimumSize();
+        var place = PlaceOf(unit.Id);
+        // The upper half of a rider goes over the tile above.
+        var y = isAbove ? place.Position.Y - place.Size.Y - size.Y : place.End.Y + 12;
+        window.PlaceAt(new Vector2(place.GetCenter().X - size.X / 2, y));
+        _hpWindows.Add(unit.Id, window);
+    }
+
+    private void EndFight()
+    {
+        foreach (var window in _hpWindows.Values)
+        {
+            window.QueueFree();
+        }
+
+        _hpWindows = [];
+    }
+
+    private async Task ShowStrike(Struck struck, Dictionary<int, BattleUnit> units)
+    {
+        var target = units[struck.TargetId];
+        units[struck.TargetId] = target = target with { Hp = target.Hp - struck.HpLost };
+        _hpWindows.GetValueOrDefault(struck.TargetId)?.Set(target.Hp);
+        var (text, color) = struck.Result switch
+        {
+            StrikeResult.Missed => ("Miss", Colors.White),
+            StrikeResult.Blocked => ("Blocked", Colors.White),
+            StrikeResult.Critical => ($"−{struck.HpLost}!", new Color(1, 0.55f, 0.25f)),
+            _ => ($"−{struck.HpLost}", new Color(1, 0.85f, 0.29f)),
+        };
+        await ShowOver(struck.TargetId, text, color);
+    }
+
+    private async Task ShowDefeat(UnitDefeated defeated, Dictionary<int, BattleUnit> units)
+    {
+        var node = _map.Units.Of(defeated.UnitId);
+        for (var left = 0.35; left > 0; left -= await NextFrame())
+        {
+            node.Modulate = new Color(1, 1, 1, (float)(left / 0.35));
+        }
+
+        _map.Units.Remove(defeated.UnitId);
+        if (_hpWindows.Remove(defeated.UnitId, out var window))
+        {
+            window.QueueFree();
+        }
+
+        var name = Names.Of(units[defeated.UnitId]);
+        if (defeated.Outcome == Defeat.Captured)
+        {
+            await ShowMessage($"{name} was captured");
+        }
+        else if (defeated.Outcome == Defeat.Escaped)
+        {
+            await ShowMessage($"{name} escaped");
+        }
+    }
+
+    private async Task ShowExperience(ExperienceGained gained, BattleState after)
+    {
+        EndFight();
+        var unit = after.Unit(gained.UnitId);
+        var window = new ExperienceWindow(Names.Of(unit), gained.Amount, unit.Experience);
+        await ShowAtBottom(window, ExperienceTime);
+    }
+
+    private async Task ShowLevel(LevelGained level, BattleState after)
+    {
+        var unit = after.Unit(level.UnitId);
+        var window = new LevelWindow(Names.Of(unit), level.Level, _session.StatsOf(unit, level.Gains));
+        _map.Interface.AddChild(window);
+        window.PlaceAt((window.GetViewportRect().Size - window.GetCombinedMinimumSize()) / 2);
+        _isHurried = false;
+        IsWaitingForPlayer = true;
+        while (!_isHurried)
+        {
+            await NextFrame();
+        }
+
+        IsWaitingForPlayer = false;
+        window.QueueFree();
+    }
+
+    private async Task ShowMessage(string text, Allegiance? side = null)
+    {
+        var window = new MessageWindow(text, side);
+        _map.Interface.AddChild(window);
+        var size = window.GetCombinedMinimumSize();
+        window.PlaceAt(new Vector2((window.GetViewportRect().Size.X - size.X) / 2, 90));
+        await Wait(MessageTime);
+        window.QueueFree();
+    }
+
+    private async Task ShowAtBottom(GameWindow window, double seconds)
+    {
+        _map.Interface.AddChild(window);
+        var size = window.GetCombinedMinimumSize();
+        var screen = window.GetViewportRect().Size;
+        window.PlaceAt(new Vector2((screen.X - size.X) / 2, screen.Y - size.Y - 60));
+        await Wait(seconds);
+        window.QueueFree();
+    }
+
+    /// <summary>Shows a word that rises next to a unit, where it does not cover who it fights with.</summary>
+    private async Task ShowOver(int unitId, string text, Color color)
+    {
+        var label = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 1 };
+        label.AddThemeFontSizeOverride("font_size", 34);
+        label.AddThemeColorOverride("font_color", color);
+        label.AddThemeColorOverride("font_outline_color", Colors.Black);
+        label.AddThemeConstantOverride("outline_size", 10);
+        _map.Interface.AddChild(label);
+        var place = PlaceOf(unitId);
+        var width = label.GetCombinedMinimumSize().X;
+        var right = place.End.X + 8;
+        var tile = _map.Units.Of(unitId).Tile;
+        var isFree = _hpWindows.Keys.All(other => _map.Units.Of(other).Tile != tile + Vector2I.Right);
+        var goesRight = isFree && right + width < label.GetViewportRect().Size.X;
+        var start = new Vector2(goesRight ? right : place.Position.X - 8 - width, place.Position.Y + 8);
+        _isHurried = false;
+        for (var passed = 0.0; passed < StrikeTime && !_isHurried; passed += await NextFrame())
+        {
+            label.Position = start - new Vector2(0, (float)(Math.Min(passed * 4, 1) * 16));
+        }
+
+        label.QueueFree();
+    }
+
+    private void LookAt(int unitId) => _map.Cursor.PlaceAt(_map.Units.Of(unitId).Tile);
+
+    /// <summary>Returns the tile of a unit in the units of the window.</summary>
+    private Rect2 PlaceOf(int unitId) => _map.PlaceOf(_map.Units.Of(unitId).Tile);
+
+    private async Task Wait(double seconds)
+    {
+        _isHurried = false;
+        for (var passed = 0.0; passed < seconds && !_isHurried;)
+        {
+            passed += await NextFrame();
+        }
+    }
+
+    /// <summary>Returns how many seconds passed.</summary>
+    private async Task<double> NextFrame()
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        return GetProcessDeltaTime();
+    }
+
+    private static Vector2I VectorOf(Tile tile) => new(tile.X, tile.Y);
+
+    /// <summary>Puts spaces in the names of the code, which are in English.</summary>
+    private static string Spaced<T>(T value)
+        where T : Enum => WordStart().Replace(value.ToString(), " ");
+
+    [GeneratedRegex("(?<=[a-z])(?=[A-Z])")]
+    private static partial Regex WordStart();
+}

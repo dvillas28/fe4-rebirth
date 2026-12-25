@@ -18,6 +18,12 @@ public partial class MapCamera : Node
     private bool _isPressed;
     private bool _isMouseInside;
 
+    /// <summary>A click or a tap that did not drag the map, on this tile.</summary>
+    public event Action<Vector2I>? Clicked;
+
+    /// <summary>While held, the player cannot move or zoom the map. Clicks still count.</summary>
+    public bool IsHeld { get; set; }
+
     /// <summary>Set once the map opens.</summary>
     public MapFrame Frame { get; private set; } = null!;
 
@@ -70,9 +76,18 @@ public partial class MapCamera : Node
         }
         else if (@event is InputEventMouseButton button && button.IsAction("camera_drag"))
         {
+            var isClick = _isPressed && !button.Pressed && !IsDragging && button.ButtonIndex == MouseButton.Left;
             _isPressed = button.Pressed;
             _pressPosition = button.Position;
             IsDragging = false;
+            if (isClick)
+            {
+                Clicked?.Invoke(TileAt(button.Position));
+            }
+        }
+        else if (IsHeld)
+        {
+            return;
         }
         else if (IsNewPress(@event, "zoom_in"))
         {
@@ -86,6 +101,11 @@ public partial class MapCamera : Node
 
     public override void _Process(double delta)
     {
+        if (IsHeld)
+        {
+            return;
+        }
+
         var direction = Input.GetVector("camera_left", "camera_right", "camera_up", "camera_down");
         if (direction == Vector2.Zero)
         {
@@ -130,7 +150,7 @@ public partial class MapCamera : Node
 
         _isMouseInside = true;
         Mouse = motion.Position;
-        if (_isPressed && !IsDragging && motion.Position.DistanceTo(_pressPosition) >= DragStart)
+        if (_isPressed && !IsHeld && !IsDragging && motion.Position.DistanceTo(_pressPosition) >= DragStart)
         {
             // Catches up with the mouse, so that what was pressed stays under it.
             IsDragging = true;

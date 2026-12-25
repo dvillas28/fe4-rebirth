@@ -6,7 +6,18 @@ namespace Fe4.Core.Rules;
 
 /// <summary>What the player sees before attacking. Nothing in it depends on chance.</summary>
 /// <param name="Distance">The tiles between both. 1 in an assault, whatever the map says.</param>
-public sealed record BattleForecast(int Distance, FighterForecast Attacker, FighterForecast Defender);
+public sealed record BattleForecast(int Distance, FighterForecast Attacker, FighterForecast Defender)
+{
+    /// <summary>Returns the HP a fighter would keep if the other landed all its attacks, without critical hits or skills.</summary>
+    /// <param name="unit">One of the two, as it is before the fight.</param>
+    public int HpLeft(BattleUnit unit)
+    {
+        var other = unit.Id == Attacker.UnitId ? Defender
+            : unit.Id == Defender.UnitId ? Attacker
+            : throw new ArgumentException($"Unit {unit.Id} is not in this fight.", nameof(unit));
+        return Math.Max(0, unit.Hp - other.Damage * other.Attacks);
+    }
+}
 
 /// <summary>What one side of a fight can do to the other.</summary>
 /// <param name="WeaponSlot">The place in the inventory of the weapon it fights with. Null if it has none.</param>
@@ -39,6 +50,11 @@ public sealed record FighterForecast(
 {
     public int Attacks => StrikesPerTurn * (FollowsUp ? 2 : 1);
 }
+
+/// <summary>What a weapon gives a unit before knowing against whom. The original shows it when choosing one.</summary>
+/// <param name="Hit">Without what others around add.</param>
+/// <param name="Avoid">With the terrain, but without what others around add. It can be negative.</param>
+public sealed record WeaponNumbers(int Might, int Hit, int Avoid);
 
 /// <summary>Works out the forecast of a fight, as the original does.</summary>
 /// <param name="items">Every item, because the magic swords turn into others from afar.</param>
@@ -92,6 +108,23 @@ public sealed class BattleForecaster(
         }
 
         return new BattleForecast(distance, Finish(first, second), Finish(second, first));
+    }
+
+    /// <summary>Returns what a unit would have with a weapon of its inventory, where it is.</summary>
+    /// <param name="slot">The place in its inventory, counted from 0.</param>
+    public WeaponNumbers WeaponNumbersOf(BattleState state, int unitId, int slot)
+    {
+        var unit = state.Unit(unitId);
+        ArgumentOutOfRangeException.ThrowIfNegative(slot);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(slot, unit.Inventory.Length);
+        if (unit.Inventory[slot].Item is not { EquipmentType: EquipmentType.Weapon, Weapon: { } weapon })
+        {
+            throw new ArgumentException($"The item in place {slot} of unit {unitId} is not a weapon.", nameof(slot));
+        }
+
+        // Up close, a magic sword is still a sword.
+        var own = Arm(unit, slot, AssaultDistance);
+        return new WeaponNumbers(weapon.Might + StrengthFor(own, weapon), HitOf(own), AvoidOf(state, own));
     }
 
     private static int DistanceBetween(BattleUnit one, BattleUnit other) =>
@@ -159,25 +192,31 @@ public sealed class BattleForecaster(
             support += TriangleBonus;
         }
 
-        var weapon = own.Used?.Weapon;
-        var attackSpeed = UnitStats.Speed(own.Holding, holyBlood).Total - (weapon?.Weight ?? 0);
-        var hit = weapon is null
-            ? 0
-            : Math.Max(0, weapon.Accuracy + 2 * UnitStats.Skill(own.Holding, holyBlood).Total);
-        var avoid = 2 * attackSpeed
-            + (UnitStats.Luck(unit) ?? 0)
-            + terrain.AvoidOf(state.Map.TerrainAt(unit.Position), unit.Class.TerrainAvoidTable);
-
         return new Numbers(
             own,
-            attackSpeed,
-            hit + support,
-            avoid + support,
+            AttackSpeedOf(own),
+            HitOf(own) + support,
+            AvoidOf(state, own) + support,
             CriticalOf(own, other),
             MightOf(own, other),
             DefenseOf(own, other),
             StrikesOf(own, distance));
     }
+
+    private int AttackSpeedOf(Fighter own) =>
+        UnitStats.Speed(own.Holding, holyBlood).Total - (own.Used?.Weapon?.Weight ?? 0);
+
+    private int HitOf(Fighter own) => own.Used?.Weapon is { } weapon
+        ? Math.Max(0, weapon.Accuracy + 2 * UnitStats.Skill(own.Holding, holyBlood).Total)
+        : 0;
+
+    private int AvoidOf(BattleState state, Fighter own) => 2 * AttackSpeedOf(own)
+        + (UnitStats.Luck(own.Unit) ?? 0)
+        + terrain.AvoidOf(state.Map.TerrainAt(own.Unit.Position), own.Unit.Class.TerrainAvoidTable);
+
+    private int StrengthFor(Fighter own, WeaponData weapon) => IsMagic(weapon.Type)
+        ? UnitStats.Magic(own.Holding, holyBlood).Total
+        : UnitStats.Strength(own.Holding, holyBlood).Total;
 
     private static FighterForecast Finish(Numbers own, Numbers other) => new(
         own.Fighter.Unit.Id,
@@ -229,10 +268,7 @@ public sealed class BattleForecaster(
             return 0;
         }
 
-        var stat = IsMagic(weapon.Type)
-            ? UnitStats.Magic(own.Holding, holyBlood)
-            : UnitStats.Strength(own.Holding, holyBlood);
-        var might = weapon.Might + stat.Total;
+        var might = weapon.Might + StrengthFor(own, weapon);
         var isHalved = other.Carried?.Weapon?.Trait == WeaponTrait.HalveAttack
             && !(own.Carried!.Weapon!.Trait == WeaponTrait.NegateHalveAttack
                 && own.Carried.Weapon.AdditionalInfo == other.Carried.Id);

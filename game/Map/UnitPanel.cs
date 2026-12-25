@@ -1,3 +1,6 @@
+using Fe4.Core.Battle;
+using Fe4.Core.Rules;
+using Fe4.Game.Play;
 using Godot;
 
 namespace Fe4.Game.Map;
@@ -10,7 +13,10 @@ public partial class UnitPanel : PanelContainer
     private MapUnits _units = null!;
     private MapCursor _cursor = null!;
     private MapCamera _camera = null!;
-    private MapUnit? _shown;
+    private BattleUnit? _shown;
+
+    /// <summary>Hidden while something else needs the screen.</summary>
+    public bool IsHeld { get; set; }
 
     public void Start(MapUnits units, MapCursor cursor, MapCamera camera)
     {
@@ -27,7 +33,7 @@ public partial class UnitPanel : PanelContainer
             return;
         }
 
-        var unit = _units.At(_cursor.Tile);
+        var unit = IsHeld ? null : _units.At(_cursor.Tile)?.Unit;
         Visible = unit is not null;
         if (unit is null)
         {
@@ -44,13 +50,12 @@ public partial class UnitPanel : PanelContainer
         SetAnchorsAndOffsetsPreset(corner, LayoutPresetMode.Minsize, DistanceToEdge);
     }
 
-    private void Write(MapUnit unit)
+    private void Write(BattleUnit unit)
     {
-        var character = unit.Character;
-        SetLine("Name", character.EnglishName ?? character.JapaneseName);
-        SetLine("Class", unit.Class.EnglishName ?? unit.Class.JapaneseName);
-        SetLine("Numbers/Level", $"Lv {character.Level}");
-        SetLine("Numbers/Hp", $"HP {unit.Hp}/{unit.MaxHp}");
+        SetLine("Name", Names.Of(unit));
+        SetLine("Class", Names.Of(unit.Class));
+        SetLine("Numbers/Level", $"Lv {unit.Level}");
+        SetLine("Numbers/Hp", $"HP {unit.Hp}/{UnitStats.MaxHp(unit)}");
     }
 
     private void SetLine(string line, string text) => GetNode<Label>($"Margin/Lines/{line}").Text = text;

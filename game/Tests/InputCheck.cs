@@ -1,6 +1,9 @@
 using System.Runtime.CompilerServices;
+using Fe4.Core.Battle;
 using Fe4.Core.Data;
+using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Play;
 using Godot;
 
 namespace Fe4.Game.Tests;
@@ -21,11 +24,10 @@ public partial class InputCheck : Node
         {
             // Without a screen, the window starts almost without size.
             GetWindow().Size = new Vector2I(1280, 720);
-            // The whole game, because what surrounds the map could keep the input from it.
-            var main = GD.Load<PackedScene>("res://Main.tscn").Instantiate();
-            AddChild(main);
-            _map = main.GetChildren().OfType<MapScreen>().Single();
-            await Frames(2);
+            // The player's own must stay as they are.
+            GameSettings.DefaultFile = SettingsFile;
+            DeleteSettings();
+            await OpenGame();
             await CheckCursorLook();
             await CheckCursorKeys();
             await CheckCameraKeys();
@@ -34,12 +36,27 @@ public partial class InputCheck : Node
             await CheckGamepad();
             await CheckUnitPanel();
             await CheckPanelWithoutEnglishNames();
+            // These play a lot, and nothing in them depends on how long it takes.
+            Engine.TimeScale = 4;
+            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
+            {
+                await CheckTurn(device);
+            }
+
+            await CheckRoute();
+            await CheckClassicAttack();
+            await CheckCanceling();
+            await CheckCanto();
+            await CheckOptions();
+            await CheckLooking();
+            await CheckEveryEvent();
         }
         catch (Exception error)
         {
             _failures.Add(error.ToString());
         }
 
+        DeleteSettings();
         foreach (var failure in _failures)
         {
             GD.PrintErr($"FAILED: {failure}");
@@ -215,7 +232,9 @@ public partial class InputCheck : Node
     {
         var sprites = Path.Combine(DataFolder, "map-sprites");
         var chapter = ChapterData.Load(Path.Combine(DataFolder, "chapters", "prologue.json"));
-        _map.Units.Show(chapter, data, MapSpriteData.Load(sprites), sprites);
+        var map = BattleMap.From(MapData.Load(Path.Combine(DataFolder, "maps", "prologue")));
+        var setup = new BattleSetup(data, HolyBloodData.Load(Path.Combine(DataFolder, "holy-blood.json")));
+        _map.Units.Show(setup.Start(chapter, map), MapSpriteData.Load(sprites), sprites);
         foreach (var (tile, text) in new[] { (new Vector2I(60, 13), sigurd), (new Vector2I(5, 13), gerrard) })
         {
             _map.Camera.Follow(tile.X * MapFrame.TileSize, tile.Y * MapFrame.TileSize);
@@ -223,6 +242,453 @@ public partial class InputCheck : Node
             Check(PanelText == text);
         }
     }
+
+    /// <summary>Attacks, moves again, waits and ends the turn, with one device from beginning to end.</summary>
+    private async Task CheckTurn(Device device)
+    {
+        await OpenGame();
+        Check(_map.Battle.State.Turn == 1 && _map.Battle.State.ActiveArmy == 0);
+
+        // The enemy, without choosing a tile before.
+        await device.Choose(Sigurd);
+        Check(_map.Battle.Step == BattleStep.Moving && _map.Range.HasRange);
+        await device.Choose(Barbarian);
+        Check(_map.Battle.Step == BattleStep.Forecast);
+        // What Fe4.Core forecasts from the tile that takes the least movement.
+        Check(_map.Units.GhostTile == new Vector2I(51, 13));
+        Check(ForecastText.StartsWith("Verdane|Barbarian  Lv 1|Iron axe|HP|36|Might|19|Defense|5|Hit|25|"));
+        Check(ForecastText.EndsWith("Steel sword|›|HP|35|Might|24|Defense|9|Hit|100|Attack|Back"));
+        Check(_map.Battle.State.Unit(0).Position == new Tile(60, 13));
+        await device.Confirm(Barbarian);
+        await UntilReady();
+        var sigurd = _map.Battle.State.Unit(0);
+        Check(sigurd is { Position: { X: 51, Y: 13 }, Experience: > 0, HasActed: false });
+        Check(_map.Battle.State.UnitAt(new Tile(51, 14)) is null && _map.Units.At(Barbarian) is null);
+
+        // Sigurd is a rider, so he moves again.
+        Check(_map.Battle.Step == BattleStep.Moving);
+        await device.Choose(new Vector2I(52, 13));
+        await UntilReady();
+        Check(MenuText == "Wait");
+        await device.ChooseOption("Wait");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(0) is { Position: { X: 52, Y: 13 }, HasActed: true });
+        Check(_map.Units.Of(0).IsGray && _map.Units.Of(0).Tile == new Vector2I(52, 13));
+
+        // Noish only moves.
+        await device.Choose(new Vector2I(59, 12));
+        await device.Choose(new Vector2I(58, 12));
+        await UntilReady();
+        await device.ChooseOption("Wait");
+        await UntilReady();
+        Check(_map.Battle.State.UnitAt(new Tile(58, 12)) is { HasActed: true });
+
+        await device.OpenMapMenu();
+        Check(MenuText == "Options|End turn");
+        await device.ChooseOption("End turn");
+        await UntilReady();
+        Check(_map.Battle.State.Turn == 2 && _map.Battle.State.ActiveArmy == 0);
+        Check(_map.Battle.State.Units.All(unit => !unit.HasActed) && !_map.Units.Of(0).IsGray);
+        Check(_map.Battle.Step == BattleStep.Free);
+    }
+
+    private async Task CheckRoute()
+    {
+        await OpenGame();
+        var mouse = new Mouse(this);
+        await mouse.Choose(Sigurd);
+        await mouse.Point(new Vector2I(57, 13));
+        Check(_map.Range.Route.SequenceEqual([new(60, 13), new(59, 13), new(58, 13), new(57, 13)]));
+        // Over an enemy, it goes to where the attack would be from.
+        await mouse.Point(Barbarian);
+        Check(_map.Range.Route[^1] == new Tile(51, 13));
+        // Out of reach.
+        await mouse.Point(new Vector2I(47, 5));
+        Check(_map.Range.Route.Count == 0);
+        await mouse.Choose(new Vector2I(47, 5));
+        Check(_map.Battle.Step == BattleStep.Moving);
+        // The gate of the home castle, although the unit can go through it.
+        Check(!_map.Range.IsMarkedToMove(new Tile(60, 12)) && _map.Range.IsMarkedToMove(new Tile(60, 14)));
+        await mouse.Point(new Vector2I(60, 12));
+        Check(_map.Range.Route.Count == 0);
+        await mouse.Back();
+        Check(_map.Battle.Step == BattleStep.Free && !_map.Range.HasRange);
+    }
+
+    private async Task CheckClassicAttack()
+    {
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        // To the woods, from where the enemy cannot hit him.
+        await keyboard.Choose(Sigurd);
+        await keyboard.Choose(new Vector2I(52, 14));
+        await UntilReady();
+        Check(_map.Units.Of(0).Tile == new Vector2I(52, 14));
+        Check(_map.Battle.State.Unit(0).Position == new Tile(60, 13));
+        Check(MenuText == "Attack|Wait");
+        var menu = _map.Interface.GetChildren().OfType<ChoiceMenu>().Single(window => window.Visible);
+        Check(!menu.GetGlobalRect().Intersects(_map.PlaceOf(Barbarian)) && !menu.GetGlobalRect().Intersects(_map.PlaceOf(new Vector2I(52, 14))));
+        await keyboard.ChooseOption("Attack");
+        Check(MenuText == "Steel sword|50|Iron lance|50");
+        await Tap(PhysicalKey(Key.Down));
+        Check(TextOf<WeaponWindow>() == "Might|26 ▲|Hit|102|Avoid|27 ▼");
+        // Back from the list, the unit stays where it went.
+        await keyboard.Back();
+        Check(MenuText == "Attack|Wait" && _map.Units.Of(0).Tile == new Vector2I(52, 14));
+        await keyboard.ChooseOption("Attack");
+        await Tap(PhysicalKey(Key.Down));
+        await keyboard.Accept();
+        Check(_map.Battle.Step == BattleStep.Forecast);
+        Check(ForecastText.Contains("Hit|53|") && ForecastText.Contains("Iron lance|HP|35|Might|26|"));
+        // One step back is the menu, as in the original.
+        await keyboard.Back();
+        Check(MenuText == "Attack|Wait");
+        await keyboard.ChooseOption("Attack");
+        await keyboard.ChooseOption("Steel sword");
+        Check(ForecastText.Contains("Hit|0|"));
+        await keyboard.Accept();
+        // Sigurd is right next to the enemy, and the damage does not cover him.
+        Label? damage = null;
+        for (var i = 0; damage is null && i < 200; i++)
+        {
+            await Frames(1);
+            damage = _map.Interface.GetChildren().OfType<Label>().FirstOrDefault(label => label.Text.StartsWith('−'));
+        }
+
+        await Frames(1);
+        Check(damage?.GetGlobalRect().Intersects(_map.PlaceOf(new Vector2I(52, 14))) == false);
+        await UntilReady();
+        Check(_map.Battle.State.Unit(0) is { Hp: 35, Experience: > 0 });
+    }
+
+    private async Task CheckCanceling()
+    {
+        await OpenGame();
+        var before = _map.Battle.State;
+        foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
+        {
+            await device.Choose(Sigurd);
+            await device.Choose(new Vector2I(57, 13));
+            await UntilReady();
+            Check(_map.Units.Of(0).Tile == new Vector2I(57, 13));
+            await device.Back();
+            Check(_map.Units.Of(0).Tile == Sigurd && _map.Battle.Step == BattleStep.Moving && _map.Range.HasRange);
+            await device.Choose(Barbarian);
+            await device.Back();
+            Check(_map.Battle.Step == BattleStep.Moving && _map.Units.GhostTile is null);
+            await device.Back();
+            Check(_map.Battle.Step == BattleStep.Free);
+            await device.OpenMapMenu();
+            await device.Back();
+            Check(_map.Battle.Step == BattleStep.Free);
+            Check(ReferenceEquals(before, _map.Battle.State));
+        }
+
+        // A click out of the windows also goes back, for screens without a second button.
+        var mouse = new Mouse(this);
+        await mouse.Choose(Sigurd);
+        await mouse.Choose(Barbarian);
+        await mouse.Choose(new Vector2I(51, 17));
+        Check(_map.Battle.Step == BattleStep.Moving);
+        await mouse.Back();
+
+        // Dragging the map does not choose anybody.
+        await mouse.Point(Sigurd);
+        var place = ScreenPosition(Sigurd);
+        await Press(MouseButton.Left, place, true);
+        await MoveMouse(place + new Vector2(-40, 0), new Vector2(-40, 0));
+        await MoveMouse(place, new Vector2(40, 0));
+        await Press(MouseButton.Left, place, false);
+        Check(_map.Battle.Step == BattleStep.Free);
+    }
+
+    /// <summary>The second move cannot be left undone.</summary>
+    private async Task CheckCanto()
+    {
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        await keyboard.Choose(Sigurd);
+        await keyboard.Choose(Barbarian);
+        // To the other weapon and back.
+        await Tap(PhysicalKey(Key.Right));
+        Check(ForecastText.Contains("Iron lance"));
+        await Tap(PhysicalKey(Key.Left));
+        Check(ForecastText.Contains("Steel sword"));
+        await keyboard.Accept();
+        await UntilReady();
+        await keyboard.Back();
+        Check(MenuText == "Wait");
+        await keyboard.Back();
+        Check(_map.Battle.Step == BattleStep.Moving);
+        await keyboard.Choose(new Vector2I(50, 13));
+        await UntilReady();
+        await keyboard.Back();
+        Check(_map.Units.Of(0).Tile == new Vector2I(51, 13) && _map.Battle.Step == BattleStep.Moving);
+        await keyboard.Choose(new Vector2I(51, 13));
+        await UntilReady();
+        await keyboard.ChooseOption("Wait");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(0) is { Position: { X: 51, Y: 13 }, HasActed: true });
+    }
+
+    private async Task CheckOptions()
+    {
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        await Tap(PhysicalKey(Key.Tab));
+        await keyboard.ChooseOption("Options");
+        Check(MenuText == "Forecast|At the side|Damage and HP left|Off");
+        await keyboard.ChooseOption("Forecast");
+        await keyboard.ChooseOption("Damage and HP left");
+        Check(MenuText == "Forecast|At the bottom|Damage and HP left|On");
+        await keyboard.Back();
+        Check(MenuText == "Options|End turn");
+
+        // They are still there the next time.
+        await OpenGame();
+        await keyboard.Choose(Sigurd);
+        await keyboard.Choose(Barbarian);
+        Check(ForecastText.StartsWith("HP|Might|Defense|Hit|Damage|"));
+        Check(ForecastText.Contains("Steel sword|›|35 → 25|24|9|100|19 ×2|"));
+        Check(ForecastText.Contains("Verdane|Iron axe|36 → 0|19|5|25|10|"));
+        DeleteSettings();
+    }
+
+    private async Task CheckLooking()
+    {
+        await OpenGame();
+        var mouse = new Mouse(this);
+        await mouse.Choose(Barbarian);
+        Check(_map.Battle.Step == BattleStep.Looking && _map.Range.HasRange);
+        await mouse.Back();
+        Check(_map.Battle.Step == BattleStep.Free && !_map.Range.HasRange);
+
+        // Arden is inside the castle, with nowhere to go, so what he can do is asked right away.
+        await mouse.Choose(new Vector2I(60, 10));
+        Check(_map.Battle.Step == BattleStep.Menu && MenuText == "Wait");
+        await mouse.Back();
+        Check(_map.Battle.Step == BattleStep.Free);
+        await mouse.Choose(new Vector2I(60, 10));
+        await mouse.ChooseOption("Wait");
+        await UntilReady();
+        await mouse.Choose(new Vector2I(60, 10));
+        Check(_map.Battle.Step == BattleStep.Free);
+    }
+
+    /// <summary>The few that a turn of the prologue does not have, too.</summary>
+    private async Task CheckEveryEvent()
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        var (sigurd, barbarian) = (state.Unit(0), state.UnitAt(new Tile(51, 14))!);
+        var fighter = new FighterForecast(0, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+        BattleEvent[] events =
+        [
+            new UnitMoved(0, [new(59, 13), new(59, 14)]),
+            new FightStarted(new BattleForecast(1, fighter, fighter with { UnitId = barbarian.Id })),
+            new SkillActivated(0, Skill.Astra),
+            new Struck(0, barbarian.Id, StrikeResult.Critical, 20),
+            new Struck(barbarian.Id, 0, StrikeResult.Missed, 0),
+            new GoldStolen(0, barbarian.Id, 100),
+            new WeaponBroke(0, 0),
+            new StatusInflicted(barbarian.Id, UnitStatus.Silence, 3),
+            new UnitDefeated(barbarian.Id, 0, Defeat.Captured),
+            new ExperienceGained(0, 50),
+            new LevelGained(0, 6, new Stats(1, 0, 0, 2, 0, 0, 0, 0)),
+            new ItemObtained(0, sigurd.Inventory[0].Item),
+            new CantoStarted(0),
+            new ActionEnded(0),
+            new TurnStarted(2),
+            new PhaseStarted(1, IsAnnounced: true),
+            new StatusEnded(0, UnitStatus.Sleep, 0),
+            new UnitHealed(0, 30, 35, HealingSource.Church, 0),
+        ];
+        var known = typeof(BattleEvent).Assembly.GetTypes().Where(type => type.IsSubclassOf(typeof(BattleEvent)));
+        Check(known.ToHashSet().SetEquals(events.Select(happened => happened.GetType())));
+
+        var after = state.WithUnits(state.Units.Where(unit => unit.Id != barbarian.Id));
+        var show = _map.Battle.Playback.Show(events, state, after);
+        for (var i = 0; !show.IsCompleted && !_map.Battle.Playback.IsWaitingForPlayer && i < 400; i++)
+        {
+            await Seconds(0.1);
+        }
+
+        // The new level stays until the player has read it.
+        await Seconds(5);
+        Check(_map.Battle.Playback.IsWaitingForPlayer);
+        Check(TextOf<LevelWindow>().StartsWith("Sigurd  Lv 6|HP|35  +1|Strength|14|Magic|0|Skill|11  +2|"));
+        _map.Battle.Playback.Hurry();
+        await show;
+        await Frames(2);
+        Check(_map.Units.At(Barbarian) is null && _map.Units.Of(0).Tile == Sigurd);
+        // Nothing is left on the screen.
+        Check(_map.Interface.GetChildren().All(child => child == _map.Panel));
+    }
+
+    private const string SettingsFile = "user://input-check.cfg";
+
+    private static readonly Vector2I Sigurd = new(60, 13);
+    private static readonly Vector2I Barbarian = new(51, 14);
+
+    private string MenuText => TextOf<ChoiceMenu>();
+
+    private string ForecastText => TextOf<ForecastWindow>();
+
+    private static void DeleteSettings() => File.Delete(ProjectSettings.GlobalizePath(SettingsFile));
+
+    /// <summary>Opens the whole game again, because what surrounds the map could keep the input from it.</summary>
+    private async Task OpenGame()
+    {
+        foreach (var old in GetChildren())
+        {
+            old.Free();
+        }
+
+        var main = GD.Load<PackedScene>("res://Main.tscn").Instantiate();
+        AddChild(main);
+        _map = main.GetChildren().OfType<MapScreen>().Single();
+        await Frames(2);
+        await UntilReady();
+    }
+
+    /// <summary>Waits until the game expects something from the player.</summary>
+    private async Task UntilReady()
+    {
+        for (var i = 0; _map.Battle.Step == BattleStep.Busy; i++)
+        {
+            if (i == 400)
+            {
+                throw new InvalidOperationException("The game has been busy for too long.");
+            }
+
+            await Seconds(0.1);
+        }
+
+        await Frames(2);
+    }
+
+    private string TextOf<T>()
+        where T : Control => string.Join(
+            "|",
+            _map.Interface.GetChildren().OfType<T>().Where(window => window.Visible).SelectMany(LabelsIn)
+                .Select(label => label.Text).Where(text => text.Length > 0));
+
+    private static IEnumerable<Label> LabelsIn(Node node) => node.FindChildren("*", "Label", true, false).Cast<Label>();
+
+    /// <summary>One way to play. None of them may use anything of the others.</summary>
+    private abstract class Device(InputCheck check)
+    {
+        protected InputCheck Game => check;
+
+        protected MapScreen Map => check._map;
+
+        public abstract Task Choose(Vector2I tile);
+
+        public abstract Task ChooseOption(string text);
+
+        /// <summary>Accepts the attack on a target.</summary>
+        public abstract Task Confirm(Vector2I target);
+
+        public abstract Task Back();
+
+        /// <summary>On an empty tile.</summary>
+        public Task OpenMapMenu() => Choose(new Vector2I(56, 15));
+    }
+
+    private sealed class Mouse(InputCheck check) : Device(check)
+    {
+        public async Task Point(Vector2I tile)
+        {
+            Map.Camera.Follow(tile.X * MapFrame.TileSize, tile.Y * MapFrame.TileSize);
+            await Game.MoveMouse(Game.ScreenPosition(tile), Vector2.One);
+        }
+
+        public override async Task Choose(Vector2I tile)
+        {
+            await Point(tile);
+            await Click(Game.ScreenPosition(tile), MouseButton.Left);
+        }
+
+        public override async Task ChooseOption(string text)
+        {
+            var label = Map.Interface.GetChildren().OfType<ChoiceMenu>().Where(menu => menu.Visible)
+                .SelectMany(LabelsIn).Single(label => label.Text == text);
+            var place = label.GetGlobalRect().GetCenter();
+            await Game.MoveMouse(place, Vector2.One);
+            await Click(place, MouseButton.Left);
+        }
+
+        public override Task Confirm(Vector2I target) => Click(Game.ScreenPosition(target), MouseButton.Left);
+
+        public override Task Back() => Click(Game.ScreenPosition(new Vector2I(56, 15)), MouseButton.Right);
+
+        private async Task Click(Vector2 place, MouseButton button)
+        {
+            await Game.Press(button, place, true);
+            await Game.Press(button, place, false);
+        }
+    }
+
+    private abstract class Buttons(
+        InputCheck check, InputEvent accept, InputEvent back, InputEvent left, InputEvent right, InputEvent up, InputEvent down)
+        : Device(check)
+    {
+        public override async Task Choose(Vector2I tile)
+        {
+            for (var i = 0; Map.Cursor.Tile != tile; i++)
+            {
+                if (i == 100)
+                {
+                    throw new InvalidOperationException($"The cursor does not reach {tile}. It is at {Map.Cursor.Tile}.");
+                }
+
+                var way = tile - Map.Cursor.Tile;
+                await Game.Tap(way.X < 0 ? left : way.X > 0 ? right : way.Y < 0 ? up : down);
+            }
+
+            await Accept();
+        }
+
+        public override async Task ChooseOption(string text)
+        {
+            var menu = Map.Interface.GetChildren().OfType<ChoiceMenu>().Single(menu => menu.Visible);
+            for (var i = 0; menu.SelectedText != text; i++)
+            {
+                if (i == 10)
+                {
+                    throw new InvalidOperationException($"The menu has no {text}.");
+                }
+
+                await Game.Tap(down);
+            }
+
+            await Accept();
+        }
+
+        public override Task Confirm(Vector2I target) => Accept();
+
+        public override Task Back() => Game.Tap(back);
+
+        public Task Accept() => Game.Tap(accept);
+    }
+
+    private sealed class Keyboard(InputCheck check) : Buttons(
+        check,
+        PhysicalKey(Key.Enter),
+        PhysicalKey(Key.Escape),
+        PhysicalKey(Key.Left),
+        PhysicalKey(Key.Right),
+        PhysicalKey(Key.Up),
+        PhysicalKey(Key.Down));
+
+    private sealed class Gamepad(InputCheck check) : Buttons(
+        check,
+        new InputEventJoypadButton { ButtonIndex = JoyButton.A },
+        new InputEventJoypadButton { ButtonIndex = JoyButton.B },
+        new InputEventJoypadButton { ButtonIndex = JoyButton.DpadLeft },
+        new InputEventJoypadButton { ButtonIndex = JoyButton.DpadRight },
+        new InputEventJoypadButton { ButtonIndex = JoyButton.DpadUp },
+        new InputEventJoypadButton { ButtonIndex = JoyButton.DpadDown });
 
     private static string DataFolder => ProjectSettings.GlobalizePath("res://../extracted");
 
