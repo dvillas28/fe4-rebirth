@@ -52,6 +52,7 @@ python3 tools/compare_events_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_terrain_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_holy_blood_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_combat_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_castle_seats_with_disassembly.py <carpeta del desensamblado>
 ```
 
 ### Comparar con el juego original
