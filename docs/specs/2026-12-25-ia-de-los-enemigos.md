@@ -43,7 +43,7 @@ Gana la nota más alta y, en un empate, la casilla más cercana. Pero por cada o
 
 **Aldeas y castillos.** Cada saqueo quita 500 de oro. Una aldea empieza con 5000 y se destruye en 0. Un castillo sin defensa cambia de dueño. Si era del jugador y no es su castillo principal, se destruye. Al vencer a quien lo cuida, la IA entra enseguida.
 
-Cada saqueo derrumba parte de la aldea, y esas casillas dejan de dar evasión. El número de la aldea elige uno de cuatro órdenes. Un castillo destruido también cambia sus casillas.
+Cada saqueo cambia el dibujo de la aldea. Sus seis casillas pasan a ruinas de a poco, y las que ya son ruinas dejan de dar evasión: tras cada saqueo hay 1, 1, 2, 2, 3, 3, 4, 4, 5 y 6. El número de la aldea elige uno de cuatro órdenes. Un castillo destruido también cambia sus casillas.
 
 ## Alternativas
 
