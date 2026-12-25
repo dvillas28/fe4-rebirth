@@ -167,6 +167,27 @@ public sealed class CastlesTests
     }
 
     [Fact]
+    public void EventsKnowOfAPrisonerBeforeTheNextIsFree()
+    {
+        var state = Started([Lord(0, NearFoes), .. Enumerable.Range(1, 3).Select(
+            id => Inside(Unit(id, Player, FoesGate), FoesCastle) with { Hp = 0, Status = UnitStatus.Captive })]);
+        var script = new ChapterEvents(
+            [],
+            [
+                new EventRule(new CaptiveReturned(state.Unit(1).Character.Id), null, [], [new Leave(state.Unit(2).Character.Id)]),
+                new EventRule(new CaptiveReturned(state.Unit(3).Character.Id), null, [], [new Speak(3)]),
+            ],
+            [],
+            []);
+
+        var result = Runner(script).Execute(state, new SeizeOrder(0, FoesGate));
+
+        Assert.Equal(
+            [new CaptiveFreed(1), new UnitLeft(2), new CaptiveFreed(3), new SceneShown(new Speak(3))],
+            result.Events.Where(happened => happened is CaptiveFreed or UnitLeft or SceneShown));
+    }
+
+    [Fact]
     public void EventTakesAGuardOutOfTheCastle()
     {
         var inside = Inside(Unit(1, Player, HomeGate), Home);

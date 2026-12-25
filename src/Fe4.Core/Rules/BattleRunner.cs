@@ -371,12 +371,10 @@ public sealed class BattleRunner(
         var after = EndAction(Places.Take(state.With(unit), castle, unit.Army, unit.Id, events), unit, events);
         if (unit.Army == ChapterData.PlayerArmy)
         {
-            List<BattleEvent> releases = [];
-            after = Castles.FreeCaptives(after, castle.Id, releases);
-            events.AddRange(releases);
-            foreach (var freed in releases.OfType<CaptiveFreed>())
+            // The events know of each one before the next is free, and could take the others away.
+            while (Castles.CaptiveOf(after, castle.Id) is { } prisoner)
             {
-                after = Tell(after, new CaptiveReturned(after.Unit(freed.UnitId).Character.Id), events);
+                after = Tell(Castles.Free(after, prisoner, events), new CaptiveReturned(prisoner.Character.Id), events);
             }
         }
 

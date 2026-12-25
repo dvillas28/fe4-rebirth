@@ -42,19 +42,18 @@ public static class Castles
         return state.With(Inside(state, prisoner, castle.Id));
     }
 
-    /// <summary>Sends the prisoners of a castle to the home of their army, healed. They can act at once.</summary>
-    internal static BattleState FreeCaptives(BattleState state, int castle, ICollection<BattleEvent> events)
-    {
-        foreach (var unit in state.UnitsInside.Where(unit => unit.InsideCastle == castle && unit.Status == UnitStatus.Captive))
-        {
-            var home = state.Armies[unit.Army].HomeCastle
-                ?? throw new InvalidOperationException($"Army {unit.Army} has no castle for unit {unit.Id}, which is free now.");
-            var free = Inside(state, unit, home) with { Status = UnitStatus.Healthy, StatusTurnsLeft = 0, HasActed = false };
-            events.Add(new CaptiveFreed(unit.Id));
-            state = state.With(free with { Hp = UnitStats.MaxHp(free) });
-        }
+    /// <summary>Returns the first prisoner of a castle, or null if there is none.</summary>
+    internal static BattleUnit? CaptiveOf(BattleState state, int castle) =>
+        state.UnitsInside.FirstOrDefault(unit => unit.InsideCastle == castle && unit.Status == UnitStatus.Captive);
 
-        return state;
+    /// <summary>Sends a prisoner to the home of its army, healed. It can act at once.</summary>
+    internal static BattleState Free(BattleState state, BattleUnit prisoner, ICollection<BattleEvent> events)
+    {
+        var home = state.Armies[prisoner.Army].HomeCastle
+            ?? throw new InvalidOperationException($"Army {prisoner.Army} has no castle for unit {prisoner.Id}, which is free now.");
+        var free = Inside(state, prisoner, home) with { Status = UnitStatus.Healthy, StatusTurnsLeft = 0, HasActed = false };
+        events.Add(new CaptiveFreed(prisoner.Id));
+        return state.With(free with { Hp = UnitStats.MaxHp(free) });
     }
 
     private static BattleUnit Inside(BattleState state, BattleUnit unit, int castle) => unit with
