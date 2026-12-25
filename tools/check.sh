@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Two at once can fill the memory, so it waits for its turn.
+[[ -n ${FE4_HEAVY_TURN:-} ]] || exec tools/heavy.py tools/check.sh
+
 fail() {
   echo "FAILED: $1" >&2
   exit 1

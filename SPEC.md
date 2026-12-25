@@ -19,6 +19,7 @@ Este documento dice **qué** es el producto. El avance vive en [Linear](https://
 | 2026-12-23 | Godot con C#. |
 | 2026-12-23 | Las reglas son fieles al original. Todo cambio de balance o comodidad es opcional y viene apagado. |
 | 2026-12-23 | Los datos salen de la ROM japonesa 1.0; el texto en inglés, de la ROM con Project Naga. |
+| 2026-12-25 | El código se publica con la licencia GPL-3.0. |
 
 ## Fidelidad
 
@@ -37,4 +38,4 @@ No se reproducen la lentitud de la consola ni la protección anticopia, que alte
 
 - Estilo visual: mapa 2D con luces o terreno 3D (DAN-70).
 - Cómo se convierte la música (DAN-64).
-- Nombre definitivo y licencia del proyecto.
+- Nombre definitivo del proyecto.

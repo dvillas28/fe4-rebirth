@@ -13,6 +13,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+import heavy
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = Path(__file__).resolve().parent
 JAPANESE_SHA1 = "90f0bdeaf0151899f96281258fcb30899fbd0d44"
@@ -98,7 +100,8 @@ def run(script, output, rom, options=(), seconds=150):
             folder / "fe4.sfc",
         ]
         try:
-            result = subprocess.run(command, env=environment, capture_output=True, text=True, errors="replace", timeout=seconds + 30)
+            with heavy.turn(f"Mesen with {script}"):
+                result = subprocess.run(command, env=environment, capture_output=True, text=True, errors="replace", timeout=seconds + 30)
         except subprocess.TimeoutExpired:
             sys.exit(f"Mesen did not close after {seconds + 30} seconds.")
         if (output / ERROR).exists():
