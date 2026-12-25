@@ -57,6 +57,13 @@ public enum Defeat
     Escaped,
 }
 
+/// <param name="Amount">Without what the last level leaves over.</param>
+public sealed record ExperienceGained(int UnitId, int Amount) : BattleEvent;
+
+/// <param name="Level">The new one.</param>
+/// <param name="Gains">What each stat of its own went up.</param>
+public sealed record LevelGained(int UnitId, int Level, Stats Gains) : BattleEvent;
+
 /// <summary>A unit got what the enemy it defeated had.</summary>
 public sealed record ItemObtained(int UnitId, ItemData Item) : BattleEvent;
 

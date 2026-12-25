@@ -66,8 +66,11 @@ internal sealed class Fight
             state.Armies[ChapterData.PlayerArmy].Relations[side.Unit.Army] is Allegiance.Own or Allegiance.Allied;
     }
 
-    /// <summary>Fights to the end and returns both units. The one that was defeated has no HP.</summary>
-    public (BattleUnit Attacker, BattleUnit Defender) Resolve()
+    /// <summary>
+    /// Fights to the end and returns both units, and what each learned: the worth of its last strike that hit. The one
+    /// that was defeated has no HP.
+    /// </summary>
+    public (BattleUnit Attacker, BattleUnit Defender, int AttackerWorth, int DefenderWorth) Resolve()
     {
         _events.Add(new FightStarted(_forecast));
         Side? next = _sides.FirstOrDefault(HasVantage) ?? _attacker;
@@ -92,7 +95,7 @@ internal sealed class Fight
             next = _entries < MostEntriesForAccost ? byInitiative.FirstOrDefault(Accosts) : null;
         }
 
-        return (_attacker.Unit, _defender.Unit);
+        return (_attacker.Unit, _defender.Unit, _attacker.Worth, _defender.Worth);
     }
 
     private Side Other(Side side) => side == _attacker ? _defender : _attacker;
@@ -225,6 +228,7 @@ internal sealed class Fight
         var foundNoGold = striker.Has(Skill.Steal) && FindsNoGold(striker, target, aftermath);
         if (trait == WeaponTrait.Hel)
         {
+            // It teaches nothing.
             target.Unit = target.Unit with { Hp = 1 };
             Report(StrikeResult.Hit, hpBefore - 1);
             return;
@@ -248,6 +252,7 @@ internal sealed class Fight
             Hp = hpBefore - hpLost,
             IsMiracleReady = target.Unit.IsMiracleReady || (hpLost > 0 && hpBefore - hpLost is > 0 and <= MiracleHp),
         };
+        striker.Worth = Experience.Of(striker.Unit, target.Unit, isDefeat: target.Unit.Hp == 0);
         Report(isCritical ? StrikeResult.Critical : StrikeResult.Hit, hpLost);
 
         if (drains)
@@ -435,6 +440,9 @@ internal sealed class Fight
 
         /// <summary>Added to attack and defense by <see cref="Skill.Holy"/> or <see cref="Skill.Darkness"/>.</summary>
         public int SkillBonus { get; set; }
+
+        /// <summary>The experience for its last strike that hit.</summary>
+        public int Worth { get; set; }
 
         /// <summary>False without a weapon, if it broke, and if the other's weapon or silence prevents using it.</summary>
         public bool CanUseWeapon { get; set; } = numbers.WeaponSlot is not null;

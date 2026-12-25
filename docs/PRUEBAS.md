@@ -2,6 +2,27 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: la experiencia y las subidas de nivel son las del juego (DAN-92)
+
+**Caso:** el mismo combate, con el mismo azar, da la misma experiencia y las mismas estadísticas.
+
+**Pasos**
+
+1. Preparar los combates en Mesen 2.1.1 con la ROM japonesa, como en la prueba de DAN-91. Agregar experiencia inicial, niveles hasta 30, `Paragon` y crecimientos de 0 a 255.
+2. Hacer que el juego ejecute su propia rutina de combate. Al terminar, anotar lo de DAN-91 y, además, la experiencia ganada, si subió de nivel, el nivel, la experiencia y las estadísticas propias de cada unidad. El generador de azar se lee después de la subida.
+3. Repetir con 8 combates entre unidades del prólogo, cada uno con 0 y con 95 de experiencia, y con 13 000 al azar.
+4. Dar la misma orden a `BattleRunner` y comparar.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** ninguna diferencia.
+
+- En los del prólogo hay 5 subidas de nivel. Cuatro quedaron como pruebas automáticas, en `PrologueBattleTests`.
+- En total hay 5805 unidades que ganan experiencia, 857 de ellas con `Paragon`, y 1355 subidas de nivel, 672 con sangre sagrada. En 31 se llega a nivel 30. En 1081 combates hay una unidad del jugador que ya estaba en ese nivel y no gana nada.
+- En 158 casos el juego muestra más puntos de los que caben en la estadística. Se comparó lo que guarda, no lo que muestra.
+- Con el tope de suerte en 29 fallan 2 de 1000. Sin duplicar la diferencia de nivel en una derrota, 180 de 1000. Si se conserva el resto al llegar a 30, 2 de 1000.
+- Del azar se compara cómo queda el generador, no cada número por separado. No se compararon los personajes hijos, la arena ni la ventana que muestra la subida.
+
 ## 2026-12-24: los golpes de un combate son los del juego (DAN-91)
 
 **Caso:** el mismo combate, con el mismo azar, da los mismos golpes y deja igual a ambas unidades.

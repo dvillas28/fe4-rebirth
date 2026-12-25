@@ -88,17 +88,28 @@ public sealed class BattleRunner(
         Announce(unit, path, events);
         // Only the player's units keep the weapon they attack with.
         var ready = unit.Army == ChapterData.PlayerArmy ? unit with { EquippedSlot = order.Slot } : unit;
-        var (attacker, defender) = new Fight(there.With(ready), forecast, holyBlood, _items, random, events).Resolve();
+        var (attacker, defender, attackerWorth, defenderWorth) =
+            new Fight(there.With(ready), forecast, holyBlood, _items, random, events).Resolve();
         if (defender.Hp == 0)
         {
             events.Add(new UnitDefeated(defender.Id, attacker.Id, Fight.OutcomeOf(defender)));
             attacker = Fight.CountVictory(attacker, order.Slot);
-            (there, attacker) = TakeDrop(there, attacker, defender, events);
         }
         else if (attacker.Hp == 0)
         {
             events.Add(new UnitDefeated(attacker.Id, defender.Id, Fight.OutcomeOf(attacker)));
             defender = Fight.CountVictory(defender, forecast.Defender.WeaponSlot!.Value);
+        }
+
+        attacker = Experience.Give(attacker, attackerWorth, holyBlood, random, events);
+        defender = Experience.Give(defender, defenderWorth, holyBlood, random, events);
+        // It comes after the experience, so what it gives does not help to learn.
+        if (defender.Hp == 0)
+        {
+            (there, attacker) = TakeDrop(there, attacker, defender, events);
+        }
+        else if (attacker.Hp == 0)
+        {
             (there, defender) = TakeDrop(there, defender, attacker, events);
         }
 

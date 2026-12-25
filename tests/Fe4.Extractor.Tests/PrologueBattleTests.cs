@@ -210,6 +210,32 @@ public sealed class PrologueBattleTests(ExtractedDataFixture fixture) : IClassFi
         int HpOf(BattleUnit unit) => result.State.Units.FirstOrDefault(other => other.Id == unit.Id)?.Hp ?? 0;
     }
 
+    /// <summary>The same fights, with 95 of experience and the luck of a console that was just turned on.</summary>
+    [Theory]
+    [InlineData(60, 13, 52, 14, 0, 51, 14, 51, 14, false, 6, 17, "36 4 0 4 5 2 0 7")]
+    [InlineData(61, 12, 51, 13, 0, 51, 14, 51, 14, false, 3, 4, "33 2 0 3 4 1 0 4")]
+    [InlineData(60, 13, 35, 26, 0, 34, 26, 34, 26, false, 6, 10, "36 4 0 4 5 2 0 7")]
+    [InlineData(60, 10, 5, 15, 0, 5, 13, 5, 13, true, 4, 22, "37 5 0 0 1 3 0 3")]
+    public void LevelsAreTheOriginals(
+        int startX, int startY, int x, int y, int slot, int otherStartX, int otherStartY, int otherX, int otherY,
+        bool isAssault, int level, int experience, string stats)
+    {
+        var state = Start();
+        var unit = state.UnitAt(new Tile(startX, startY))! with { Position = new Tile(x, y), Experience = 95 };
+        var target = state.UnitAt(new Tile(otherStartX, otherStartY))! with { Position = new Tile(otherX, otherY) };
+        var runner = new BattleRunner(
+            fixture.Combat, fixture.Terrain, fixture.HolyBlood, fixture.Data.Items, RandomNumbers.AtPowerOn());
+
+        var after = runner.Execute(
+            state.With(unit).With(target).WithPhase(turn: 1, unit.Army),
+            new AttackOrder(unit.Id, unit.Position, slot, target.Id, isAssault)).State.Unit(unit.Id);
+
+        Assert.Equal((level, experience), (after.Level, after.Experience));
+        var own = after.PersonalStats!;
+        Assert.Equal(stats, string.Join(
+            ' ', own.Hp, own.Strength, own.Magic, own.Skill, own.Speed, own.Defense, own.Resistance, own.Luck));
+    }
+
     private BattleState Start()
     {
         var map = BattleMap.From(fixture.Maps.Extract(chapter: 0).Data);

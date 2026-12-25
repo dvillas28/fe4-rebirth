@@ -16,6 +16,9 @@ public sealed record BattleUnit
 
     public required int Level { get; init; }
 
+    /// <summary>Towards the next level, which takes 100. The original only counts that of the player's units.</summary>
+    public int Experience { get; init; }
+
     /// <summary>Added to the class's. Null for a generic enemy, whose stats come from its class and level.</summary>
     public Stats? PersonalStats { get; init; }
 
