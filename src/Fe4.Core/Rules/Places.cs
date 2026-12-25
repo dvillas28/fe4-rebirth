@@ -6,6 +6,10 @@ namespace Fe4.Core.Rules;
 /// <summary>What happens to castles and villages.</summary>
 internal static class Places
 {
+    /// <summary>Returns the village on a tile, or null if there is none or nobody can use it any more.</summary>
+    public static LocationData? OpenVillageAt(BattleState state, Tile tile) => state.Locations.FirstOrDefault(
+        place => state.IsOpenVillage(place) && BattleState.EntranceOf(place) == tile);
+
     /// <summary>
     /// Gives a castle to an army. If it was the home of the one that had it, all of its units leave, and if that one was the
     /// player's, the battle is lost.

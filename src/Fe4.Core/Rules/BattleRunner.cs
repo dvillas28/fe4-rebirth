@@ -20,9 +20,6 @@ public sealed class BattleRunner(
     /// <summary>The number that the hero of each generation has in it: Sigurd and Seliph.</summary>
     private const int HeroGenerationId = 1;
 
-    /// <summary>The classes of the player that can take castles: Knight Lord and Junior Lord.</summary>
-    private static readonly int[] LordClasses = [6, 44];
-
     /// <summary>What a unit that has <see cref="Skill.Steal"/> learns by giving its gold.</summary>
     private const int ExperienceForGivingGold = 10;
 
@@ -237,7 +234,7 @@ public sealed class BattleRunner(
         attacker = current;
 
         // The original makes the rest of the armies go in at once, without a second move. The player decides.
-        if (order.IsAssault && attacker.Army != ChapterData.PlayerArmy && CastleToTake(after, attacker) is { } castle)
+        if (order.IsAssault && attacker.Army != ChapterData.PlayerArmy && Castles.ToTake(after, attacker) is { } castle)
         {
             return Take(after, attacker, castle, events);
         }
@@ -255,10 +252,9 @@ public sealed class BattleRunner(
     {
         var (unit, path, _) = Move(state, order.UnitId, order.Destination);
         Require(unit.Army != ChapterData.PlayerArmy, $"Unit {unit.Id} is the player's, whose units do not raid villages.");
-        var village = state.Locations.FirstOrDefault(
-            place => place.Kind == LocationKind.Village && BattleState.EntranceOf(place) == order.Destination);
+        var village = Places.OpenVillageAt(state, order.Destination);
         Require(
-            village is not null && state.IsOpenVillage(village),
+            village is not null,
             $"There is no open village to raid at ({order.Destination.X}, {order.Destination.Y}).");
 
         Announce(state, unit, path, events);
@@ -276,9 +272,9 @@ public sealed class BattleRunner(
     {
         var (unit, path, _) = Move(state, order.UnitId, order.Destination);
         Require(
-            unit.Army != ChapterData.PlayerArmy || LordClasses.Contains(unit.Class.Id),
+            Castles.CanTake(unit),
             $"Unit {unit.Id} is not a lord, and only lords take castles for the player.");
-        var castle = CastleToTake(state, unit);
+        var castle = Castles.ToTake(state, unit);
         Require(
             castle is not null,
             $"There is no enemy castle without a guard whose gate is ({order.Destination.X}, {order.Destination.Y}).");
@@ -290,10 +286,9 @@ public sealed class BattleRunner(
     {
         var (unit, path, _) = Move(state, order.UnitId, order.Destination);
         Require(unit.Army == ChapterData.PlayerArmy, $"Unit {unit.Id} is not the player's, and only the player's units visit villages.");
-        var village = state.Locations.FirstOrDefault(
-            place => place.Kind == LocationKind.Village && BattleState.EntranceOf(place) == order.Destination);
+        var village = Places.OpenVillageAt(state, order.Destination);
         Require(
-            village is not null && state.IsOpenVillage(village),
+            village is not null,
             $"There is no open village to visit at ({order.Destination.X}, {order.Destination.Y}).");
 
         Announce(state, unit, path, events);
@@ -335,13 +330,9 @@ public sealed class BattleRunner(
         // From inside it goes straight to its place, even if someone is at the gate.
         var isInside = before.InsideCastle is not null && Below(order.Destination) == before.Position;
         var (unit, path, _) = isInside ? (before, [], 0) : Move(state, order.UnitId, order.Destination);
-        var castle = state.Locations.FirstOrDefault(
-            place => place.Kind == LocationKind.Castle && BattleState.EntranceOf(place) == unit.Position);
+        var castle = Castles.OfSideAt(state, unit);
         Require(
-            castle is not null
-                && !state.DestroyedLocations.Contains(castle.Id)
-                && state.CastleOwners.TryGetValue(castle.Id, out var owner)
-                && state.Armies[unit.Army].Relations[owner] is Allegiance.Own or Allegiance.Allied,
+            castle is not null,
             $"There is no castle that unit {unit.Id} can guard at ({order.Destination.X}, {order.Destination.Y}).");
         var tile = new Tile(castle!.X, castle.Y);
         Require(state.UnitAt(tile) is null, $"Unit {state.UnitAt(tile)?.Id} already guards the castle.");
@@ -379,14 +370,9 @@ public sealed class BattleRunner(
     {
         var (unit, path, movementLeft) = Move(state, order.UnitId, order.Destination);
         Require(unit.Army == ChapterData.PlayerArmy, $"Unit {unit.Id} is not the player's, and only the player's units visit castles.");
-        var castle = state.Locations.FirstOrDefault(
-            place => place.Kind == LocationKind.Castle && BattleState.EntranceOf(place) == unit.Position);
+        var castle = Castles.OfSideAt(state, unit);
         Require(
-            castle is not null
-                && castle.Id != state.Armies[unit.Army].HomeCastle
-                && !state.DestroyedLocations.Contains(castle.Id)
-                && state.CastleOwners.TryGetValue(castle.Id, out var owner)
-                && state.Armies[unit.Army].Relations[owner] is Allegiance.Own or Allegiance.Allied,
+            castle is not null && castle.Id != state.Armies[unit.Army].HomeCastle,
             $"There is no castle to visit at ({order.Destination.X}, {order.Destination.Y}). It must be of the unit's side, and not "
             + "its home.");
 
@@ -436,15 +422,6 @@ public sealed class BattleRunner(
         events.Add(new ActionEnded(giver.Id));
         return after.With(Rest(giver));
     }
-
-    /// <summary>Returns the castle that a unit can take from where it is, or null if there is none.</summary>
-    private static LocationData? CastleToTake(BattleState state, BattleUnit unit) => state.Locations.FirstOrDefault(
-        place => place.Kind == LocationKind.Castle
-            && BattleState.EntranceOf(place) == unit.Position
-            && !state.DestroyedLocations.Contains(place.Id)
-            && state.CastleOwners.TryGetValue(place.Id, out var owner)
-            && state.Armies[unit.Army].Relations[owner] == Allegiance.Enemy
-            && state.GuardOf(place) is null);
 
     private BattleState Take(BattleState state, BattleUnit unit, LocationData castle, List<BattleEvent> events)
     {

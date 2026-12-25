@@ -10,8 +10,24 @@ namespace Fe4.Core.Rules;
 /// <param name="IsAssault">See <see cref="AttackOrder"/>.</param>
 public sealed record AttackChoice(Tile Destination, int Slot, int TargetId, bool IsAssault);
 
+/// <summary>What a unit can do with the castle or the village where it is. In the original's order.</summary>
+public enum PlaceAction
+{
+    /// <summary>See <see cref="EnterCastleOrder"/>.</summary>
+    Enter,
+
+    /// <summary>See <see cref="SeizeOrder"/>.</summary>
+    Seize,
+
+    /// <summary>See <see cref="VisitVillageOrder"/>.</summary>
+    Visit,
+
+    /// <summary>See <see cref="GuardCastleOrder"/>.</summary>
+    Guard,
+}
+
 /// <summary>
-/// What a unit can be asked to do in its turn: where it can end and whom it can attack from there.
+/// What a unit can be asked to do in its turn: where it can end, what it can do there and whom it can attack.
 /// <see cref="BattleRunner"/> accepts all of it.
 /// </summary>
 public sealed class UnitChoices
@@ -23,10 +39,19 @@ public sealed class UnitChoices
     private readonly BattleUnit _unit;
     private readonly BattleForecaster _forecaster;
     private readonly ImmutableArray<int> _slots;
+    private readonly bool _leavesItsPost;
 
     /// <param name="unitId">One of the army whose phase it is, which has not acted.</param>
+    /// <param name="goesOut">
+    /// Whether a unit that guards a castle leaves it, which needs <see cref="CanLeavePost"/>. One that is inside always goes out.
+    /// </param>
     public UnitChoices(
-        BattleState state, int unitId, TerrainData terrain, HolyBloodData holyBlood, BattleForecaster forecaster)
+        BattleState state,
+        int unitId,
+        TerrainData terrain,
+        HolyBloodData holyBlood,
+        BattleForecaster forecaster,
+        bool goesOut = false)
     {
         (_state, _unit, _forecaster) = (state, state.Unit(unitId), forecaster);
         if (!CanAct(state, _unit))
@@ -35,15 +60,23 @@ public sealed class UnitChoices
                 $"Unit {unitId} cannot act now. Choose one that {nameof(CanAct)} accepts.", nameof(unitId));
         }
 
-        if (_unit.InsideCastle is not null)
+        if (goesOut && !CanLeavePost(state, _unit))
+        {
+            throw new ArgumentException(
+                $"Unit {unitId} cannot go out. Ask it only of one that {nameof(CanLeavePost)} accepts.", nameof(goesOut));
+        }
+
+        _leavesItsPost = goesOut;
+        if (goesOut || _unit.InsideCastle is not null)
         {
             _state = Castles.GoOut(state, _unit)!;
             _unit = _state.Unit(unitId);
         }
 
         Range = _unit.CantoMovement is { } left
-            ? MovementRange.OfCanto(state, unitId, terrain, left)
-            : MovementRange.Of(state, unitId, terrain, holyBlood);
+            ? MovementRange.OfCanto(_state, unitId, terrain, left)
+            : _state.IsGuarding(_unit) ? MovementRange.InPlace(_state, unitId, holyBlood)
+            : MovementRange.Of(_state, unitId, terrain, holyBlood);
         // After attacking it can only move.
         _slots = _unit.CantoMovement is not null
             ? []
@@ -53,6 +86,9 @@ public sealed class UnitChoices
     }
 
     public MovementRange Range { get; }
+
+    /// <summary>Where the unit starts from. If it goes out of a castle, the gate.</summary>
+    public Tile Start => _unit.Position;
 
     /// <summary>
     /// Whether a unit can move: in its army's phase, once, and awake. During Canto, nobody else can. Nor can who is inside a
@@ -65,11 +101,57 @@ public sealed class UnitChoices
         && (unit.InsideCastle is null || Castles.GoOut(state, unit) is not null)
         && state.Units.All(other => other.CantoMovement is null || other.Id == unit.Id);
 
+    /// <summary>Whether a unit guards a castle and can leave it by the gate.</summary>
+    public static bool CanLeavePost(BattleState state, BattleUnit unit) => CanAct(state, unit)
+        && unit.InsideCastle is null
+        && unit.CantoMovement is null
+        && Castles.GoOut(state, unit) is not null;
+
+    /// <summary>Whether the unit can go to a tile and do something there.</summary>
+    public bool CanEndAt(Tile tile) => Range.CanStopAt(tile);
+
     /// <summary>
-    /// Whether the unit can wait on a tile. Not at the gate of its army's home castle, where it has to go in or guard. The rules
-    /// let it attack from there, but these choices leave it out until the game can ask what to do next, which is part of DAN-75.
+    /// Whether the unit can wait on a tile. One of the player's cannot at the gate of its home castle: there it has to go in or
+    /// guard, also after it attacks. The rest go in by themselves.
     /// </summary>
-    public bool CanEndAt(Tile tile) => Range.CanStopAt(tile) && !_state.IsOwnHomeGate(tile, _unit.Army);
+    public bool CanWaitAt(Tile tile) => CanEndAt(tile)
+        && (_unit.Army != ChapterData.PlayerArmy || !_state.IsOwnHomeGate(tile, _unit.Army));
+
+    /// <summary>Returns what the unit can do with the castle or the village of a tile, apart from fighting.</summary>
+    public ImmutableArray<PlaceAction> PlaceActionsAt(Tile tile)
+    {
+        if (!CanEndAt(tile))
+        {
+            return [];
+        }
+
+        var unit = _unit with { Position = tile };
+        if (_state.IsGuarding(unit))
+        {
+            var gate = tile with { Y = tile.Y + BattleState.GateDistance };
+            return unit.CantoMovement is null && _state.IsOwnHomeGate(gate, unit.Army) ? [PlaceAction.Enter] : [];
+        }
+
+        var isPlayer = unit.Army == ChapterData.PlayerArmy;
+        var actions = ImmutableArray.CreateBuilder<PlaceAction>();
+        Add(PlaceAction.Enter, _state.IsOwnHomeGate(tile, unit.Army));
+        Add(PlaceAction.Seize, Castles.CanTake(unit) && Castles.ToTake(_state, unit) is not null);
+        Add(PlaceAction.Visit, isPlayer && Places.OpenVillageAt(_state, tile) is not null);
+        Add(
+            PlaceAction.Guard,
+            !_leavesItsPost
+                && Castles.OfSideAt(_state, unit) is { } castle
+                && _state.UnitAt(new Tile(castle.X, castle.Y)) is null);
+        return actions.ToImmutable();
+
+        void Add(PlaceAction action, bool isAllowed)
+        {
+            if (isAllowed)
+            {
+                actions.Add(action);
+            }
+        }
+    }
 
     /// <summary>
     /// Returns every attack from a tile. The equipped weapon comes first, and the targets of each weapon follow the
@@ -95,7 +177,7 @@ public sealed class UnitChoices
     /// <summary>
     /// Returns, for each weapon that can reach a target, the attack that takes the least movement. The one that takes
     /// the least of all comes first, and the equipped weapon goes before others that take the same. An assault is only
-    /// for weapons that cannot attack in any other way.
+    /// for weapons that cannot attack in any other way, and so is the gate of the home castle, where the unit cannot stay.
     /// </summary>
     public ImmutableArray<AttackChoice> AttacksOn(int targetId)
     {
@@ -113,11 +195,13 @@ public sealed class UnitChoices
                 .Where(attack => attack.TargetId == targetId)
                 .GroupBy(attack => attack.Slot)
                 .Select(attacks => attacks
-                    .OrderBy(attack => attack.IsAssault)
+                    .OrderBy(attack => !CanWaitAt(attack.Destination))
+                    .ThenBy(attack => attack.IsAssault)
                     .ThenByDescending(attack => Range.MovementLeftAt(attack.Destination))
                     .ThenBy(attack => Range.PathTo(attack.Destination).Length)
                     .First())
-                .OrderByDescending(attack => Range.MovementLeftAt(attack.Destination))
+                .OrderBy(attack => !CanWaitAt(attack.Destination))
+                .ThenByDescending(attack => Range.MovementLeftAt(attack.Destination))
                 .ThenBy(attack => _slots.IndexOf(attack.Slot)),
         ];
     }

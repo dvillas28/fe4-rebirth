@@ -6,6 +6,9 @@ namespace Fe4.Core.Rules;
 /// <summary>How units go into castles and out of them.</summary>
 public static class Castles
 {
+    /// <summary>The classes of the player that can take castles: Knight Lord and Junior Lord.</summary>
+    private static readonly int[] LordClasses = [6, 44];
+
     /// <summary>
     /// Returns the battle with a unit at the gate of the castle that it is inside of or guards, from where it can move with all
     /// its movement. Null if it is in none, it is locked up, or someone is at the gate.
@@ -26,6 +29,28 @@ public static class Castles
     /// </summary>
     public static bool IsLockedUp(BattleState state, BattleUnit unit) => unit.InsideCastle is { } castle
         && (unit.Status == UnitStatus.Captive || castle != state.Armies[unit.Army].HomeCastle);
+
+    /// <summary>
+    /// Whether a unit inside a castle can be asked to do something. Going out also needs the gate to be free, and guarding, that
+    /// nobody else does.
+    /// </summary>
+    public static bool CanActInside(BattleState state, BattleUnit unit) => unit.InsideCastle is not null
+        && unit.Army == state.ActiveArmy
+        && !unit.HasActed
+        && unit.Status != UnitStatus.Sleep
+        && !IsLockedUp(state, unit)
+        && state.Units.All(other => other.CantoMovement is null);
+
+    /// <summary>Whether a unit is one of those that take castles for their army.</summary>
+    internal static bool CanTake(BattleUnit unit) => unit.Army != ChapterData.PlayerArmy || LordClasses.Contains(unit.Class.Id);
+
+    /// <summary>Returns the enemy castle that is open to a unit from where it is, or null if there is none.</summary>
+    internal static LocationData? ToTake(BattleState state, BattleUnit unit) =>
+        At(state, unit, Allegiance.Enemy) is { } castle && state.GuardOf(castle) is null ? castle : null;
+
+    /// <summary>Returns the castle of a unit's side at whose gate it is, or null if there is none.</summary>
+    internal static LocationData? OfSideAt(BattleState state, BattleUnit unit) =>
+        At(state, unit, Allegiance.Own, Allegiance.Allied);
 
     /// <summary>Puts a unit inside a castle, wherever it is.</summary>
     internal static BattleState GoIn(BattleState state, BattleUnit unit, int castle, ICollection<BattleEvent> events)
@@ -54,6 +79,24 @@ public static class Castles
         var free = Inside(state, prisoner, home) with { Status = UnitStatus.Healthy, StatusTurnsLeft = 0, HasActed = false };
         events.Add(new CaptiveFreed(prisoner.Id));
         return state.With(free with { Hp = UnitStats.MaxHp(free) });
+    }
+
+    /// <param name="relations">What the owner of the castle can be to the unit.</param>
+    private static LocationData? At(BattleState state, BattleUnit unit, params ReadOnlySpan<Allegiance> relations)
+    {
+        foreach (var place in state.Locations)
+        {
+            if (place.Kind == LocationKind.Castle
+                && BattleState.EntranceOf(place) == unit.Position
+                && !state.DestroyedLocations.Contains(place.Id)
+                && state.CastleOwners.TryGetValue(place.Id, out var owner)
+                && relations.Contains(state.Armies[unit.Army].Relations[owner]))
+            {
+                return place;
+            }
+        }
+
+        return null;
     }
 
     private static BattleUnit Inside(BattleState state, BattleUnit unit, int castle) => unit with
