@@ -5,7 +5,7 @@
 
 While another one runs, it waits for its turn. A turn lasts until the command and all
 that it started end. If this script is killed with SIGKILL, what goes on running keeps
-the turn unless a program in between closed the lock, as Python does by default.
+the turn only if it still has the lock, which programs like Python do not hand down.
 With too little memory it runs nothing.
 tools/check.sh and tools/mesen/emulator.py already take their turn by themselves.
 """
@@ -84,6 +84,11 @@ def turn(what):
             del os.environ[INSIDE]
 
 
+def children():
+    """The processes this one has to wait for."""
+    return [int(number) for file in Path("/proc/self/task").glob("*/children") for number in file.read_text(encoding="ascii").split()]
+
+
 def run(command, environment):
     """Runs a command and waits for it and for all that it started. Returns its exit code."""
     if sys.platform == "linux":
@@ -94,10 +99,13 @@ def run(command, environment):
         sys.exit(f"{command[0]} could not run: {error.strerror}.")
 
     def forward(number, _):
-        # The terminal already sends SIGINT to the command.
+        # The turn goes on until they end, whatever they do with the signal.
         if process.returncode is not None:
-            sys.exit(128 + number)
-        if number != signal.SIGINT:
+            for child in children():
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(child, number)
+        # The terminal already sends SIGINT to the command.
+        elif number != signal.SIGINT:
             process.send_signal(number)
 
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
