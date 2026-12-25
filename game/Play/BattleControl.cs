@@ -545,7 +545,9 @@ public partial class BattleControl : Node
         var target = VectorOf(State.Unit(heals[0].TargetId).Position);
         var menu = new ChoiceMenu(
             [.. heals.Select(heal => ChoiceToHeal(Unit, heal, Continue, Names.Of(Unit.Inventory[heal.Slot].Item)))]);
-        OpenMenu(menu, target, StartAgain, uncovered: [.. heals.Select(heal => VectorOf(heal.Destination))]);
+        // Those to whom a click can change stay in sight.
+        var others = State.Units.Select(unit => unit.Position).Where(tile => HealsOn(tile).Count > 0);
+        OpenMenu(menu, target, StartAgain, uncovered: [.. heals.Select(heal => heal.Destination).Concat(others).Select(VectorOf)]);
         _map.Cursor.PlaceAt(target);
         menu.Changed += ShowWay;
         ShowWay();
@@ -555,9 +557,9 @@ public partial class BattleControl : Node
             {
                 menu.Choose();
             }
-            else if (HealsOn(TileOf(tile)) is { Count: > 0 } others)
+            else if (HealsOn(TileOf(tile)) is { Count: > 0 } changed)
             {
-                ConfirmHeal(others);
+                ConfirmHeal(changed);
             }
             else
             {

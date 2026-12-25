@@ -11,8 +11,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 1. En Mesen 2.1.1, con la ROM japonesa, llegar al turno 3 sin mover a nadie. Todo se elige en los menús, con los botones. En la memoria se cambian la posición de las unidades, para alejar a los enemigos, y el HP de Quan, que queda en 5 de 80 para que el máximo no limite la cura; y, según el caso, los usos del bastón, la experiencia de Ethlyn o su estado.
 2. Curar a Quan en el mapa: con 50 usos, con 1 uso y con 90 de experiencia. Abrir el menú con Ethlyn en silencio.
 3. Entrar con los dos a Chalphy y curarlo desde el patio en el turno 4, con 50 usos y con 1.
-4. Repetir los casos de 50 y 1 uso en el mapa y el de 50 en el castillo con las reglas del remake (`EthlynHealsQuan`).
-5. Correr `InputCheck`. `CheckHealing` cura de la forma clásica, con un clic directo y en las dos vistas del castillo, con los tres controles.
+4. Repetir todos los casos con las reglas del remake y los datos de la ROM (`EthlynHealsQuan`, `EthlynGainsALevelByHealing` y `SilencedEthlynCannotHeal`).
+5. Correr `InputCheck`. `CheckHealing` cura de la forma clásica, con un clic directo y en las dos vistas del castillo, con los tres controles. `CheckClicksOnTargets` elige con clics entre dos heridos, y entre dos unidades al dar oro.
 6. En el juego, con la Ethlyn del turno 3, abrir los menús, curar en el mapa y dentro del castillo en ventanas de 1280×720, 1680×720 y 1600×720, y mirar capturas de cada paso.
 
 **Esperado:** los mismos HP, usos, experiencia y movimiento, y todo se lee.
@@ -34,7 +34,7 @@ La primera corrida de `InputCheck` mostró que la lista podía tapar al herido y
 **Límites**
 
 - No se compararon en Mesen `Paragon`, curar a un aliado de otro ejército, el orden de los heridos ni que un neutral no se pueda elegir. Salen del desensamblado y tienen pruebas automáticas.
-- El último uso dentro del castillo se vio en Mesen, pero no se repitió con los datos de la ROM: en el remake lo calcula la misma función que en el mapa.
+- De la subida de nivel se compararon el nivel, la experiencia, el HP, la magia y el azar gastado. Las demás estadísticas no se anotaron.
 - El aspecto se revisó en un PC, no en un teléfono ni con un control real.
 
 ## 2026-12-25 — Fuente japonesa sin respaldo del sistema (DAN-82)

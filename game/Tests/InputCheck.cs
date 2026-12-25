@@ -55,6 +55,7 @@ public partial class InputCheck : Node
             await CheckCastleKeys();
             await CheckTownKeys();
             await CheckManyGifts();
+            await CheckClicksOnTargets();
             await CheckSheetKeys();
             await CheckHomeGate();
 
@@ -982,16 +983,65 @@ public partial class InputCheck : Node
         DeleteSettings();
     }
 
-    /// <summary>
-    /// Ethlyn comes in the third turn, so she takes Alec's place. She heals in the two ways that the map has, and inside the castle.
-    /// </summary>
-    private async Task CheckHealing(Device device)
+    /// <summary>With a list of units open, or a heal to confirm, a click on the map marks a unit, and a second one chooses it.</summary>
+    private async Task CheckClicksOnTargets()
     {
+        var mouse = new Mouse(this);
+        var (healer, stop, right) = (new Vector2I(61, 12), new Vector2I(61, 13), new Vector2I(62, 13));
         await OpenGame();
+        var state = WithEthlyn(_map.Battle.State);
+        state = state.With(state.Unit(1) with { Position = new Tile(right.X, right.Y) });
+        Restart(state);
+        await mouse.Choose(healer);
+        await mouse.Choose(stop);
+        await UntilReady();
+        await mouse.ChooseOption("Staff");
+        await mouse.ChooseOption("Heal");
+        Check(MenuText == "Noish|HP 5 → 23|Sigurd|HP 33 → 35" && _map.Cursor.Tile == right);
+        await mouse.Confirm(Sigurd);
+        Check(_map.Battle.Step == BattleStep.Menu && _map.Cursor.Tile == Sigurd);
+        // Outside of the list, it goes back.
+        await mouse.Confirm(new Vector2I(56, 15));
+        Check(MenuText == "Heal|50" && _map.Cursor.Tile == stop);
+        await mouse.ChooseOption("Heal");
+        await mouse.Confirm(Sigurd);
+        await mouse.Confirm(Sigurd);
+        await UntilReady();
+        Check(_map.Battle.State.Unit(0).Hp == 35 && Noish.Hp == 5);
+
+        Restart(state);
+        await mouse.Choose(healer);
+        await mouse.Choose(right);
+        Check(MenuText == "Heal|HP 5 → 23" && _map.Cursor.Tile == right);
+        await mouse.Confirm(Sigurd);
+        Check(MenuText == "Heal|HP 33 → 35" && _map.Cursor.Tile == Sigurd);
+        await mouse.Confirm(new Vector2I(56, 15));
+        Check(_map.Battle.Step == BattleStep.Moving);
+
+        // The same with gold.
+        await OpenGame();
+        state = _map.Battle.State;
+        var noish = state.Unit(1);
+        Restart(state.With(noish with { Gold = 700, Class = noish.Class with { Skills = [.. noish.Class.Skills, Skill.Steal] } })
+            .With(state.Unit(2) with { Position = new Tile(right.X, right.Y) }));
+        await mouse.Choose(new Vector2I(59, 12));
+        await mouse.Choose(stop);
+        await UntilReady();
+        await mouse.ChooseOption("Give");
+        Check(MenuText == "Alec|700 gold|Sigurd|700 gold" && _map.Cursor.Tile == right);
+        await mouse.Confirm(Sigurd);
+        Check(_map.Battle.Step == BattleStep.Menu && _map.Cursor.Tile == Sigurd);
+        var gold = _map.Battle.State.Unit(0).Gold;
+        await mouse.Confirm(Sigurd);
+        await UntilReady();
+        Check(_map.Battle.State.Unit(0).Gold == gold + 700 && Noish.Gold == 0);
+    }
+
+    /// <summary>Puts Ethlyn in Alec's place, with a staff, and makes Sigurd and Noish hurt.</summary>
+    private static BattleState WithEthlyn(BattleState state)
+    {
         var data = GameData.Load(DataFolder);
         var character = data.Characters.First(other => other.EnglishName == "Ethlyn");
-        var staff = data.Items.First(item => item.EnglishName == "Heal");
-        var state = _map.Battle.State;
         var ethlyn = state.Unit(2) with
         {
             Character = character,
@@ -999,11 +1049,20 @@ public partial class InputCheck : Node
             PersonalStats = character.PersonalStats,
             Hp = 28,
             Level = 1,
-            Inventory = [new InventoryItem(staff, 50)],
+            Inventory = [new InventoryItem(data.Items.First(item => item.EnglishName == "Heal"), 50)],
             EquippedSlot = null,
         };
-        var (sigurd, noish) = (state.Unit(0) with { Hp = 33 }, state.Unit(1) with { Hp = 5 });
-        state = state.With(ethlyn).With(sigurd).With(noish);
+        return state.With(ethlyn).With(state.Unit(0) with { Hp = 33 }).With(state.Unit(1) with { Hp = 5 });
+    }
+
+    /// <summary>
+    /// Ethlyn comes in the third turn, so she takes Alec's place. She heals in the two ways that the map has, and inside the castle.
+    /// </summary>
+    private async Task CheckHealing(Device device)
+    {
+        await OpenGame();
+        var state = WithEthlyn(_map.Battle.State);
+        var (sigurd, noish, ethlyn) = (state.Unit(0), state.Unit(1), state.Unit(2));
         Restart(state);
 
         // The original's way.

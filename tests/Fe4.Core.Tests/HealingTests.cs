@@ -135,6 +135,23 @@ public sealed class HealingTests
 
         Assert.Equal(new StoppedAtHomeGate(0), result.Events[^1]);
         Assert.Equal(30, result.State.Unit(1).Hp);
+
+        var hurtAgain = result.State.With(Hurt(1, new Tile(4, 3)));
+        Assert.Empty(Choices(hurtAgain).HealsFrom(Gate));
+        AssertRejected("must go in", hurtAgain, new HealOrder(0, Gate, 0, 1));
+    }
+
+    [Fact]
+    public void WhoGuardsACastleHealsFromItsPost()
+    {
+        var state = Battle(Unit(0, Post, Staff), Hurt(1, new Tile(4, 1)), Hurt(2, Gate));
+
+        Assert.Equal([new(Post, 0, 1, 30)], Choices(state).HealsFrom(Post));
+        var result = Execute(state, new HealOrder(0, Post, 0, 1));
+
+        Assert.Equal((30, true, Post), (result.State.Unit(1).Hp, result.State.Unit(0).HasActed, result.State.Unit(0).Position));
+        // The gate is two tiles below.
+        AssertRejected("does not reach", state, new HealOrder(0, Post, 0, 2));
     }
 
     [Fact]
