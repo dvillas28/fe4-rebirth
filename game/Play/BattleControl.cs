@@ -75,8 +75,8 @@ public partial class BattleControl : Node
     private ForecastWindow? _forecast;
     private Action _goBack = () => { };
 
-    // The last one of the player's that was chosen or to which the cursor jumped in this turn.
-    private int? _lastUnitId;
+    // The last unit chosen in this turn, or the last place to which the cursor jumped. See ReadyStops.
+    private int? _lastStop;
 
     // Where the player was when choosing the unit.
     private Action _leaveUnit = () => { };
@@ -105,7 +105,7 @@ public partial class BattleControl : Node
     public void Restart(BattleState state)
     {
         _session.Restart(state);
-        _lastUnitId = null;
+        _lastStop = null;
         Release();
     }
 
@@ -316,16 +316,15 @@ public partial class BattleControl : Node
     /// <summary>Takes the cursor to the next unit that can still act, or to the one before with -1. See <see cref="ReadyStops"/>.</summary>
     private void JumpToUnit(int step)
     {
-        if (Step != BattleStep.Free || ReadyStops.NextTo(State, CursorTile, _lastUnitId, step) is not { } tile)
+        if (Step != BattleStep.Free || ReadyStops.NextTo(State, CursorTile, _lastStop, step) is not { } stop)
         {
             return;
         }
 
-        // None if it is the castle, which is where the round starts and ends.
-        _lastUnitId = State.UnitAt(tile)?.Id;
+        _lastStop = stop.Id;
         // Otherwise the mouse would take the cursor back.
         _map.Camera.ReleaseMouse();
-        _map.Cursor.PlaceAt(VectorOf(tile));
+        _map.Cursor.PlaceAt(VectorOf(stop.Tile));
     }
 
     /// <summary>Shows the range of a unit that is not the player's to move.</summary>
@@ -346,7 +345,7 @@ public partial class BattleControl : Node
     {
         CloseWindows();
         (_unitId, _goesOut, _leaveUnit) = (unitId, goesOut, leave);
-        _lastUnitId = unitId;
+        _lastStop = unitId;
         _choices = _session.ChoicesOf(unitId, goesOut);
         _destination = _choices.Start;
         if (!_map.Units.Has(unitId))
@@ -1052,7 +1051,7 @@ public partial class BattleControl : Node
             order = _session.NextOrder();
         }
 
-        _lastUnitId = null;
+        _lastStop = null;
         Release();
     });
 

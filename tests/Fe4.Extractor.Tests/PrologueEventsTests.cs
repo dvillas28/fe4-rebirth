@@ -85,16 +85,27 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
 
         Assert.Equal("60,13 > 59,12 > 61,12 > 60,10 > 44,3 > 43,3 > 60,14 > 60,12 > 60,13", Stops(state, 9));
 
-        static string Stops(BattleState state, int count)
+        // Right after both went in, Quan the last one.
+        foreach (var unit in state.UnitsInside.Where(unit => unit.Character.Id is Quan or Ethlyn))
         {
-            // The original starts with the cursor on Sigurd.
-            List<Tile> stops = [new(60, 13)];
+            state = state.With(unit with { HasActed = true });
+        }
+
+        var quan = state.UnitsInside.Single(unit => unit.Character.Id == Quan).Id;
+        Assert.Equal(
+            "60,12 > 60,14 > 60,13 > 59,12 > 61,12 > 60,10 > 44,3 > 43,3 > 60,14 > 60,13",
+            Stops(state, 10, new ReadyStop(quan, new Tile(60, 12))));
+
+        // At the start of a turn, the original has the cursor on Sigurd.
+        static string Stops(BattleState state, int count, ReadyStop? first = null)
+        {
+            List<ReadyStop> stops = [first ?? new(0, new Tile(60, 13))];
             while (stops.Count < count)
             {
-                stops.Add(ReadyStops.NextTo(state, stops[^1], null, 1)!.Value);
+                stops.Add(ReadyStops.NextTo(state, stops[^1].Tile, stops[^1].Id, 1)!.Value);
             }
 
-            return string.Join(" > ", stops.Select(tile => $"{tile.X},{tile.Y}"));
+            return string.Join(" > ", stops.Select(stop => $"{stop.Tile.X},{stop.Tile.Y}"));
         }
     }
 

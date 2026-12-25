@@ -44,9 +44,9 @@ public sealed class ReadyStopsTests
         var state = Battle(Unit(0, 0), Unit(1, 1) with { HasActed = true }, Unit(2, 2), Unit(3, 3) with { Army = Foes }, Unit(4, 4));
 
         // Also from one that has acted, but not from one of the enemy.
-        Assert.Equal(new Tile(2, 0), ReadyStops.NextTo(state, new Tile(1, 0), 4, 1));
-        Assert.Equal(new Tile(0, 0), ReadyStops.NextTo(state, new Tile(1, 0), 4, -1));
-        Assert.Equal(new Tile(2, 0), ReadyStops.NextTo(state, new Tile(3, 0), 0, 1));
+        Assert.Equal(new Tile(2, 0), ReadyStops.NextTo(state, new Tile(1, 0), 4, 1)?.Tile);
+        Assert.Equal(new Tile(0, 0), ReadyStops.NextTo(state, new Tile(1, 0), 4, -1)?.Tile);
+        Assert.Equal(new Tile(2, 0), ReadyStops.NextTo(state, new Tile(3, 0), 0, 1)?.Tile);
     }
 
     [Fact]
@@ -55,9 +55,9 @@ public sealed class ReadyStopsTests
         // The number 1 is no longer in the battle.
         var state = Battle(Unit(0, 0), Unit(2, 2), Unit(4, 4));
 
-        Assert.Equal(new Tile(2, 0), ReadyStops.NextTo(state, Nowhere, 1, 1));
-        Assert.Equal(new Tile(0, 0), ReadyStops.NextTo(state, Nowhere, 1, -1));
-        Assert.Equal(new Tile(0, 0), ReadyStops.NextTo(state, Nowhere, 4, 1));
+        Assert.Equal(new Tile(2, 0), ReadyStops.NextTo(state, Nowhere, 1, 1)?.Tile);
+        Assert.Equal(new Tile(0, 0), ReadyStops.NextTo(state, Nowhere, 1, -1)?.Tile);
+        Assert.Equal(new Tile(0, 0), ReadyStops.NextTo(state, Nowhere, 4, 1)?.Tile);
     }
 
     [Fact]
@@ -81,11 +81,40 @@ public sealed class ReadyStopsTests
             Battle(outside, Inside(1) with { Status = UnitStatus.Sleep, StatusTurnsLeft = 2 }),
             // The castle is no longer the player's.
             Battle(outside, Inside(1)).WithCastleOwner(Home, Foes),
-            // Someone at the gate keeps it from opening.
-            Battle(outside, Inside(1), Unit(2, 0) with { Army = Foes, Position = Gate }),
         ];
 
         Assert.All(states, state => Assert.Equal([0, 0], Columns(state, 2)));
+    }
+
+    /// <summary>As in the original, which does not look at who is there.</summary>
+    [Theory]
+    [InlineData(Player)]
+    [InlineData(Foes)]
+    public void StopsAtTheCastleWithSomeoneAtTheGate(int army)
+    {
+        var state = Battle(Unit(0, 0), Unit(1, 1) with { Army = army, Position = Gate, HasActed = true }, Inside(2), Unit(3, 3));
+
+        Assert.Equal([0, 3, Gate.X, 0], Columns(state, 4));
+        Assert.Equal([Gate.X, 3, 0, Gate.X], Columns(state, 4, step: -1));
+    }
+
+    [Fact]
+    public void GoesOnFromWhoWentIntoTheCastle()
+    {
+        var state = Battle(Unit(0, 0), Inside(1) with { HasActed = true }, Unit(2, 2));
+
+        // The cursor stays at the gate.
+        Assert.Equal(2, ReadyStops.NextTo(state, Gate, 1, 1)?.Id);
+        Assert.Equal(0, ReadyStops.NextTo(state, Gate, 1, -1)?.Id);
+    }
+
+    [Fact]
+    public void GoesOnFromTheCastleAfterTheCursorLeavesIt()
+    {
+        var state = Battle(Unit(0, 0), Inside(1), Unit(2, 2));
+
+        Assert.Equal(0, ReadyStops.NextTo(state, Nowhere, ReadyStops.Castle, 1)?.Id);
+        Assert.Equal(2, ReadyStops.NextTo(state, Nowhere, ReadyStops.Castle, -1)?.Id);
     }
 
     [Fact]
@@ -105,8 +134,8 @@ public sealed class ReadyStopsTests
         var columns = new int[count];
         for (var i = 0; i < count; i++)
         {
-            cursor = ReadyStops.NextTo(state, cursor, last, step)!.Value;
-            last = state.UnitAt(cursor)?.Id;
+            var stop = ReadyStops.NextTo(state, cursor, last, step)!.Value;
+            (last, cursor) = (stop.Id, stop.Tile);
             columns[i] = cursor.X;
         }
 

@@ -567,6 +567,22 @@ public partial class InputCheck : Node
         Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 5);
         await keyboard.Back();
 
+        // Back from the castle, also after moving the cursor away.
+        await keyboard.Point(new Vector2I(57, 14));
+        await Tap(shiftTab);
+        Check(_map.Cursor.Tile == arden);
+
+        // Who goes into the castle leaves the cursor at the gate, and the next one is the one after them.
+        Restart(start);
+        await keyboard.Choose(noish);
+        await keyboard.Choose(HomeGate);
+        await UntilReady();
+        await keyboard.ChooseOption("Enter");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(1).InsideCastle == 0 && _map.Cursor.Tile == HomeGate);
+        await Tap(tab);
+        Check(_map.Cursor.Tile == alec);
+
         // Without the arrows, everybody waits. Then there is nowhere to go, and the next turn starts from the first one.
         Restart(start.With(start.Unit(ArdenId) with { HasActed = true }));
         foreach (var id in new[] { 0, 1, 2 })
