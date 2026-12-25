@@ -30,6 +30,9 @@ public enum BattleStep
     /// <summary>To choose what to do with the items in a town.</summary>
     Town,
 
+    /// <summary>To stop looking at the sheet of a unit.</summary>
+    Sheet,
+
     /// <summary>To confirm the attack.</summary>
     Forecast,
 
@@ -63,6 +66,7 @@ public partial class BattleControl : Node
     private ChoiceMenu? _menuBehind;
     private CastleScreen? _castle;
     private TownScreen? _town;
+    private UnitSheetScreen? _sheet;
     private WeaponWindow? _weaponWindow;
     private ForecastWindow? _forecast;
     private Action _goBack = () => { };
@@ -105,7 +109,18 @@ public partial class BattleControl : Node
             return;
         }
 
-        Action? action = @event.IsActionPressed("accept") ? Accept
+        // With nobody chosen there is nothing to go back from, so the right button shows the sheet of who is under the mouse. The
+        // cursor may be somewhere else, if the keys moved it.
+        if (Step == BattleStep.Free && @event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } click)
+        {
+            GetViewport().SetInputAsHandled();
+            _map.Cursor.PlaceAt(_map.Camera.TileAt(click.Position));
+            OpenOrCloseSheet();
+            return;
+        }
+
+        Action? action = @event.IsActionPressed("unit_sheet") ? OpenOrCloseSheet
+            : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
             : @event.IsActionPressed("open_menu") ? OpenMapMenuIfFree
             : null;
@@ -156,6 +171,18 @@ public partial class BattleControl : Node
             if (Pressed("previous_unit", "next_unit") is var step and not 0)
             {
                 _town!.Jump(step);
+            }
+        }
+        else if (Step == BattleStep.Sheet)
+        {
+            if (x != 0 || y != 0)
+            {
+                _sheet!.Move(x, y);
+            }
+
+            if (Pressed("previous_unit", "next_unit") is var step and not 0)
+            {
+                _sheet!.Jump(step);
             }
         }
         else if (Step == BattleStep.Forecast && (x != 0 || y != 0))
@@ -221,6 +248,7 @@ public partial class BattleControl : Node
         {
             case BattleStep.Menu:
             case BattleStep.Town:
+            case BattleStep.Sheet:
                 _goBack();
                 break;
             case BattleStep.Forecast:
@@ -264,10 +292,18 @@ public partial class BattleControl : Node
         }
         else if (unit.Army != State.ActiveArmy && unit.Status != UnitStatus.Sleep)
         {
-            var range = _session.RangeOf(unit.Id);
-            _map.Range.ShowRange(range, range.CanStopAt, State.Map.Width, State.Map.Height);
-            Enter(BattleStep.Looking, Release);
+            LookAt(unit.Id);
         }
+    }
+
+    /// <summary>Shows the range of a unit that is not the player's to move.</summary>
+    private void LookAt(int unitId)
+    {
+        CloseWindows();
+        _unitId = unitId;
+        var range = _session.RangeOf(unitId);
+        _map.Range.ShowRange(range, range.CanStopAt, State.Map.Width, State.Map.Height);
+        Enter(BattleStep.Looking, Release);
     }
 
     private void StartMoving(int unitId) => StartMoving(unitId, goesOut: false, Release);
@@ -493,7 +529,8 @@ public partial class BattleControl : Node
                 guest.Seat,
                 _map.Units.PictureOf(guest.Unit, Allegiance.Own),
                 ProblemInside(guest.Unit),
-                CommandsInside(guest.Unit))),
+                CommandsInside(guest.Unit),
+                () => OpenSheetInside(guest.Unit.Id))),
             seat ?? (inside.Length > 0 ? inside[first].Seat : 0),
             () => _map.Units.Frame,
             Release);
@@ -506,7 +543,7 @@ public partial class BattleControl : Node
         var gate = VectorOf(State.HomeGateOf(ChapterData.PlayerArmy)!.Value);
         Choice[] choices = inside.Count == 0
             ? [new Choice("Nobody is inside", Release)]
-            : [.. inside.Select(unit => new Choice(Names.Of(unit), () => OpenCommands(unit), HpOf(unit), ProblemInside(unit)))];
+            : [.. inside.Select(unit => new Choice(Names.Of(unit), () => OpenCommands(unit), HpOf(unit), Note: ProblemInside(unit), OpenSheet: () => OpenSheetInside(unit.Id)))];
         var list = new ChoiceMenu(choices, selected);
         OpenMenu(list, gate, Release);
         list.Changed += () =>
@@ -541,7 +578,7 @@ public partial class BattleControl : Node
 
     private static string HpOf(BattleUnit unit) => $"HP {unit.Hp}/{UnitStats.MaxHp(unit)}";
 
-    /// <summary>Returns why a unit inside the castle cannot be asked to do anything, or null if it can.</summary>
+    /// <summary>Returns why a unit inside the castle cannot be given orders, or null if it can.</summary>
     private string? ProblemInside(BattleUnit unit) => Castles.CanActInside(State, unit) ? null
         : unit.HasActed ? $"{Names.Of(unit)} has already acted this turn"
         : unit.Status == UnitStatus.Sleep ? $"{Names.Of(unit)} is asleep"
@@ -549,9 +586,11 @@ public partial class BattleControl : Node
 
     private IReadOnlyList<Choice> CommandsInside(BattleUnit unit)
     {
+        // The original only has a button for it, which a mouse does not.
+        var sheet = new Choice("Status", () => OpenSheetInside(unit.Id));
         if (!Castles.CanActInside(State, unit))
         {
-            return [];
+            return [sheet];
         }
 
         var castle = State.Locations.Single(place => place.Id == unit.InsideCastle);
@@ -572,6 +611,7 @@ public partial class BattleControl : Node
                 Problem: !Gifts.TargetsInside(State, unit).IsEmpty ? null
                     : unit.Gold == 0 ? $"{Names.Of(unit)} has no gold"
                     : $"{Names.Of(unit)} has nobody inside to give gold to"),
+            sheet,
         ];
     }
 
@@ -610,6 +650,45 @@ public partial class BattleControl : Node
             _session.Execute(order);
             _map.Units.Update(State);
         }
+    }
+
+    /// <summary>Shows the sheet of whoever is marked, on the map or inside the castle, or closes the one that is open.</summary>
+    private void OpenOrCloseSheet()
+    {
+        switch (Step)
+        {
+            case BattleStep.Free:
+            case BattleStep.Looking:
+                if (State.UnitAt(CursorTile) is { } unit)
+                {
+                    // The range may be that of another one, because the cursor goes on moving.
+                    var looked = _unitId;
+                    OpenSheet(unit.Id, Step == BattleStep.Free ? Release : () => LookAt(looked));
+                }
+
+                break;
+            case BattleStep.Castle:
+                _castle!.OpenSheet();
+                break;
+            case BattleStep.Menu:
+                _menu!.OpenSheet();
+                break;
+            case BattleStep.Sheet:
+                _goBack();
+                break;
+        }
+    }
+
+    private void OpenSheetInside(int unitId) => OpenSheet(unitId, () => OpenCastle(unitId));
+
+    /// <param name="goBack">Shows what was there before.</param>
+    private void OpenSheet(int unitId, Action goBack)
+    {
+        CloseWindows();
+        _map.Range.Clear();
+        _sheet = new UnitSheetScreen(_session, _map.Units, unitId, goBack);
+        _map.Interface.AddChild(_sheet);
+        Enter(BattleStep.Sheet, goBack);
     }
 
     private void UndoMove()
@@ -868,12 +947,12 @@ public partial class BattleControl : Node
 
     private void CloseWindows()
     {
-        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town })
+        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet })
         {
             Close(window);
         }
 
-        (_menu, _menuBehind, _weaponWindow, _forecast, _castle, _town) = (null, null, null, null, null, null);
+        (_menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet) = (null, null, null, null, null, null, null);
         _map.Units.HideGhost();
     }
 

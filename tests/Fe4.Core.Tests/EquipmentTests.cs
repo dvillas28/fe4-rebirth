@@ -56,6 +56,39 @@ public sealed class EquipmentTests
     }
 
     [Fact]
+    public void ASilencedUnitCanOnlyUseWhatIsNotMagic()
+    {
+        var tome = TestData.Weapon(type: WeaponType.Fire);
+        var staff = TestData.Weapon(type: WeaponType.Staff);
+        var unit = TestData.Unit() with
+        {
+            Class = TestData.Class((WeaponType.Sword, WeaponRank.C), (WeaponType.Fire, WeaponRank.C), (WeaponType.Staff, WeaponRank.C)),
+        };
+        var silenced = unit with { Status = UnitStatus.Silence };
+
+        Assert.All([TestData.Weapon(), tome, staff, TestData.Ring(1)], item => Assert.True(IsUseful(unit, item)));
+        Assert.All([TestData.Weapon(), TestData.Ring(1)], item => Assert.True(IsUseful(silenced, item)));
+        Assert.All([tome, staff], item => Assert.False(IsUseful(silenced, item)));
+    }
+
+    [Fact]
+    public void AStaffNeedsItsRankAndUses()
+    {
+        var staff = TestData.Weapon(type: WeaponType.Staff, rank: WeaponRank.B);
+        var healer = TestData.Unit() with { Class = TestData.Class((WeaponType.Staff, WeaponRank.B)) };
+
+        Assert.True(IsUseful(healer, staff));
+        Assert.False(IsUseful(healer, staff with { Durability = 0 }));
+        Assert.False(IsUseful(healer, staff with { Rank = WeaponRank.A }));
+        // Unlike what the shops ask, the blood counts.
+        Assert.False(IsUseful(healer, staff with { Rank = WeaponRank.Holy }));
+        Assert.False(IsUseful(TestData.Unit(), staff));
+        Assert.False(IsUseful(TestData.Unit(), TestData.Weapon(type: WeaponType.Axe)));
+    }
+
+    private static bool IsUseful(BattleUnit unit, ItemData item) => Equipment.IsUseful(unit, item, TestData.HolyBlood);
+
+    [Fact]
     public void SomeWeaponsAreOnlyForWomen()
     {
         var sword = TestData.Weapon(trait: WeaponTrait.FemaleOnly);

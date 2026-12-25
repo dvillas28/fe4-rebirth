@@ -1,4 +1,5 @@
 using Fe4.Core.Data;
+using Fe4.Game.Map;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -12,6 +13,7 @@ public partial class GameWindow : PanelContainer
     protected const int LargeText = 24;
 
     private const int EdgeWidth = 4;
+    private const int PictureScale = 3;
     private const int Corner = 6;
 
     protected static readonly Color Dim = new(0.76f, 0.78f, 0.85f);
@@ -162,15 +164,35 @@ public partial class GameWindow : PanelContainer
         }
     }).CallDeferred();
 
+    /// <summary>The unit stands on a tile at the bottom, because the tall ones also take the tile above.</summary>
+    protected static Control PlaceFor(MapUnit picture)
+    {
+        const int size = MapFrame.TileSize * PictureScale;
+        var place = new Control { CustomMinimumSize = new Vector2(size + 16, 0), MouseFilter = MouseFilterEnum.Ignore };
+        var tile = new Node2D
+        {
+            Position = new Vector2(8, 26),
+            Scale = new Vector2(PictureScale, PictureScale),
+            TextureFilter = TextureFilterEnum.Nearest,
+        };
+        picture.PlaceAt(Vector2I.Zero);
+        tile.AddChild(picture);
+        place.AddChild(tile);
+        return place;
+    }
+
+    /// <summary>Takes everything out of a box.</summary>
+    protected static void Empty(Node box)
+    {
+        foreach (var child in box.GetChildren())
+        {
+            box.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+
     protected static bool IsClick(InputEvent input) =>
         input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true };
 
-    protected void Clear()
-    {
-        foreach (var line in Lines.GetChildren())
-        {
-            Lines.RemoveChild(line);
-            line.QueueFree();
-        }
-    }
+    protected void Clear() => Empty(Lines);
 }

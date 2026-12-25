@@ -47,11 +47,13 @@ public partial class InputCheck : Node
                 await CheckTown(device);
                 await CheckVisit(device);
                 await CheckGifts(device);
+                await CheckSheet(device);
             }
 
             await CheckCastleKeys();
             await CheckTownKeys();
             await CheckManyGifts();
+            await CheckSheetKeys();
             await CheckHomeGate();
 
             await CheckRoute();
@@ -586,11 +588,12 @@ public partial class InputCheck : Node
         await OpenGame();
         await EnterAll(device);
 
-        // Those who have acted say so, and have nothing to choose.
+        // Those who have acted say so, and can only be looked at.
         await device.Choose(CastleWall);
         Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 1);
         await device.ChooseSeat(5);
-        Check(Castle is { Seat: 5, IsChoosingCommand: false, Message: "Noish has already acted this turn" });
+        Check(Castle is { Seat: 5, SelectedCommand: "Status", Message: "Noish has already acted this turn" });
+        Check(TextOf<CastleScreen>().EndsWith("|HP 32/32|Status"));
         Check(TextOf<CastleScreen>().StartsWith("Home castle|Noish has already acted this turn|Back|Sigurd|HP 35/35|Arden|HP 36/36|Noish|"));
         await device.LeaveCastle();
         Check(_map.Battle.Step == BattleStep.Free);
@@ -599,7 +602,7 @@ public partial class InputCheck : Node
         // Noish goes out, and back in by canceling.
         await device.Choose(HomeGate);
         await device.ChooseSeat(5);
-        Check(Castle.IsChoosingCommand && TextOf<CastleScreen>().EndsWith("|Town|Sortie|Guard|Give"));
+        Check(Castle.IsChoosingCommand && TextOf<CastleScreen>().EndsWith("|Town|Sortie|Guard|Give|Status"));
         await device.ChooseCommand("Sortie");
         Check(_map.Battle.Step == BattleStep.Moving && _map.Units.Of(1).Tile == HomeGate);
         await device.Choose(HomeGate);
@@ -653,14 +656,15 @@ public partial class InputCheck : Node
         await device.Choose(HomeGate);
         Check(MenuText.StartsWith("Sigurd|HP 35/35|Arden|HP 36/36|Noish|HP 33/33|Alec|HP 32/32|Sigurd has already acted this turn"));
         await device.ChooseOption("Noish");
-        Check(MenuText.EndsWith("|Noish has already acted this turn"));
+        Check(MenuText.EndsWith("|Noish has already acted this turn|Status"));
+        await device.Back();
         await device.Back();
         Check(_map.Battle.Step == BattleStep.Free);
         await EndTurn(device);
 
         await device.Choose(HomeGate);
         await device.ChooseOption("Noish");
-        Check(MenuText.EndsWith("|Town|Sortie|Guard|Give| "));
+        Check(MenuText.EndsWith("|Town|Sortie|Guard|Give|Status| "));
         await device.Back();
         Check(MenuText == "Sigurd|HP 35/35|Arden|HP 36/36|Noish|HP 33/33|Alec|HP 32/32");
         await device.ChooseOption("Arden");
@@ -931,6 +935,218 @@ public partial class InputCheck : Node
         DeleteSettings();
     }
 
+    /// <summary>The sheet of a unit, from the map and from both views of the castle.</summary>
+    private async Task CheckSheet(Device device)
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        await device.OpenSheet(new Vector2I(60, 13));
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet is { UnitId: 0, Selected: 0 });
+        Check(SheetText.StartsWith("Sigurd|Knight Lord|Level|5|Experience|0|HP|35/35|Status|Healthy|<|>|Back|Strength|14|Magic|0|Skill|11|"));
+        Check(SheetText.Contains("|E|Steel sword|50/50|Iron lance|50/50|Might|24|Hit|102|Range|1|Avoid|25|Skills|Pursuit|Weapons|Sword|Lance|B|"));
+        Check(SheetText.Contains("|Holy blood|Baldr, major|Gold|5000|Leadership|Lover|None|Can talk to|None|"));
+        Check(Sheet.FindChildren("*", "", true, false).OfType<StarRow>().Select(stars => stars.Count).SequenceEqual([1, 2]));
+        Check(Sheet.Details == "Steel sword|Sword|B|Might|10|Hit|80|Range|1|Weight|3|Uses|50/50|Kills|0");
+        await device.Mark(1);
+        Check(Sheet.Details.StartsWith("Iron lance|Lance|"));
+        await device.Mark(2);
+        Check(Sheet.Details == "Pursuit|Personal skill");
+
+        // The next one, in the original's order. It goes back to where the first one was opened.
+        await device.NextUnit();
+        Check(Sheet.UnitId == 1 && SheetText.StartsWith("Noish|") && SheetText.Contains("|Leader|Sigurd|"));
+        await device.CloseSheet();
+        Check(_map.Battle.Step == BattleStep.Free && _map.Cursor.Tile == new Vector2I(60, 13));
+
+        // There is less of the enemies, and no way to go to another one.
+        await device.OpenSheet(new Vector2I(33, 25));
+        Check(Sheet.UnitId == 27 && SheetText.Contains("|Experience|—|") && SheetText.EndsWith("|Range|1–2|Weight|20"));
+        Check(SheetText.Contains("|E|Hand axe|Skill ring|Drops it|") && SheetText.Contains("|Skill|11|+5|"));
+        Check(SheetText.Contains("|Army|Enemy|") && !SheetText.Contains("Lover") && !SheetText.Contains('>'));
+        await device.CloseSheet();
+        Check(_map.Battle.Step == BattleStep.Free);
+
+        // From the castle, also of whoever has already acted.
+        foreach (var view in new[] { CastleView.Full, CastleView.Window })
+        {
+            await OpenGame();
+            if (view == CastleView.Window)
+            {
+                await device.OpenMapMenu();
+                await device.ChooseOption("Options");
+                await device.ChooseOption("Castle");
+                await device.Back();
+                await device.Back();
+            }
+
+            Restart(state.With(Home(state.Unit(1))).With(Home(state.Unit(2)) with { HasActed = true }));
+            await device.Choose(HomeGate);
+            foreach (var (name, seat) in new[] { ("Alec", 6), ("Noish", 5) })
+            {
+                if (view == CastleView.Full)
+                {
+                    await device.ChooseSeat(seat);
+                    await device.ChooseCommand("Status");
+                }
+                else
+                {
+                    await device.ChooseOption(name);
+                    await device.ChooseOption("Status");
+                }
+
+                Check(_map.Battle.Step == BattleStep.Sheet && SheetText.StartsWith($"{name}|"));
+                await device.CloseSheet();
+                Check(view == CastleView.Full
+                    ? _map.Battle.Step == BattleStep.Castle && Castle.Seat == seat
+                    : _map.Battle.Step == BattleStep.Menu && MenuText.StartsWith("Noish|HP 33/33|Alec|HP 32/32"));
+            }
+        }
+
+        DeleteSettings();
+    }
+
+    /// <summary>How the buttons move in the sheet, when it opens, and the fullest one in the screens where it has to fit.</summary>
+    private async Task CheckSheetKeys()
+    {
+        await OpenGame();
+        var (keyboard, mouse) = (new Keyboard(this), new Mouse(this));
+        var state = _map.Battle.State;
+        var sheet = PhysicalKey(Key.R);
+        // Noish has one item, and two skills after it.
+        await keyboard.OpenSheet(new Vector2I(59, 12));
+        foreach (var (key, selected) in new[]
+            {
+                (Key.Left, 0), (Key.Right, 1), (Key.Right, 2), (Key.Right, 2), (Key.Left, 1), (Key.Left, 0), (Key.Up, 2), (Key.Down, 0),
+            })
+        {
+            await Tap(PhysicalKey(key));
+            Check(Sheet.Selected == selected);
+        }
+
+        // Around, through those of the player: Sigurd, Noish, Alec and Arden.
+        await Tap(PhysicalKey(Key.Q));
+        await Tap(PhysicalKey(Key.Q));
+        Check(Sheet.UnitId == ArdenId);
+        await Tap(PhysicalKey(Key.E));
+        Check(Sheet.UnitId == 0);
+        await keyboard.Accept();
+        Check(_map.Battle.Step == BattleStep.Sheet);
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Free);
+
+        // Nothing opens without a unit, or while moving one. After looking at a range, it is still there.
+        await keyboard.Point(new Vector2I(56, 15));
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Free);
+        await mouse.OpenSheet(new Vector2I(56, 15));
+        Check(_map.Battle.Step == BattleStep.Free);
+        await keyboard.Choose(new Vector2I(59, 12));
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Moving);
+        await keyboard.Back();
+        await keyboard.Choose(new Vector2I(51, 14));
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.UnitId == 4 && !_map.Range.HasRange);
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Looking && _map.Range.HasRange && !HasSheet());
+        // It is the same range after the sheet of someone else.
+        var range = RangeShown();
+        Check(range.Length > 0);
+        await keyboard.Point(new Vector2I(59, 12));
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.UnitId == 1);
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Looking && !HasSheet() && RangeShown().SequenceEqual(range));
+        await keyboard.Back();
+        Check(_map.Battle.Step == BattleStep.Free);
+
+        // The right button is for who is under the mouse, even if the keys took the cursor somewhere else.
+        await mouse.Point(new Vector2I(59, 12));
+        await keyboard.Point(new Vector2I(60, 13));
+        await mouse.Click(ScreenPosition(new Vector2I(59, 12)), MouseButton.Right);
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.UnitId == 1 && _map.Cursor.Tile == new Vector2I(59, 12));
+        await Tap(sheet);
+
+        // The key also works in the castle, on the seat or the name marked, and does nothing on an empty seat.
+        Restart(state.With(Home(state.Unit(1))));
+        await keyboard.Choose(HomeGate);
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.UnitId == 1);
+        await Tap(sheet);
+        await Tap(PhysicalKey(Key.Left));
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 4);
+        await keyboard.Back();
+
+        // A click out of the window closes it, but not one inside.
+        await mouse.OpenSheet(new Vector2I(60, 13));
+        await mouse.Click(Sheet.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Left);
+        Check(_map.Battle.Step == BattleStep.Sheet);
+        await mouse.Click(Sheet.GetGlobalRect().Position - new Vector2(6, 6), MouseButton.Left);
+        Check(_map.Battle.Step == BattleStep.Free);
+        await mouse.OpenSheet(new Vector2I(60, 13));
+        await mouse.Click(Sheet.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Right);
+        Check(_map.Battle.Step == BattleStep.Free);
+
+        // As the original shows these three, except for what is written in another way.
+        Restart(state);
+        await keyboard.OpenSheet(new Vector2I(59, 12));
+        Check(SheetText.StartsWith("Noish|Cavalier|Level|3|Experience|0|HP|33/33|Status|Healthy|<|>|Back|"
+            + "Strength|11|Magic|0|Skill|7|Speed|8|Luck|4|Defense|8|Resistance|0|Movement|8|E|Steel sword|50/50|"
+            + "Might|21|Hit|94|Range|1|Avoid|14|Skills|Critical|Accost|Weapons|Sword|B|Lance|C|Holy blood|None|"
+            + "Gold|2000|Leader|Sigurd|Lover|None|Can talk to|None|"));
+        await keyboard.CloseSheet();
+        await keyboard.OpenSheet(new Vector2I(33, 25));
+        Check(SheetText.StartsWith("Gandolf|Warrior|Level|20|Experience|—|HP|60/60|Status|Healthy|Back|"
+            + "Strength|17|Magic|0|Skill|11|+5|Speed|18|Luck|0|Defense|16|Resistance|5|Movement|6|E|Hand axe|Skill ring|Drops it|"
+            + "Might|27|Hit|82|Range|1–2|Avoid|-4|Skills|None|Weapons|Axe|A|Bow|B|Holy blood|None|Gold|3000|Leadership|Army|Enemy|"));
+        await keyboard.CloseSheet();
+        await keyboard.OpenSheet(new Vector2I(33, 23));
+        Check(SheetText.StartsWith("Midir|Bow Knight|Level|2|Experience|—|HP|32/32|Status|Healthy|Back|"
+            + "Strength|9|Magic|0|Skill|7|Speed|9|Luck|3|Defense|7|Resistance|0|Movement|8|E|Iron bow|"
+            + "Might|19|Hit|84|Range|2|Avoid|5|Skills|Pursuit|Accost|Weapons|Bow|B|Holy blood|None|Gold|2000|Leadership|None|Army|Allied|"));
+        await keyboard.CloseSheet();
+
+        // Someone without a weapon, and someone with everything.
+        var sigurd = state.Unit(0);
+        Restart(state.With(state.Unit(1) with { Inventory = [], EquippedSlot = null }).With(sigurd with
+        {
+            Inventory = [.. Enumerable.Repeat(sigurd.Inventory[0], 8)],
+            Gold = 50000,
+            Status = UnitStatus.Freelancer,
+            StatusTurnsLeft = 10,
+            LoverId = state.Unit(2).Character.Id,
+            Class = sigurd.Class with { WeaponRanks = Enum.GetValues<WeaponType>().ToDictionary(type => type, _ => WeaponRank.B) },
+            Character = sigurd.Character with
+            {
+                Skills = [Skill.Pursuit, Skill.Charm, Skill.Critical, Skill.Miracle, Skill.Renewal, Skill.Paragon, Skill.Bargain],
+                HolyBlood = [new HolyBlood(HolyBloodline.Baldr, true), new HolyBlood(HolyBloodline.Njorun, false)],
+            },
+        }));
+        await keyboard.OpenSheet(new Vector2I(59, 12));
+        Check(SheetText.Contains("|Carries nothing|Might|—|Hit|—|Range|—|Avoid|") && Sheet.Details == "Critical|Personal skill");
+        await keyboard.CloseSheet();
+        foreach (var size in new Vector2I[] { new(1680, 720), new(2400, 1080), new(1280, 800), new(1280, 720) })
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            await keyboard.OpenSheet(new Vector2I(60, 13));
+            var window = Sheet.GetGlobalRect();
+            Check(SheetText.Contains("|Status|Freelancer, 10 turns|") && SheetText.Contains("|Lover|Alec|"));
+            Check(GetViewport().GetVisibleRect().Encloses(window));
+            Check(LabelsIn(Sheet).All(label => window.Encloses(label.GetGlobalRect())));
+            await keyboard.CloseSheet();
+        }
+
+        Tile[] RangeShown() =>
+        [
+            .. Enumerable.Range(0, state.Map.Width * state.Map.Height)
+                .Select(i => new Tile(i % state.Map.Width, i / state.Map.Width)).Where(_map.Range.IsMarkedToMove),
+        ];
+
+        bool HasSheet() => _map.Interface.GetChildren().OfType<UnitSheetScreen>().Any(screen => screen.Visible);
+    }
+
     /// <summary>A thief gives to anyone, so it may have to choose among everybody.</summary>
     private async Task CheckManyGifts()
     {
@@ -949,12 +1165,29 @@ public partial class InputCheck : Node
         await mouse.ChooseCommand("Give");
         var menu = _map.Interface.GetChildren().OfType<ChoiceMenu>().Single(menu => menu.Visible);
         Check(LabelsIn(menu).Count(label => label.Text.StartsWith("Guest")) == 23);
-        // Up from the first goes to the last, which the mouse can then reach.
+        Check(GetViewport().GetVisibleRect().Encloses(menu.GetGlobalRect()));
+        // The wheel goes to the end, and then the mouse reaches the last one.
+        var label = LabelsIn(menu).Last(label => label.Text.StartsWith("Guest"));
+        var last = label.Text;
+        Check(!menu.GetGlobalRect().Encloses(label.GetGlobalRect()));
+        for (var i = 0; i < 40; i++)
+        {
+            await Press(MouseButton.WheelDown, menu.GetGlobalRect().GetCenter(), true);
+            await Press(MouseButton.WheelDown, menu.GetGlobalRect().GetCenter(), false);
+        }
+
+        await Frames(3);
+        Check(menu.GetGlobalRect().Encloses(label.GetGlobalRect()) && menu.SelectedText != last);
+        // The buttons go around, to the first and back to the last.
+        await Tap(PhysicalKey(Key.Down));
+        while (menu.Selected != 0)
+        {
+            await Tap(PhysicalKey(Key.Down));
+        }
+
         await Tap(PhysicalKey(Key.Up));
         await Frames(3);
-        Check(GetViewport().GetVisibleRect().Encloses(menu.GetGlobalRect()));
-        var last = menu.SelectedText;
-        Check(menu.GetGlobalRect().Encloses(LabelsIn(menu).Single(label => label.Text == last).GetGlobalRect()));
+        Check(menu.SelectedText == last && menu.GetGlobalRect().Encloses(label.GetGlobalRect()));
         await mouse.ChooseOption(last);
         await UntilReady();
         Check(_map.Battle.State.AllUnits.Single(unit => unit.Character.EnglishName == last).Gold == state.Unit(2).Gold + 3000);
@@ -1433,6 +1666,10 @@ public partial class InputCheck : Node
 
     private string TownText => TextOf<TownScreen>();
 
+    private UnitSheetScreen Sheet => _map.Interface.GetChildren().OfType<UnitSheetScreen>().Single(screen => screen.Visible);
+
+    private string SheetText => TextOf<UnitSheetScreen>();
+
     private BattleUnit Noish => _map.Battle.State.Unit(1);
 
     private static BattleUnit Home(BattleUnit unit) => unit with { InsideCastle = 0, Position = new Tile(HomeGate.X, HomeGate.Y) };
@@ -1518,6 +1755,17 @@ public partial class InputCheck : Node
 
         public abstract Task LeaveTown();
 
+        /// <summary>Of who is on a tile.</summary>
+        public abstract Task OpenSheet(Vector2I tile);
+
+        /// <summary>In the sheet: an item, or a skill, which are counted after the items.</summary>
+        public abstract Task Mark(int index);
+
+        /// <summary>Goes to the sheet of the next unit.</summary>
+        public abstract Task NextUnit();
+
+        public abstract Task CloseSheet();
+
         /// <summary>On an empty tile.</summary>
         public Task OpenMapMenu() => Choose(new Vector2I(56, 15));
     }
@@ -1573,12 +1821,28 @@ public partial class InputCheck : Node
 
         public override Task LeaveTown() => ClickText("Leave", Game.Town);
 
+        public override async Task OpenSheet(Vector2I tile)
+        {
+            await Point(tile);
+            await Click(Game.ScreenPosition(tile), MouseButton.Right);
+        }
+
+        public override Task Mark(int index)
+        {
+            var name = index < 2 ? new[] { "Steel sword", "Iron lance" }[index] : "Pursuit";
+            return Game.MoveMouse(LabelsIn(Game.Sheet).First(label => label.Text == name).GetGlobalRect().GetCenter(), Vector2.One);
+        }
+
+        public override Task NextUnit() => ClickText(">", Game.Sheet);
+
+        public override Task CloseSheet() => ClickText("Back", Game.Sheet);
+
         private Task ClickText(string text) => ClickText(text, Game.Castle);
 
         private Task ClickText(string text, Control window) =>
             Click(LabelsIn(window).Single(label => label.Text == text).GetGlobalRect().GetCenter(), MouseButton.Left);
 
-        private async Task Click(Vector2 place, MouseButton button)
+        public async Task Click(Vector2 place, MouseButton button)
         {
             await Game.Press(button, place, true);
             await Game.Press(button, place, false);
@@ -1586,10 +1850,24 @@ public partial class InputCheck : Node
     }
 
     private abstract class Buttons(
-        InputCheck check, InputEvent accept, InputEvent back, InputEvent left, InputEvent right, InputEvent up, InputEvent down)
+        InputCheck check,
+        InputEvent accept,
+        InputEvent back,
+        InputEvent left,
+        InputEvent right,
+        InputEvent up,
+        InputEvent down,
+        InputEvent next,
+        InputEvent sheet)
         : Device(check)
     {
         public override async Task Choose(Vector2I tile)
+        {
+            await Point(tile);
+            await Accept();
+        }
+
+        public async Task Point(Vector2I tile)
         {
             for (var i = 0; Map.Cursor.Tile != tile; i++)
             {
@@ -1601,8 +1879,6 @@ public partial class InputCheck : Node
                 var way = tile - Map.Cursor.Tile;
                 await Game.Tap(way.X < 0 ? left : way.X > 0 ? right : way.Y < 0 ? up : down);
             }
-
-            await Accept();
         }
 
         public override async Task ChooseOption(string text)
@@ -1652,7 +1928,15 @@ public partial class InputCheck : Node
             await Accept();
         }
 
-        public override Task LeaveCastle() => Back();
+        public override async Task LeaveCastle()
+        {
+            if (Game.Castle.IsChoosingCommand)
+            {
+                await Back();
+            }
+
+            await Back();
+        }
 
         public override async Task ChooseTab(TownTab tab)
         {
@@ -1689,6 +1973,24 @@ public partial class InputCheck : Node
 
         public override Task LeaveTown() => Back();
 
+        public override async Task OpenSheet(Vector2I tile)
+        {
+            await Point(tile);
+            await Game.Tap(sheet);
+        }
+
+        public override async Task Mark(int index)
+        {
+            while (Game.Sheet.Selected != index)
+            {
+                await Game.Tap(Game.Sheet.Selected < index ? down : up);
+            }
+        }
+
+        public override Task NextUnit() => Game.Tap(next);
+
+        public override Task CloseSheet() => Back();
+
         public override Task Confirm(Vector2I target) => Accept();
 
         public override Task Back() => Game.Tap(back);
@@ -1703,7 +2005,9 @@ public partial class InputCheck : Node
         PhysicalKey(Key.Left),
         PhysicalKey(Key.Right),
         PhysicalKey(Key.Up),
-        PhysicalKey(Key.Down));
+        PhysicalKey(Key.Down),
+        PhysicalKey(Key.E),
+        PhysicalKey(Key.R));
 
     private sealed class Gamepad(InputCheck check) : Buttons(
         check,
@@ -1712,7 +2016,9 @@ public partial class InputCheck : Node
         new InputEventJoypadButton { ButtonIndex = JoyButton.DpadLeft },
         new InputEventJoypadButton { ButtonIndex = JoyButton.DpadRight },
         new InputEventJoypadButton { ButtonIndex = JoyButton.DpadUp },
-        new InputEventJoypadButton { ButtonIndex = JoyButton.DpadDown });
+        new InputEventJoypadButton { ButtonIndex = JoyButton.DpadDown },
+        new InputEventJoypadButton { ButtonIndex = JoyButton.RightShoulder },
+        new InputEventJoypadButton { ButtonIndex = JoyButton.Y });
 
     private static string DataFolder => ProjectSettings.GlobalizePath("res://../extracted");
 

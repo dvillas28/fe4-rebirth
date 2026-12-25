@@ -53,7 +53,7 @@ public sealed record FighterForecast(
 
 /// <summary>What a weapon gives a unit before knowing against whom. The original shows it when choosing one.</summary>
 /// <param name="Hit">Without what others around add.</param>
-/// <param name="Avoid">With the terrain, but without what others around add. It can be negative.</param>
+/// <param name="Avoid">Without what others around add. It can be negative.</param>
 public sealed record WeaponNumbers(int Might, int Hit, int Avoid);
 
 /// <summary>Works out the forecast of a fight, as the original does.</summary>
@@ -110,7 +110,7 @@ public sealed class BattleForecaster(
         return new BattleForecast(distance, Finish(first, second), Finish(second, first));
     }
 
-    /// <summary>Returns what a unit would have with a weapon of its inventory, where it is.</summary>
+    /// <summary>Returns what a unit would have with a weapon of its inventory, with the terrain where it is.</summary>
     /// <param name="slot">The place in its inventory, counted from 0.</param>
     public WeaponNumbers WeaponNumbersOf(BattleState state, int unitId, int slot)
     {
@@ -125,6 +125,17 @@ public sealed class BattleForecaster(
         // Up close, a magic sword is still a sword.
         var own = Arm(unit, slot, AssaultDistance);
         return new WeaponNumbers(weapon.Might + StrengthFor(own, weapon), HitOf(own), AvoidOf(state, own));
+    }
+
+    /// <summary>
+    /// Returns what a unit has with what it has equipped, wherever it is: the terrain does not count. Without a weapon it only
+    /// has avoid.
+    /// </summary>
+    public WeaponNumbers NumbersOf(BattleUnit unit)
+    {
+        var own = Arm(unit, unit.EquippedSlot, AssaultDistance);
+        var might = own.Used?.Weapon is { } weapon ? weapon.Might + StrengthFor(own, weapon) : 0;
+        return new WeaponNumbers(might, HitOf(own), AvoidOf(own));
     }
 
     private static int DistanceBetween(BattleUnit one, BattleUnit other) => one.Position.DistanceTo(other.Position);
@@ -209,8 +220,10 @@ public sealed class BattleForecaster(
         ? Math.Max(0, weapon.Accuracy + 2 * UnitStats.Skill(own.Holding, holyBlood).Total)
         : 0;
 
-    private int AvoidOf(BattleState state, Fighter own) => 2 * AttackSpeedOf(own)
-        + (UnitStats.Luck(own.Unit) ?? 0)
+    /// <summary>Without the terrain.</summary>
+    private int AvoidOf(Fighter own) => 2 * AttackSpeedOf(own) + (UnitStats.Luck(own.Unit) ?? 0);
+
+    private int AvoidOf(BattleState state, Fighter own) => AvoidOf(own)
         + terrain.AvoidOf(state.Map.TerrainAt(own.Unit.Position), own.Unit.Class.TerrainAvoidTable);
 
     private int StrengthFor(Fighter own, WeaponData weapon) => IsMagic(weapon.Type)
@@ -318,14 +331,15 @@ public sealed class BattleForecaster(
     }
 
     /// <summary>Returns the character whose stars help a unit, or null if nobody's do.</summary>
-    private static int? CommanderOf(BattleState state, BattleUnit unit)
+    internal static int? CommanderOf(BattleState state, BattleUnit unit)
     {
-        if (unit.IsLeader)
+        if (unit.IsLeader || (unit.Army == ChapterData.PlayerArmy && IsLord(unit)))
         {
             return null;
         }
 
-        return state.Units.FirstOrDefault(other => other.Army == unit.Army
+        // The leader may be inside a castle.
+        return state.AllUnits.FirstOrDefault(other => other.Army == unit.Army
             && (unit.Army == ChapterData.PlayerArmy ? IsLord(other) : other.IsLeader && other.Ai == unit.Ai))?.Character.Id;
     }
 

@@ -2,6 +2,35 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: la ficha de una unidad dice lo mismo que el original (DAN-109)
+
+**Caso:** la ficha se abre desde el mapa y el castillo, y sus datos son los del juego.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa y sin cambiar la memoria, abrir en el primer turno del prólogo las fichas de Sigurd, Noish, Gandolf y Midir, y bajar a la segunda mitad.
+2. Comparar cada dato con la ficha del remake. `CheckSheet` y `CheckSheetKeys` de `InputCheck` los dejan escritos.
+3. Correr `godot --headless --fixed-fps 60 --path game res://Tests/InputCheck.tscn`. Abre, recorre y cierra la ficha con mouse, teclado y control simulados, desde el mapa y las dos vistas del castillo.
+4. Abrir la ficha en ventanas de 1280×720, 1600×720 y 1680×720, también con 8 objetos, 7 habilidades, los 10 rangos y silencio. Mirar las capturas.
+
+**Esperado:** los mismos números, y todo cabe y se lee.
+
+**Obtenido:** ninguna diferencia en lo que ambas muestran.
+
+| Unidad | Ataque, golpe, alcance, evasión | Oro | Mando |
+| --- | --- | --- | --- |
+| Sigurd | 24, 102, 1, 25 | 5000 | 2 estrellas |
+| Noish | 21, 94, 1, 14 | 2000 | Lo comanda Sigurd |
+| Gandolf, enemigo | 27, 82, 1–2, −4 | 3000 | 2 estrellas |
+| Midir, aliado | 19, 84, 2, 5 | 2000 | Nadie |
+
+También coinciden las estadísticas, los objetos, los rangos y la cantidad de habilidades. Gandolf tiene 11 de habilidad y 5 más por su anillo, que está marcado como lo que suelta. De Gandolf y Midir el original tampoco muestra experiencia ni usos.
+
+**Límites**
+
+- La página de la sangre sagrada, el modo de detalles, el silencio y los otros estados no se abrieron en Mesen: salen del desensamblado. La ficha desde el castillo tampoco se comparó.
+- La ventana se abrió en un PC. No se probó en un teléfono, con pantalla táctil ni con un control real.
+
 ## 2026-12-25: la ciudad y dar oro se usan desde los menús (DAN-108)
 
 **Caso:** desde los menús se repara, compra, vende, guarda y retira, se visita Yngvi y se da oro.

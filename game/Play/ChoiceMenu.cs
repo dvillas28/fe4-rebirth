@@ -4,9 +4,15 @@ namespace Fe4.Game.Play;
 
 /// <param name="Detail">Smaller, at the end of the line.</param>
 /// <param name="Problem">Why it cannot be chosen, or null if it can.</param>
-public sealed record Choice(string Text, Action Choose, string? Detail = null, string? Problem = null)
+/// <param name="Note">Why there is less to do with it than with the others, or null if there is not.</param>
+/// <param name="OpenSheet">Shows the sheet of the unit it is about, if it is about one.</param>
+public sealed record Choice(
+    string Text, Action Choose, string? Detail = null, string? Problem = null, string? Note = null, Action? OpenSheet = null)
 {
     public bool IsEnabled => Problem is null;
+
+    /// <summary>What to say of it below the list.</summary>
+    public string? Reason => Problem ?? Note;
 }
 
 /// <summary>A list to choose from, with the buttons or the mouse.</summary>
@@ -24,7 +30,7 @@ public partial class ChoiceMenu : GameWindow
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private ChoiceMenu() => _choices = [];
 
-    /// <param name="choices">At least one. Below them it tells why the marked one cannot be chosen, if there is a reason.</param>
+    /// <param name="choices">At least one. Below them it tells the reason of the marked one, if any has one.</param>
     /// <param name="selected">The one marked at first.</param>
     public ChoiceMenu(IReadOnlyList<Choice> choices, int selected = 0)
         : base(null)
@@ -49,12 +55,12 @@ public partial class ChoiceMenu : GameWindow
             Lines.AddChild(_list);
         }
 
-        if (choices.Any(choice => !choice.IsEnabled))
+        if (choices.Any(choice => choice.Reason is not null))
         {
             _problem = Text(" ", color: ProblemColor);
             // As wide as the longest one from the start, so that the window stays as it is.
             _problem.CustomMinimumSize = new Vector2(
-                choices.Max(choice => _problem.GetThemeDefaultFont().GetStringSize(choice.Problem ?? "", fontSize: SmallText).X), 0);
+                choices.Max(choice => _problem.GetThemeDefaultFont().GetStringSize(choice.Reason ?? "", fontSize: SmallText).X), 0);
             Lines.AddChild(_problem);
         }
 
@@ -80,6 +86,9 @@ public partial class ChoiceMenu : GameWindow
         }
     }
 
+    /// <summary>Does nothing if the marked one is not about a unit.</summary>
+    public void OpenSheet() => _choices[Selected].OpenSheet?.Invoke();
+
     /// <summary>Marks the next choice, down with 1 and up with -1, and around at the ends.</summary>
     public void Move(int step) => Select(Mathf.PosMod(Selected + step, _choices.Count));
 
@@ -93,7 +102,7 @@ public partial class ChoiceMenu : GameWindow
         var row = new PanelContainer();
         row.AddThemeStyleboxOverride("panel", style);
         var line = Pair(choice.Text, choice.Detail ?? "", Dim);
-        line.Modulate = choice.IsEnabled ? Colors.White : new Color(1, 1, 1, 0.4f);
+        line.Modulate = choice.Reason is null ? Colors.White : new Color(1, 1, 1, 0.4f);
         row.AddChild(line);
         row.GuiInput += input => ReadMouse(index, row, input);
         _list.AddChild(row);
@@ -130,7 +139,7 @@ public partial class ChoiceMenu : GameWindow
         if (_problem is not null)
         {
             // A space keeps the height of the line.
-            _problem.Text = _choices[index].Problem ?? " ";
+            _problem.Text = _choices[index].Reason ?? " ";
         }
 
         Changed?.Invoke();
