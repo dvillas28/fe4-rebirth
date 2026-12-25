@@ -28,7 +28,7 @@ public sealed class PrologueAiTests(ExtractedDataFixture fixture) : IClassFixtur
     private const int Lex = 14;
     private const int Ethlyn = 17;
 
-    /// <summary>What each enemy did, in order, and then how many random numbers were used and the HP of the player's units.</summary>
+    /// <summary>What each enemy did, in order, and then how many random numbers had been used since the beginning and the HP of the player's units.</summary>
     private static readonly (string Orders, int NumbersUsed, string Hp)[] Turns =
     [
         (
@@ -48,18 +48,18 @@ public sealed class PrologueAiTests(ExtractedDataFixture fixture) : IClassFixtur
         (
             "6 hits 43 from 58,14; 5 hits 43 from 60,15; 4 hits 44 from 62,14; 3 hits 44 from 62,14; 20 to 45,18; 9 to 53,17; "
                 + "8 to 52,13; 7 to 51,12; 34 raids 49,7; 33 raids 40,2; 32 raids 20,2; 31 raids 22,15; 30 raids 28,30",
-            35,
+            90,
             "0:35 1:33 2:32 28:36 40:30 41:33 42:34 44:28"),
         (
             "6 hits 44 from 61,16; 5 hits 44 from 61,15; 3 hits 44 from 62,14; 20 to 49,14; 9 hits 42 from 58,14; "
                 + "8 hits 42 from 59,13; 7 hits 42 from 58,13; 12 to 33,3; 11 to 40,3; 10 to 36,4; 34 raids 49,7; "
                 + "33 raids 40,2; 32 raids 20,2; 31 raids 22,15; 30 raids 28,30",
-            43,
+            153,
             "0:35 1:33 2:32 28:36 40:30 41:33 42:25 44:28"),
         (
             "6 hits 44 from 60,15; 20 to 56,13; 9 hits 44 from 62,14; 8 hits 44 from 60,14; 7 hits 44 from 62,15; 12 to 39,3; "
                 + "11 hits 40 from 45,3; 10 to 40,3; 34 raids 49,7; 33 raids 40,2; 32 raids 20,2; 31 raids 22,15; 30 raids 28,30",
-            47,
+            212,
             "0:35 1:33 2:32 28:36 40:13 41:33 42:25 44:28"),
     ];
 
@@ -91,7 +91,7 @@ public sealed class PrologueAiTests(ExtractedDataFixture fixture) : IClassFixtur
     [Fact]
     public void EnemiesDoWhatTheOriginalsDo()
     {
-        var luck = RandomNumbers.AtPowerOn();
+        var luck = new CountedNumbers(RandomNumbers.AtPowerOn());
         var runner = new BattleRunner(fixture.Combat, fixture.Terrain, fixture.HolyBlood, fixture.Data.Items, luck);
         var ai = new ArmyAi(fixture.ProloguePlans, fixture.Combat, fixture.Terrain, fixture.HolyBlood, luck);
         var setup = new BattleSetup(fixture.Data, fixture.HolyBlood);
@@ -118,7 +118,7 @@ public sealed class PrologueAiTests(ExtractedDataFixture fixture) : IClassFixtur
             }
 
             Assert.Equal((turn, orders), (turn, string.Join("; ", done)));
-            Assert.Equal((turn, numbersUsed), (turn, luck.State.Position));
+            Assert.Equal((turn, numbersUsed), (turn, luck.Used));
             Assert.Equal((turn, hp), (turn, string.Join(' ', state.Units
                 .Where(unit => unit.Army == ChapterData.PlayerArmy)
                 .OrderBy(unit => unit.Id)
@@ -158,4 +158,15 @@ public sealed class PrologueAiTests(ExtractedDataFixture fixture) : IClassFixtur
     };
 
     private static string At(Tile tile) => $"{tile.X},{tile.Y}";
+
+    private sealed class CountedNumbers(IRandomNumbers numbers) : IRandomNumbers
+    {
+        public int Used { get; private set; }
+
+        public int Next()
+        {
+            Used++;
+            return numbers.Next();
+        }
+    }
 }

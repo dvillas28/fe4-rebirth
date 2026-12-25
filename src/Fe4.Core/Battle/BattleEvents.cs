@@ -47,6 +47,9 @@ public sealed record VillageRaided(int UnitId, int Village, int GoldLost, int Go
 /// <param name="Army">The one that has it now.</param>
 public sealed record CastleTaken(int UnitId, int Castle, int Army) : BattleEvent;
 
+/// <summary>Some tiles of the map were replaced.</summary>
+public sealed record MapChanged(TileChange Change) : BattleEvent;
+
 /// <param name="Location">The number of the castle or village.</param>
 public sealed record LocationDestroyed(int Location) : BattleEvent;
 

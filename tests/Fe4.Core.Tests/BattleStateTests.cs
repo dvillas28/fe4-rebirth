@@ -130,6 +130,22 @@ public sealed class BattleStateTests
     }
 
     [Fact]
+    public void MapTakesTheTerrainOfTheTilesThatReplaceOthers()
+    {
+        var terrains = new int[MapData.TileCount];
+        (terrains[7], terrains[9]) = (4, 19);
+        var map = BattleMap.From(new MapData(2, 2, [[7, 7], [7, 7]], [[0, 1], [32, 0]], terrains, new TileAnimation(1, 1, [])));
+
+        var changed = map.With(new TileChange(0, 1, [[null, 9]]));
+
+        Tile[] tiles = [new(0, 0), new(1, 0), new(0, 1), new(1, 1)];
+        Assert.Equal([4, 4, 4, 19], tiles.Select(changed.TerrainAt));
+        Assert.Equal([0, 1, 32, 0], tiles.Select(changed.AreasAt));
+        Assert.Equal(4, map.TerrainAt(new Tile(1, 1)));
+        Assert.Throws<InvalidOperationException>(() => Map.With(new TileChange(0, 0, [[9]])));
+    }
+
+    [Fact]
     public void MapDoesNotChangeWithTheRowsItCameFrom()
     {
         int[][] rows = [[3]];

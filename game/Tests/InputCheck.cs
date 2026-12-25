@@ -506,6 +506,7 @@ public partial class InputCheck : Node
             new CantoStarted(0),
             new ActionEnded(0),
             new VillageRaided(0, village.Id, 500, 0),
+            new MapChanged(village.Damage![^1]),
             new LocationDestroyed(village.Id),
             new CastleTaken(0, 1, 0),
             new TurnStarted(2),

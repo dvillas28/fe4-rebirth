@@ -35,7 +35,8 @@ internal static class AttackMode
 }
 
 /// <summary>An enemy as it was when the phase began.</summary>
-internal sealed record Target(AiFighter Fighter)
+/// <param name="Terrain">The number of the one it was on.</param>
+internal sealed record Target(AiFighter Fighter, int Terrain)
 {
     public int Id => Fighter.Unit.Id;
 

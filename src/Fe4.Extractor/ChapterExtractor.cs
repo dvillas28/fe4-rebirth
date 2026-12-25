@@ -29,9 +29,7 @@ public sealed class ChapterExtractor(Rom rom)
     private const int OpeningPlacementCount = 3;
     private const int BytesPerPlacement = 7;
 
-    // What each kind of location is like. The first word is its gold.
-    private const int LocationTypes = 0x87F453;
-
+    private readonly DamageExtractor _damage = new(rom);
     private readonly OffsetTable _armyNames = new(rom, 0x83D8E8, 55);
     private readonly OffsetTable _castleNames = new(rom, 0x83F517, 46);
 
@@ -176,14 +174,22 @@ public sealed class ChapterExtractor(Rom rom)
                     Names.Japanese(rom, _castleNames[rom.Byte(location + 1)]),
                     x,
                     y,
-                    GoldOf(CastleType)),
-                VillageType => new LocationData(rom.Byte(location), LocationKind.Village, null, x, y, GoldOf(VillageType)),
+                    GoldOf(CastleType),
+                    _damage.OfCastle(x, y)),
+                VillageType => new LocationData(
+                    rom.Byte(location),
+                    LocationKind.Village,
+                    null,
+                    x,
+                    y,
+                    GoldOf(VillageType),
+                    _damage.OfVillage(rom.Byte(location), x, y)),
                 var type => throw new RomException($"Location {i} of the prologue has the unknown type {type}."),
             };
         }),
     ];
 
-    private int GoldOf(int locationType) => rom.Word(LocationTypes + rom.Word(LocationTypes + locationType * 2));
+    private int GoldOf(int locationType) => rom.Word(DamageExtractor.TypeAddress(rom, locationType));
 
     private UnitPlacement[] ReadOpeningPlacements(int playerArmy)
     {

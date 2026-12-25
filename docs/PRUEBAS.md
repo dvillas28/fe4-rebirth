@@ -20,9 +20,10 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 - **Seis turnos:** 6837 valores comparados y ninguna diferencia. Las órdenes quedaron como prueba automática, en `PrologueAiTests`.
 - **Al azar:** 700 situaciones con los planes de los enemigos, sin diferencias. Hubo 433 ataques, 190 avances, 23 castillos tomados, 17 combates entre un castillo y su puerta, 9 saqueos y 28 fases sin órdenes.
 - **Con el plan de hablar:** 300 situaciones y 4 diferencias, todas con Sigurd muerto. El original todavía va hacia él. No puede ocurrir, porque su muerte termina la partida.
-- **En el juego:** se ven los movimientos, los ataques y los avisos de saqueo, y la cámara los sigue. Cada fase enemiga tardó entre 16 y 20 segundos.
+- **Mapa:** tras los seis turnos se compararon las 2048 casillas. Los derrumbes de las cinco aldeas saqueadas son los mismos. Solo difieren el puente (12, 15) y los estandartes de dos castillos, (6, 15) y (34, 25), que no cambian su terreno.
+- **En el juego:** se ven los movimientos, los ataques y los avisos de saqueo, y la cámara los sigue. Cada fase enemiga tardó entre 16 y 20 segundos. En otra partida de diez turnos, la aldea de (49, 7) se va derrumbando hasta quedar en ruinas.
 
-Al preparar esta comparación se corrigieron tres errores: el azar que se gasta con un tomo agotado, el uso de magia en silencio y el terreno de una casilla intransitable.
+Al preparar esta comparación se corrigieron tres errores: el azar que se gasta con un tomo agotado, el uso de magia en silencio y el terreno de una casilla intransitable. Las situaciones al azar no cubren las casillas derrumbadas: lo encontró la revisión, y se corrigió con el ensamblador.
 
 **Límites**
 

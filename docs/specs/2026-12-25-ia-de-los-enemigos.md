@@ -36,12 +36,14 @@ Gana la nota más alta y, en un empate, la casilla más cercana. Pero por cada o
 
 **Rarezas que se conservan.** Cambian decisiones o el azar que se gasta:
 
-- Los rivales se evalúan como estaban al comenzar la fase.
+- Los rivales se evalúan como estaban al comenzar la fase, también su terreno.
 - Al quedarse en su casilla, una unidad calcula con el terreno de la última casilla que miró.
 - Para saber si un grupo puede pelear, no se usa el terreno del rival, y las armas eficaces se confunden con el movimiento.
 - Quien no se mueve ni ataca no gasta su turno.
 
 **Aldeas y castillos.** Cada saqueo quita 500 de oro. Una aldea empieza con 5000 y se destruye en 0. Un castillo sin defensa cambia de dueño. Si era del jugador y no es su castillo principal, se destruye. Al vencer a quien lo cuida, la IA entra enseguida.
+
+Cada saqueo derrumba parte de la aldea, y esas casillas dejan de dar evasión. El número de la aldea elige uno de cuatro órdenes. Un castillo destruido también cambia sus casillas.
 
 ## Alternativas
 
@@ -53,15 +55,15 @@ Gana la nota más alta y, en un empate, la casilla más cercana. Pero por cada o
 
 ## Diseño
 
-**Datos.** `PlanData` guarda el plan de cada grupo de cada ejército, en `extracted/chapters/prologue-plans.json`. Lo escribe `PlanExtractor`, que se detiene ante un paso desconocido. `LocationData.Gold` es el oro de cada aldea.
+**Datos.** `PlanData` guarda el plan de cada grupo de cada ejército, en `extracted/chapters/prologue-plans.json`. Lo escribe `PlanExtractor`, que se detiene ante un paso desconocido. `LocationData` tiene el oro de cada aldea y cómo cambian sus casillas (`Damage`), que lee `DamageExtractor`.
 
-**Estado.** `BattleState` recuerda el oro que queda en las aldeas, lo destruido, los eventos ocurridos y los grupos sin líder.
+**Estado.** `BattleState` recuerda el oro que queda en las aldeas, lo destruido, el mapa como va quedando, los eventos ocurridos y los grupos sin líder.
 
 **Órdenes.** `RaidOrder`, `SeizeOrder` y `TalkOrder`. Las dos primeras tienen reglas en `BattleRunner`. Tomar un castillo con el jugador es de DAN-69, y hablar, de DAN-68: por ahora fallan con un error.
 
 **Decisiones.** `ArmyAi`, en `Rules/Ai`, dice de quién es el turno (`NextUnit`) y qué orden da (`Decide`). Recibe el mismo azar que los combates, como en el original.
 
-**Juego.** Al terminar la fase del jugador, `BattleControl` pide una orden tras otra a la IA y muestra cada una. Hay avisos nuevos para los saqueos, los castillos tomados y lo destruido.
+**Juego.** Al terminar la fase del jugador, `BattleControl` pide una orden tras otra a la IA y muestra cada una. Hay avisos nuevos para los saqueos, los castillos tomados y lo destruido, y el mapa muestra los derrumbes.
 
 **Lo que falta y falla.** Bastones, armas de largo alcance, unidades en `Berserk` y las demás maneras de elegir blanco. El prólogo no las usa.
 
@@ -70,12 +72,13 @@ Gana la nota más alta y, en un empate, la casilla más cercana. Pero por cada o
 1. Pruebas sin ROM de la elección de blanco, los planes, los saqueos y los castillos.
 2. Una prueba con la ROM repite los primeros seis turnos del original, con el jugador quieto: cada decisión, el azar gastado y el HP.
 3. En Mesen, situaciones al azar: se compara la primera unidad que actúa, su orden y el generador de azar.
-4. Todos los planes y el oro se comparan con el desensamblado.
+4. Los planes, el oro y los derrumbes se comparan todos con el desensamblado.
 5. `tools/check.sh` sin errores.
 
 ## Fuera de alcance
 
 - Los eventos del prólogo (DAN-68). Sin ellos no llegan refuerzos, Gandolf sigue en el mapa y Midir en Yngvi. **En el juego, los enemigos todavía no repiten los turnos del original**, aunque ante la misma situación deciden lo mismo.
 - El puente de (12, 15), que el original levanta en la apertura y cambia los caminos (DAN-68).
-- Perder la partida (DAN-68), y dibujar las aldeas y los castillos destruidos (DAN-69).
+- Perder la partida (DAN-68).
+- El color del estandarte de un castillo cuando cambia de dueño (DAN-69). No cambia su terreno.
 - La IA más hábil que el original ofrece tras terminar el juego.

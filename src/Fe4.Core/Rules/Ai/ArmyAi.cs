@@ -138,7 +138,8 @@ public sealed class ArmyAi(
                 .OrderBy(unit => unit.Id)
                 .Select(unit => AiFighter.Of(unit, unit.EquippedSlot, holyBlood))
                 // A foe without strength still counts as if it had some.
-                .Select(fighter => new Target(fighter with { Might = Math.Max(1, fighter.Might) })),
+                .Select(fighter => new Target(
+                    fighter with { Might = Math.Max(1, fighter.Might) }, state.Map.TerrainAt(fighter.Unit.Position))),
         ];
     }
 
@@ -717,8 +718,7 @@ public sealed class ArmyAi(
 
             var own = _member.Fighter;
             var distance = DistanceBetween(foe.Position, tile);
-            var foeTerrain = _state.Map.TerrainAt(target.Position);
-            if (_ai._guess.Between(own, target.Fighter, foeTerrain, distance) is not { } dealt)
+            if (_ai._guess.Between(own, target.Fighter, target.Terrain, distance) is not { } dealt)
             {
                 return null;
             }

@@ -100,6 +100,9 @@ public partial class BattlePlayback : Node
                     LookAt(taken.UnitId);
                     await ShowMessage($"{Names.Of(units[taken.UnitId])} took a castle", SideOf(after, taken.Army));
                     break;
+                case MapChanged changed:
+                    _map.View.Change(changed.Change);
+                    break;
                 case LocationDestroyed destroyed:
                     var kind = after.Locations.Single(place => place.Id == destroyed.Location).Kind;
                     await ShowMessage($"The {kind.ToString().ToLowerInvariant()} was destroyed");

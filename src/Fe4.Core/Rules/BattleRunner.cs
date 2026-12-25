@@ -10,7 +10,6 @@ public sealed class BattleRunner(
     CombatData combat, TerrainData terrain, HolyBloodData holyBlood, IReadOnlyList<ItemData> items, IRandomNumbers random)
 {
     private const int LastTurn = 999;
-    private const int GoldPerRaid = 500;
 
     private readonly BattleForecaster _forecaster = new(combat, terrain, holyBlood, items);
     private readonly ImmutableDictionary<int, ItemData> _items = items.ToImmutableDictionary(item => item.Id);
@@ -157,10 +156,13 @@ public sealed class BattleRunner(
 
         Announce(unit, path, events);
         var before = state.GoldLeft[village!.Id];
-        var left = Math.Max(0, before - GoldPerRaid);
+        var left = Math.Max(0, before - LocationData.GoldPerRaid);
         events.Add(new VillageRaided(unit.Id, village.Id, before - left, left));
         var after = state.WithGoldLeft(village.Id, left);
-        return EndAction(left == 0 ? Destroy(after, village, events) : after, unit, events);
+        return EndAction(
+            left == 0 ? Destroy(after, village, events) : Damage(after, village, village.RaidsFor(left), events),
+            unit,
+            events);
     }
 
     private BattleState Seize(BattleState state, SeizeOrder order, List<BattleEvent> events)
@@ -202,8 +204,23 @@ public sealed class BattleRunner(
 
     private static BattleState Destroy(BattleState state, LocationData place, List<BattleEvent> events)
     {
+        var after = Damage(state.WithDestroyed(place.Id), place, raidsLeft: 0, events);
         events.Add(new LocationDestroyed(place.Id));
-        return state.WithDestroyed(place.Id);
+        return after;
+    }
+
+    /// <summary>Changes the map as a place gets damaged.</summary>
+    /// <param name="raidsLeft">How many more it would take to destroy it.</param>
+    private static BattleState Damage(BattleState state, LocationData place, int raidsLeft, List<BattleEvent> events)
+    {
+        if (place.Damage is not { } damage)
+        {
+            return state;
+        }
+
+        var change = damage[^(raidsLeft + 1)];
+        events.Add(new MapChanged(change));
+        return state.WithTiles(change);
     }
 
     /// <summary>Gives the player's unit the item of who it defeated, unless the player already got it from another.</summary>

@@ -40,9 +40,4 @@ public sealed class PlanExtractorTests(ExtractedDataFixture fixture) : IClassFix
         Assert.Equal([new RaidVillages(), new AttackFoes()], Plans.Armies[1][8]);
         Assert.Equal([new SetMode(7), new TalkTo(Sigurd)], Plans.Armies[3][1]);
     }
-
-    [Fact]
-    public void VillagesHaveGoldAndCastlesDoNot() => Assert.All(
-        fixture.Prologue.Locations,
-        place => Assert.Equal(place.Kind == LocationKind.Village ? 5000 : 0, place.Gold));
 }

@@ -178,6 +178,23 @@ public sealed class ArmyAiTests
         Assert.Equal(11, Attack(state).TargetId);
     }
 
+    /// <summary>A raid can take the cover from the terrain in the middle of a phase.</summary>
+    [Fact]
+    public void RemembersTheTerrainThatItsFoesHadWhenThePhaseBegan()
+    {
+        var enemies = new[] { Enemy(1, 5, 5), Enemy(2, 2, 2) };
+        var (one, other) = (Foe(10, 8, 3), Foe(11, 8, 7));
+        var before = Battle([.. enemies, one, other], (one.Position, Woods));
+        var after = Battle([.. enemies, one, other], (other.Position, Woods));
+        var ai = Ai(Fight);
+
+        Assert.Equal(2, ai.NextUnit(before));
+        ai.Decide(before);
+        Assert.Equal(1, ai.NextUnit(after));
+
+        Assert.Equal(other.Id, Assert.IsType<AttackOrder>(ai.Decide(after)).TargetId);
+    }
+
     [Fact]
     public void AttacksTheFriendsOfItsFoesToo() =>
         Assert.Equal(10, Attack(Battle(Enemy(1, 5, 5), Foe(10, 8, 5) with { Army = Friends })).TargetId);

@@ -472,6 +472,43 @@ public sealed class BattleRunnerTests
     }
 
     [Fact]
+    public void EachRaidAndTheLossOfACastleChangeTheMap()
+    {
+        const int Ruins = 19;
+        // The tile 1 is plains and the tile 2, ruins.
+        var terrains = new int[MapData.TileCount];
+        (terrains[1], terrains[2]) = (Plains, Ruins);
+        var tiles = Enumerable.Range(0, 5).Select(_ => Enumerable.Repeat(1, 7).ToArray()).ToArray();
+        var map = BattleMap.From(new MapData(7, 5, tiles, tiles, terrains, new TileAnimation(1, 1, [])));
+        TileChange first = new(0, 2, [[2, null]]), last = new(0, 2, [[2, 2]]), castle = new(4, 0, [[2]]);
+        var state = new BattleState(
+            map,
+            [Armies[0] with { HomeCastle = null }, .. Armies[1..]],
+            [Unit(1, Foes, new Tile(4, 3))],
+            [
+                Village with { Gold = 1000, Damage = [first, last] },
+                new LocationData(0, LocationKind.Castle, "城", Castle.X, Castle.Y, Damage: [castle]),
+            ]).WithCastleOwner(0, Player).WithPhase(1, Foes);
+        var raid = new RaidOrder(1, new Tile(Village.X, Village.Y));
+
+        var result = Runner().Execute(state, raid);
+        Assert.Contains(new MapChanged(first), result.Events);
+        Assert.Equal((Ruins, Plains), TerrainsOf(result.State));
+
+        result = Runner().Execute(Rested(result.State), raid);
+        Assert.Contains(new MapChanged(last), result.Events);
+        Assert.Equal((Ruins, Ruins), TerrainsOf(result.State));
+
+        result = Runner().Execute(Rested(result.State), new SeizeOrder(1, Gate));
+        Assert.Contains(new MapChanged(castle), result.Events);
+        Assert.Equal(Ruins, result.State.Map.TerrainAt(new Tile(4, 0)));
+
+        static BattleState Rested(BattleState state) => state.With(state.Unit(1) with { HasActed = false });
+        static (int, int) TerrainsOf(BattleState state) =>
+            (state.Map.TerrainAt(new Tile(0, 2)), state.Map.TerrainAt(new Tile(1, 2)));
+    }
+
+    [Fact]
     public void PlayersUnitsDoNotRaid()
     {
         var error = Assert.Throws<InvalidOrderException>(

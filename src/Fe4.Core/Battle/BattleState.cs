@@ -44,7 +44,8 @@ public sealed class BattleState
         (_unitsById, _unitsByTile) = Index(Units);
     }
 
-    public BattleMap Map { get; }
+    /// <summary>As it is now. It changes with <see cref="LocationData.Damage"/>.</summary>
+    public BattleMap Map { get; private set; }
 
     /// <summary>The areas of the map where the player's units can stop, one per bit, as <see cref="BattleMap.AreasAt"/>.</summary>
     public int OpenAreas { get; }
@@ -128,6 +129,9 @@ public sealed class BattleState
     /// <param name="castle">The number of its location.</param>
     public BattleState WithCastleOwner(int castle, int army) =>
         Change(state => state.CastleOwners = CastleOwners.SetItem(castle, army));
+
+    /// <summary>Returns the battlefield after some tiles of its map are replaced.</summary>
+    public BattleState WithTiles(TileChange change) => Change(state => state.Map = Map.With(change));
 
     /// <summary>Returns the battlefield after a village is left with some gold.</summary>
     /// <param name="village">The number of its location.</param>
