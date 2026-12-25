@@ -2,6 +2,7 @@ using Fe4.Core;
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
+using Fe4.Core.Rules.Ai;
 
 namespace Fe4.Game.Play;
 
@@ -11,12 +12,17 @@ public sealed class BattleSession
     private readonly TerrainData _terrain;
     private readonly HolyBloodData _holyBlood;
     private readonly BattleRunner _runner;
+    private readonly ArmyAi _ai;
 
-    private BattleSession(GameData data, CombatData combat, TerrainData terrain, HolyBloodData holyBlood, BattleState start)
+    private BattleSession(
+        GameData data, CombatData combat, TerrainData terrain, HolyBloodData holyBlood, PlanData plans, BattleState start)
     {
+        // The fights and the decisions of the enemies take their luck from the same place, as in the original.
+        var random = RandomNumbers.AtPowerOn();
         (_terrain, _holyBlood, State) = (terrain, holyBlood, start);
         Forecaster = new BattleForecaster(combat, terrain, holyBlood, data.Items);
-        _runner = new BattleRunner(combat, terrain, holyBlood, data.Items, RandomNumbers.AtPowerOn());
+        _runner = new BattleRunner(combat, terrain, holyBlood, data.Items, random);
+        _ai = new ArmyAi(plans, combat, terrain, holyBlood, random);
     }
 
     public BattleState State { get; private set; }
@@ -24,7 +30,8 @@ public sealed class BattleSession
     public BattleForecaster Forecaster { get; }
 
     /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the files are not usable.</summary>
-    public static BattleSession Load(string dataFolder, ChapterData chapter, MapData map)
+    /// <param name="name">The chapter's, which its files have.</param>
+    public static BattleSession Load(string dataFolder, string name, ChapterData chapter, MapData map)
     {
         var data = GameData.Load(dataFolder);
         var holyBlood = HolyBloodData.Load(Path.Combine(dataFolder, "holy-blood.json"));
@@ -33,12 +40,30 @@ public sealed class BattleSession
             CombatData.Load(Path.Combine(dataFolder, "combat.json")),
             TerrainData.Load(Path.Combine(dataFolder, "terrain.json")),
             holyBlood,
+            PlanData.Load(Path.Combine(dataFolder, "chapters", $"{name}-plans.json"), chapter),
             new BattleSetup(data, holyBlood).Start(chapter, BattleMap.From(map)));
     }
 
     public IReadOnlyList<BattleEvent> Begin() => Keep(_runner.Begin(State));
 
     public IReadOnlyList<BattleEvent> Execute(Order order) => Keep(_runner.Execute(State, order));
+
+    /// <summary>
+    /// Returns the next order of the army whose phase it is, if it is not the player's: the end of the phase when nobody has
+    /// anything else to do.
+    /// </summary>
+    public Order NextOrder()
+    {
+        while (_ai.NextUnit(State) is not null)
+        {
+            if (_ai.Decide(State) is { } order)
+            {
+                return order;
+            }
+        }
+
+        return new EndPhaseOrder();
+    }
 
     public UnitChoices ChoicesOf(int unitId) => new(State, unitId, _terrain, _holyBlood, Forecaster);
 

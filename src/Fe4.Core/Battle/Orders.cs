@@ -16,6 +16,18 @@ public sealed record WaitOrder(int UnitId, Tile Destination) : Order;
 /// </param>
 public sealed record AttackOrder(int UnitId, Tile Destination, int Slot, int TargetId, bool IsAssault = false) : Order;
 
+/// <summary>Moves a unit to a village and makes it take part of its gold. Only armies that are not the player's can.</summary>
+/// <param name="Destination">The village's tile.</param>
+public sealed record RaidOrder(int UnitId, Tile Destination) : Order;
+
+/// <summary>Moves a unit to the gate of an enemy castle that nobody guards, and its army takes it.</summary>
+/// <param name="Destination">The gate.</param>
+public sealed record SeizeOrder(int UnitId, Tile Destination) : Order;
+
+/// <summary>Moves a unit next to another and makes them talk.</summary>
+/// <param name="Destination">Its own tile to stay in place.</param>
+public sealed record TalkOrder(int UnitId, Tile Destination, int TargetId) : Order;
+
 /// <summary>Gives the turn to the next army.</summary>
 public sealed record EndPhaseOrder : Order;
 

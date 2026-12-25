@@ -10,7 +10,7 @@ namespace Fe4.Core.Rules;
 /// </summary>
 public sealed class MovementRange
 {
-    private const int PointInTenths = 10;
+    internal const int PointInTenths = 10;
     private const int LongRange = 10;
 
     private readonly BattleState _state;
@@ -145,16 +145,24 @@ public sealed class MovementRange
     }
 
     private static ImmutableDictionary<Tile, int> Walk(
-        BattleState state, BattleUnit unit, TerrainData terrain, int movement)
+        BattleState state, BattleUnit unit, TerrainData terrain, int movement) => Walk(
+            state,
+            unit,
+            terrain,
+            movement,
+            other => state.RelationBetween(unit, other) is Allegiance.Enemy or Allegiance.Neutral);
+
+    /// <summary>Returns the tiles a unit can reach, with the movement it has left at each. It can stop at its own.</summary>
+    /// <param name="movement">In tenths.</param>
+    /// <param name="blocks">Whether another unit does not let it through.</param>
+    internal static ImmutableDictionary<Tile, int> Walk(
+        BattleState state, BattleUnit unit, TerrainData terrain, int movement, Func<BattleUnit, bool> blocks)
     {
         return Spread(unit.Position, movement, CostOf);
 
-        int? CostOf(Tile tile) => IsEdge(state.Map, tile) || IsBlocked(tile)
+        int? CostOf(Tile tile) => IsEdge(state.Map, tile) || (state.UnitAt(tile) is { } other && blocks(other))
             ? null
             : terrain.MoveCostOf(state.Map.TerrainAt(tile), unit.Class.MovementType);
-
-        bool IsBlocked(Tile tile) => state.UnitAt(tile) is { } other
-            && state.RelationBetween(unit, other) is Allegiance.Enemy or Allegiance.Neutral;
     }
 
     /// <summary>Returns the most movement that can be left at each tile within reach.</summary>
@@ -183,7 +191,7 @@ public sealed class MovementRange
     }
 
     /// <summary>No unit can enter the first or last row or column, nor what is beyond them.</summary>
-    private static bool IsEdge(BattleMap map, Tile tile) =>
+    internal static bool IsEdge(BattleMap map, Tile tile) =>
         tile.X <= 0 || tile.Y <= 0 || tile.X >= map.Width - 1 || tile.Y >= map.Height - 1;
 
     private static Tile[] Neighbors(Tile tile) =>

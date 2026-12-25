@@ -7,10 +7,10 @@ namespace Fe4.Core.Battle;
 public sealed class BattleState
 {
     /// <summary>How far below a castle its gate is. The castle's own tile is where a unit stands to guard it.</summary>
-    private const int GateDistance = 2;
+    internal const int GateDistance = 2;
 
-    private readonly ImmutableDictionary<int, BattleUnit> _unitsById;
-    private readonly ImmutableDictionary<Tile, BattleUnit> _unitsByTile;
+    private ImmutableDictionary<int, BattleUnit> _unitsById;
+    private ImmutableDictionary<Tile, BattleUnit> _unitsByTile;
 
     /// <param name="armies">In the order of their numbers. The player's is the first.</param>
     /// <param name="openAreas">See <see cref="OpenAreas"/>. A chapter starts with all of them closed.</param>
@@ -39,23 +39,9 @@ public sealed class BattleState
         CastleOwners = castleOwners ?? HomeCastles(Armies);
         TakenDrops = takenDrops ?? [];
 
-        var byId = ImmutableDictionary.CreateBuilder<int, BattleUnit>();
-        var byTile = ImmutableDictionary.CreateBuilder<Tile, BattleUnit>();
-        foreach (var unit in Units)
-        {
-            var (x, y) = (unit.Position.X, unit.Position.Y);
-            Require(byId.TryAdd(unit.Id, unit), $"The unit number {unit.Id} is repeated.");
-            Require(map.Contains(unit.Position), $"Unit {unit.Id} is at ({x}, {y}), off the {map.Width}x{map.Height} map.");
-            Require(
-                unit.Army >= 0 && unit.Army < Armies.Length,
-                $"Unit {unit.Id} belongs to army {unit.Army}, which does not exist.");
-            Require(
-                byTile.TryAdd(unit.Position, unit),
-                $"Units {byTile.GetValueOrDefault(unit.Position)?.Id} and {unit.Id} are both at ({x}, {y}).");
-        }
-
-        _unitsById = byId.ToImmutable();
-        _unitsByTile = byTile.ToImmutable();
+        GoldLeft = Locations.Where(place => place.Kind == LocationKind.Village)
+            .ToImmutableDictionary(place => place.Id, place => place.Gold);
+        (_unitsById, _unitsByTile) = Index(Units);
     }
 
     public BattleMap Map { get; }
@@ -67,24 +53,36 @@ public sealed class BattleState
     public ImmutableArray<LocationData> Locations { get; }
 
     /// <summary>The army that has each castle, by their numbers. A castle that nobody has is not here.</summary>
-    public ImmutableDictionary<int, int> CastleOwners { get; }
+    public ImmutableDictionary<int, int> CastleOwners { get; private set; }
 
     /// <summary>
     /// The items that the player already got from defeating someone, by their <see cref="CharacterData.DropId"/>. Nobody
     /// gives them again.
     /// </summary>
-    public ImmutableHashSet<int> TakenDrops { get; }
+    public ImmutableHashSet<int> TakenDrops { get; private set; }
+
+    /// <summary>What is left in each village for those who raid it, by the number of its location.</summary>
+    public ImmutableDictionary<int, int> GoldLeft { get; private set; }
+
+    /// <summary>The castles and villages that nobody can use any more, by their numbers.</summary>
+    public ImmutableHashSet<int> DestroyedLocations { get; private set; } = [];
+
+    /// <summary>What has already happened in the chapter, by the numbers that <see cref="IfEventHappened"/> uses.</summary>
+    public ImmutableHashSet<int> PastEvents { get; private set; } = [];
+
+    /// <summary>The groups whose leader was defeated: the number of the army and the <see cref="BattleUnit.Ai"/>.</summary>
+    public ImmutableHashSet<(int Army, int Group)> LeaderlessGroups { get; private set; } = [];
 
     /// <summary>Counted from 1. 0 if the battle has not begun.</summary>
-    public int Turn { get; }
+    public int Turn { get; private set; }
 
     /// <summary>The army whose phase it is, by its number.</summary>
-    public int ActiveArmy { get; }
+    public int ActiveArmy { get; private set; }
 
     public ImmutableArray<ArmyData> Armies { get; }
 
     /// <summary>In the order they joined the battle.</summary>
-    public ImmutableArray<BattleUnit> Units { get; }
+    public ImmutableArray<BattleUnit> Units { get; private set; }
 
     public BattleUnit Unit(int id) => _unitsById.TryGetValue(id, out var unit)
         ? unit
@@ -113,28 +111,82 @@ public sealed class BattleState
     public BattleState With(BattleUnit unit) => WithUnits(Units.Replace(Unit(unit.Id), unit));
 
     /// <summary>Returns the battlefield with other units.</summary>
-    public BattleState WithUnits(IEnumerable<BattleUnit> units) =>
-        new(Map, Armies, units, Locations, OpenAreas, CastleOwners, TakenDrops, Turn, ActiveArmy);
+    public BattleState WithUnits(IEnumerable<BattleUnit> units) => Change(state =>
+    {
+        state.Units = [.. units];
+        (state._unitsById, state._unitsByTile) = state.Index(state.Units);
+    });
 
     /// <summary>Returns the same battlefield in the phase of an army.</summary>
-    public BattleState WithPhase(int turn, int army) =>
-        new(Map, Armies, Units, Locations, OpenAreas, CastleOwners, TakenDrops, turn, army);
+    public BattleState WithPhase(int turn, int army) => Change(state => (state.Turn, state.ActiveArmy) = (turn, army));
 
     /// <summary>Returns the battlefield after the player gets what someone had.</summary>
     /// <param name="drop">Its <see cref="CharacterData.DropId"/>.</param>
-    public BattleState WithTakenDrop(int drop) =>
-        new(Map, Armies, Units, Locations, OpenAreas, CastleOwners, TakenDrops.Add(drop), Turn, ActiveArmy);
+    public BattleState WithTakenDrop(int drop) => Change(state => state.TakenDrops = TakenDrops.Add(drop));
 
     /// <summary>Returns the battlefield after an army takes a castle.</summary>
     /// <param name="castle">The number of its location.</param>
     public BattleState WithCastleOwner(int castle, int army) =>
-        new(Map, Armies, Units, Locations, OpenAreas, CastleOwners.SetItem(castle, army), TakenDrops, Turn, ActiveArmy);
+        Change(state => state.CastleOwners = CastleOwners.SetItem(castle, army));
+
+    /// <summary>Returns the battlefield after a village is left with some gold.</summary>
+    /// <param name="village">The number of its location.</param>
+    public BattleState WithGoldLeft(int village, int gold) => Change(state => state.GoldLeft = GoldLeft.SetItem(village, gold));
+
+    /// <summary>Returns the battlefield after a castle or a village is destroyed.</summary>
+    /// <param name="location">Its number.</param>
+    public BattleState WithDestroyed(int location) =>
+        Change(state => state.DestroyedLocations = DestroyedLocations.Add(location));
+
+    /// <summary>Returns the battlefield once something has happened. See <see cref="PastEvents"/>.</summary>
+    public BattleState WithPastEvent(int number) => Change(state => state.PastEvents = PastEvents.Add(number));
+
+    /// <summary>Returns the battlefield after a group loses its leader. See <see cref="LeaderlessGroups"/>.</summary>
+    public BattleState WithLeaderlessGroup(int army, int group) =>
+        Change(state => state.LeaderlessGroups = LeaderlessGroups.Add((army, group)));
+
+    /// <summary>Returns the tile by which a unit enters a castle or a village.</summary>
+    public static Tile EntranceOf(LocationData place) =>
+        new(place.X, place.Kind == LocationKind.Castle ? place.Y + GateDistance : place.Y);
+
+    /// <summary>Returns who guards a castle, or null if nobody does.</summary>
+    public BattleUnit? GuardOf(LocationData castle) =>
+        UnitAt(new Tile(castle.X, castle.Y)) is { } unit && IsGuarding(unit) ? unit : null;
 
     /// <summary>Returns the tile by which an army's units enter its home castle, or null if it has none.</summary>
     public Tile? HomeGateOf(int army) => Armies[army].HomeCastle is { } home
         && Locations.FirstOrDefault(location => location.Id == home) is { } castle
-            ? new Tile(castle.X, castle.Y + GateDistance)
+            ? EntranceOf(castle)
             : null;
+
+    private BattleState Change(Action<BattleState> change)
+    {
+        var copy = (BattleState)MemberwiseClone();
+        change(copy);
+        return copy;
+    }
+
+    /// <summary>Finds the units by number and by tile, and throws if any of them cannot be there.</summary>
+    private (ImmutableDictionary<int, BattleUnit> ById, ImmutableDictionary<Tile, BattleUnit> ByTile) Index(
+        ImmutableArray<BattleUnit> units)
+    {
+        var byId = ImmutableDictionary.CreateBuilder<int, BattleUnit>();
+        var byTile = ImmutableDictionary.CreateBuilder<Tile, BattleUnit>();
+        foreach (var unit in units)
+        {
+            var (x, y) = (unit.Position.X, unit.Position.Y);
+            Require(byId.TryAdd(unit.Id, unit), $"The unit number {unit.Id} is repeated.");
+            Require(Map.Contains(unit.Position), $"Unit {unit.Id} is at ({x}, {y}), off the {Map.Width}x{Map.Height} map.");
+            Require(
+                unit.Army >= 0 && unit.Army < Armies.Length,
+                $"Unit {unit.Id} belongs to army {unit.Army}, which does not exist.");
+            Require(
+                byTile.TryAdd(unit.Position, unit),
+                $"Units {byTile.GetValueOrDefault(unit.Position)?.Id} and {unit.Id} are both at ({x}, {y}).");
+        }
+
+        return (byId.ToImmutable(), byTile.ToImmutable());
+    }
 
     private static ImmutableDictionary<int, int> HomeCastles(ImmutableArray<ArmyData> armies)
     {

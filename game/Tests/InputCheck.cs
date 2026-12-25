@@ -290,6 +290,12 @@ public partial class InputCheck : Node
         Check(_map.Battle.State.Turn == 2 && _map.Battle.State.ActiveArmy == 0);
         Check(_map.Battle.State.Units.All(unit => !unit.HasActed) && !_map.Units.Of(0).IsGray);
         Check(_map.Battle.Step == BattleStep.Free);
+
+        // The enemies have had their turn. One raids the village it starts on, and the others leave their tiles.
+        var village = _map.Battle.State.Locations.Single(place => (place.X, place.Y) == (49, 7));
+        Check(_map.Battle.State.GoldLeft[village.Id] == village.Gold - 500);
+        Check(_map.Battle.State.UnitAt(new Tile(43, 26)) is null && _map.Units.At(new Vector2I(43, 26)) is null);
+        Check(_map.Battle.State.Units.All(unit => _map.Units.Of(unit.Id).Tile == new Vector2I(unit.Position.X, unit.Position.Y)));
     }
 
     private async Task CheckRoute()
@@ -481,6 +487,7 @@ public partial class InputCheck : Node
         await OpenGame();
         var state = _map.Battle.State;
         var (sigurd, barbarian) = (state.Unit(0), state.UnitAt(new Tile(51, 14))!);
+        var village = state.Locations.First(place => place.Kind == LocationKind.Village);
         var fighter = new FighterForecast(0, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
         BattleEvent[] events =
         [
@@ -498,6 +505,9 @@ public partial class InputCheck : Node
             new ItemObtained(0, sigurd.Inventory[0].Item),
             new CantoStarted(0),
             new ActionEnded(0),
+            new VillageRaided(0, village.Id, 500, 0),
+            new LocationDestroyed(village.Id),
+            new CastleTaken(0, 1, 0),
             new TurnStarted(2),
             new PhaseStarted(1, IsAnnounced: true),
             new StatusEnded(0, UnitStatus.Sleep, 0),

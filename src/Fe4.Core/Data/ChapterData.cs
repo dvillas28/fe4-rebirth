@@ -57,6 +57,7 @@ public sealed record ChapterData(
         {
             Require(location is not null, "A location is empty.");
             RequireOnMap(location!.X, location.Y, $"Location {location.Id}");
+            Require(location.Gold >= 0, $"Location {location.Id} has {location.Gold} gold.");
         }
 
         Require(
@@ -138,8 +139,9 @@ public enum LocationKind
 public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[] Relations);
 
 /// <param name="JapaneseName">Null for villages.</param>
-/// <param name="X">Of the tile a unit enters by.</param>
-public sealed record LocationData(int Id, LocationKind Kind, string? JapaneseName, int X, int Y);
+/// <param name="X">Of its tile. A castle's is where a unit stands to guard it, and a village's is where it enters.</param>
+/// <param name="Gold">What a village starts with. The enemies that raid it take it little by little.</param>
+public sealed record LocationData(int Id, LocationKind Kind, string? JapaneseName, int X, int Y, int Gold = 0);
 
 /// <summary>A unit and the tile it takes.</summary>
 /// <param name="Ai">Which of its army's plans it follows, as a raw number. Null if the original gives none.</param>

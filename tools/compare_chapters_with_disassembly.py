@@ -63,13 +63,20 @@ def read_expected(source):
     for number, army in armies.items():
         army["relations"] = table[number]
 
+    # The castles have no gold, and the disassembly calls the villages' kind by its name.
+    types = (source / "engine/map/locations.asm").read_text(encoding="utf-8")
+    gold = {
+        kind: int(re.search(rf"^\s*a{kind}LocationTypeData ;.*?\.structEventLocationType (\d+),", types, re.S | re.M)[1])
+        for kind in ("Castle", "Village")
+    }
+
     locations = []
     pattern = r"\.structChapter(Castle|Village)LocationEntry (\w+),(?: (\w+),)? \[(\d+), (\d+)\]"
     for kind, name, title, x, y in re.findall(pattern, script):
         location = {"id": location_ids[name], "kind": kind.lower()}
         if title:
             location["japaneseName"] = castle_names[title.removesuffix("Name")]
-        locations.append(location | {"x": int(x), "y": int(y)})
+        locations.append(location | {"x": int(x), "y": int(y), "gold": gold[kind]})
 
     def number(text):
         return int(text.replace("$", "0x"), 0)

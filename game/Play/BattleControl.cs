@@ -450,13 +450,18 @@ public partial class BattleControl : Node
 
     private void EndTurn() => Run(async () =>
     {
-        // Nobody decides for the other armies yet, so they do nothing in their phases.
-        do
+        Order order = new EndPhaseOrder();
+        while (true)
         {
             var before = State;
-            await Playback.Show(_session.Execute(new EndPhaseOrder()), before, State);
+            await Playback.Show(_session.Execute(order), before, State);
+            if (State.ActiveArmy == ChapterData.PlayerArmy)
+            {
+                break;
+            }
+
+            order = _session.NextOrder();
         }
-        while (State.ActiveArmy != ChapterData.PlayerArmy);
 
         Release();
     });

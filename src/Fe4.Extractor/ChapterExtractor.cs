@@ -29,13 +29,16 @@ public sealed class ChapterExtractor(Rom rom)
     private const int OpeningPlacementCount = 3;
     private const int BytesPerPlacement = 7;
 
+    // What each kind of location is like. The first word is its gold.
+    private const int LocationTypes = 0x87F453;
+
     private readonly OffsetTable _armyNames = new(rom, 0x83D8E8, 55);
     private readonly OffsetTable _castleNames = new(rom, 0x83F517, 46);
 
     /// <param name="map">The prologue's.</param>
     public ChapterData ExtractPrologue(MapData map, IReadOnlyList<CharacterData> characters)
     {
-        var (armyIds, relations) = ReadScript(Pointer(Pointer(ChapterScripts) + 2));
+        var (armyIds, relations) = ReadScript(PrologueScript());
         var armies = armyIds.Select((id, number) => ReadArmy(id, relations[number])).ToArray();
         var chapter = new ChapterData(
             map.Width,
@@ -53,6 +56,11 @@ public sealed class ChapterExtractor(Rom rom)
             ? chapter
             : throw new RomException($"The prologue uses character {unknown.CharacterId}, which does not exist.");
     }
+
+    /// <summary>Returns where each army of the prologue is described, in the order of their numbers.</summary>
+    internal int[] PrologueArmyAddresses() => [.. ReadScript(PrologueScript()).Armies.Select(ArmyDescription)];
+
+    private int PrologueScript() => Pointer(Pointer(ChapterScripts) + 2);
 
     /// <summary>Runs the commands that start a chapter, up to its first event.</summary>
     private (int[] Armies, Allegiance[][] Relations) ReadScript(int address)
@@ -167,12 +175,15 @@ public sealed class ChapterExtractor(Rom rom)
                     LocationKind.Castle,
                     Names.Japanese(rom, _castleNames[rom.Byte(location + 1)]),
                     x,
-                    y),
-                VillageType => new LocationData(rom.Byte(location), LocationKind.Village, null, x, y),
+                    y,
+                    GoldOf(CastleType)),
+                VillageType => new LocationData(rom.Byte(location), LocationKind.Village, null, x, y, GoldOf(VillageType)),
                 var type => throw new RomException($"Location {i} of the prologue has the unknown type {type}."),
             };
         }),
     ];
+
+    private int GoldOf(int locationType) => rom.Word(LocationTypes + rom.Word(LocationTypes + locationType * 2));
 
     private UnitPlacement[] ReadOpeningPlacements(int playerArmy)
     {

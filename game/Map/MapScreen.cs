@@ -40,7 +40,7 @@ public partial class MapScreen : Node
             throw new InvalidDataException($"The map and the chapter {name} have different sizes.");
         }
 
-        var session = BattleSession.Load(dataFolder, chapter, map);
+        var session = BattleSession.Load(dataFolder, name, chapter, map);
         var view = GetNode<MapView>("View");
         view.Show(map, folder);
         Camera.Start(view, map.Width, map.Height);
