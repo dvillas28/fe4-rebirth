@@ -61,6 +61,8 @@ public partial class TownScreen : GameWindow
         AddTitle();
         AddTabs();
         AddColumns();
+        // A warning can contain the unit name even when the rest of the line is in English.
+        _message.CustomMinimumSize = new Vector2(0, LabelText.FontFor(Names.Of(Unit)).GetHeight(MediumText));
         Lines.AddChild(_message);
         ShowTab(Enum.GetValues<TownTab>().FirstOrDefault(HasService));
         SetAnchorsPreset(LayoutPreset.Center);
@@ -217,7 +219,7 @@ public partial class TownScreen : GameWindow
 
         Select(Math.Clamp(selected, 0, Math.Max(0, _offers.Count - 1)));
         // It is apart, because the same item may not have anything else to do now, and the reason is said too.
-        _done.Text = done;
+        _done.SetGameText(done);
     }
 
     private void AddRow(int index)
@@ -270,7 +272,7 @@ public partial class TownScreen : GameWindow
             _rows[i].BgColor = i == index ? Highlight : Colors.Transparent;
         }
 
-        _done.Text = "";
+        _done.SetGameText("");
         ShowRow(_scroll, () => Selected);
         ShowDetails();
         if (ProblemOf() is { } problem)
@@ -440,7 +442,7 @@ public partial class TownScreen : GameWindow
 
     private void Say(string text, Color color)
     {
-        _message.Text = text;
+        _message.SetGameText(text);
         _message.AddThemeColorOverride("font_color", color);
     }
 }

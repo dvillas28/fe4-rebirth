@@ -88,7 +88,8 @@ public partial class GameWindow : PanelContainer
 
     protected static Label Text(string text, int size = SmallText, Color? color = null)
     {
-        var label = new Label { Text = text };
+        var label = new Label();
+        label.SetGameText(text);
         label.AddThemeFontSizeOverride("font_size", size);
         if (color is { } value)
         {

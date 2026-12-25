@@ -36,6 +36,7 @@ public partial class InputCheck : Node
             await CheckGamepad();
             await CheckUnitPanel();
             await CheckPanelWithoutEnglishNames();
+            await CheckMenuFonts();
             // These play a lot, and nothing in them depends on how long it takes.
             Engine.TimeScale = 4;
             foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
@@ -241,6 +242,51 @@ public partial class InputCheck : Node
         // As the extractor leaves them with only the Japanese ROM.
         var japanese = japaneseClasses with { Characters = [.. data.Characters.Select(row => row with { EnglishName = null })] };
         await CheckPanelWith(japanese, "シグルド|ロードナイト|Lv 5|HP 35/35", "ゲラルド|アクスファイター|Lv 20|HP 55/55");
+        CheckJapaneseFont(data);
+    }
+
+    private void CheckJapaneseFont(GameData data)
+    {
+        // Checking Label.Text alone would pass even if the player saw boxes.
+        var japanese = GD.Load<FontFile>("res://Fonts/NotoSansJP-Regular.otf");
+        foreach (var line in new[] { "Name", "Class" })
+        {
+            var label = _map.Panel.GetNode<Label>($"Margin/Lines/{line}");
+            var fonts = label.GetThemeFont("font").GetRids();
+            Check(fonts[0] == ThemeDB.FallbackFont.GetRids()[0]);
+            Check(fonts.Contains(japanese.GetRids()[0]));
+            label.SetGameText("Knight Lord");
+            Check(label.GetThemeFont("font") == ThemeDB.FallbackFont);
+        }
+
+        var names = data.Characters.Select(row => row.JapaneseName)
+            .Concat(data.Classes.Select(row => row.JapaneseName))
+            .Concat(data.Items.Select(row => row.JapaneseName))
+            .Append("áéíóúüñÁÉÍÓÚÜÑ¿¡");
+        foreach (var rune in string.Concat(names).EnumerateRunes().Distinct())
+        {
+            Check(japanese.HasChar(rune.Value), $"Noto Sans JP is missing U+{rune.Value:X4}. Check the bundled font.");
+        }
+    }
+
+    private async Task CheckMenuFonts()
+    {
+        Check(LabelText.FontFor("Turn 1\nPlayer phase") == ThemeDB.FallbackFont);
+
+        const string reason = "シグルド has already acted this turn";
+        var menu = new ChoiceMenu([new Choice("First", () => { }), new Choice("Second", () => { }, Problem: reason)]);
+        _map.Interface.AddChild(menu);
+        menu.PlaceAt(Vector2.Zero);
+        await Frames(3);
+        var original = menu.GetGlobalRect();
+        menu.Move(1);
+        await Frames(3);
+        Check(MenuText.EndsWith(reason));
+        Check(menu.GetGlobalRect() == original);
+        menu.Move(-1);
+        await Frames(3);
+        Check(menu.GetGlobalRect() == original);
+        menu.Free();
     }
 
     private async Task CheckPanelWith(GameData data, string sigurd, string gerrard)
@@ -1253,6 +1299,24 @@ public partial class InputCheck : Node
         Check(_map.Battle.Step == BattleStep.Town);
         await Click(Town.GetGlobalRect().Position - new Vector2(6, 6));
         Check(_map.Battle.Step == BattleStep.Castle);
+
+        // A warning can include the Japanese name even when the rest of the sentence is in English.
+        await OpenGame();
+        var buyer = Home(_map.Battle.State.Unit(1));
+        buyer = buyer with { Character = buyer.Character with { EnglishName = null }, Gold = Prices.ToBuy(buyer, stock.First()) };
+        Restart(_map.Battle.State.WithSecondhandStock([.. stock]).With(buyer));
+        await keyboard.Choose(HomeGate);
+        await keyboard.ChooseSeat(5);
+        await keyboard.ChooseCommand("Town");
+        await keyboard.ChooseTab(TownTab.Buy);
+        await Frames(3);
+        var before = Town.GetGlobalRect();
+        Check(Town.Message == " ");
+        await Tap(PhysicalKey(Key.Down));
+        Check(Town.Message == $"{buyer.Character.JapaneseName} does not have enough gold");
+        Check(Town.GetGlobalRect() == before);
+        await Tap(PhysicalKey(Key.Up));
+        Check(Town.GetGlobalRect() == before);
 
         async Task Click(Vector2 place)
         {

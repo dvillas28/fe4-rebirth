@@ -2,6 +2,27 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25 — Fuente japonesa sin respaldo del sistema (DAN-82)
+
+**Caso.** El panel de una unidad muestra el nombre y la clase con la ROM japonesa en Linux, aunque el sistema no aporte letras japonesas. Al añadir la ROM inglesa se conserva la presentación anterior.
+
+**Pasos**
+
+1. Ejecutar Godot con `FONTCONFIG_FILE` apuntando a una configuración temporal de Fontconfig que solo incluya el directorio de DejaVu. Comprobar con el mismo entorno que `fc-list :lang=ja` no devuelve fuentes.
+2. Extraer con la ROM japonesa sola. Compilar e importar según el README. Abrir el juego en 1280 × 720 y 1680 × 720 y situar el cursor en (60, 13) y (5, 13). Usé un script local para moverlo y capturar los dos paneles. Revisar las capturas a ambos lados de la pantalla.
+3. Repetir con ambas ROMs y comparar el panel en inglés con el de `468f40e` en el mismo entorno.
+4. Exportar para Linux y Windows según el README. Buscar en cada PCK el contenido de la fuente importada y de `Fonts/OFL.txt`.
+
+**Esperado.** Nombres y clases completos, sin cuadros ni recortes. Mismo tamaño y posición del texto en inglés. Ambos paquetes incluyen la fuente y su licencia.
+
+**Obtenido.** Antes del cambio aparecían cuadros en japonés. Ahora se leen シグルド y ロードナイト a la izquierda, y ゲラルド y アクスファイター a la derecha en ambas resoluciones. En inglés los cuatro paneles conservaron los 260 × 116 px y la misma máscara de texto (los tres canales RGB por encima de 100). Los dos PCK contienen la fuente importada y la licencia completas. También comprobé con `cmp` la copia legible en `data_Fe4.Game_*/Fonts/OFL.txt` de cada exportación. La revisión visual se hizo en Linux.
+
+**Menús y símbolos.** Con la misma configuración de fuentes y ambas ROMs, revisé capturas locales del juego a 1280 × 720 durante `CheckClassicAttack`, `CheckOptions` y `CheckTown`. Al elegir la lanza se ven `26 ▲` y `27 ▼`, en el pronóstico detallado se ve `35 → 25` y al confirmar la venta se ve `7 → 387`. Las flechas usan el respaldo también en inglés. Se leen completas y sin superposiciones. La comparación de píxeles con la versión anterior solo cubre el panel de la unidad.
+
+En una lista de dos opciones alterné entre una sin aviso y otra con el nombre de Sigurd en japonés. Antes, el menú crecía de 318 × 118 a 342 × 119 px. Con la corrección mantuvo 342 × 119 px en las dos opciones. También comprobé que el salto de línea del aviso de turno en inglés ya no activa el respaldo.
+
+**Compra con nombre japonés.** En `CheckTownKeys`, con ambas ROMs y sin el nombre inglés de Noish, alterné entre dos espadas de 60 y 120 de oro con 60 disponibles. El aviso de falta de oro debe aparecer y desaparecer sin mover la ventana. Antes cambiaba de 898 × 575 a 898 × 577 px. Tras el arreglo, en las dos capturas a 1280 × 720 la ventana conserva la posición y mide 898 × 577 px. El nombre japonés se lee completo en el título y el aviso.
+
 ## 2026-12-25: la ficha de una unidad dice lo mismo que el original (DAN-109)
 
 **Caso:** la ficha se abre desde el mapa y el castillo, y sus datos son los del juego.
