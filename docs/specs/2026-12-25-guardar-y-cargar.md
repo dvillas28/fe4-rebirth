@@ -31,7 +31,7 @@ Fuente: `engine/save/save.asm`, `engine/menus/main_map_menu.asm`, `engine/map/ma
 - `SavedGame.Of` toma el estado, los números al azar y la memoria de la IA. `Resume` los devuelve y rechaza lo que no calza con los datos del capítulo.
 - Personajes, clases y objetos se guardan por su número. Lo que ya dicen los datos extraídos no se repite.
 - `BattleMap.ReplacedTiles` tiene las casillas que cambiaron. Con ellas DAN-114 puede dibujar el mapa.
-- `SaveFile.Write` escribe en un archivo aparte, con un nombre que ningún otro tiene, espera a que esté en el disco y recién entonces reemplaza el anterior.
+- `SaveFile.Write` escribe en un archivo aparte, con un nombre único, espera a que esté en el disco y recién entonces reemplaza el anterior.
 - `SaveFile.Read` distingue tres problemas: no es una partida, es de otra versión, o está dañada. Falla con `InvalidDataException` y un mensaje que dice qué hacer.
 - **Versión.** Solo se lee la versión exacta. Cualquier cambio en lo que se guarda, o en su significado, sube `SaveFile.Version`. Convertir partidas viejas se decidirá cuando exista una segunda versión.
 

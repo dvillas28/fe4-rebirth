@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
+using Fe4.Core.Rules;
 using Fe4.Core.Rules.Ai;
 
 namespace Fe4.Core.Saves;
@@ -147,7 +148,7 @@ public sealed record SavedGame
             "One of its lists has an empty place.");
         var castles = chapter.Locations.Where(place => place.Kind == LocationKind.Castle).Select(place => place.Id).ToHashSet();
         var villages = chapter.Locations.Where(place => place.Kind == LocationKind.Village).Select(place => place.Id).ToHashSet();
-        Require(Turn > 0, $"The turn {Turn} is not valid.");
+        Require(Turn is > 0 and <= BattleRunner.LastTurn, $"The turn {Turn} is not from 1 to {BattleRunner.LastTurn}.");
         Require(
             CastleOwners.All(owner => castles.Contains(owner.Key) && owner.Value >= 0 && owner.Value < chapter.Armies.Length),
             "It has a castle or an owner that is not in the chapter.");
@@ -166,6 +167,9 @@ public sealed record SavedGame
         Require(Units.All(unit => unit.Id < NextUnitId), $"The next unit cannot have the number {NextUnitId}.");
         foreach (var unit in Units)
         {
+            Require(
+                unit.Army >= 0 && unit.Army < chapter.Armies.Length && Enum.IsDefined(unit.Status),
+                $"Unit {unit.Id} has an army or a status that does not exist.");
             Require(
                 unit.InsideCastle is not { } castle || castles.Contains(castle),
                 $"Unit {unit.Id} is inside castle {unit.InsideCastle}, which is not in the chapter.");

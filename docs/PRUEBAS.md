@@ -23,7 +23,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 | Menú después de que Sigurd espera | No ofrece guardar |
 | Números al azar | Al reiniciar son los del encendido; al cargar, los guardados, en la misma posición |
 | Menú después de cargar | Ofrece guardar |
-| 150 cierres forzados | 150 partidas legibles. En 132 quedó un archivo a medias aparte |
+| 150 cierres forzados | 150 partidas legibles. En 126 quedó un archivo a medias aparte |
 | Jugador que ataca | 40 turnos y 76 ataques entre todos los ejércitos, sin diferencias |
 | Jugador que no hace nada | 20 turnos y 99 ataques, hasta perder, sin diferencias |
 
@@ -33,6 +33,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 - Matar el programa no es lo mismo que un corte de luz. Ese caso depende de que el disco cumpla cuando se le pide escribir.
 - Se probó en Linux. En Windows y en Android no.
 - En estos 40 turnos, olvidar la memoria de la IA no cambia nada. Que puede cambiar una decisión lo prueban los casos de `ArmyAiTests`.
+
 ## 2026-12-25 · Música del mapa del prólogo (DAN-64)
 
 **Caso**. Comprobar de oído el tema y la continuidad al repetir.

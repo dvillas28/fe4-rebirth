@@ -15,7 +15,8 @@ public sealed class BattleRunner(
     IRandomNumbers random,
     EventRunner? chapterEvents = null)
 {
-    private const int LastTurn = 999;
+    /// <summary>The turns stop counting here, but the battle goes on.</summary>
+    internal const int LastTurn = 999;
 
     /// <summary>The number that the hero of each generation has in it: Sigurd and Seliph.</summary>
     private const int HeroGenerationId = 1;

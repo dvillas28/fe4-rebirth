@@ -39,9 +39,10 @@ public static class SaveFile
     /// </summary>
     public static void Write(string path, SavedGame game)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        // A name that no other file has, so that it never replaces any.
-        var unfinished = $"{path}.{Guid.NewGuid():N}{UnfinishedSuffix}";
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        Directory.CreateDirectory(folder);
+        // A name that no other file has, so that it never replaces any. It does not depend on the other name, which can be long.
+        var unfinished = Path.Combine(folder, $"{Guid.NewGuid():N}{UnfinishedSuffix}");
         try
         {
             using (var stream = new FileStream(unfinished, FileMode.CreateNew, FileAccess.Write, FileShare.None))

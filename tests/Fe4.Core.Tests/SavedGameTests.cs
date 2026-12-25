@@ -263,6 +263,10 @@ public sealed class SavedGameTests : IDisposable
             ("55", saved with { LuckTable = [1] }),
             ("remember", saved with { Ai = new AiMemory([5], 0) }),
             ("villages", saved with { GoldLeft = [] }),
+            ("The turn 1000", saved with { Turn = 1000 }),
+            ("The turn 0", saved with { Turn = 0 }),
+            ("an army or a status", saved with { Units = [saved.Units[0] with { Army = 2 }] }),
+            ("an army or a status", saved with { Units = [saved.Units[0] with { Status = (UnitStatus)99 }] }),
             ("an owner", saved with { CastleOwners = new() { [HomeCastle] = 2 } }),
         ];
 
@@ -281,7 +285,7 @@ public sealed class SavedGameTests : IDisposable
         var before = File.ReadAllBytes(SavePath);
 
         // As the game leaves it if it closes while it writes.
-        var unfinished = SavePath + ".0123456789abcdef.tmp";
+        var unfinished = Path.Combine(_folder.FullName, "0123456789abcdef0123456789abcdef.tmp");
         File.WriteAllBytes(unfinished, before[..100]);
         Assert.Equal(7, SaveFile.Read(SavePath).Turn);
 
@@ -305,6 +309,16 @@ public sealed class SavedGameTests : IDisposable
         SaveFile.Write(SavePath, Save(FullState().WithPhase(8, Player)));
 
         Assert.Equal((7, 8), (SaveFile.Read(other).Turn, SaveFile.Read(SavePath).Turn));
+    }
+
+    [Fact]
+    public void SavesWithTheLongestNameThatASystemAllows()
+    {
+        var path = Path.Combine(_folder.FullName, new string('a', 250) + ".json");
+
+        SaveFile.Write(path, Save(FullState()));
+
+        Assert.Equal(7, SaveFile.Read(path).Turn);
     }
 
     [Fact]
