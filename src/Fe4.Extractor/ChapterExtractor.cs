@@ -203,7 +203,8 @@ public sealed class ChapterExtractor(Rom rom)
                     x,
                     y,
                     GoldOf(VillageType),
-                    _damage.OfVillage(rom.Byte(location), x, y)),
+                    _damage.OfVillage(rom.Byte(location), x, y),
+                    _damage.OfClosedVillage(x, y)),
                 var type => throw new RomException($"Location {i} of the prologue has the unknown type {type}."),
             };
         }),

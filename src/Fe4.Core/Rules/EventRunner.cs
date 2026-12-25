@@ -150,7 +150,7 @@ public sealed class EventRunner(
             var first = FirstOfGroup(state);
             for (var i = 0; i < runner._group.Length; i++)
             {
-                if (state.Units.All(unit => unit.Id != first + i))
+                if (state.AllUnits.All(unit => unit.Id != first + i))
                 {
                     state = BringIn(state, first + i, runner._group[i], from: null);
                 }
@@ -191,8 +191,8 @@ public sealed class EventRunner(
 
             var castle = CastleOf(state, guard.Castle);
             var tile = new Tile(castle.X, castle.Y);
-            events.Add(new UnitPlaced(unit.Id, tile));
-            return state.With(unit with { Position = tile, HasActed = true });
+            events.Add(unit.InsideCastle is null ? new UnitPlaced(unit.Id, tile) : new WentOutOfCastle(unit.Id, tile));
+            return state.With(unit with { Position = tile, InsideCastle = null, HasActed = true });
         }
 
         private BattleState Give(BattleState state, GiveItem give)
@@ -214,13 +214,13 @@ public sealed class EventRunner(
             var castles = state.CastleOwners.Values.Count(
                 owner => state.Armies[ChapterData.PlayerArmy].Relations[owner] is Allegiance.Own or Allegiance.Allied);
             var gold = Math.Max(0, castles - UnpaidCastles) * GoldPerCastle;
-            return state.WithUnits(state.Units.Select(unit => unit.Army == ChapterData.PlayerArmy
+            return state.WithAllUnits(state.AllUnits.Select(unit => unit.Army == ChapterData.PlayerArmy
                 ? unit with { Gold = Math.Min(unit.Gold + gold, TurnStart.MostGold) }
                 : unit));
         }
 
         private static BattleUnit? Find(BattleState state, int characterId) =>
-            state.Units.FirstOrDefault(unit => unit.Character.Id == characterId);
+            state.AllUnits.FirstOrDefault(unit => unit.Character.Id == characterId);
 
         private static LocationData CastleOf(BattleState state, int id) => state.Locations.FirstOrDefault(place => place.Id == id)
             ?? throw new InvalidOperationException($"An event refers to location {id}, which is not in the battle.");

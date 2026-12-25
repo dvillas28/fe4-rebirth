@@ -35,6 +35,12 @@ public sealed class UnitChoices
                 $"Unit {unitId} cannot act now. Choose one that {nameof(CanAct)} accepts.", nameof(unitId));
         }
 
+        if (_unit.InsideCastle is not null)
+        {
+            _state = Castles.GoOut(state, _unit)!;
+            _unit = _state.Unit(unitId);
+        }
+
         Range = _unit.CantoMovement is { } left
             ? MovementRange.OfCanto(state, unitId, terrain, left)
             : MovementRange.Of(state, unitId, terrain, holyBlood);
@@ -48,15 +54,22 @@ public sealed class UnitChoices
 
     public MovementRange Range { get; }
 
-    /// <summary>Whether a unit can receive orders: in its army's phase, once, and awake. During Canto, nobody else can.</summary>
+    /// <summary>
+    /// Whether a unit can move: in its army's phase, once, and awake. During Canto, nobody else can. Nor can who is inside a
+    /// castle and cannot go out.
+    /// </summary>
     public static bool CanAct(BattleState state, BattleUnit unit) =>
         unit.Army == state.ActiveArmy
         && !unit.HasActed
-        && unit.Status != UnitStatus.Sleep
+        && (unit.Status != UnitStatus.Sleep || unit.MustLeaveGate)
+        && (unit.InsideCastle is null || Castles.GoOut(state, unit) is not null)
         && state.Units.All(other => other.CantoMovement is null || other.Id == unit.Id);
 
-    /// <summary>Whether the unit can end its action on a tile. Not on the gate of its home castle, where it must go in or guard.</summary>
-    public bool CanEndAt(Tile tile) => Range.CanStopAt(tile) && tile != _state.HomeGateOf(_unit.Army);
+    /// <summary>
+    /// Whether the unit can wait on a tile. Not at the gate of its army's home castle, where it has to go in or guard. The rules
+    /// let it attack from there, but these choices leave it out until the game can ask what to do next, which is part of DAN-75.
+    /// </summary>
+    public bool CanEndAt(Tile tile) => Range.CanStopAt(tile) && !_state.IsOwnHomeGate(tile, _unit.Army);
 
     /// <summary>
     /// Returns every attack from a tile. The equipped weapon comes first, and the targets of each weapon follow the

@@ -27,7 +27,11 @@ public sealed record BattleUnit
     /// <summary>The number of its army in the chapter.</summary>
     public required int Army { get; init; }
 
+    /// <summary>Inside a castle, it is the gate, by which it goes out.</summary>
     public required Tile Position { get; init; }
+
+    /// <summary>The number of the castle it is inside of. Null if it is on the map.</summary>
+    public int? InsideCastle { get; init; }
 
     public ImmutableArray<InventoryItem> Inventory { get; init; } = [];
 
@@ -39,6 +43,12 @@ public sealed record BattleUnit
 
     /// <summary>What it can still move after attacking, in tenths. Null if it does not have a second move pending.</summary>
     public int? CantoMovement { get; init; }
+
+    /// <summary>
+    /// Whether it ended an action at the gate of its army's home castle, where nobody stays: all that is left for it is to go
+    /// in or guard.
+    /// </summary>
+    public bool MustLeaveGate { get; init; }
 
     /// <summary>
     /// Whether a strike left it with 10 HP or less since the turn began, which is when <see cref="Skill.Miracle"/> works.

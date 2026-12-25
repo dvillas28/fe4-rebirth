@@ -17,8 +17,24 @@ public sealed record UnitMoved(int UnitId, ImmutableArray<Tile> Path) : BattleEv
 
 public sealed record ActionEnded(int UnitId) : BattleEvent;
 
-/// <summary>The unit can still move, with a <see cref="WaitOrder"/>, but nothing else.</summary>
+/// <summary>
+/// The unit can move again, and then do anything but attack: wait, talk, visit a village, and take, enter or guard a castle.
+/// </summary>
 public sealed record CantoStarted(int UnitId) : BattleEvent;
+
+/// <summary>
+/// The unit is at the gate of its army's home castle, where it cannot stay. It needs an <see cref="EnterCastleOrder"/> or a
+/// <see cref="GuardCastleOrder"/>.
+/// </summary>
+public sealed record StoppedAtHomeGate(int UnitId) : BattleEvent;
+
+/// <summary>The unit is no longer on the map, but inside a castle.</summary>
+/// <param name="Castle">The number of its location.</param>
+public sealed record WentIntoCastle(int UnitId, int Castle) : BattleEvent;
+
+/// <summary>The unit was inside a castle and is now on the map.</summary>
+/// <param name="Tile">The gate, or the castle's own tile if it goes straight to guard it.</param>
+public sealed record WentOutOfCastle(int UnitId, Tile Tile) : BattleEvent;
 
 /// <summary>What follows, until the attacker ends its action or starts Canto, is the fight.</summary>
 public sealed record FightStarted(BattleForecast Forecast) : BattleEvent;
@@ -42,6 +58,14 @@ public enum StrikeResult
 /// <param name="Village">The number of its location.</param>
 /// <param name="GoldLost">What the raid took from it.</param>
 public sealed record VillageRaided(int UnitId, int Village, int GoldLost, int GoldLeft) : BattleEvent;
+
+/// <summary>A village gave its gold and closed.</summary>
+/// <param name="Village">The number of its location.</param>
+/// <param name="Gold">All that the village had. The unit may keep less.</param>
+public sealed record VillageClosed(int UnitId, int Village, int Gold) : BattleEvent;
+
+/// <summary>The player took the castle where the unit was a prisoner. It is now inside its army's home castle, healed.</summary>
+public sealed record CaptiveFreed(int UnitId) : BattleEvent;
 
 /// <param name="UnitId">Null if it was an event of the chapter.</param>
 /// <param name="Castle">The number of its location.</param>
@@ -93,6 +117,7 @@ public enum HealingSource
     Church,
     Recover,
     GuardedCastle,
+    InsideCastle,
     Renewal,
 
     /// <summary>The end of <see cref="UnitStatus.Cured"/>.</summary>
@@ -109,7 +134,7 @@ public sealed record UnitArrived(BattleUnit Unit, Tile? From) : BattleEvent;
 /// <summary>The unit is no longer on the battlefield, but nobody defeated it.</summary>
 public sealed record UnitLeft(int UnitId) : BattleEvent;
 
-/// <summary>An event of the chapter put a unit on another tile.</summary>
+/// <summary>A unit is on another tile without walking: it goes to guard a castle, or an event of the chapter put it there.</summary>
 public sealed record UnitPlaced(int UnitId, Tile Tile) : BattleEvent;
 
 /// <summary>An event of the chapter shows something, which does not change the battle.</summary>

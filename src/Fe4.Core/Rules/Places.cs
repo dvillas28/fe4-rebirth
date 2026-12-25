@@ -23,7 +23,7 @@ internal static class Places
             (null, _) => after,
             (ChapterData.PlayerArmy, true) => after.WithOutcome(BattleOutcome.Lost),
             (ChapterData.PlayerArmy, false) => Destroy(after, castle, events),
-            (_, true) => after.Units.Where(unit => unit.Army == loser).Aggregate(after, (left, unit) => Remove(left, unit, events)),
+            (_, true) => after.AllUnits.Where(unit => unit.Army == loser).Aggregate(after, (left, unit) => Remove(left, unit, events)),
             _ => after,
         };
     }
@@ -49,10 +49,10 @@ internal static class Places
         return state.WithTiles(change);
     }
 
-    /// <summary>Takes a unit off the battlefield without a defeat.</summary>
+    /// <summary>Takes a unit off the battlefield, from the map or a castle, without a defeat.</summary>
     public static BattleState Remove(BattleState state, BattleUnit unit, ICollection<BattleEvent> events)
     {
         events.Add(new UnitLeft(unit.Id));
-        return state.WithUnits(state.Units.Remove(unit));
+        return state.WithAllUnits(state.AllUnits.Where(other => other.Id != unit.Id));
     }
 }

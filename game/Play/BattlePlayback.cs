@@ -39,7 +39,7 @@ public partial class BattlePlayback : Node
     /// <param name="after">The battle once they all happened.</param>
     public async Task Show(IReadOnlyList<BattleEvent> events, BattleState before, BattleState after)
     {
-        var units = before.Units.ToDictionary(unit => unit.Id);
+        var units = before.AllUnits.ToDictionary(unit => unit.Id);
         foreach (var happened in events)
         {
             switch (happened)
@@ -63,6 +63,11 @@ public partial class BattlePlayback : Node
                 case Struck struck:
                     await ShowStrike(struck, units);
                     break;
+                // The original shows nothing of those inside a castle.
+                case UnitHealed { Source: HealingSource.InsideCastle } or CaptiveFreed:
+                    break;
+                case UnitHealed healed when units[healed.UnitId].InsideCastle is not null:
+                    break;
                 case UnitHealed healed:
                     units[healed.UnitId] = units[healed.UnitId] with { Hp = healed.HpAfter };
                     _hpWindows.GetValueOrDefault(healed.UnitId)?.Set(healed.HpAfter);
@@ -77,6 +82,8 @@ public partial class BattlePlayback : Node
                     break;
                 case StatusInflicted status:
                     await ShowOver(status.UnitId, Spaced(status.Status), Colors.White);
+                    break;
+                case StatusEnded ended when units[ended.UnitId].InsideCastle is not null:
                     break;
                 case StatusEnded ended:
                     LookAt(ended.UnitId);
@@ -98,6 +105,10 @@ public partial class BattlePlayback : Node
                     LookAt(raided.UnitId);
                     await ShowMessage($"{Names.Of(units[raided.UnitId])} raided a village and took {raided.GoldLost} gold");
                     break;
+                case VillageClosed visited:
+                    LookAt(visited.UnitId);
+                    await ShowMessage($"{Names.Of(units[visited.UnitId])} received {visited.Gold} gold");
+                    break;
                 case CastleTaken taken:
                     var castle = after.Locations.Single(place => place.Id == taken.Castle);
                     _map.Cursor.PlaceAt(new Vector2I(castle.X, castle.Y));
@@ -117,6 +128,17 @@ public partial class BattlePlayback : Node
                     LookAt(arrived.Unit.Id);
                     await Wait(ArrivalTime);
                     break;
+                case WentIntoCastle entered:
+                    _map.Units.Remove(entered.UnitId);
+                    units[entered.UnitId] = units[entered.UnitId] with { InsideCastle = entered.Castle };
+                    break;
+                case WentOutOfCastle sortie:
+                    var outside = units[sortie.UnitId] with { Position = sortie.Tile, InsideCastle = null };
+                    units[sortie.UnitId] = outside;
+                    _map.Units.Add(outside, SideOf(after, outside.Army));
+                    break;
+                case UnitLeft left when units[left.UnitId].InsideCastle is not null:
+                    break;
                 case UnitLeft left:
                     LookAt(left.UnitId);
                     await FadeAway(left.UnitId);
@@ -128,7 +150,7 @@ public partial class BattlePlayback : Node
                     ShowEnd(ended.Outcome);
                     break;
                 // The scenes of the events are not seen yet. It is part of DAN-74.
-                case ActionEnded or CantoStarted or SceneShown:
+                case ActionEnded or CantoStarted or StoppedAtHomeGate or SceneShown:
                     break;
                 default:
                     throw new NotSupportedException($"The game does not show {happened.GetType().Name} yet.");

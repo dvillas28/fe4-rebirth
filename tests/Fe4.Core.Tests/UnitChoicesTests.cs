@@ -187,9 +187,12 @@ public sealed class UnitChoicesTests
             {
                 var tile = new Tile(x, y);
                 Assert.Equal(IsAccepted(state, new WaitOrder(0, tile)), choices.CanEndAt(tile));
+
+                // The rules let it attack from its home gate, but then it has to go in or guard: not offered yet.
                 var accepted = from isAssault in new[] { true, false }
                                from slot in Enumerable.Range(0, 4)
                                from target in Enumerable.Range(1, 4)
+                               where !state.IsOwnHomeGate(tile, Player)
                                where IsAccepted(state, new AttackOrder(0, tile, slot, target, isAssault))
                                select new AttackChoice(tile, slot, target, isAssault);
                 Assert.Equal(accepted.ToHashSet(), choices.AttacksFrom(tile).ToHashSet());

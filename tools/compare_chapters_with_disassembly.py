@@ -98,6 +98,8 @@ def read_expected(source):
         locations[-1]["damage"] = [
             {"x": int(x) - 1, "y": int(y) - 1, "tiles": tiles} for tiles in read_damage(kind, location["id"])
         ]
+        if kind == "Village":
+            locations[-1]["closed"] = {"x": int(x) - 1, "y": int(y) - 1, "tiles": read_tiles("aVillageClosedTiles")}
 
     def number(text):
         return int(text.replace("$", "0x"), 0)
