@@ -29,9 +29,10 @@ Detalles que se conservan:
 
 - Ante una misma acción solo cuenta la primera regla que calza. Las reglas del comienzo de una fase no se excluyen entre sí.
 - Una fase comienza, y sus reglas se revisan, aunque el ejército no tenga unidades.
-- Si la casilla de llegada está ocupada, la unidad va a una libre cercana, buscada en el mismo orden.
+- Si la casilla de llegada está ocupada, la unidad que llega caminando va a una libre cercana, buscada en el mismo orden.
 - La pelea del rapto cuenta como una derrota de Midir, pero no como su muerte.
 - Quan y Ethlyn son pareja desde que están los dos.
+- Al comenzar se marca un evento que vale para toda la partida, y otro si caen Quan, Ethlyn o Finn.
 - La muerte de Sigurd termina la partida.
 
 ## Alternativas
@@ -76,4 +77,4 @@ Hasta entonces el capítulo se puede perder, pero no ganar jugando.
 - Mostrar las escenas y la opción de hablar en el menú (DAN-74), y extraer los diálogos (DAN-63).
 - La escena del mapa del mundo antes del capítulo.
 - Dos escenas en la misma fase. El original solo ejecuta una y deja la otra para después. Haría falta tomar Yngvi en el turno 1, y ninguna unidad del jugador alcanza a llegar.
-- Dos unidades en una misma casilla. El original lo permite si una aparece sin caminar donde ya hay otra. Aquí va a la casilla libre más cercana. En el prólogo solo le puede pasar al último de los refuerzos de Evans, que aparece junto al puente.
+- Dos unidades en una misma casilla. El original lo permite si una aparece sin caminar donde ya hay otra. Aquí falla con un error. En el prólogo no ocurre: la única que aparece así llega junto al puente de (12, 15), y nadie puede cruzar el río mientras está arriba. Lo comprueba una prueba.

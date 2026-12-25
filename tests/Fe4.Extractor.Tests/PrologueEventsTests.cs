@@ -89,7 +89,37 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
 
         Assert.Null(Find(after, Ethlyn));
         Assert.NotNull(Find(after, Finn));
-        Assert.Single(after.LastingEvents);
+        // The first one is from the opening.
+        Assert.Equal([0], state.LastingEvents);
+        Assert.Equal([0, 1], after.LastingEvents.Order());
+    }
+
+    /// <summary>
+    /// One of those who come from Evans just appears there. The original would put it on top of someone else, and here it would
+    /// fail, but nobody can cross the river while the bridge is up.
+    /// </summary>
+    [Fact]
+    public void NobodyGetsNextToTheBridgeWhileItIsUp()
+    {
+        var (state, appears) = (At(turn: 2, Player), fixture.Prologue.ArrivingUnits[14]);
+        var costs = state.Units.Select(unit => fixture.Terrain.MoveCostIndexes[(int)unit.Class.MovementType]).Distinct().ToArray();
+        var reached = state.Units.Select(unit => unit.Position).Where(tile => tile != new Tile(5, 13)).ToHashSet();
+        var pending = new Queue<Tile>(reached);
+        while (pending.TryDequeue(out var tile))
+        {
+            Tile[] around = [tile with { X = tile.X - 1 }, tile with { X = tile.X + 1 }, tile with { Y = tile.Y - 1 }, tile with { Y = tile.Y + 1 }];
+            foreach (var next in around.Where(state.Map.Contains))
+            {
+                if (costs.Any(cost => cost[state.Map.TerrainAt(next)] is not null) && reached.Add(next))
+                {
+                    pending.Enqueue(next);
+                }
+            }
+        }
+
+        // Gerrard is the only one on the other side, and he does not move until they come.
+        Assert.DoesNotContain(new Tile(appears.X, appears.Y), reached);
+        Assert.Contains(YngviGate, reached);
     }
 
     [Fact]

@@ -36,7 +36,7 @@ public sealed class ChapterExtractor(Rom rom)
     /// <param name="map">The prologue's.</param>
     public ChapterData ExtractPrologue(MapData map, IReadOnlyList<CharacterData> characters)
     {
-        var (armyIds, relations, _) = ReadScript(OpeningList());
+        var (armyIds, relations, _, _) = ReadScript(OpeningList());
         var armies = armyIds.Select((id, number) => ReadArmy(id, relations[number])).ToArray();
         var chapter = new ChapterData(
             map.Width,
@@ -67,6 +67,9 @@ public sealed class ChapterExtractor(Rom rom)
             : throw new RomException("The opening of the prologue depends on what happened before.");
     }
 
+    /// <summary>Returns what the prologue remembers for the rest of the game before it opens.</summary>
+    internal int[] PrologueLastingEvents() => ReadScript(OpeningList()).LastingEvents;
+
     /// <summary>Returns where the prologue says what happens in its map, and when.</summary>
     internal int PrologueMapEvents() => rom.Pointer(rom.Pointer(ChapterScripts) + 5);
 
@@ -76,16 +79,18 @@ public sealed class ChapterExtractor(Rom rom)
     private int OpeningList() => rom.Pointer(rom.Pointer(ChapterScripts) + 2);
 
     /// <summary>Runs the commands that start a chapter, up to its first event.</summary>
-    private (int[] Armies, Allegiance[][] Relations, int FirstEvent) ReadScript(int address)
+    private (int[] Armies, Allegiance[][] Relations, int[] LastingEvents, int FirstEvent) ReadScript(int address)
     {
         var armies = new SortedDictionary<int, int>();
         var pairs = new List<(int One, int Other, Allegiance Relation)>();
+        var lasting = new List<int>();
         while (true)
         {
             var command = rom.Byte(address);
             switch (command)
             {
                 case 0x36: // Remembers something for the rest of the game.
+                    lasting.Add(rom.Byte(address + 1));
                     address += 2;
                     break;
                 case 0x4B: // Loads an army.
@@ -107,7 +112,7 @@ public sealed class ChapterExtractor(Rom rom)
                     address += 6;
                     break;
                 case 0x30: // Runs an event.
-                    return (Numbered(armies), Relations(armies.Count, pairs), address);
+                    return (Numbered(armies), Relations(armies.Count, pairs), [.. lasting], address);
                 default:
                     throw new RomException($"The prologue starts with the unknown command ${command:X2}.");
             }

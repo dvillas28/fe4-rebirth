@@ -338,9 +338,13 @@ def read_expected(source):
         {"event": source.value(flag), "characterId": source.value(one), "targetId": source.value(other)}
         for flag, one, other in re.findall(r"structChapterTalkEventEntry ChapterPrologue, (\w+), (\w+), (\w+)", source.main)
     ]
-    opening = re.search(r"EVENT FlagAlways, (\w+)", source.main)[1]
+    # What the chapter remembers for the rest of the game goes before its opening.
+    start = re.split(r"^\s*aChapterPrologueOpeningEvent ;.*$", source.main, flags=re.M)[1].split("END_CHAPTER_EVENTS")[0]
+    opening = [
+        {"step": "rememberForever", "event": source.value(flag)} for flag in re.findall(r"SET_PERMANENT_FLAG (\w+)", start)]
+    opening += read_script(source, re.search(r"EVENT FlagAlways, (\w+)", start)[1])
     return {
-        "opening": read_script(source, opening), "rules": read_rules(source), "mapChanges": changes, "talks": talks}
+        "opening": opening, "rules": read_rules(source), "mapChanges": changes, "talks": talks}
 
 
 def compare(where, actual, expected, mismatches):

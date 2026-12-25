@@ -40,7 +40,10 @@ public sealed class EventExtractor(Rom rom, ChapterExtractor chapters)
         var scripts = new EventScriptReader(rom, chapter);
         var description = chapters.PrologueDescription();
         var events = new ChapterEvents(
-            scripts.Read(ScriptAddress(chapters.PrologueOpeningEvent()), isOpening: true),
+            [
+                .. chapters.PrologueLastingEvents().Select(number => new RememberForever(number)),
+                .. scripts.Read(ScriptAddress(chapters.PrologueOpeningEvent()), isOpening: true),
+            ],
             ReadRules(chapters.PrologueMapEvents(), scripts),
             ReadMapChanges(EventBank | rom.Word(description + MapChangesField)),
             ReadTalks(EventBank | rom.Word(description + TalksField)));

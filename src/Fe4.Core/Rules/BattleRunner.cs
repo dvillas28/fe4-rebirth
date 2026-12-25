@@ -32,7 +32,7 @@ public sealed class BattleRunner(
         }
 
         var events = new List<BattleEvent>();
-        chapterEvents?.Open(events);
+        state = chapterEvents?.Open(state, events) ?? state;
         return Finish(BeginTurn(state, events), events);
     }
 

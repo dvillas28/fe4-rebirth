@@ -4,7 +4,10 @@ using System.Text.Json.Serialization;
 namespace Fe4.Core.Data;
 
 /// <summary>What happens in a chapter apart from the orders of its armies.</summary>
-/// <param name="Opening">What is seen before the first turn. All are <see cref="StageStep"/>: they do not change the battle.</param>
+/// <param name="Opening">
+/// What goes before the first turn: only <see cref="StageStep"/> and <see cref="RememberForever"/>, because the units are
+/// already in their places.
+/// </param>
 /// <param name="Rules">In the order in which the original looks at them.</param>
 /// <param name="MapChanges">What <see cref="ChangeMap"/> does, in order.</param>
 /// <param name="Talks">Who can start a conversation, apart from <see cref="WantToTalk"/>.</param>
@@ -51,8 +54,8 @@ public sealed record ChapterEvents(EventStep[] Opening, EventRule[] Rules, MapCh
         Require(Talks is not null, "The conversations are missing.");
         ValidateSteps(Opening, chapter, "The opening");
         Require(
-            Opening!.All(step => step is StageStep),
-            $"The opening changes the battle with {Opening!.FirstOrDefault(step => step is not StageStep)}.");
+            Opening!.All(IsForOpening),
+            $"The opening changes the battle with {Opening!.FirstOrDefault(step => !IsForOpening(step))}.");
         for (var i = 0; i < Rules!.Length; i++)
         {
             var name = $"rules[{i}]";
@@ -76,6 +79,8 @@ public sealed record ChapterEvents(EventStep[] Opening, EventRule[] Rules, MapCh
         Require(Talks!.All(talk => talk is not null), "A conversation is empty.");
         RequireEvents(Talks!.Select(talk => talk.Event), "A conversation");
     }
+
+    private static bool IsForOpening(EventStep step) => step is StageStep or RememberForever;
 
     private static void ValidateSteps(IReadOnlyList<EventStep>? steps, ChapterData chapter, string name)
     {

@@ -81,9 +81,9 @@ public sealed record Arrive(
     [property: JsonRequired] bool IsLeader,
     int? Ai) : EventStep;
 
-/// <summary>One of <see cref="ChapterData.ArrivingUnits"/> goes to its tile, or to the nearest free one.</summary>
+/// <summary>One of <see cref="ChapterData.ArrivingUnits"/> walks to its tile, or to the nearest free one.</summary>
 /// <param name="Unit">Its place in the list, counted from 0.</param>
-/// <param name="Walk">Null if it just appears.</param>
+/// <param name="Walk">Null if it just appears on its tile, which must be free.</param>
 public sealed record ArriveFromGroup([property: JsonRequired] int Unit, ArrivalWalk? Walk) : EventStep;
 
 /// <param name="FromX">Where it is first seen.</param>
@@ -95,7 +95,7 @@ public sealed record ArrivalWalk(
     [property: JsonRequired] int Speed,
     [property: JsonRequired] int Color);
 
-/// <summary>Everyone in <see cref="ChapterData.ArrivingUnits"/> who has not arrived yet appears.</summary>
+/// <summary>Everyone in <see cref="ChapterData.ArrivingUnits"/> who has not arrived yet appears on its tile, which must be free.</summary>
 public sealed record ArriveRestOfGroup : EventStep;
 
 /// <summary>A character is no longer in the battle, if it was.</summary>

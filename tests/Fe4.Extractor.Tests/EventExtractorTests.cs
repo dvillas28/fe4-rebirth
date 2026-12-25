@@ -119,7 +119,8 @@ public sealed class EventExtractorTests(ExtractedDataFixture fixture) : IClassFi
     {
         var start = fixture.Prologue.StartingUnits;
 
-        Assert.All(Events.Opening, step => Assert.IsAssignableFrom<StageStep>(step));
+        Assert.Equal(new RememberForever(0), Events.Opening[0]);
+        Assert.All(Events.Opening[1..], step => Assert.IsAssignableFrom<StageStep>(step));
         // Sigurd comes out of the castle.
         Assert.Contains(new ShowUnit(0, new ArrivalWalk(60, 12, 4, 2)), Events.Opening);
         Assert.Equal(new ShowOtherUnits(), Events.Opening[^3]);

@@ -68,13 +68,14 @@ public sealed class EventRunnerTests
     [Fact]
     public void ChapterOpensBeforeTheFirstTurn()
     {
-        var script = Script() with { Opening = [new PlaceCamera(1, 2), new Speak(3)] };
+        var script = Script() with { Opening = [new RememberForever(9), new PlaceCamera(1, 2), new Speak(3)] };
 
         var result = Runner(script).Begin(Battle(Units()));
 
         Assert.Equal(
             [new SceneShown(new PlaceCamera(1, 2)), new SceneShown(new Speak(3)), new TurnStarted(1), new PhaseStarted(Player, true)],
             result.Events);
+        Assert.Equal([9], result.State.LastingEvents);
     }
 
     [Fact]
@@ -273,6 +274,15 @@ public sealed class EventRunnerTests
 
         // Up is taken, and then the original tries left, down and right.
         Assert.Equal([new(4, 5), new(5, 6), new(6, 5)], state.Units.Skip(4).Select(unit => unit.Position));
+    }
+
+    [Fact]
+    public void WhoJustAppearsDoesNotLookForAnotherTile()
+    {
+        var script = Script(On(new PhaseBegan(1, Foes), new ArriveFromGroup(0, null)));
+        var state = Started([.. Units(), Unit(20, Friends, new Tile(7, 5))]);
+
+        Assert.Throws<InvalidOperationException>(() => EndPhase(Runner(script), state));
     }
 
     [Fact]

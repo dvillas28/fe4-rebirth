@@ -29,14 +29,9 @@ public sealed class EventRunner(
     private readonly HolyBloodData _holyBlood = holyBlood;
     private readonly IReadOnlyList<ItemData> _items = items;
 
-    /// <summary>Shows how the chapter opens.</summary>
-    internal void Open(ICollection<BattleEvent> events)
-    {
-        foreach (var step in _script.Opening)
-        {
-            events.Add(new SceneShown((StageStep)step));
-        }
-    }
+    /// <summary>Returns the battle after what goes before the first turn.</summary>
+    internal BattleState Open(BattleState state, ICollection<BattleEvent> events) =>
+        new Run(this, actorId: null, events).Follow(state, _script.Opening);
 
     /// <summary>Returns the battle after the events that something sets off.</summary>
     public BattleState Tell(BattleState state, Occurrence happened, ICollection<BattleEvent> events)
@@ -167,7 +162,13 @@ public sealed class EventRunner(
         private BattleState BringIn(BattleState state, int id, UnitPlacement placement, Tile? from)
         {
             var unit = runner._setup.Create(id, placement);
-            unit = unit with { Position = ArrivalTile.Nearest(state, unit, runner._terrain) };
+            if (from is not null)
+            {
+                // In the original, who just appears does not look for another tile, and two units can share one. A battle does
+                // not allow it, so then it fails.
+                unit = unit with { Position = ArrivalTile.Nearest(state, unit, runner._terrain) };
+            }
+
             var lover = unit.Army == ChapterData.PlayerArmy && unit.Character.DestinedLoverId is { } loverId
                 ? Find(state, loverId)
                 : null;
