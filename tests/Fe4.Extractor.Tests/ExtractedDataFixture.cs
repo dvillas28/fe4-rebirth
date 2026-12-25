@@ -9,6 +9,8 @@ namespace Fe4.Extractor.Tests;
 public sealed class ExtractedDataFixture
 {
     private readonly GameData? _data;
+    private readonly Rom? _original;
+    private readonly Rom? _translation;
     private readonly GameData? _japaneseData;
     private readonly MapExtractor? _maps;
     private readonly ExtractedMapSprites? _mapSprites;
@@ -35,6 +37,8 @@ public sealed class ExtractedDataFixture
             .ToList();
         var japanese = roms.Find(rom => rom.Sha1 == SupportedRoms.JapaneseSha1);
         var english = roms.Find(rom => rom.Sha1 == SupportedRoms.ProjectNagaSha1);
+        _original = japanese;
+        _translation = english;
         if (japanese is not null && english is not null)
         {
             _data = new TableExtractor(japanese, english).Extract();
@@ -50,6 +54,15 @@ public sealed class ExtractedDataFixture
         _holyBlood = japanese is null ? null : new HolyBloodExtractor(japanese, _japaneseData!.Items).Extract();
         _combat = japanese is null ? null : new CombatExtractor(japanese, _japaneseData!).Extract();
         _castleSeats = japanese is null ? null : new CastleSeatExtractor(japanese).Extract();
+    }
+
+    public ExtractedDialogue PrologueDialogue(bool translated, ChapterEvents? events = null)
+    {
+        Assert.SkipWhen(_original is null || translated && _translation is null, "Missing ROMs. See README.");
+        var data = translated ? Data : JapaneseData;
+        var chapter = Chapters.ExtractPrologue(Maps.Extract(chapter: 0).Data, data.Characters);
+        events ??= new EventExtractor(_original, Chapters).ExtractPrologue(chapter, data);
+        return new DialogueExtractor(_original, translated ? _translation : null).ExtractPrologue(events);
     }
 
     public ChapterData Prologue => Chapters.ExtractPrologue(Maps.Extract(chapter: 0).Data, Data.Characters);
