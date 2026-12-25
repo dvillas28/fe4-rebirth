@@ -10,8 +10,14 @@ namespace Fe4.Core.Rules.Ai;
 /// asking for the next. One object goes with a whole battle, because it remembers things from one phase to another.
 /// </summary>
 /// <param name="random">The same one that the fights use.</param>
+/// <param name="memory">What another one remembered, to go on with its battle. Null if the battle begins.</param>
 public sealed class ArmyAi(
-    PlanData plans, CombatData combat, TerrainData terrain, HolyBloodData holyBlood, IRandomNumbers random)
+    PlanData plans,
+    CombatData combat,
+    TerrainData terrain,
+    HolyBloodData holyBlood,
+    IRandomNumbers random,
+    AiMemory? memory = null)
 {
     private const int LongRange = 10;
 
@@ -48,14 +54,19 @@ public sealed class ArmyAi(
     private readonly DamageGuess _guess = new(combat, terrain, holyBlood);
 
     // The original does not forget these between groups, and sometimes uses them without setting them again.
-    private readonly Dictionary<int, int> _lastDestinationRows = [];
-    private int _attackTerrain;
+    private readonly Dictionary<int, int> _lastDestinationRows =
+        (memory?.DestinationRows ?? []).Index().ToDictionary(row => row.Index, row => row.Item);
+    private int _attackTerrain = memory?.AttackTerrain ?? 0;
 
     private (int Turn, int Army)? _phase;
     private ImmutableArray<Target> _targets = [];
     private int _groupNumber;
     private Group? _group;
     private bool _hasDecided;
+
+    /// <summary>What it has to remember from one phase to another. A saved game keeps it.</summary>
+    public AiMemory Memory => new(
+        [.. Enumerable.Range(0, _lastDestinationRows.Count).Select(place => _lastDestinationRows[place])], _attackTerrain);
 
     /// <summary>Returns the unit whose turn it is, or null if the phase is over. Asking again gives the same one.</summary>
     /// <param name="state">With what the last order changed.</param>

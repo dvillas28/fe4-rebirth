@@ -109,6 +109,16 @@ public sealed class BattleState
     /// <summary>The number of the next unit that joins the battle. Those who left never give theirs to another.</summary>
     public int NextUnitId { get; private set; }
 
+    /// <summary>
+    /// Whether the player can save the game. The original only offers it in the player's phase, until the first unit ends its
+    /// action.
+    /// </summary>
+    public bool CanSave => Turn > 0
+        && Outcome == BattleOutcome.Undecided
+        && ActiveArmy == ChapterData.PlayerArmy
+        && AllUnits.All(unit => !(unit.HasActed && unit.Army == ChapterData.PlayerArmy)
+            && unit is { CantoMovement: null, VisitedCastle: null, MustLeaveGate: false });
+
     public BattleUnit Unit(int id) => _unitsById.TryGetValue(id, out var unit)
         ? unit
         : throw new ArgumentException($"There is no unit {id} in the battle.", nameof(id));
@@ -160,6 +170,9 @@ public sealed class BattleState
         var after = WithUnits(Units.Add(unit).OrderBy(other => other.Id));
         return after.Change(state => state.NextUnitId = Math.Max(NextUnitId, unit.Id + 1));
     }
+
+    /// <summary>Returns the battlefield as if others had joined and left. See <see cref="NextUnitId"/>.</summary>
+    internal BattleState WithNextUnitId(int id) => Change(state => state.NextUnitId = id);
 
     /// <summary>Returns the same battlefield in the phase of an army.</summary>
     public BattleState WithPhase(int turn, int army) => Change(state => (state.Turn, state.ActiveArmy) = (turn, army));

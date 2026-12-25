@@ -195,6 +195,53 @@ public sealed class ArmyAiTests
         Assert.Equal(other.Id, Assert.IsType<AttackOrder>(ai.Decide(after)).TargetId);
     }
 
+    /// <summary>As the original does, a unit that stays where it is uses the terrain of the last tile that another one looked at.</summary>
+    [Fact]
+    public void GoesOnWithWhatAnotherRemembered()
+    {
+        // It looks at its own tile first, and it cannot go to the others.
+        var state = Battle(Enemy(1, 5, 5) with { Class = Immobile }, Foe(10, 5, 4));
+
+        Assert.IsType<AttackOrder>(DecideWith(new AiMemory([], Plains)));
+        Assert.IsNotType<AttackOrder>(DecideWith(new AiMemory([], GateTerrain)));
+
+        Order? DecideWith(AiMemory memory)
+        {
+            var ai = new ArmyAi(
+                new PlanData([Plan(), Plan(Fight), Plan()]),
+                TestData.Combat,
+                Terrain,
+                TestData.HolyBlood,
+                new SameNumber(BadLuckNeverDecides),
+                memory);
+            Assert.Equal(memory.AttackTerrain, ai.Memory.AttackTerrain);
+            ai.NextUnit(state);
+            return ai.Decide(state);
+        }
+    }
+
+    [Fact]
+    public void GuardGoesTowardsTheRowThatAnotherRemembered()
+    {
+        var state = Battle(Enemy(1, 12, 9), Foe(10, 20, 9)).WithCastleOwner(Fort, Enemies);
+
+        Assert.NotEqual(DecideWith(0), DecideWith(13));
+
+        Order? DecideWith(int row)
+        {
+            var ai = new ArmyAi(
+                new PlanData([Plan(), Plan(Fight), Plan()]),
+                TestData.Combat,
+                Terrain,
+                TestData.HolyBlood,
+                new SameNumber(BadLuckNeverDecides),
+                new AiMemory([row], 0));
+            ai.NextUnit(state);
+            Assert.Equal(row, Assert.Single(ai.Memory.DestinationRows));
+            return ai.Decide(state);
+        }
+    }
+
     [Fact]
     public void AttacksTheFriendsOfItsFoesToo() =>
         Assert.Equal(10, Attack(Battle(Enemy(1, 5, 5), Foe(10, 8, 5) with { Army = Friends })).TargetId);
