@@ -12,9 +12,14 @@ public sealed record Choice(string Text, Action Choose, string? Detail = null, s
 /// <summary>A list to choose from, with the buttons or the mouse.</summary>
 public partial class ChoiceMenu : GameWindow
 {
+    // As many as fit in the lowest screen, with room for the reason.
+    private const int VisibleRows = 14;
+
     private readonly List<(PanelContainer Row, StyleBoxFlat Style)> _rows = [];
     private readonly IReadOnlyList<Choice> _choices;
     private readonly Label? _problem;
+    private readonly VBoxContainer _list = new();
+    private readonly ScrollContainer? _scroll;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private ChoiceMenu() => _choices = [];
@@ -27,9 +32,21 @@ public partial class ChoiceMenu : GameWindow
         _choices = choices;
         CustomMinimumSize = new Vector2(180, 0);
         Lines.AddThemeConstantOverride("separation", 0);
+        _list.AddThemeConstantOverride("separation", 0);
         for (var i = 0; i < choices.Count; i++)
         {
             AddRow(i);
+        }
+
+        if (choices.Count > VisibleRows)
+        {
+            _scroll = Scrolling(_list);
+            _scroll.CustomMinimumSize = new Vector2(0, VisibleRows * _rows[0].Row.GetCombinedMinimumSize().Y);
+            Lines.AddChild(_scroll);
+        }
+        else
+        {
+            Lines.AddChild(_list);
         }
 
         if (choices.Any(choice => !choice.IsEnabled))
@@ -79,7 +96,7 @@ public partial class ChoiceMenu : GameWindow
         line.Modulate = choice.IsEnabled ? Colors.White : new Color(1, 1, 1, 0.4f);
         row.AddChild(line);
         row.GuiInput += input => ReadMouse(index, row, input);
-        Lines.AddChild(row);
+        _list.AddChild(row);
         _rows.Add((row, style));
     }
 
@@ -103,6 +120,11 @@ public partial class ChoiceMenu : GameWindow
         for (var i = 0; i < _rows.Count; i++)
         {
             _rows[i].Style.BgColor = i == index ? Highlight : Colors.Transparent;
+        }
+
+        if (_scroll is not null)
+        {
+            ShowRow(_scroll, () => Selected);
         }
 
         if (_problem is not null)

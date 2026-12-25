@@ -37,10 +37,11 @@ public partial class TownScreen : GameWindow
     private readonly Action _close = () => { };
     private readonly StyleBoxFlat[] _tabs = new StyleBoxFlat[TabNames.Length];
     private readonly List<StyleBoxFlat> _rows = [];
-    private readonly ScrollContainer _scroll = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-    private readonly VBoxContainer _list = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly VBoxContainer _list = new();
+    private readonly ScrollContainer _scroll = null!;
     private readonly VBoxContainer _details = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
     private readonly Label _message = Text(" ", MediumText);
+    private readonly Label _done = Text("", MediumText, Dim);
     private IReadOnlyList<TownOffer> _offers = [];
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
@@ -55,6 +56,7 @@ public partial class TownScreen : GameWindow
         : base(null)
     {
         (_session, _unitId, _send, _close) = (session, unitId, send, close);
+        _scroll = Scrolling(_list);
         Lines.AddThemeConstantOverride("separation", 10);
         AddTitle();
         AddTabs();
@@ -76,8 +78,11 @@ public partial class TownScreen : GameWindow
     /// <summary>The answer marked.</summary>
     public bool IsYes { get; private set; }
 
-    /// <summary>Why something cannot be done, or what was just done.</summary>
+    /// <summary>Why nothing can be done with what is marked, if there is a reason.</summary>
     public string Message => _message.Text;
+
+    /// <summary>What was just done.</summary>
+    public string Done => _done.Text;
 
     private BattleUnit Unit => _session.State.Unit(_unitId);
 
@@ -149,8 +154,11 @@ public partial class TownScreen : GameWindow
     {
         var line = new HBoxContainer();
         var title = Text($"Town — {Names.Of(Unit)}", TitleSize);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(title);
+        _done.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _done.HorizontalAlignment = HorizontalAlignment.Center;
+        _done.ClipText = true;
+        line.AddChild(_done);
         line.AddChild(TallButton("Leave", _close, TabColor, out _));
         Lines.AddChild(line);
     }
@@ -178,7 +186,6 @@ public partial class TownScreen : GameWindow
         _scroll.CustomMinimumSize = new Vector2(520, VisibleRows * RowHeight);
         _scroll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _list.AddThemeConstantOverride("separation", 0);
-        _scroll.AddChild(_list);
         columns.AddChild(_scroll);
         var style = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.05f) };
         style.SetCornerRadiusAll(4);
@@ -192,7 +199,7 @@ public partial class TownScreen : GameWindow
     }
 
     /// <param name="done">What was just done, to say it.</param>
-    private void ShowTab(TownTab tab, int selected = 0, string? done = null)
+    private void ShowTab(TownTab tab, int selected = 0, string done = "")
     {
         Tab = tab;
         for (var i = 0; i < _tabs.Length; i++)
@@ -209,10 +216,8 @@ public partial class TownScreen : GameWindow
         }
 
         Select(Math.Clamp(selected, 0, Math.Max(0, _offers.Count - 1)));
-        if (done is not null)
-        {
-            Say(done, Dim);
-        }
+        // It is apart, because the same item may not have anything else to do now, and the reason is said too.
+        _done.Text = done;
     }
 
     private void AddRow(int index)
@@ -265,11 +270,8 @@ public partial class TownScreen : GameWindow
             _rows[i].BgColor = i == index ? Highlight : Colors.Transparent;
         }
 
-        if (index < _rows.Count)
-        {
-            Callable.From(ShowSelected).CallDeferred();
-        }
-
+        _done.Text = "";
+        ShowRow(_scroll, () => Selected);
         ShowDetails();
         if (ProblemOf() is { } problem)
         {
@@ -278,15 +280,6 @@ public partial class TownScreen : GameWindow
         else
         {
             Say(IsRepairPartial ? $"The gold is only enough for {Uses(Offer!.Uses)}" : " ", Dim);
-        }
-    }
-
-    /// <summary>Later, because new rows have no place yet. Meanwhile there may be other rows, or none.</summary>
-    private void ShowSelected()
-    {
-        if (Selected < _list.GetChildCount() && IsInsideTree())
-        {
-            _scroll.EnsureControlVisible(_list.GetChild<Control>(Selected));
         }
     }
 

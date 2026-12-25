@@ -362,9 +362,16 @@ public sealed class TownTests
     {
         var unit = Unit(0, HomeGate);
 
-        Assert.Equal([TownService.Depot], TownOffers.ServicesOf(Battle([TownService.Depot], unit), AtHome(unit)));
-        Assert.Equal([TownService.Depot], TownOffers.ServicesOf(Battle([TownService.Depot], unit), unit with { VisitedCastle = FriendsCastle }));
-        Assert.Empty(TownOffers.ServicesOf(Battle(unit), unit));
+        var state = Battle(unit);
+        state = new BattleState(
+            state.Map,
+            Armies,
+            [unit],
+            [.. state.Locations.Select(castle => castle with { Services = castle.Id == Home ? [TownService.Depot] : [TownService.RepairShop] })]);
+
+        Assert.Equal([TownService.Depot], TownOffers.ServicesOf(state, AtHome(unit)));
+        Assert.Equal([TownService.RepairShop], TownOffers.ServicesOf(state, unit with { VisitedCastle = FriendsCastle }));
+        Assert.Empty(TownOffers.ServicesOf(state, unit));
     }
 
     /// <summary>On every tile, the choices are the orders that the rules accept.</summary>

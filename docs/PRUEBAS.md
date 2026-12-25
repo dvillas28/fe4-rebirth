@@ -12,6 +12,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
    - `CheckTown`: Noish entra a la ciudad de Chalphy con 107 de oro y una Iron Sword de 33 usos. Repara, vende, guarda y retira; Alec compra lo vendido. Una reparación se cancela con *No* y otra con volver.
    - `CheckVisit`: Noish visita Yngvi, sale, entra de nuevo y se mueve.
    - `CheckGifts`: Noish da su oro a Alec en el mapa y dentro del castillo, en las dos vistas.
+   - `CheckManyGifts`: Noish, con la habilidad `Steal`, elige entre 23 unidades. La lista se desplaza.
 2. Abrir la ciudad en ventanas de 1280×720, 1600×720 y 1680×720, con 14 objetos en venta y con la pregunta abierta. Mirar las capturas.
 
 **Esperado:** los precios de DAN-103, todo cabe y se lee, y lo que no se puede hacer dice por qué.

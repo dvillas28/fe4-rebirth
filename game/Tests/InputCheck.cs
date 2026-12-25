@@ -51,6 +51,7 @@ public partial class InputCheck : Node
 
             await CheckCastleKeys();
             await CheckTownKeys();
+            await CheckManyGifts();
             await CheckHomeGate();
 
             await CheckRoute();
@@ -778,7 +779,9 @@ public partial class InputCheck : Node
         await device.Answer(true);
         Check(Noish is { Gold: 7 } && Noish.Inventory[0].UsesLeft == 38 && !Town.IsAsking);
         // It stays in the same place, and says what it did.
-        Check(Town.Message == $"{name} got 5 uses back for 100 gold");
+        Check(Town.Done == $"{name} got 5 uses back for 100 gold");
+        // With what is left he cannot go on, and it says that too.
+        Check(Town.Message == "Noish does not have enough gold");
         await device.ChooseItem(2);
         Check(Town is { IsAsking: false, Selected: 2, Message: "It never wears out" });
         await device.ChooseItem(0);
@@ -793,7 +796,7 @@ public partial class InputCheck : Node
         await device.ChooseItem(0);
         Check(TownText.Contains("|Gold|7 → 387|") && TownText.Contains("|Sell for 380 gold?|"));
         await device.Answer(true);
-        Check(Noish is { Gold: 387, Inventory.Length: 2 } && Town.Message == $"Sold {name} for 380 gold");
+        Check(Noish is { Gold: 387, Inventory.Length: 2 } && Town.Done == $"Sold {name} for 380 gold");
         await device.ChooseTab(TownTab.Buy);
         await device.ChooseItem(0);
         Check(Town is { IsAsking: false, Message: "Noish does not have enough gold" });
@@ -803,7 +806,7 @@ public partial class InputCheck : Node
         Check(Town.Message == "Noish has nothing in the depot");
         await device.ChooseTab(TownTab.Store);
         await device.ChooseItem(1);
-        Check(Noish is { Inventory.Length: 1, StoredItems.Length: 1 } && Town.Message == $"Stored {Names.Of(ring)}");
+        Check(Noish is { Inventory.Length: 1, StoredItems.Length: 1 } && Town.Done == $"Stored {Names.Of(ring)}");
         await device.ChooseTab(TownTab.TakeOut);
         await device.ChooseItem(0);
         Check(Noish is { Inventory.Length: 2, StoredItems.Length: 0, HasActed: false });
@@ -820,7 +823,7 @@ public partial class InputCheck : Node
         await device.ChooseItem(0);
         await device.Answer(true);
         Check(_map.Battle.State.Unit(2) is { Gold: 240, EquippedSlot: 0, Inventory: [{ UsesLeft: 38, Kills: 60 }] });
-        Check(Town.Message == $"Bought {name} for 760 gold" && _map.Battle.State.SecondhandStock.IsEmpty);
+        Check(Town.Done == $"Bought {name} for 760 gold" && _map.Battle.State.SecondhandStock.IsEmpty);
     }
 
     /// <summary>Noish visits Yngvi, which is of the player, and then goes on.</summary>
@@ -926,6 +929,35 @@ public partial class InputCheck : Node
         }
 
         DeleteSettings();
+    }
+
+    /// <summary>A thief gives to anyone, so it may have to choose among everybody.</summary>
+    private async Task CheckManyGifts()
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        var (noish, mouse) = (state.Unit(1), new Mouse(this));
+        var others = Enumerable.Range(0, 23).Select(i => Home(state.Unit(2)) with
+        {
+            Id = 1000 + i,
+            Character = noish.Character with { Id = 1000 + i, GenerationId = i < 1 ? 1 : i + 2, EnglishName = $"Guest {i}" },
+        });
+        var thief = Home(noish) with { Gold = 3000, Class = noish.Class with { Skills = [Skill.Steal] } };
+        Restart(state.WithUnits([.. others, thief, .. state.Units.Where(unit => unit.Army != 0)]));
+        await mouse.Choose(HomeGate);
+        await mouse.ChooseSeat(5);
+        await mouse.ChooseCommand("Give");
+        var menu = _map.Interface.GetChildren().OfType<ChoiceMenu>().Single(menu => menu.Visible);
+        Check(LabelsIn(menu).Count(label => label.Text.StartsWith("Guest")) == 23);
+        // Up from the first goes to the last, which the mouse can then reach.
+        await Tap(PhysicalKey(Key.Up));
+        await Frames(3);
+        Check(GetViewport().GetVisibleRect().Encloses(menu.GetGlobalRect()));
+        var last = menu.SelectedText;
+        Check(menu.GetGlobalRect().Encloses(LabelsIn(menu).Single(label => label.Text == last).GetGlobalRect()));
+        await mouse.ChooseOption(last);
+        await UntilReady();
+        Check(_map.Battle.State.AllUnits.Single(unit => unit.Character.EnglishName == last).Gold == state.Unit(2).Gold + 3000);
     }
 
     /// <summary>A town without services, one with a lot for sale, and the screens where it has to fit.</summary>

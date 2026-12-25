@@ -143,6 +143,25 @@ public partial class GameWindow : PanelContainer
         return button;
     }
 
+    /// <summary>A list that moves up and down if it does not fit.</summary>
+    protected static ScrollContainer Scrolling(Control list)
+    {
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(list);
+        return scroll;
+    }
+
+    /// <summary>Moves a list to show one of its rows. It does it later, because new rows have no place yet.</summary>
+    /// <param name="row">Tells which one, because by then it may be another. It may also not exist any more.</param>
+    protected void ShowRow(ScrollContainer scroll, Func<int> row) => Callable.From(() =>
+    {
+        if (IsInstanceValid(this) && IsInsideTree() && scroll.GetChild(0) is var list && row() < list.GetChildCount())
+        {
+            scroll.EnsureControlVisible(list.GetChild<Control>(row()));
+        }
+    }).CallDeferred();
+
     protected static bool IsClick(InputEvent input) =>
         input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true };
 
