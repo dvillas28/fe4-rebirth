@@ -55,6 +55,13 @@ public static class Equipment
         return rank == WeaponRank.Holy || rank <= item.Rank;
     }
 
+    /// <summary>Returns a unit after it gets an item, which it equips if it had no weapon.</summary>
+    internal static BattleUnit Receive(BattleUnit unit, ItemData item, HolyBloodData holyBlood)
+    {
+        var after = unit with { Inventory = unit.Inventory.Add(new InventoryItem(item, item.Durability)) };
+        return after.EquippedSlot is null ? after with { EquippedSlot = FirstUsableWeapon(after, holyBlood) } : after;
+    }
+
     private static bool IsMagic(WeaponType type) => type is
         WeaponType.Fire or WeaponType.Thunder or WeaponType.Wind or WeaponType.Light or WeaponType.Dark;
 }

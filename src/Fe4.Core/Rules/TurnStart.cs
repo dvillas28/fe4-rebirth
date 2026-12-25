@@ -11,7 +11,7 @@ public static class TurnStart
     private const int GuardHealingPercent = 20;
     private const int MostHealing = 80;
     private const int FreelancerPay = 3000;
-    private const int MostGold = 50000;
+    internal const int MostGold = 50000;
 
     /// <summary>Counts down the status of every unit, without a reward if it ends here, and calms Miracle.</summary>
     internal static BattleState BeginTurn(BattleState state, ICollection<BattleEvent> events)

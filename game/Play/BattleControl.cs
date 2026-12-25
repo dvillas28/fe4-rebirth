@@ -26,6 +26,9 @@ public enum BattleStep
 
     /// <summary>To confirm the attack.</summary>
     Forecast,
+
+    /// <summary>Nothing any more: the battle has ended.</summary>
+    Over,
 }
 
 /// <summary>Turns what the player does into orders. The rules decide everything else.</summary>
@@ -182,13 +185,13 @@ public partial class BattleControl : Node
         }
     }
 
-    /// <summary>Gives the player the cursor, with nobody chosen.</summary>
+    /// <summary>Gives the player the cursor, with nobody chosen, unless the battle has ended.</summary>
     private void Release()
     {
         CloseWindows();
         _choices = null;
         _map.Range.Clear();
-        Enter(BattleStep.Free, () => { });
+        Enter(State.Outcome == BattleOutcome.Undecided ? BattleStep.Free : BattleStep.Over, () => { });
     }
 
     private void Choose(Tile tile)
@@ -455,7 +458,7 @@ public partial class BattleControl : Node
         {
             var before = State;
             await Playback.Show(_session.Execute(order), before, State);
-            if (State.ActiveArmy == ChapterData.PlayerArmy)
+            if (State.ActiveArmy == ChapterData.PlayerArmy || State.Outcome != BattleOutcome.Undecided)
             {
                 break;
             }
@@ -532,7 +535,7 @@ public partial class BattleControl : Node
     private void Enter(BattleStep step, Action goBack)
     {
         (Step, _goBack) = (step, goBack);
-        var isOnMap = step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving;
+        var isOnMap = step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving or BattleStep.Over;
         _map.Cursor.IsHeld = !isOnMap;
         _map.Camera.IsHeld = !isOnMap;
         _map.Cursor.Visible = step != BattleStep.Busy;

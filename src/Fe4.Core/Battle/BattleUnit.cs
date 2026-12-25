@@ -66,5 +66,11 @@ public sealed record BattleUnit
     /// <summary>The ID of the character it is in love with. Null if there is none.</summary>
     public int? LoverId { get; init; }
 
+    /// <summary>
+    /// The ID of the character it can start a conversation with, once. Null if there is none. Conversations that depend on
+    /// the chapter are apart, in <see cref="ChapterEvents.Talks"/>.
+    /// </summary>
+    public int? TalkTargetId { get; init; }
+
     public ItemData? EquippedWeapon => EquippedSlot is { } slot ? Inventory[slot].Item : null;
 }

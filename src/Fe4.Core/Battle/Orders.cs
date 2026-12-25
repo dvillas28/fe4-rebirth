@@ -24,7 +24,9 @@ public sealed record RaidOrder(int UnitId, Tile Destination) : Order;
 /// <param name="Destination">The gate.</param>
 public sealed record SeizeOrder(int UnitId, Tile Destination) : Order;
 
-/// <summary>Moves a unit next to another and makes them talk.</summary>
+/// <summary>
+/// Moves a unit next to another, or to the other side of the gate of the castle that one of them guards, and makes them talk.
+/// </summary>
 /// <param name="Destination">Its own tile to stay in place.</param>
 public sealed record TalkOrder(int UnitId, Tile Destination, int TargetId) : Order;
 

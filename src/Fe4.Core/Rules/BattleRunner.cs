@@ -6,10 +6,19 @@ namespace Fe4.Core.Rules;
 
 /// <summary>Carries out the orders of a battle. The same orders, from the same state and luck, always end the same.</summary>
 /// <param name="items">Every item, because some turn into others.</param>
+/// <param name="chapterEvents">Null if nothing happens in the battle apart from its orders.</param>
 public sealed class BattleRunner(
-    CombatData combat, TerrainData terrain, HolyBloodData holyBlood, IReadOnlyList<ItemData> items, IRandomNumbers random)
+    CombatData combat,
+    TerrainData terrain,
+    HolyBloodData holyBlood,
+    IReadOnlyList<ItemData> items,
+    IRandomNumbers random,
+    EventRunner? chapterEvents = null)
 {
     private const int LastTurn = 999;
+
+    /// <summary>The number that the hero of each generation has in it: Sigurd and Seliph.</summary>
+    private const int HeroGenerationId = 1;
 
     private readonly BattleForecaster _forecaster = new(combat, terrain, holyBlood, items);
     private readonly ImmutableDictionary<int, ItemData> _items = items.ToImmutableDictionary(item => item.Id);
@@ -23,13 +32,15 @@ public sealed class BattleRunner(
         }
 
         var events = new List<BattleEvent>();
-        return new OrderResult(BeginTurn(state, events), [.. events]);
+        chapterEvents?.Open(events);
+        return Finish(BeginTurn(state, events), events);
     }
 
     /// <summary>Returns what an order leads to, or throws <see cref="InvalidOrderException"/> and changes nothing.</summary>
     public OrderResult Execute(BattleState state, Order order)
     {
         Require(state.Turn > 0, $"The battle has not begun. Call {nameof(Begin)} first.");
+        Require(state.Outcome == BattleOutcome.Undecided, "The battle has already ended.");
         // The original does not give back the control until the second move ends.
         var pending = state.Units.FirstOrDefault(unit => unit.CantoMovement is not null);
         Require(
@@ -42,11 +53,28 @@ public sealed class BattleRunner(
             AttackOrder attack => Attack(state, attack, events),
             RaidOrder raid => Raid(state, raid, events),
             SeizeOrder seize => Seize(state, seize, events),
+            TalkOrder talk => Talk(state, talk, events),
             EndPhaseOrder => EndPhase(state, events),
             _ => throw new NotSupportedException($"There are no rules for {order.GetType().Name}."),
         };
-        return new OrderResult(after, [.. events]);
+        return Finish(after, events);
     }
+
+    private static OrderResult Finish(BattleState state, List<BattleEvent> events)
+    {
+        if (state.Outcome != BattleOutcome.Undecided)
+        {
+            events.Add(new BattleEnded(state.Outcome));
+        }
+
+        return new OrderResult(state, [.. events]);
+    }
+
+    /// <summary>Lets the events of the chapter know that something happened. Nothing else happens once the battle ends.</summary>
+    private BattleState Tell(BattleState state, Occurrence happened, List<BattleEvent> events) =>
+        chapterEvents is null || state.Outcome != BattleOutcome.Undecided
+            ? state
+            : chapterEvents.Tell(state, happened, events);
 
     private BattleState Wait(BattleState state, WaitOrder order, List<BattleEvent> events)
     {
@@ -90,15 +118,21 @@ public sealed class BattleRunner(
         Announce(unit, path, events);
         // Only the player's units keep the weapon they attack with.
         var ready = unit.Army == ChapterData.PlayerArmy ? unit with { EquippedSlot = order.Slot } : unit;
+        there = Tell(
+            there.With(ready),
+            new CharactersFought(unit.Army, unit.Character.Id, target.Army, target.Character.Id),
+            events);
         var (attacker, defender, attackerWorth, defenderWorth) =
-            new Fight(there.With(ready), forecast, holyBlood, _items, random, events).Resolve();
+            new Fight(there, forecast, holyBlood, _items, random, events).Resolve();
         if (defender.Hp == 0)
         {
+            there = Tell(there, new CharacterFell(defender.Character.Id, attacker.Character.Id), events);
             events.Add(new UnitDefeated(defender.Id, attacker.Id, Fight.OutcomeOf(defender)));
             attacker = Fight.CountVictory(attacker, order.Slot);
         }
         else if (attacker.Hp == 0)
         {
+            there = Tell(there, new CharacterFell(attacker.Character.Id, defender.Character.Id), events);
             events.Add(new UnitDefeated(attacker.Id, defender.Id, Fight.OutcomeOf(attacker)));
             defender = Fight.CountVictory(defender, forecast.Defender.WeaponSlot!.Value);
         }
@@ -124,10 +158,23 @@ public sealed class BattleRunner(
             after = after.WithLeaderlessGroup(loser.Army, group);
         }
 
-        if (attacker.Hp == 0)
+        if (loser is { Army: ChapterData.PlayerArmy, Character.GenerationId: HeroGenerationId })
+        {
+            return after.WithOutcome(BattleOutcome.Lost);
+        }
+
+        if (loser is not null)
+        {
+            after = Tell(after, new CharacterLost(loser.Character.Id, loser.Army), events);
+        }
+
+        // An event may also have taken away who is left.
+        if (after.Units.FirstOrDefault(other => other.Id == attacker.Id) is not { } current)
         {
             return after;
         }
+
+        attacker = current;
 
         // The original makes the rest of the armies go in at once, without a second move. The player decides.
         if (order.IsAssault && attacker.Army != ChapterData.PlayerArmy && CastleToTake(after, attacker) is { } castle)
@@ -160,7 +207,7 @@ public sealed class BattleRunner(
         events.Add(new VillageRaided(unit.Id, village.Id, before - left, left));
         var after = state.WithGoldLeft(village.Id, left);
         return EndAction(
-            left == 0 ? Destroy(after, village, events) : Damage(after, village, village.RaidsFor(left), events),
+            left == 0 ? Places.Destroy(after, village, events) : Places.Damage(after, village, village.RaidsFor(left), events),
             unit,
             events);
     }
@@ -181,6 +228,28 @@ public sealed class BattleRunner(
         return Take(state, unit, castle!, events);
     }
 
+    private BattleState Talk(BattleState state, TalkOrder order, List<BattleEvent> events)
+    {
+        var (unit, path, _) = Move(state, order.UnitId, order.Destination);
+        var target = state.Units.FirstOrDefault(other => other.Id == order.TargetId);
+        Require(target is not null, $"There is no unit {order.TargetId} in the battle.");
+        var there = state.With(unit);
+        Require(
+            unit.Position.DistanceTo(target!.Position) == 1 || there.IsAcrossGate(unit, target) || there.IsAcrossGate(target, unit),
+            $"Unit {unit.Id} is not next to unit {target.Id}, so they cannot talk.");
+        // The original does not check it for the other armies.
+        Require(
+            unit.Army != ChapterData.PlayerArmy || chapterEvents?.CanTalk(there, unit, target) == true,
+            $"Units {unit.Id} and {target.Id} have nothing to say to each other.");
+
+        Announce(unit, path, events);
+        var after = Tell(
+            EndAction(there, unit, events), new CharactersTalked(unit.Character.Id, target.Character.Id), events);
+        return after.Units.FirstOrDefault(other => other.Id == unit.Id) is { TalkTargetId: not null } current
+            ? after.With(current with { TalkTargetId = null })
+            : after;
+    }
+
     /// <summary>Returns the castle that a unit can take from where it is, or null if there is none.</summary>
     private static LocationData? CastleToTake(BattleState state, BattleUnit unit) => state.Locations.FirstOrDefault(
         place => place.Kind == LocationKind.Castle
@@ -190,37 +259,10 @@ public sealed class BattleRunner(
             && state.Armies[unit.Army].Relations[owner] == Allegiance.Enemy
             && state.GuardOf(place) is null);
 
-    private static BattleState Take(BattleState state, BattleUnit unit, LocationData castle, List<BattleEvent> events)
+    private BattleState Take(BattleState state, BattleUnit unit, LocationData castle, List<BattleEvent> events)
     {
-        var wasPlayers = state.CastleOwners[castle.Id] == ChapterData.PlayerArmy;
-        events.Add(new CastleTaken(unit.Id, castle.Id, unit.Army));
-        var after = state.WithCastleOwner(castle.Id, unit.Army);
-        // The player's home is not destroyed, because losing it ends the game.
-        return EndAction(
-            wasPlayers && castle.Id != state.Armies[ChapterData.PlayerArmy].HomeCastle ? Destroy(after, castle, events) : after,
-            unit,
-            events);
-    }
-
-    private static BattleState Destroy(BattleState state, LocationData place, List<BattleEvent> events)
-    {
-        var after = Damage(state.WithDestroyed(place.Id), place, raidsLeft: 0, events);
-        events.Add(new LocationDestroyed(place.Id));
-        return after;
-    }
-
-    /// <summary>Changes the map as a place gets damaged.</summary>
-    /// <param name="raidsLeft">How many more it would take to destroy it.</param>
-    private static BattleState Damage(BattleState state, LocationData place, int raidsLeft, List<BattleEvent> events)
-    {
-        if (place.Damage is not { } damage)
-        {
-            return state;
-        }
-
-        var change = damage[^(raidsLeft + 1)];
-        events.Add(new MapChanged(change));
-        return state.WithTiles(change);
+        var after = EndAction(Places.Take(state.With(unit), castle, unit.Army, unit.Id, events), unit, events);
+        return Tell(after, new CastleSeized(unit.Army, castle.Id), events);
     }
 
     /// <summary>Gives the player's unit the item of who it defeated, unless the player already got it from another.</summary>
@@ -240,13 +282,7 @@ public sealed class BattleRunner(
             : throw new InvalidOperationException(
                 $"There is no item {itemId}, which character {loser.Character.Id} drops. Run the extractor again, as the README says.");
         events.Add(new ItemObtained(winner.Id, item));
-        winner = winner with { Inventory = winner.Inventory.Add(new InventoryItem(item, item.Durability)) };
-        if (winner.EquippedSlot is null)
-        {
-            winner = winner with { EquippedSlot = Equipment.FirstUsableWeapon(winner, holyBlood) };
-        }
-
-        return (state.WithTakenDrop(drop), winner);
+        return (state.WithTakenDrop(drop), Equipment.Receive(winner, item, holyBlood));
     }
 
     /// <summary>Returns a unit where an order takes it, by which path, and what it could still move from there.</summary>
@@ -310,7 +346,8 @@ public sealed class BattleRunner(
         var isAnnounced = army == ChapterData.PlayerArmy
             || (state.Armies[army].JapaneseName is not null && state.Units.Any(unit => unit.Army == army));
         events.Add(new PhaseStarted(army, isAnnounced));
-        return TurnStart.BeginPhase(state, random, events);
+        var after = Tell(state, new PhaseBegan(state.Turn, army), events);
+        return TurnStart.BeginPhase(after, random, events);
     }
 
     private static void Require(bool condition, string problem)

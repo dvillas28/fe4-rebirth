@@ -17,7 +17,11 @@ public partial class MapUnits : Node2D
     private const float GhostOpacity = 0.55f;
 
     private readonly Dictionary<int, (MapUnit Node, MapUnitLook Look)> _units = [];
+    private readonly Dictionary<string, Texture2D> _pictures = [];
     private MapSpriteData _sprites = null!;
+    private string _spriteFolder = "";
+    private Dictionary<Allegiance, ShaderMaterial> _colors = [];
+    private ShaderMaterial _gray = null!;
     private MapUnit? _ghost;
     private double _ticks;
 
@@ -38,43 +42,58 @@ public partial class MapUnits : Node2D
     public void Show(BattleState battle, MapSpriteData sprites, string spriteFolder)
     {
         Clear();
-        _sprites = sprites;
-        var pictures = new Dictionary<string, Texture2D>();
-        var colors = Enum.GetValues<Allegiance>().ToDictionary(side => side, side => ColorChange(sprites.Colors, sprites.Colors.Of(side)));
-        var gray = ColorChange(sprites.Colors, sprites.Colors.Gray);
-
-        // Among equals, the one that came first is in front, and Godot draws the last one in front.
-        foreach (var unit in battle.Units.Reverse())
+        _pictures.Clear();
+        (_sprites, _spriteFolder) = (sprites, spriteFolder);
+        _colors = Enum.GetValues<Allegiance>().ToDictionary(side => side, side => ColorChange(sprites.Colors, sprites.Colors.Of(side)));
+        _gray = ColorChange(sprites.Colors, sprites.Colors.Gray);
+        foreach (var unit in battle.Units)
         {
-            if (unit.Class.Id >= sprites.Classes.Length)
-            {
-                throw new InvalidDataException($"The sprite of class {unit.Class.Id} is missing.");
-            }
+            Add(unit, battle.Armies[ChapterData.PlayerArmy].Relations[unit.Army]);
+        }
+    }
 
-            var sprite = sprites.SpriteOf(unit.Class.Id, unit.Character.Gender, unit.Character.Id);
-            if (!sprite.HasStandingFrames)
-            {
-                throw new InvalidDataException($"The sprite {sprite.Name} of character {unit.Character.Id} cannot stand.");
-            }
-
-            var cell = sprite.IsTall ? sprites.Tall : sprites.Short;
-            if (!pictures.TryGetValue(sprite.Name, out var picture))
-            {
-                picture = PictureFile.Load(
-                    Path.Combine(spriteFolder, $"{sprite.Name}.png"),
-                    new Vector2I(MapSpriteData.Columns, MapSpriteData.Rows) * cell.Size);
-                pictures.Add(sprite.Name, picture);
-            }
-
-            var side = battle.Armies[ChapterData.PlayerArmy].Relations[unit.Army];
-            var look = new MapUnitLook(
-                cell, sprite.IsTall, picture, colors[side], gray, sprite.WalkOffsets is { } set ? sprites.WalkOffsets[set] : null);
-            var node = new MapUnit(unit, look);
-            _units.Add(unit.Id, (node, look));
-            AddChild(node);
+    /// <summary>Puts one more unit, behind the others.</summary>
+    /// <remarks>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if its files are not usable.</remarks>
+    /// <param name="side">What it is to the player.</param>
+    public void Add(BattleUnit unit, Allegiance side)
+    {
+        if (unit.Class.Id >= _sprites.Classes.Length)
+        {
+            throw new InvalidDataException($"The sprite of class {unit.Class.Id} is missing.");
         }
 
-        ShowFrame();
+        var sprite = _sprites.SpriteOf(unit.Class.Id, unit.Character.Gender, unit.Character.Id);
+        if (!sprite.HasStandingFrames)
+        {
+            throw new InvalidDataException($"The sprite {sprite.Name} of character {unit.Character.Id} cannot stand.");
+        }
+
+        var cell = sprite.IsTall ? _sprites.Tall : _sprites.Short;
+        if (!_pictures.TryGetValue(sprite.Name, out var picture))
+        {
+            picture = PictureFile.Load(
+                Path.Combine(_spriteFolder, $"{sprite.Name}.png"),
+                new Vector2I(MapSpriteData.Columns, MapSpriteData.Rows) * cell.Size);
+            _pictures.Add(sprite.Name, picture);
+        }
+
+        var look = new MapUnitLook(
+            cell, sprite.IsTall, picture, _colors[side], _gray, sprite.WalkOffsets is { } set ? _sprites.WalkOffsets[set] : null);
+        var node = new MapUnit(unit, look);
+        _units.Add(unit.Id, (node, look));
+        AddChild(node);
+        // Among equals, the one that came first is in front, and Godot draws the last one in front.
+        MoveChild(node, 0);
+        node.ShowFrame(Frame);
+    }
+
+    /// <summary>Shows that nobody has acted yet.</summary>
+    public void Rest()
+    {
+        foreach (var (node, _) in _units.Values)
+        {
+            node.Update(node.Unit with { HasActed = false });
+        }
     }
 
     /// <summary>Puts every unit as the battle has it, and takes away those that are no longer there.</summary>

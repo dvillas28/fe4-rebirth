@@ -55,6 +55,9 @@ public sealed class Rom
 
     public int Word(int address) => BinaryPrimitives.ReadUInt16LittleEndian(Bytes(address, 2));
 
+    /// <summary>Reads an address of three bytes.</summary>
+    public int Pointer(int address) => Word(address) | Byte(address + 2) << 16;
+
     /// <summary>Reads by address in banks $C0-$FF, or their upper-half mirrors in $80-$BF.</summary>
     public ReadOnlySpan<byte> Bytes(int address, int length)
     {

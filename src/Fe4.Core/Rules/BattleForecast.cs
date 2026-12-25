@@ -127,8 +127,7 @@ public sealed class BattleForecaster(
         return new WeaponNumbers(weapon.Might + StrengthFor(own, weapon), HitOf(own), AvoidOf(state, own));
     }
 
-    private static int DistanceBetween(BattleUnit one, BattleUnit other) =>
-        Math.Abs(one.Position.X - other.Position.X) + Math.Abs(one.Position.Y - other.Position.Y);
+    private static int DistanceBetween(BattleUnit one, BattleUnit other) => one.Position.DistanceTo(other.Position);
 
     /// <summary>
     /// The player's units answer with what they have equipped. The rest choose the first weapon that reaches, even one

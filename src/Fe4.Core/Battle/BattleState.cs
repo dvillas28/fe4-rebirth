@@ -36,6 +36,7 @@ public sealed class BattleState
         OpenAreas = openAreas;
         Armies = [.. armies];
         Units = [.. units];
+        NextUnitId = Units.Select(unit => unit.Id + 1).DefaultIfEmpty().Max();
         CastleOwners = castleOwners ?? HomeCastles(Armies);
         TakenDrops = takenDrops ?? [];
 
@@ -71,6 +72,9 @@ public sealed class BattleState
     /// <summary>What has already happened in the chapter, by the numbers that <see cref="IfEventHappened"/> uses.</summary>
     public ImmutableHashSet<int> PastEvents { get; private set; } = [];
 
+    /// <summary>What has happened that the next chapters also know, by the numbers that <see cref="RememberForever"/> uses.</summary>
+    public ImmutableHashSet<int> LastingEvents { get; private set; } = [];
+
     /// <summary>The groups whose leader was defeated: the number of the army and the <see cref="BattleUnit.Ai"/>.</summary>
     public ImmutableHashSet<(int Army, int Group)> LeaderlessGroups { get; private set; } = [];
 
@@ -80,10 +84,16 @@ public sealed class BattleState
     /// <summary>The army whose phase it is, by its number.</summary>
     public int ActiveArmy { get; private set; }
 
+    /// <summary>Whether the battle goes on. Once it ends, nobody can give more orders.</summary>
+    public BattleOutcome Outcome { get; private set; }
+
     public ImmutableArray<ArmyData> Armies { get; }
 
     /// <summary>In the order they joined the battle.</summary>
     public ImmutableArray<BattleUnit> Units { get; private set; }
+
+    /// <summary>The number of the next unit that joins the battle. Those who left never give theirs to another.</summary>
+    public int NextUnitId { get; private set; }
 
     public BattleUnit Unit(int id) => _unitsById.TryGetValue(id, out var unit)
         ? unit
@@ -118,6 +128,13 @@ public sealed class BattleState
         (state._unitsById, state._unitsByTile) = state.Index(state.Units);
     });
 
+    /// <summary>Returns the battlefield after a unit joins, which goes in the order of its number.</summary>
+    public BattleState WithArrival(BattleUnit unit)
+    {
+        var after = WithUnits(Units.Add(unit).OrderBy(other => other.Id));
+        return after.Change(state => state.NextUnitId = Math.Max(NextUnitId, unit.Id + 1));
+    }
+
     /// <summary>Returns the same battlefield in the phase of an army.</summary>
     public BattleState WithPhase(int turn, int army) => Change(state => (state.Turn, state.ActiveArmy) = (turn, army));
 
@@ -144,6 +161,16 @@ public sealed class BattleState
 
     /// <summary>Returns the battlefield once something has happened. See <see cref="PastEvents"/>.</summary>
     public BattleState WithPastEvent(int number) => Change(state => state.PastEvents = PastEvents.Add(number));
+
+    /// <summary>Returns the battlefield as if something had not happened. See <see cref="PastEvents"/>.</summary>
+    public BattleState WithoutPastEvent(int number) => Change(state => state.PastEvents = PastEvents.Remove(number));
+
+    /// <summary>Returns the battlefield once something has happened. See <see cref="LastingEvents"/>.</summary>
+    public BattleState WithLastingEvent(int number) =>
+        Change(state => state.LastingEvents = LastingEvents.Add(number));
+
+    /// <summary>Returns the battlefield once the battle ends.</summary>
+    public BattleState WithOutcome(BattleOutcome outcome) => Change(state => state.Outcome = outcome);
 
     /// <summary>Returns the battlefield after a group loses its leader. See <see cref="LeaderlessGroups"/>.</summary>
     public BattleState WithLeaderlessGroup(int army, int group) =>
@@ -213,4 +240,11 @@ public sealed class BattleState
             throw new InvalidOperationException(problem);
         }
     }
+}
+
+public enum BattleOutcome
+{
+    Undecided,
+    Won,
+    Lost,
 }

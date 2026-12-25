@@ -524,10 +524,13 @@ public sealed class BattleRunnerTests
 
         var result = Runner().Execute(Battle(foe).WithPhase(turn: 1, army: Foes), new SeizeOrder(1, Gate));
 
-        Assert.Equal([new CastleTaken(1, 0, Foes), new ActionEnded(1)], result.Events.Skip(1));
+        Assert.Equal([new CastleTaken(1, 0, Foes), new ActionEnded(1), new BattleEnded(BattleOutcome.Lost)], result.Events.Skip(1));
         Assert.Equal((Foes, Gate), (result.State.CastleOwners[0], result.State.Unit(1).Position));
         // It is the player's home, whose loss ends the game.
         Assert.Empty(result.State.DestroyedLocations);
+        Assert.Equal(BattleOutcome.Lost, result.State.Outcome);
+        var error = Assert.Throws<InvalidOrderException>(() => Runner().Execute(result.State, new EndPhaseOrder()));
+        Assert.Contains("already ended", error.Message);
     }
 
     [Fact]
@@ -558,11 +561,6 @@ public sealed class BattleRunnerTests
         "DAN-69",
         Assert.Throws<NotSupportedException>(
             () => Runner().Execute(Started(Unit()), new SeizeOrder(0, new Tile(2, 1)))).Message);
-
-    [Fact]
-    public void TalkingHasNoRulesYet() => Assert.Contains(
-        nameof(TalkOrder),
-        Assert.Throws<NotSupportedException>(() => Runner().Execute(Started(Unit()), new TalkOrder(0, Field, 1))).Message);
 
     private static BattleState Started(params BattleUnit[] units) => Battle(units).WithPhase(turn: 1, army: Player);
 

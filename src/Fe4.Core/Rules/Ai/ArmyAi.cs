@@ -173,7 +173,7 @@ public sealed class ArmyAi(
         };
         group.Goal = group.Center;
         group.IsFoeNear = _targets.Any(target => state.Units.Any(unit => unit.Id == target.Id)
-            && units.Zip(group.Members).Any(pair => DistanceBetween(pair.First.Position, target.Position) <= pair.Second.Reach));
+            && units.Zip(group.Members).Any(pair => pair.First.Position.DistanceTo(target.Position) <= pair.Second.Reach));
 
         if (group.LostLeader && units.Max(LongestRangeOf) < LongRange)
         {
@@ -402,8 +402,6 @@ public sealed class ArmyAi(
 
     private static bool IsOpenVillage(BattleState state, LocationData place) =>
         place.Kind == LocationKind.Village && !state.DestroyedLocations.Contains(place.Id);
-
-    private static int DistanceBetween(Tile one, Tile other) => Math.Abs(one.X - other.X) + Math.Abs(one.Y - other.Y);
 
     /// <summary>Returns how many tiles some movement points are by road, which costs 7 tenths. The original rounds up.</summary>
     private static int TilesReachedWith(int movement) => (movement * 256 + 178) / 179;
@@ -639,7 +637,7 @@ public sealed class ArmyAi(
                 {
                     if (_state.Units.FirstOrDefault(unit => unit.Id == target.Id) is not { } foe
                         || (_group.Mode == AttackMode.AvoidCastles && _state.IsGuarding(foe))
-                        || DistanceBetween(_unit.Position, foe.Position) > _member.Reach)
+                        || _unit.Position.DistanceTo(foe.Position) > _member.Reach)
                     {
                         continue;
                     }
@@ -651,7 +649,7 @@ public sealed class ArmyAi(
                             continue;
                         }
 
-                        var distance = DistanceBetween(_unit.Position, tile);
+                        var distance = _unit.Position.DistanceTo(tile);
                         if (best is null || IsBetter(score, distance))
                         {
                             (bestScore, bestDistance) = (score, distance);
@@ -717,7 +715,7 @@ public sealed class ArmyAi(
             }
 
             var own = _member.Fighter;
-            var distance = DistanceBetween(foe.Position, tile);
+            var distance = foe.Position.DistanceTo(tile);
             if (_ai._guess.Between(own, target.Fighter, target.Terrain, distance) is not { } dealt)
             {
                 return null;

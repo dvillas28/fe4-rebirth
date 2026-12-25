@@ -2,6 +2,36 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: los eventos del prólogo ocurren como en el juego (DAN-68)
+
+**Caso:** el rapto de Edain, los refuerzos y el puente ocurren en el mismo turno y con el mismo resultado que en el original.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, terminar los turnos sin mover a nadie y anotar cada decisión de los enemigos, las unidades, los eventos ocurridos y el generador de azar. Tres partidas:
+   - **Normal:** cinco turnos completos y el comienzo del sexto.
+   - **Con Yngvi tomado:** en el turno 2 se marca en la memoria que el jugador tomó Yngvi, para que salgan las tropas de Evans y Arvis.
+   - **Con las casillas ocupadas:** en el turno 1 se pone a Sigurd, Naoise y Alec donde llegan los refuerzos.
+2. Repetir las tres con `BattleRunner`, `ArmyAi` y los eventos extraídos, sin aplicar ninguno a mano.
+3. En el juego, terminar tres turnos seguidos en una ventana de 1280 × 720, con una escena temporal que captura la pantalla cada medio segundo, y revisar las capturas.
+
+**Esperado:** ninguna diferencia, y que se vea quién se va, quién llega y qué castillo cambió de dueño.
+
+**Obtenido**
+
+- **Normal:** 6837 valores comparados y ninguna diferencia. Azel y Lex llegan en el turno 2, y Quan, Finn y Ethlyn en el 3.
+- **Con Yngvi tomado:** 10826 valores y ninguna diferencia. Las 15 unidades de Evans salen en su fase del turno 2, y Arvis llega en la suya, del mismo turno.
+- **Con las casillas ocupadas:** 4685 valores y ninguna diferencia. Los refuerzos quedan en las mismas casillas vecinas.
+- **En el juego:** en el turno 1, Midir y Gandolf desaparecen, se avisa que Yngvi fue tomado y DiMaggio pasa a cuidarlo. Los refuerzos aparecen en su turno y la cámara los sigue.
+
+La segunda partida mostró un error, ya corregido: para el original, la pelea del rapto también cuenta como una derrota de Midir, y sus palabras de esa escena no se repiten si cae después.
+
+**Límites**
+
+- En el juego todavía no se puede tomar un castillo (DAN-69). La llegada de Midir y el fin del capítulo solo se probaron avisándole a las reglas que se tomó, no jugando ni contra el original.
+- Las escenas no se ven (DAN-74): las unidades aparecen y desaparecen sin caminar ni hablar.
+- Hablar con otra unidad tiene reglas, pero no está en el menú (DAN-74).
+
 ## 2026-12-25: los enemigos deciden lo mismo que en el juego (DAN-67)
 
 **Caso:** en la misma situación y con el mismo azar, los enemigos dan las mismas órdenes. En el juego se ve lo que hacen.
