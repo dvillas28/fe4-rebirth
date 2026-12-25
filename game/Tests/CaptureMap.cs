@@ -1,6 +1,8 @@
 using System.Text.Json;
+using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Game.Map;
+using Fe4.Game.Play;
 using Godot;
 
 namespace Fe4.Game.Tests;
@@ -31,6 +33,11 @@ public partial class CaptureMap : Node
             var data = ProjectSettings.GlobalizePath("res://../extracted");
             _map.Open(data, "prologue");
             _chapter = Path.Combine(data, "chapters", "prologue.json");
+
+            while (_map.Battle.Step == BattleStep.Busy)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
 
             // Some pictures have only the map. The player's mouse must not move it.
             _map.Panel.ProcessMode = ProcessModeEnum.Disabled;
@@ -83,7 +90,12 @@ public partial class CaptureMap : Node
         };
         _chapter = Path.Combine(_folder, "crowd.json");
         chapter.Save(_chapter);
-        _map.Units.Show(chapter, GameData.Load(data), MapSpriteData.Load(Path.Combine(data, "map-sprites")), Path.Combine(data, "map-sprites"));
+        var sprites = Path.Combine(data, "map-sprites");
+        var setup = new BattleSetup(GameData.Load(data), HolyBloodData.Load(Path.Combine(data, "holy-blood.json")));
+        _map.Units.Show(
+            setup.Start(chapter, BattleMap.From(MapData.Load(Path.Combine(data, "maps", "prologue")))),
+            MapSpriteData.Load(sprites),
+            sprites);
     }
 
     private async Task CaptureWindow(Vector2I size)

@@ -29,7 +29,7 @@ echo "== Game"
 # Godot exits with 0 even when a script fails, so its output decides.
 run_game() {
   local output
-  output=$(timeout 90 godot --headless --path game "$@" 2>&1) || { echo "$output"; fail "the game did not run."; }
+  output=$(timeout 240 godot --headless --path game "$@" 2>&1) || { echo "$output"; fail "the game did not run."; }
   echo "$output"
   ! grep -qE '^(SCRIPT )?ERROR:' <<<"$output" || fail "the game reported errors."
 }

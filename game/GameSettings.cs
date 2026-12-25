@@ -1,0 +1,62 @@
+using Godot;
+
+namespace Fe4.Game;
+
+public enum ForecastPlace
+{
+    /// <summary>Two windows on the side of the screen away from the target, as in the original.</summary>
+    Side,
+
+    /// <summary>A bar below the map.</summary>
+    Bottom,
+}
+
+/// <summary>What the player chose in the options. Whatever the original does not have starts off.</summary>
+public sealed class GameSettings
+{
+    private const string Section = "forecast";
+    private const string PlaceKey = "place";
+    private const string OutcomeKey = "outcome";
+
+    private readonly string _file;
+
+    private GameSettings(string file) => _file = file;
+
+    /// <summary>Where the game keeps them. The tests use another one.</summary>
+    public static string DefaultFile { get; set; } = "user://settings.cfg";
+
+    public ForecastPlace ForecastPlace { get; set; } = ForecastPlace.Side;
+
+    /// <summary>Whether the forecast also tells the damage and the HP left.</summary>
+    public bool ShowsOutcome { get; set; }
+
+    /// <summary>A missing or damaged file, or a value that is not known, leaves what it had by default.</summary>
+    public static GameSettings Load()
+    {
+        var settings = new GameSettings(DefaultFile);
+        using var file = new ConfigFile();
+        if (file.Load(settings._file) != Error.Ok)
+        {
+            return settings;
+        }
+
+        if (Enum.TryParse<ForecastPlace>(file.GetValue(Section, PlaceKey, "").AsString(), out var place) && Enum.IsDefined(place))
+        {
+            settings.ForecastPlace = place;
+        }
+
+        settings.ShowsOutcome = file.GetValue(Section, OutcomeKey, false).AsBool();
+        return settings;
+    }
+
+    public void Save()
+    {
+        using var file = new ConfigFile();
+        file.SetValue(Section, PlaceKey, ForecastPlace.ToString());
+        file.SetValue(Section, OutcomeKey, ShowsOutcome);
+        if (file.Save(_file) is var error && error != Error.Ok)
+        {
+            GD.PushWarning($"The options could not be saved in {ProjectSettings.GlobalizePath(_file)}: {error}. Check that the folder can be written.");
+        }
+    }
+}

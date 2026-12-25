@@ -35,6 +35,42 @@ public sealed class BattleForecastTests
     }
 
     [Fact]
+    public void HpLeftCountsEveryAttackOfTheOther()
+    {
+        // The defender is slower, so it strikes once.
+        var pursuer = Attacker with { Hp = 25, Class = Attacker.Class with { Skills = [Skill.Pursuit] } };
+        var slow = Defender with { Hp = 25, Class = Defender.Class with { BaseStats = TestData.All(10) with { Speed = 5 } } };
+
+        var forecast = Forecast(pursuer, slow);
+
+        Assert.Equal((10, 2), (forecast.Attacker.Damage, forecast.Attacker.Attacks));
+        Assert.Equal(5, forecast.HpLeft(slow));
+        Assert.Equal(15, forecast.HpLeft(pursuer));
+        Assert.Equal(0, forecast.HpLeft(slow with { Hp = 20 }));
+        Assert.Equal(0, forecast.HpLeft(slow with { Hp = 7 }));
+        Assert.Throws<ArgumentException>(() => forecast.HpLeft(slow with { Id = 2 }));
+    }
+
+    [Fact]
+    public void HpLeftIsAllIfTheOtherCannotStrike()
+    {
+        var unarmed = Defender with { EquippedSlot = null, Inventory = [] };
+
+        Assert.Equal(Attacker.Hp, Forecast(Attacker, unarmed).HpLeft(Attacker));
+    }
+
+    [Fact]
+    public void WeaponNumbersDoNotDependOnAnybodyElse()
+    {
+        var enemyNextToIt = Defender with { Position = new Tile(5, 4) };
+        var state = State(new Tile(5, 5), Attacker with { Inventory = With(Attacker, Sword, Tome).Inventory }, enemyNextToIt);
+
+        Assert.Equal(new WeaponNumbers(21, 92, 17 + HillAvoid), Forecaster().WeaponNumbersOf(state, 0, 0));
+        Assert.Equal(new WeaponNumbers(21, 92, 17 + HillAvoid), Forecaster().WeaponNumbersOf(state, 0, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Forecaster().WeaponNumbersOf(state, 0, 2));
+    }
+
+    [Fact]
     public void AGenericEnemyHasNoLuck()
     {
         var generic = Defender with { PersonalStats = null, Level = 0 };

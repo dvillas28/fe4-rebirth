@@ -2,6 +2,27 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: se puede jugar un turno en el mapa (DAN-73)
+
+**Caso:** los menús, el pronóstico y el resultado de un combate se ven completos y no tapan a quien importa, en 16:9 y 21:9.
+
+**Pasos**
+
+1. Abrir el juego en ventanas de 1280 × 720 y 1680 × 720, con una escena temporal que envía los botones.
+2. Elegir a Sigurd, ir al bosque junto al bárbaro de (51, 14) y abrir el menú, la lista de armas y el pronóstico. Volver, y repetir eligiendo directamente al bárbaro.
+3. Cambiar las dos opciones, atacar, moverse de nuevo, esperar y terminar el turno.
+4. Capturar cada paso y revisar las capturas a la vista.
+
+**Esperado:** se ve todo lo de la maqueta aprobada, con los valores de `Fe4.Core`.
+
+**Obtenido:** correcto en los dos tamaños, después de dos arreglos.
+
+- El menú tapaba al enemigo cuando estaba de ese lado. Ahora se abre del otro.
+- El daño tapaba al atacante. Ahora aparece al lado de quien lo recibe.
+- La ventana de subida de nivel se revisó con datos de ejemplo.
+
+Los turnos completos con mouse, teclado y control están en `game/Tests/InputCheck.cs`, con eventos simulados. No se probó con un control real ni con una pantalla táctil.
+
 ## 2026-12-25: la experiencia y las subidas de nivel son las del juego (DAN-92)
 
 **Caso:** el mismo combate, con el mismo azar, da la misma experiencia y las mismas estadísticas.

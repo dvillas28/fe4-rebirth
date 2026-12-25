@@ -7,7 +7,7 @@
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
 Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
 
-Por ahora se puede recorrer el mapa del prólogo; todavía no hay nada jugable. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
+Por ahora se pueden mover las unidades y atacar en el mapa del prólogo. Los enemigos todavía no actúan. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
 
 El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
 
@@ -85,9 +85,22 @@ El juego exportado todavía no extrae los datos de la ROM: sin ellos solo muestr
 
 | Acción | Mouse | Teclado | Control |
 | --- | --- | --- | --- |
+| Elegir, aceptar o acortar lo que se muestra | Clic izquierdo | Enter, Espacio o Z | A |
+| Volver un paso | Clic derecho, o clic fuera del menú | Esc, Retroceso o X | B |
+| Abrir el menú del mapa | Clic en una casilla vacía | Tab, o aceptar en una casilla vacía | Start, o aceptar en una casilla vacía |
+| Cambiar de enemigo o de arma en el pronóstico | Clic en otro enemigo, o en las flechas del arma | Flechas | Cruceta o palanca izquierda |
 | Mover el cursor | Apuntar | Flechas (Shift: más rápido) | Cruceta o palanca izquierda (X: más rápido) |
 | Mover la cámara | Arrastrar, o llevar el mouse al borde | WASD | Palanca derecha |
 | Acercar y alejar | Rueda | + y - | Gatillos |
+
+Los botones del control son los de uno de Xbox.
+
+Hay dos formas de atacar, siempre disponibles:
+
+- **Clásica:** elegir la unidad y la casilla, y después atacar, el arma y el enemigo en los menús.
+- **Moderna:** elegir la unidad y directamente al enemigo. Va a la casilla que gasta menos movimiento.
+
+En *Options*, del menú del mapa, se cambia dónde aparece el pronóstico y si dice también el daño y la vida que queda.
 
 ### Carpetas
 

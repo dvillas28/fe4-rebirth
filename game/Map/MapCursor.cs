@@ -15,6 +15,9 @@ public partial class MapCursor : Node2D
     private Texture2D? _picture;
     private double _ticks;
 
+    /// <summary>While held, only the game moves it.</summary>
+    public bool IsHeld { get; set; }
+
     public Vector2I Tile => new(_motion.Tile.X, _motion.Tile.Y);
 
     /// <summary>The corners close and open all the time.</summary>
@@ -30,6 +33,25 @@ public partial class MapCursor : Node2D
         QueueRedraw();
     }
 
+    /// <summary>Changes the look, as the original does while a unit is selected.</summary>
+    public bool IsSelecting
+    {
+        get;
+        set
+        {
+            field = value;
+            QueueRedraw();
+        }
+    }
+
+    /// <summary>Goes to a tile at once, and brings the camera if it cannot be seen.</summary>
+    public void PlaceAt(Vector2I tile)
+    {
+        _motion.Place(tile.X, tile.Y);
+        _camera.Follow(_motion.X, _motion.Y);
+        Apply();
+    }
+
     public void Start(MapCamera camera, int width, int height)
     {
         _camera = camera;
@@ -43,6 +65,12 @@ public partial class MapCursor : Node2D
 
     public override void _Process(double delta)
     {
+        Animate(delta);
+        if (IsHeld)
+        {
+            return;
+        }
+
         var x = Direction("cursor_left", "cursor_right");
         var y = Direction("cursor_up", "cursor_down");
         if (x != 0 || y != 0)
@@ -61,7 +89,6 @@ public partial class MapCursor : Node2D
         }
 
         Apply();
-        Animate(delta);
     }
 
     public override void _Draw()
@@ -76,7 +103,7 @@ public partial class MapCursor : Node2D
         foreach (var corner in new Vector2[] { new(0, 0), new(1, 0), new(0, 1), new(1, 1) })
         {
             var place = new Vector2(position.Near, position.Near) + corner * (position.Far - position.Near);
-            DrawTextureRectRegion(_picture, new Rect2(place, size), new Rect2(corner * size, size));
+            DrawTextureRectRegion(_picture, new Rect2(place, size), new Rect2((corner + (IsSelecting ? new Vector2(0, 2) : Vector2.Zero)) * size, size));
         }
     }
 
