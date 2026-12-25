@@ -58,9 +58,17 @@ public partial class ChoiceMenu : GameWindow
         if (choices.Any(choice => choice.Reason is not null))
         {
             _problem = Text(" ", color: ProblemColor);
-            // As wide as the longest one from the start, so that the window stays as it is.
-            _problem.CustomMinimumSize = new Vector2(
-                choices.Max(choice => _problem.GetThemeDefaultFont().GetStringSize(choice.Reason ?? "", fontSize: SmallText).X), 0);
+            // A fallback font can change both dimensions. Reserve enough space for every reason.
+            var size = Vector2.Zero;
+            foreach (var choice in choices)
+            {
+                if (choice.Reason is { } reason)
+                {
+                    size = size.Max(LabelText.FontFor(reason).GetStringSize(reason, fontSize: SmallText));
+                }
+            }
+
+            _problem.CustomMinimumSize = size;
             Lines.AddChild(_problem);
         }
 
@@ -138,7 +146,6 @@ public partial class ChoiceMenu : GameWindow
 
         if (_problem is not null)
         {
-            // A space keeps the height of the line.
             _problem.SetGameText(_choices[index].Reason ?? " ");
         }
 

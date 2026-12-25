@@ -17,6 +17,10 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Obtenido.** Antes del cambio aparecían cuadros en japonés. Ahora se leen シグルド y ロードナイト a la izquierda, y ゲラルド y アクスファイター a la derecha en ambas resoluciones. En inglés los cuatro paneles conservaron los 260 × 116 px y la misma máscara de texto (los tres canales RGB por encima de 100). Los dos PCK contienen la fuente importada y la licencia completas. También comprobé con `cmp` la copia legible en `data_Fe4.Game_*/Fonts/OFL.txt` de cada exportación. La revisión visual se hizo en Linux.
 
+**Menús y símbolos.** Con la misma configuración de fuentes y ambas ROMs, revisé capturas locales del juego a 1280 × 720 durante `CheckClassicAttack`, `CheckOptions` y `CheckTown`. Al elegir la lanza se ven `26 ▲` y `27 ▼`, en el pronóstico detallado se ve `35 → 25` y al confirmar la venta se ve `7 → 387`. Las flechas usan el respaldo también en inglés. Se leen completas y sin superposiciones. La comparación de píxeles con la versión anterior solo cubre el panel de la unidad.
+
+En una lista de dos opciones alterné entre una sin aviso y otra con el nombre de Sigurd en japonés. Antes, el menú crecía de 318 × 118 a 342 × 119 px. Con la corrección mantuvo 342 × 119 px en las dos opciones. También comprobé que el salto de línea del aviso de turno en inglés ya no activa el respaldo.
+
 ## 2026-12-25: la ficha de una unidad dice lo mismo que el original (DAN-109)
 
 **Caso:** la ficha se abre desde el mapa y el castillo, y sus datos son los del juego.

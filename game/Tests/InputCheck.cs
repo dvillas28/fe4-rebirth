@@ -36,6 +36,7 @@ public partial class InputCheck : Node
             await CheckGamepad();
             await CheckUnitPanel();
             await CheckPanelWithoutEnglishNames();
+            await CheckMenuFonts();
             // These play a lot, and nothing in them depends on how long it takes.
             Engine.TimeScale = 4;
             foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
@@ -266,6 +267,26 @@ public partial class InputCheck : Node
         {
             Check(japanese.HasChar(rune.Value), $"Noto Sans JP is missing U+{rune.Value:X4}. Check the bundled font.");
         }
+    }
+
+    private async Task CheckMenuFonts()
+    {
+        Check(LabelText.FontFor("Turn 1\nPlayer phase") == ThemeDB.FallbackFont);
+
+        const string reason = "シグルド has already acted this turn";
+        var menu = new ChoiceMenu([new Choice("First", () => { }), new Choice("Second", () => { }, Problem: reason)]);
+        _map.Interface.AddChild(menu);
+        menu.PlaceAt(Vector2.Zero);
+        await Frames(3);
+        var original = menu.GetGlobalRect();
+        menu.Move(1);
+        await Frames(3);
+        Check(MenuText.EndsWith(reason));
+        Check(menu.GetGlobalRect() == original);
+        menu.Move(-1);
+        await Frames(3);
+        Check(menu.GetGlobalRect() == original);
+        menu.Free();
     }
 
     private async Task CheckPanelWith(GameData data, string sigurd, string gerrard)
