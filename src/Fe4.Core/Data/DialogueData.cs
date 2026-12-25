@@ -28,7 +28,7 @@ public sealed record DialogueData(Dictionary<int, Conversation> Conversations)
 
             return data;
         }
-        catch (Exception error) when (error is JsonException or InvalidDataException)
+        catch (Exception error) when (error is JsonException or InvalidDataException or NotSupportedException)
         {
             throw new InvalidDataException($"Invalid conversations in {path}. Run the extractor again as in README.", error);
         }
@@ -58,8 +58,13 @@ public sealed record DialoguePause([property: JsonRequired] int Frames) : Dialog
 public sealed record LoadPortrait([property: JsonRequired] int Id) : DialogueCue;
 public sealed record DialogueCommand([property: JsonRequired] DialogueAction Action) : DialogueCue;
 
-/// <summary>Selecting a side directs subsequent cues to that box until the next selection.</summary>
+/// <summary>Each script starts on the left. A selection directs subsequent cues to that box until the next selection.</summary>
 public enum DialogueAction
 {
-    SelectLeft, SelectRight, OpenBox, CloseBox, UnloadPortrait, NewLine, Clear, Scroll, ScrollAll, WaitForInput, SpaceOnePixel,
+    SelectLeft, SelectRight, OpenBox, CloseBox, UnloadPortrait, NewLine, Clear,
+    /// <summary>Scroll all three lines out of the active box.</summary>
+    Scroll,
+    /// <summary>Scroll three lines out of each box and restore the active side.</summary>
+    ScrollAll,
+    WaitForInput, SpaceOnePixel,
 }

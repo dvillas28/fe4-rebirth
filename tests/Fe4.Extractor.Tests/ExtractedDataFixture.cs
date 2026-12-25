@@ -56,12 +56,12 @@ public sealed class ExtractedDataFixture
         _castleSeats = japanese is null ? null : new CastleSeatExtractor(japanese).Extract();
     }
 
-    public ExtractedDialogue PrologueDialogue(bool translated)
+    public ExtractedDialogue PrologueDialogue(bool translated, ChapterEvents? events = null)
     {
         Assert.SkipWhen(_original is null || translated && _translation is null, "Missing ROMs. See README.");
         var data = translated ? Data : JapaneseData;
         var chapter = Chapters.ExtractPrologue(Maps.Extract(chapter: 0).Data, data.Characters);
-        var events = new EventExtractor(_original, Chapters).ExtractPrologue(chapter, data);
+        events ??= new EventExtractor(_original, Chapters).ExtractPrologue(chapter, data);
         return new DialogueExtractor(_original, translated ? _translation : null).ExtractPrologue(events);
     }
 
