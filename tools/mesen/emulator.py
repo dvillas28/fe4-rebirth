@@ -101,7 +101,7 @@ def run(script, output, rom, options=(), seconds=150):
         ]
         try:
             with heavy.turn(f"Mesen with {script}"):
-                result = subprocess.run(command, env=environment, capture_output=True, text=True, errors="replace", timeout=seconds + 30)
+                result = subprocess.run(command, env=environment, capture_output=True, text=True, errors="replace", timeout=seconds + 30, close_fds=False)
         except subprocess.TimeoutExpired:
             sys.exit(f"Mesen did not close after {seconds + 30} seconds.")
         if (output / ERROR).exists():
