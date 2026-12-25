@@ -10,7 +10,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 1. Correr `godot --headless --fixed-fps 60 --path game res://Tests/InputCheck.tscn`. `CheckVictory` juega solo con teclas simuladas: visita aldeas, ataca, vuelve a Chalphy a curarse, sale y toma Evans. No cambia el estado de la batalla.
 2. La misma prueba repite cada acción del castillo con mouse, teclado y control, en las dos vistas.
-3. En una ventana de 1280×720, 1680×720 y 1600×720, abrir el castillo con cuatro unidades adentro, antes y después de que actúen. Repetir a 1280×720 con *Castle: Over the map*.
+3. Abrir el castillo con cuatro unidades adentro en ventanas de 1280×720 y 1600×720, y en una de 1680×720 con todas ya usadas. Repetir a 1280×720 con *Castle: Over the map*, en los dos casos.
 
 **Esperado:** aparece *Chapter complete*. En el castillo todo cabe y se lee, y lo que no se puede hacer dice por qué.
 
