@@ -156,6 +156,7 @@ def compare_characters(source, characters, result):
     class_ids = {row[0]: index for index, row in enumerate(source.table("data/class/ClassData.csv")[1])}
     item_ids = {row[0] or row[1]: index for index, row in enumerate(source.table("data/item/ItemData.csv")[1])}
     player_items = {row[0]: item_ids[row[1]] for row in source.table("data/item/PlayerItemTable.csv")[1]}
+    drops = {row[0]: index for index, row in enumerate(source.table("data/item/PlayerItemTable.csv")[1], start=1)}
     result.check("character count", len(characters), len(rows))
     for row, extracted in zip(rows, characters):
         name, fields = row[0] or row[1] or row[2], dict(zip(header[3:], row[3:]))
@@ -175,8 +176,10 @@ def compare_characters(source, characters, result):
             result.check(f"{name} stars", extracted["leadershipStars"], source.number(fields["LeadershipStars"]))
         if kind == "Enemy":
             result.check(f"{name} drop", extracted.get("dropItemId"), player_items.get(fields["Drops"]))
+            result.check(f"{name} drop number", extracted.get("dropId"), drops.get(fields["Drops"]))
         if kind in ("Static", "Holy"):
             result.check(f"{name} unique item", extracted.get("dropItemId"), player_items.get(fields["UniqueEquipment"]))
+            result.check(f"{name} unique item number", extracted.get("dropId"), drops.get(fields["UniqueEquipment"]))
             compare_full_character(source, name, fields, extracted, result)
 
 

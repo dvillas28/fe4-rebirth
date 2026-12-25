@@ -94,11 +94,12 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
         item => Assert.Equal(item.EquipmentType == EquipmentType.Ring, item.BrokenItemId is null));
 
     [Theory]
-    [InlineData(288, 69)] // Ishtore, with stats of his own
-    [InlineData(353, 117)] // Travant
-    [InlineData(1, null)] // Sigurd
-    public void SomeCharactersDropAnItem(int id, int? item) =>
-        Assert.Equal(item, fixture.Data.Characters[id - 1].DropItemId);
+    [InlineData(288, 69, 87)] // Ishtore, with stats of his own
+    [InlineData(170, 117, 117)] // Duvall
+    [InlineData(353, 117, 117)] // Travant, with the same ring as Duvall
+    [InlineData(1, null, null)] // Sigurd
+    public void SomeCharactersDropAnItem(int id, int? item, int? drop) => Assert.Equal(
+        (item, drop), (fixture.Data.Characters[id - 1].DropItemId, fixture.Data.Characters[id - 1].DropId));
 
     [Fact]
     public void EveryReferenceExists()

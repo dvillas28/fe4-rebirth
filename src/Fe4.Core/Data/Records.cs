@@ -55,6 +55,12 @@ public sealed record CharacterData
 
     /// <summary>An item that exists once in the game and goes to who defeats this character, if any.</summary>
     public int? DropItemId { get; init; }
+
+    /// <summary>
+    /// The number of that item among the ones that exist once. Characters of different chapters can share one, and it
+    /// goes to who defeats the first.
+    /// </summary>
+    public int? DropId { get; init; }
 }
 
 public sealed record ClassData

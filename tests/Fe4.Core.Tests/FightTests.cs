@@ -410,18 +410,30 @@ public sealed class FightTests
     [Fact]
     public void ThePlayerGetsWhatTheEnemyDrops()
     {
-        var enemy = Holding(Defender, Sword, Jewel) with { Hp = 10 };
-        enemy = enemy with { Character = enemy.Character with { DropItemId = Jewel.Id } };
+        var enemy = Dropping(Defender);
 
         var result = Fight(Attacker, enemy, 0);
         Assert.Contains(new ItemObtained(0, Jewel), result.Events);
         Assert.Equal([Sword, Jewel], result.State.Unit(0).Inventory.Select(carried => carried.Item));
 
-        // It does not have it.
-        Assert.Single(Fight(Attacker, enemy with { Inventory = Defender.Inventory }, 0).State.Unit(0).Inventory);
         // An ally does not take it.
         var ally = State(Attacker with { Army = 2 }, enemy).WithPhase(1, 2);
-        Assert.Single(Execute(ally, new AttackOrder(0, Gate, 0, 1), 0).State.Unit(0).Inventory);
+        var defeated = Execute(ally, new AttackOrder(0, Gate, 0, 1), 0).State;
+        Assert.Single(defeated.Unit(0).Inventory);
+        Assert.Empty(defeated.TakenDrops);
+    }
+
+    [Fact]
+    public void AnItemIsNotDroppedTwice()
+    {
+        var other = Dropping(Unit(2, 1, new Tile(4, 5)));
+        var state = Execute(State(Attacker, Dropping(Defender), other), new AttackOrder(0, Gate, 0, 1), 0).State;
+        state = state.With(state.Unit(0) with { HasActed = false });
+
+        // Even if the second one carries another like it.
+        state = Execute(state, new AttackOrder(0, Gate, 0, 2), 0).State;
+
+        Assert.Equal([Sword, Jewel], state.Unit(0).Inventory.Select(carried => carried.Item));
     }
 
     [Theory]
@@ -443,14 +455,17 @@ public sealed class FightTests
         var runner = Runner(new FixedNumbers(0, 0));
 
         // It can move 60, and each tile costs 7.
-        var attacked = runner.Execute(State(rider, Defender), new AttackOrder(0, Gate, 0, 1));
+        var attacked = runner.Execute(
+            State(rider, Defender, Unit(2, 0, new Tile(0, 0))), new AttackOrder(0, Gate, 0, 1));
         Assert.Equal(new CantoStarted(0), attacked.Events[^1]);
         Assert.Equal(46, attacked.State.Unit(0).CantoMovement);
         Assert.False(attacked.State.Unit(0).HasActed);
 
-        var error = Assert.Throws<InvalidOrderException>(
-            () => runner.Execute(attacked.State, new AttackOrder(0, Gate, 0, 1)));
-        Assert.Contains("It can only move", error.Message);
+        // Nothing else can happen until it moves.
+        Order[] others = [new AttackOrder(0, Gate, 0, 1), new WaitOrder(2, new Tile(0, 0)), new EndPhaseOrder()];
+        Assert.All(others, order => Assert.Contains(
+            "must finish its second move",
+            Assert.Throws<InvalidOrderException>(() => runner.Execute(attacked.State, order)).Message));
         Assert.Throws<InvalidOrderException>(() => runner.Execute(attacked.State, new WaitOrder(0, new Tile(5, 12))));
 
         var moved = runner.Execute(attacked.State, new WaitOrder(0, new Tile(5, 11))).State.Unit(0);
@@ -527,7 +542,7 @@ public sealed class FightTests
     }
 
     private static BattleRunner Runner(IRandomNumbers numbers) =>
-        new(TestData.Combat, TestData.Terrain, TestData.HolyBlood, [Broken], numbers);
+        new(TestData.Combat, TestData.Terrain, TestData.HolyBlood, [Broken, Jewel], numbers);
 
     private static BattleUnit Unit(int id, int army, Tile position) => TestData.Unit(id, Sword) with
     {
@@ -545,6 +560,13 @@ public sealed class FightTests
 
     private static BattleUnit With(BattleUnit unit, params Skill[] skills) =>
         unit with { Character = unit.Character with { Skills = [.. unit.Character.Skills, .. skills] } };
+
+    /// <summary>With little HP and the only jewel there is.</summary>
+    private static BattleUnit Dropping(BattleUnit unit) => Holding(unit, Sword, Jewel) with
+    {
+        Hp = 10,
+        Character = unit.Character with { DropItemId = Jewel.Id, DropId = 7 },
+    };
 
     private static BattleUnit Fast(BattleUnit unit) =>
         unit with { PersonalStats = unit.PersonalStats! with { Speed = 2 } };

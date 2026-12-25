@@ -394,38 +394,21 @@ internal sealed class Fight
         : UnitSkills.HasOfItsOwn(loser, Skill.PrisonerOfWar) ? Defeat.Captured
         : Defeat.Died;
 
-    /// <summary>Returns the winner with what it gets for defeating another. Only the player's units get something.</summary>
+    /// <summary>Counts a victory for the winner and its weapon. The original only does it for the player's.</summary>
     /// <param name="slot">Of the weapon it fought with.</param>
-    public static BattleUnit Reward(
-        BattleUnit winner, int slot, BattleUnit loser, HolyBloodData holyBlood, ICollection<BattleEvent> events)
+    public static BattleUnit CountVictory(BattleUnit winner, int slot)
     {
-        if (winner.Army != ChapterData.PlayerArmy)
+        if (winner.Army != ChapterData.PlayerArmy || !HasRecordOf(winner))
         {
             return winner;
         }
 
-        if (HasRecordOf(winner))
+        var used = winner.Inventory[slot];
+        return winner with
         {
-            var used = winner.Inventory[slot];
-            winner = winner with
-            {
-                Wins = winner.Wins + 1,
-                Inventory = winner.Inventory.SetItem(slot, used with { Kills = Math.Min(used.Kills + 1, MostKills) }),
-            };
-        }
-
-        if (loser.Army == ChapterData.PlayerArmy
-            || loser.Character.DropItemId is not { } drop
-            || loser.Inventory.FirstOrDefault(carried => carried.Item.Id == drop)?.Item is not { } item)
-        {
-            return winner;
-        }
-
-        events.Add(new ItemObtained(winner.Id, item));
-        winner = winner with { Inventory = winner.Inventory.Add(new InventoryItem(item, item.Durability)) };
-        return winner.EquippedSlot is null
-            ? winner with { EquippedSlot = Equipment.FirstUsableWeapon(winner, holyBlood) }
-            : winner;
+            Wins = winner.Wins + 1,
+            Inventory = winner.Inventory.SetItem(slot, used with { Kills = Math.Min(used.Kills + 1, MostKills) }),
+        };
     }
 
     /// <summary>The original only keeps the uses, kills and stolen gold of the characters who can be the player's.</summary>

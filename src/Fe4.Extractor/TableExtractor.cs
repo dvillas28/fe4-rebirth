@@ -82,7 +82,8 @@ public sealed class TableExtractor
                 _japanese.Word(address + 0x1C) | _japanese.Byte(address + 0x1E) << 16),
             HolyBlood = ReadHolyBlood(address + 0x1F),
             ItemIds = ReadItems(address + 0x23, usesPlayerItems),
-            DropItemId = ReadDrop(address + 0x25),
+            DropItemId = ReadDrop(address + 0x25) is { } drop ? PlayerItem(drop) : null,
+            DropId = ReadDrop(address + 0x25),
         };
     }
 
@@ -119,7 +120,8 @@ public sealed class TableExtractor
             Level = _japanese.Byte(address + 0x07),
             LeadershipStars = _japanese.Byte(address + 0x08),
             ItemIds = ReadItems(address + 0x0A, usesPlayerItems: false),
-            DropItemId = ReadDrop(address + 0x0C),
+            DropItemId = ReadDrop(address + 0x0C) is { } drop ? PlayerItem(drop) : null,
+            DropId = ReadDrop(address + 0x0C),
         };
     }
 
@@ -184,7 +186,7 @@ public sealed class TableExtractor
             : throw new RomException($"Item {id} becomes the unknown item {broken} when it breaks.");
     }
 
-    private int? ReadDrop(int address) => _japanese.Byte(address) is var item && item == NoItem ? null : PlayerItem(item);
+    private int? ReadDrop(int address) => _japanese.Byte(address) is var drop && drop == NoItem ? null : drop;
 
     private WeaponData ReadWeapon(int address)
     {

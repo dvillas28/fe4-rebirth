@@ -35,7 +35,7 @@ El combate termina cuando alguien queda sin HP.
 | `Wrath` | Siempre, con HP hasta la mitad más 1 | Crítico seguro |
 | `Nihil` | Siempre | Impide al rival las cinco primeras y los críticos |
 | `Steal` | Siempre que acierta | Se lleva todo el oro. Guarda hasta 50000 |
-| `Canto` | Siempre | Después de atacar, el atacante se mueve con lo que le quedaba. No puede volver a atacar |
+| `Canto` | Siempre | Después de atacar, el atacante se mueve con lo que le quedaba. No puede volver a atacar, y nada más ocurre hasta que termina de moverse |
 
 Las cinco primeras necesitan una espada, se prueban en ese orden y solo cuenta la primera que funciona. Ambos lados las prueban en cada turno de golpes, pero las tres primeras solo sirven a quien golpea.
 
@@ -49,7 +49,7 @@ Las cinco primeras necesitan una espada, se prueban en ese orden y solo cuenta l
 
 **Desgaste.** Solo se gastan las armas de los personajes del jugador, un uso por golpe acertado. Al llegar a 0, el arma pasa a ser la versión rota de su tipo y rango, y no golpea más en ese combate. Un tomo agotado además deja de estar equipado.
 
-**Al vencer.** El personaje del jugador suma una victoria, y su arma, una muerte, hasta 100. Recibe el objeto que el enemigo suelta, si lo llevaba. El vencido con `Escape` huye, el que tiene la habilidad de prisionero queda capturado y los demás mueren.
+**Al vencer.** El personaje del jugador suma una victoria, y su arma, una muerte, hasta 100. También recibe el objeto que suelta el enemigo, aunque este no lo lleve. Cada uno de esos objetos existe una sola vez: si el jugador ya lo obtuvo, no se entrega de nuevo. Varios personajes comparten uno, como Duvall y Travant. El vencido con `Escape` huye, el que tiene la habilidad de prisionero queda capturado y los demás mueren.
 
 **Asalto a un castillo.** El juego acerca una casilla al atacante, así que se pelea a distancia 1 y no a 0, como decía el [spec del pronóstico](2026-12-24-pronostico-de-combate.md). Un arco que solo alcanza 2 casillas no sirve para asaltar ni para responder. Puede atacar desde la puerta, sin asalto.
 
@@ -60,6 +60,8 @@ Las cinco primeras necesitan una espada, se prueban en ese orden y solo cuenta l
 - Un arma de estado gasta números al azar aunque el rival ya haya sido vencido.
 
 **Error que no se conserva:** el juego se congela si alguien con `Adept` tiene una velocidad de ataque menor que −20. Aquí `Adept` no funciona y no gasta azar.
+
+**Prisionero vencido con un arma de estado.** El original lo lleva al castillo, pero el estado del arma puede reemplazar la marca de prisionero, y según el desensamblado solo libera a quien la tiene. Aquí se informa la captura. Qué pasa al liberar el castillo se resuelve en DAN-69.
 
 ## Alternativas
 
@@ -73,7 +75,9 @@ Las cinco primeras necesitan una espada, se prueban en ese orden y solo cuenta l
 
 **Orden.** `AttackOrder` lleva la unidad, el destino, el arma, el rival y si es un asalto. Una orden inválida se rechaza sin mover a nadie ni gastar azar.
 
-**Regla.** `Fight` recibe el estado y el pronóstico, y devuelve a ambas unidades y los sucesos. `BattleRunner` mueve, equipa, aplica la derrota y da paso a `Canto`.
+**Regla.** `Fight` recibe el estado y el pronóstico, y devuelve a ambas unidades y los sucesos. `BattleRunner` mueve, equipa, aplica la derrota, entrega el objeto y da paso a `Canto`. Mientras una unidad tenga pendiente su segundo movimiento, rechaza cualquier orden que no sea terminarlo.
+
+**Estado.** `BattleState.TakenDrops` guarda qué objetos únicos ya obtuvo el jugador. Los identifica `CharacterData.DropId`, porque dos objetos distintos pueden ser del mismo tipo.
 
 **Sucesos.** Inicio del combate con su pronóstico, habilidad de espada, golpe, robo, arma rota, estado causado, derrota, objeto obtenido y `Canto`.
 
@@ -83,7 +87,7 @@ Las cinco primeras necesitan una espada, se prueban en ese orden y solo cuenta l
 
 1. Una prueba sin ROM por cada habilidad, efecto y orden inválida.
 2. Los datos nuevos se comparan completos con el desensamblado.
-3. En Mesen, con la ROM japonesa: ocho combates del prólogo y miles al azar, golpe por golpe. Se comparan el HP perdido, los números al azar usados y cómo queda cada unidad.
+3. En Mesen, con la ROM japonesa: ocho combates del prólogo y miles al azar. Se comparan los golpes en orden, el HP que quita cada uno, el estado final del generador de azar y cómo queda cada unidad.
 4. `tools/check.sh` sin errores.
 
 ## Fuera de alcance

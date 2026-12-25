@@ -15,6 +15,7 @@ public sealed class BattleState
     /// <param name="armies">In the order of their numbers. The player's is the first.</param>
     /// <param name="openAreas">See <see cref="OpenAreas"/>. A chapter starts with all of them closed.</param>
     /// <param name="castleOwners">See <see cref="CastleOwners"/>. If null, each army has its home castle, as chapters start.</param>
+    /// <param name="takenDrops">See <see cref="TakenDrops"/>. If null, none.</param>
     /// <param name="turn">See <see cref="Turn"/>.</param>
     /// <param name="activeArmy">See <see cref="ActiveArmy"/>.</param>
     public BattleState(
@@ -24,6 +25,7 @@ public sealed class BattleState
         IEnumerable<LocationData>? locations = null,
         int openAreas = 0,
         ImmutableDictionary<int, int>? castleOwners = null,
+        ImmutableHashSet<int>? takenDrops = null,
         int turn = 0,
         int activeArmy = ChapterData.PlayerArmy)
     {
@@ -35,6 +37,7 @@ public sealed class BattleState
         Armies = [.. armies];
         Units = [.. units];
         CastleOwners = castleOwners ?? HomeCastles(Armies);
+        TakenDrops = takenDrops ?? [];
 
         var byId = ImmutableDictionary.CreateBuilder<int, BattleUnit>();
         var byTile = ImmutableDictionary.CreateBuilder<Tile, BattleUnit>();
@@ -65,6 +68,12 @@ public sealed class BattleState
 
     /// <summary>The army that has each castle, by their numbers. A castle that nobody has is not here.</summary>
     public ImmutableDictionary<int, int> CastleOwners { get; }
+
+    /// <summary>
+    /// The items that the player already got from defeating someone, by their <see cref="CharacterData.DropId"/>. Nobody
+    /// gives them again.
+    /// </summary>
+    public ImmutableHashSet<int> TakenDrops { get; }
 
     /// <summary>Counted from 1. 0 if the battle has not begun.</summary>
     public int Turn { get; }
@@ -105,16 +114,21 @@ public sealed class BattleState
 
     /// <summary>Returns the battlefield with other units.</summary>
     public BattleState WithUnits(IEnumerable<BattleUnit> units) =>
-        new(Map, Armies, units, Locations, OpenAreas, CastleOwners, Turn, ActiveArmy);
+        new(Map, Armies, units, Locations, OpenAreas, CastleOwners, TakenDrops, Turn, ActiveArmy);
 
     /// <summary>Returns the same battlefield in the phase of an army.</summary>
     public BattleState WithPhase(int turn, int army) =>
-        new(Map, Armies, Units, Locations, OpenAreas, CastleOwners, turn, army);
+        new(Map, Armies, Units, Locations, OpenAreas, CastleOwners, TakenDrops, turn, army);
+
+    /// <summary>Returns the battlefield after the player gets what someone had.</summary>
+    /// <param name="drop">Its <see cref="CharacterData.DropId"/>.</param>
+    public BattleState WithTakenDrop(int drop) =>
+        new(Map, Armies, Units, Locations, OpenAreas, CastleOwners, TakenDrops.Add(drop), Turn, ActiveArmy);
 
     /// <summary>Returns the battlefield after an army takes a castle.</summary>
     /// <param name="castle">The number of its location.</param>
     public BattleState WithCastleOwner(int castle, int army) =>
-        new(Map, Armies, Units, Locations, OpenAreas, CastleOwners.SetItem(castle, army), Turn, ActiveArmy);
+        new(Map, Armies, Units, Locations, OpenAreas, CastleOwners.SetItem(castle, army), TakenDrops, Turn, ActiveArmy);
 
     /// <summary>Returns the tile by which an army's units enter its home castle, or null if it has none.</summary>
     public Tile? HomeGateOf(int army) => Armies[army].HomeCastle is { } home

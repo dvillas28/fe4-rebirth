@@ -30,6 +30,11 @@ public sealed class BattleRunner(
     public OrderResult Execute(BattleState state, Order order)
     {
         Require(state.Turn > 0, $"The battle has not begun. Call {nameof(Begin)} first.");
+        // The original does not give back the control until the second move ends.
+        var pending = state.Units.FirstOrDefault(unit => unit.CantoMovement is not null);
+        Require(
+            pending is null || (order is WaitOrder move && move.UnitId == pending.Id),
+            $"Unit {pending?.Id} attacked and must finish its second move first, even if it stays in place.");
         var events = new List<BattleEvent>();
         var after = order switch
         {
@@ -51,7 +56,6 @@ public sealed class BattleRunner(
     private BattleState Attack(BattleState state, AttackOrder order, List<BattleEvent> events)
     {
         var (unit, path, movementLeft) = Move(state, order.UnitId, order.Destination);
-        Require(unit.CantoMovement is null, $"Unit {unit.Id} already attacked in this phase. It can only move.");
         Require(
             order.Slot >= 0 && order.Slot < unit.Inventory.Length,
             $"Unit {unit.Id} carries {unit.Inventory.Length} items, so it has none in place {order.Slot}.");
@@ -88,12 +92,14 @@ public sealed class BattleRunner(
         if (defender.Hp == 0)
         {
             events.Add(new UnitDefeated(defender.Id, attacker.Id, Fight.OutcomeOf(defender)));
-            attacker = Fight.Reward(attacker, order.Slot, defender, holyBlood, events);
+            attacker = Fight.CountVictory(attacker, order.Slot);
+            (there, attacker) = TakeDrop(there, attacker, defender, events);
         }
         else if (attacker.Hp == 0)
         {
             events.Add(new UnitDefeated(attacker.Id, defender.Id, Fight.OutcomeOf(attacker)));
-            defender = Fight.Reward(defender, forecast.Defender.WeaponSlot!.Value, attacker, holyBlood, events);
+            defender = Fight.CountVictory(defender, forecast.Defender.WeaponSlot!.Value);
+            (there, defender) = TakeDrop(there, defender, attacker, events);
         }
 
         var after = there.WithUnits(
@@ -111,6 +117,32 @@ public sealed class BattleRunner(
         }
 
         return EndAction(after, attacker, events);
+    }
+
+    /// <summary>Gives the player's unit the item of who it defeated, unless the player already got it from another.</summary>
+    private (BattleState State, BattleUnit Winner) TakeDrop(
+        BattleState state, BattleUnit winner, BattleUnit loser, List<BattleEvent> events)
+    {
+        if (winner.Army != ChapterData.PlayerArmy
+            || loser.Army == ChapterData.PlayerArmy
+            || loser.Character is not { DropId: { } drop, DropItemId: { } itemId }
+            || state.TakenDrops.Contains(drop))
+        {
+            return (state, winner);
+        }
+
+        var item = _items.TryGetValue(itemId, out var found)
+            ? found
+            : throw new InvalidOperationException(
+                $"There is no item {itemId}, which character {loser.Character.Id} drops. Run the extractor again, as the README says.");
+        events.Add(new ItemObtained(winner.Id, item));
+        winner = winner with { Inventory = winner.Inventory.Add(new InventoryItem(item, item.Durability)) };
+        if (winner.EquippedSlot is null)
+        {
+            winner = winner with { EquippedSlot = Equipment.FirstUsableWeapon(winner, holyBlood) };
+        }
+
+        return (state.WithTakenDrop(drop), winner);
     }
 
     /// <summary>Returns a unit where an order takes it, by which path, and what it could still move from there.</summary>
@@ -153,7 +185,7 @@ public sealed class BattleRunner(
     private BattleState EndPhase(BattleState state, List<BattleEvent> events)
     {
         var rested = state.WithUnits(
-            [.. state.Units.Select(unit => unit.Army == state.ActiveArmy ? unit with { HasActed = false, CantoMovement = null } : unit)]);
+            [.. state.Units.Select(unit => unit.Army == state.ActiveArmy ? unit with { HasActed = false } : unit)]);
         var next = state.ActiveArmy + 1;
         return next < state.Armies.Length
             ? BeginPhase(rested.WithPhase(state.Turn, next), events)
