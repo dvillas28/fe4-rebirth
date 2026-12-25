@@ -80,8 +80,9 @@ public sealed class UnitChoices
     }
 
     /// <summary>
-    /// Returns, for each weapon that can reach a target, the attack that takes the least movement. The equipped weapon
-    /// comes first. An assault is only for weapons that cannot attack in any other way.
+    /// Returns, for each weapon that can reach a target, the attack that takes the least movement. The one that takes
+    /// the least of all comes first, and the equipped weapon goes before others that take the same. An assault is only
+    /// for weapons that cannot attack in any other way.
     /// </summary>
     public ImmutableArray<AttackChoice> AttacksOn(int targetId)
     {
@@ -98,12 +99,13 @@ public sealed class UnitChoices
             .. stops.SelectMany(stop => AttacksFrom(stop))
                 .Where(attack => attack.TargetId == targetId)
                 .GroupBy(attack => attack.Slot)
-                .OrderBy(attacks => _slots.IndexOf(attacks.Key))
                 .Select(attacks => attacks
                     .OrderBy(attack => attack.IsAssault)
                     .ThenByDescending(attack => Range.MovementLeftAt(attack.Destination))
                     .ThenBy(attack => Range.PathTo(attack.Destination).Length)
-                    .First()),
+                    .First())
+                .OrderByDescending(attack => Range.MovementLeftAt(attack.Destination))
+                .ThenBy(attack => _slots.IndexOf(attack.Slot)),
         ];
     }
 

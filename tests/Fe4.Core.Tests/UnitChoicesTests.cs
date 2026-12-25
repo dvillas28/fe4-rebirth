@@ -76,8 +76,18 @@ public sealed class UnitChoicesTests
         var state = State(Unit(0, Player, Center, Sword, Bow), Unit(1, Foes, new Tile(10, 6)));
 
         Assert.Equal(
-            [new(new Tile(9, 6), 0, 1, false), new(new Tile(8, 6), 1, 1, false)],
+            [new(new Tile(8, 6), 1, 1, false), new(new Tile(9, 6), 0, 1, false)],
             Choices(state).AttacksOn(1));
+    }
+
+    [Fact]
+    public void EquippedWeaponComesFirstIfItTakesTheSameMovement()
+    {
+        var unit = Unit(0, Player, Center, Sword, Unusable, Sword) with { EquippedSlot = 2 };
+
+        var attacks = Choices(State(unit, Unit(1, Foes, new Tile(10, 6)))).AttacksOn(1);
+
+        Assert.Equal([2, 0], attacks.Select(attack => attack.Slot));
     }
 
     [Fact]

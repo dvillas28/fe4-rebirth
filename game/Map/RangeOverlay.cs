@@ -24,7 +24,11 @@ public partial class RangeOverlay : Node2D
 
     public bool HasRange => _tiles.Count > 0;
 
-    public void ShowRange(MovementRange range, int width, int height)
+    /// <summary>Whether a tile has the color of those to go to.</summary>
+    public bool IsMarkedToMove(Tile tile) => _tiles.Contains((RectOf(tile), MoveColor));
+
+    /// <param name="canEndAt">Which tiles the unit can go to.</param>
+    public void ShowRange(MovementRange range, Func<Tile, bool> canEndAt, int width, int height)
     {
         _tiles.Clear();
         for (var y = 0; y < height; y++)
@@ -32,7 +36,7 @@ public partial class RangeOverlay : Node2D
             for (var x = 0; x < width; x++)
             {
                 var tile = new Tile(x, y);
-                if (range.CanStopAt(tile))
+                if (canEndAt(tile))
                 {
                     _tiles.Add((RectOf(tile), MoveColor));
                 }

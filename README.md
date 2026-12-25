@@ -98,7 +98,7 @@ Los botones del control son los de uno de Xbox.
 Hay dos formas de atacar, siempre disponibles:
 
 - **Clásica:** elegir la unidad y la casilla, y después atacar, el arma y el enemigo en los menús.
-- **Moderna:** elegir la unidad y directamente al enemigo. Va a la casilla que gasta menos movimiento.
+- **Moderna:** elegir la unidad y directamente al enemigo. Va a la casilla que gasta menos movimiento, con el arma que lo permita.
 
 En *Options*, del menú del mapa, se cambia dónde aparece el pronóstico y si dice también el daño y la vida que queda.
 

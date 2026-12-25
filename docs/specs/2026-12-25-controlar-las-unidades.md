@@ -54,7 +54,7 @@ Para que las dos no se separen, una prueba da todas las órdenes posibles y comp
 
 **`Fe4.Core`**
 
-- `UnitChoices`: el alcance de una unidad, dónde puede terminar, qué ataques tiene desde una casilla y, por cada arma, el que gasta menos movimiento contra un enemigo. Con el mismo gasto, el de menos pasos. Un asalto solo se usa con las armas que no llegan de otra forma.
+- `UnitChoices`: el alcance de una unidad, dónde puede terminar, qué ataques tiene desde una casilla y, por cada arma, el que gasta menos movimiento contra un enemigo. Con el mismo gasto, el de menos pasos. El pronóstico se abre con el que gasta menos de todos, y si empatan, con el arma equipada. Un asalto solo se usa con las armas que no llegan de otra forma.
 - `BattleForecaster.WeaponNumbersOf`: los números de la lista de armas.
 - `BattleForecast.HpLeft`: la vida que queda si el otro acierta todos sus ataques, sin críticos ni habilidades. Cada lado se calcula por separado: el del atacante cuenta el contraataque aunque el rival pueda caer antes.
 
@@ -71,7 +71,7 @@ El clic y el arrastre comparten botón: arrastrar mueve la cámara y no cuenta c
 ## Fuera de alcance
 
 - La IA (DAN-67): los otros bandos terminan su fase sin actuar.
-- Entrar al castillo, guardarlo y conquistarlo (DAN-69). Mientras tanto nadie puede terminar en la puerta del castillo propio.
+- Entrar al castillo, guardarlo y conquistarlo (DAN-69). Mientras tanto nadie puede terminar en la puerta del castillo propio, y el alcance no la marca.
 - Las escenas de batalla (DAN-72), los sonidos y el estilo visual definitivo (DAN-70).
 - El crítico y los avisos en el pronóstico (DAN-98).
 - Las demás opciones de los menús.

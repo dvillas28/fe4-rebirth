@@ -214,6 +214,11 @@ public partial class BattlePlayback : Node
         }
 
         _map.Units.Remove(defeated.UnitId);
+        if (_hpWindows.Remove(defeated.UnitId, out var window))
+        {
+            window.QueueFree();
+        }
+
         var name = Names.Of(units[defeated.UnitId]);
         if (defeated.Outcome == Defeat.Captured)
         {
@@ -282,8 +287,10 @@ public partial class BattlePlayback : Node
         var place = PlaceOf(unitId);
         var width = label.GetCombinedMinimumSize().X;
         var right = place.End.X + 8;
-        var start = new Vector2(
-            right + width < label.GetViewportRect().Size.X ? right : place.Position.X - 8 - width, place.Position.Y + 8);
+        var tile = _map.Units.Of(unitId).Tile;
+        var isFree = _hpWindows.Keys.All(other => _map.Units.Of(other).Tile != tile + Vector2I.Right);
+        var goesRight = isFree && right + width < label.GetViewportRect().Size.X;
+        var start = new Vector2(goesRight ? right : place.Position.X - 8 - width, place.Position.Y + 8);
         _isHurried = false;
         for (var passed = 0.0; passed < StrikeTime && !_isHurried; passed += await NextFrame())
         {

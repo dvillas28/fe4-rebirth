@@ -203,7 +203,8 @@ public partial class BattleControl : Node
         }
         else if (unit.Army != State.ActiveArmy && unit.Status != UnitStatus.Sleep)
         {
-            _map.Range.ShowRange(_session.RangeOf(unit.Id), State.Map.Width, State.Map.Height);
+            var range = _session.RangeOf(unit.Id);
+            _map.Range.ShowRange(range, range.CanStopAt, State.Map.Width, State.Map.Height);
             Enter(BattleStep.Looking, Release);
         }
     }
@@ -224,7 +225,7 @@ public partial class BattleControl : Node
             return;
         }
 
-        _map.Range.ShowRange(_choices.Range, State.Map.Width, State.Map.Height);
+        _map.Range.ShowRange(_choices.Range, _choices.CanEndAt, State.Map.Width, State.Map.Height);
         _routeEnd = null;
         Enter(BattleStep.Moving, IsInCanto ? StayInPlace : Release);
     }

@@ -307,7 +307,8 @@ public partial class InputCheck : Node
         Check(_map.Range.Route.Count == 0);
         await mouse.Choose(new Vector2I(47, 5));
         Check(_map.Battle.Step == BattleStep.Moving);
-        // The gate of the home castle.
+        // The gate of the home castle, although the unit can go through it.
+        Check(!_map.Range.IsMarkedToMove(new Tile(60, 12)) && _map.Range.IsMarkedToMove(new Tile(60, 14)));
         await mouse.Point(new Vector2I(60, 12));
         Check(_map.Range.Route.Count == 0);
         await mouse.Back();
@@ -331,6 +332,11 @@ public partial class InputCheck : Node
         Check(MenuText == "Steel sword|50|Iron lance|50");
         await Tap(PhysicalKey(Key.Down));
         Check(TextOf<WeaponWindow>() == "Might|26 ▲|Hit|102|Avoid|27 ▼");
+        // Back from the list, the unit stays where it went.
+        await keyboard.Back();
+        Check(MenuText == "Attack|Wait" && _map.Units.Of(0).Tile == new Vector2I(52, 14));
+        await keyboard.ChooseOption("Attack");
+        await Tap(PhysicalKey(Key.Down));
         await keyboard.Accept();
         Check(_map.Battle.Step == BattleStep.Forecast);
         Check(ForecastText.Contains("Hit|53|") && ForecastText.Contains("Iron lance|HP|35|Might|26|"));
@@ -341,6 +347,16 @@ public partial class InputCheck : Node
         await keyboard.ChooseOption("Steel sword");
         Check(ForecastText.Contains("Hit|0|"));
         await keyboard.Accept();
+        // Sigurd is right next to the enemy, and the damage does not cover him.
+        Label? damage = null;
+        for (var i = 0; damage is null && i < 200; i++)
+        {
+            await Frames(1);
+            damage = _map.Interface.GetChildren().OfType<Label>().FirstOrDefault(label => label.Text.StartsWith('−'));
+        }
+
+        await Frames(1);
+        Check(damage?.GetGlobalRect().Intersects(_map.PlaceOf(new Vector2I(52, 14))) == false);
         await UntilReady();
         Check(_map.Battle.State.Unit(0) is { Hp: 35, Experience: > 0 });
     }
