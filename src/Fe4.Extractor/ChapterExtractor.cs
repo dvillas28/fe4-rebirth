@@ -36,13 +36,13 @@ public sealed class ChapterExtractor(Rom rom)
     /// <param name="map">The prologue's.</param>
     public ChapterData ExtractPrologue(MapData map, IReadOnlyList<CharacterData> characters)
     {
-        var (armyIds, relations) = ReadScript(PrologueScript());
+        var (armyIds, relations, _, _) = ReadScript(OpeningList());
         var armies = armyIds.Select((id, number) => ReadArmy(id, relations[number])).ToArray();
         var chapter = new ChapterData(
             map.Width,
             map.Height,
             armies,
-            ReadLocations(EventBank | rom.Word(Pointer(ChapterDescriptions))),
+            ReadLocations(EventBank | rom.Word(PrologueDescription())),
             [.. ReadOpeningPlacements(armyIds[ChapterData.PlayerArmy]), .. ReadGroup(StartingGroup)],
             ReadGroup(ArrivingGroup));
         chapter.Validate();
@@ -56,21 +56,41 @@ public sealed class ChapterExtractor(Rom rom)
     }
 
     /// <summary>Returns where each army of the prologue is described, in the order of their numbers.</summary>
-    internal int[] PrologueArmyAddresses() => [.. ReadScript(PrologueScript()).Armies.Select(ArmyDescription)];
+    internal int[] PrologueArmyAddresses() => [.. ReadScript(OpeningList()).Armies.Select(ArmyDescription)];
 
-    private int PrologueScript() => Pointer(Pointer(ChapterScripts) + 2);
+    /// <summary>Returns the number of the event that opens the prologue.</summary>
+    internal int PrologueOpeningEvent()
+    {
+        var command = ReadScript(OpeningList()).FirstEvent;
+        return rom.Byte(command + 1) == None
+            ? rom.Word(command + 2)
+            : throw new RomException("The opening of the prologue depends on what happened before.");
+    }
+
+    /// <summary>Returns what the prologue remembers for the rest of the game before it opens.</summary>
+    internal int[] PrologueLastingEvents() => ReadScript(OpeningList()).LastingEvents;
+
+    /// <summary>Returns where the prologue says what happens in its map, and when.</summary>
+    internal int PrologueMapEvents() => rom.Pointer(rom.Pointer(ChapterScripts) + 5);
+
+    /// <summary>Returns where the lists that describe the map of the prologue are.</summary>
+    internal int PrologueDescription() => rom.Pointer(ChapterDescriptions);
+
+    private int OpeningList() => rom.Pointer(rom.Pointer(ChapterScripts) + 2);
 
     /// <summary>Runs the commands that start a chapter, up to its first event.</summary>
-    private (int[] Armies, Allegiance[][] Relations) ReadScript(int address)
+    private (int[] Armies, Allegiance[][] Relations, int[] LastingEvents, int FirstEvent) ReadScript(int address)
     {
         var armies = new SortedDictionary<int, int>();
         var pairs = new List<(int One, int Other, Allegiance Relation)>();
+        var lasting = new List<int>();
         while (true)
         {
             var command = rom.Byte(address);
             switch (command)
             {
                 case 0x36: // Remembers something for the rest of the game.
+                    lasting.Add(rom.Byte(address + 1));
                     address += 2;
                     break;
                 case 0x4B: // Loads an army.
@@ -92,7 +112,7 @@ public sealed class ChapterExtractor(Rom rom)
                     address += 6;
                     break;
                 case 0x30: // Runs an event.
-                    return (Numbered(armies), Relations(armies.Count, pairs));
+                    return (Numbered(armies), Relations(armies.Count, pairs), [.. lasting], address);
                 default:
                     throw new RomException($"The prologue starts with the unknown command ${command:X2}.");
             }
@@ -140,7 +160,7 @@ public sealed class ChapterExtractor(Rom rom)
     }
 
     private int ArmyDescription(int id) => id < ArmyDescriptionCount
-        ? Pointer(ArmyDescriptions + id * 3)
+        ? rom.Pointer(ArmyDescriptions + id * 3)
         : throw new RomException($"The prologue has the unknown army {id}.");
 
     /// <summary>Reads a list of words in the bank of the events. Zero stands for no list.</summary>
@@ -240,6 +260,4 @@ public sealed class ChapterExtractor(Rom rom)
 
         return [.. units];
     }
-
-    private int Pointer(int address) => rom.Word(address) | rom.Byte(address + 2) << 16;
 }

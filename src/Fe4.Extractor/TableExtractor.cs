@@ -7,8 +7,6 @@ public sealed class TableExtractor
 {
     private const int NoItem = 0xFF;
     private const int Unbreakable = 0xFF;
-    private const int PlayerItemsAddress = 0x83F489;
-    private const int PlayerItemCount = 140;
     private const int WeaponTypeCount = 10;
 
     private readonly Rom _japanese;
@@ -20,6 +18,8 @@ public sealed class TableExtractor
     private readonly OffsetTable _itemNames;
     private readonly OffsetTable _items;
     private readonly OffsetTable _brokenItems;
+    private readonly PlayerItems _playerItems;
+    private readonly IReadOnlyDictionary<int, int> _destinedLovers;
 
     /// <param name="japanese">Where every value comes from.</param>
     /// <param name="english">Where English names come from, if given.</param>
@@ -34,6 +34,8 @@ public sealed class TableExtractor
         _itemNames = new OffsetTable(japanese, 0x83DC12, 138);
         _items = new OffsetTable(japanese, 0x83E9D0, 138);
         _brokenItems = new OffsetTable(japanese, 0x87E2DC, WeaponTypeCount);
+        _playerItems = new PlayerItems(japanese);
+        _destinedLovers = new LoverExtractor(japanese).ExtractDestined();
     }
 
     public GameData Extract() => new(
@@ -82,7 +84,8 @@ public sealed class TableExtractor
                 _japanese.Word(address + 0x1C) | _japanese.Byte(address + 0x1E) << 16),
             HolyBlood = ReadHolyBlood(address + 0x1F),
             ItemIds = ReadItems(address + 0x23, usesPlayerItems),
-            DropItemId = ReadDrop(address + 0x25) is { } drop ? PlayerItem(drop) : null,
+            DestinedLoverId = _destinedLovers.TryGetValue(id, out var lover) ? lover : null,
+            DropItemId = ReadDrop(address + 0x25) is { } drop ? _playerItems.ItemOf(drop) : null,
             DropId = ReadDrop(address + 0x25),
         };
     }
@@ -120,7 +123,7 @@ public sealed class TableExtractor
             Level = _japanese.Byte(address + 0x07),
             LeadershipStars = _japanese.Byte(address + 0x08),
             ItemIds = ReadItems(address + 0x0A, usesPlayerItems: false),
-            DropItemId = ReadDrop(address + 0x0C) is { } drop ? PlayerItem(drop) : null,
+            DropItemId = ReadDrop(address + 0x0C) is { } drop ? _playerItems.ItemOf(drop) : null,
             DropId = ReadDrop(address + 0x0C),
         };
     }
@@ -237,17 +240,12 @@ public sealed class TableExtractor
         {
             if (item != NoItem)
             {
-                items.Add(usesPlayerItems ? PlayerItem(item) : item);
+                items.Add(usesPlayerItems ? _playerItems.ItemOf(item) : item);
             }
         }
 
         return items;
     }
-
-    /// <summary>The item behind a player item ID, counted from 1.</summary>
-    private int PlayerItem(int playerItemId) => playerItemId is >= 1 and <= PlayerItemCount
-        ? _japanese.Byte(PlayerItemsAddress + playerItemId - 1)
-        : throw new RomException($"Unknown player item {playerItemId}.");
 
     private string CharacterName(int nameId) => Names.Japanese(_japanese, _characterNames[nameId]);
 

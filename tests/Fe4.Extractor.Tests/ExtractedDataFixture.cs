@@ -1,4 +1,7 @@
+using Fe4.Core;
+using Fe4.Core.Battle;
 using Fe4.Core.Data;
+using Fe4.Core.Rules;
 
 namespace Fe4.Extractor.Tests;
 
@@ -11,6 +14,7 @@ public sealed class ExtractedDataFixture
     private readonly ExtractedMapSprites? _mapSprites;
     private readonly ChapterExtractor? _chapters;
     private readonly PlanExtractor? _plans;
+    private readonly EventExtractor? _events;
     private readonly TerrainData? _terrain;
     private readonly HolyBloodData? _holyBlood;
     private readonly CombatData? _combat;
@@ -40,6 +44,7 @@ public sealed class ExtractedDataFixture
         _mapSprites = japanese is null ? null : new MapSpriteExtractor(japanese).Extract();
         _chapters = japanese is null ? null : new ChapterExtractor(japanese);
         _plans = japanese is null ? null : new PlanExtractor(japanese, _chapters!);
+        _events = japanese is null ? null : new EventExtractor(japanese, _chapters!);
         _terrain = japanese is null ? null : new TerrainExtractor(japanese).Extract();
         _holyBlood = japanese is null ? null : new HolyBloodExtractor(japanese, _japaneseData!.Items).Extract();
         _combat = japanese is null ? null : new CombatExtractor(japanese, _japaneseData!).Extract();
@@ -55,6 +60,26 @@ public sealed class ExtractedDataFixture
             return _plans.ExtractPrologue(Prologue);
         }
     }
+
+    public ChapterEvents PrologueEvents
+    {
+        get
+        {
+            Assert.SkipWhen(_events is null, "Needs the Japanese ROM in the repository's root.");
+            return _events.ExtractPrologue(Prologue, Data);
+        }
+    }
+
+    /// <summary>The prologue before its first turn.</summary>
+    public BattleState PrologueStart =>
+        new BattleSetup(Data, HolyBlood).Start(Prologue, BattleMap.From(Maps.Extract(chapter: 0).Data));
+
+    public EventRunner PrologueEventRunner =>
+        new(PrologueEvents, Prologue, new BattleSetup(Data, HolyBlood), Terrain, HolyBlood, Data.Items);
+
+    /// <summary>The rules of the prologue, with its events.</summary>
+    public BattleRunner PrologueRunner(IRandomNumbers luck) =>
+        new(Combat, Terrain, HolyBlood, Data.Items, luck, PrologueEventRunner);
 
     public ChapterExtractor Chapters
     {

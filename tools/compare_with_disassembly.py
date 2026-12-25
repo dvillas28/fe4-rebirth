@@ -150,6 +150,13 @@ def compare_items(source, items, result):
             f"{name} effectiveness", sum(1 << TARGETS.index(target) for target in weapon["effectiveAgainst"]), expected)
 
 
+def read_destined_lovers(source, names):
+    """Who loves whom from the start, in both directions. The table marks it with -2."""
+    men, rows = source.table("data/character/Gen1LoveBases.csv")
+    pairs = [(row[0], man) for row in rows for man, love in zip(men[1:], row[1:]) if love == "-2"]
+    return {names.index(one) + 1: names.index(other) + 1 for pair in pairs for one, other in (pair, pair[::-1])}
+
+
 def compare_characters(source, characters, result):
     header, rows = source.table("data/character/CharacterData.csv")
     names = source.names("CharacterNames")
@@ -158,6 +165,7 @@ def compare_characters(source, characters, result):
     player_items = {row[0]: item_ids[row[1]] for row in source.table("data/item/PlayerItemTable.csv")[1]}
     drops = {row[0]: index for index, row in enumerate(source.table("data/item/PlayerItemTable.csv")[1], start=1)}
     result.check("character count", len(characters), len(rows))
+    lovers = read_destined_lovers(source, [row[0] or row[1] or row[2] for row in rows])
     for row, extracted in zip(rows, characters):
         name, fields = row[0] or row[1] or row[2], dict(zip(header[3:], row[3:]))
         kind = fields["Type"].removeprefix("UnitType")
@@ -166,6 +174,7 @@ def compare_characters(source, characters, result):
         result.check(f"{name} kind", extracted["kind"], KINDS[kind])
         result.check(f"{name} ID", extracted["id"], source.number(fields["CharacterID"]))
         result.check(f"{name} class", extracted["classId"], class_ids[fields["Class"]])
+        result.check(f"{name} destined lover", extracted.get("destinedLoverId"), lovers.get(extracted["id"]))
         result.check(f"{name} level", extracted["level"], source.number(fields["Level"]))
         result.check(f"{name} gender", extracted["gender"], GENDERS[fields["Gender"]])
         result.check(f"{name} items", extracted["itemIds"], [items[item] for item in equipment if item != "NoItem"])

@@ -50,6 +50,7 @@ public partial class InputCheck : Node
             await CheckOptions();
             await CheckLooking();
             await CheckEveryEvent();
+            await CheckDefeat();
         }
         catch (Exception error)
         {
@@ -295,7 +296,12 @@ public partial class InputCheck : Node
         var village = _map.Battle.State.Locations.Single(place => (place.X, place.Y) == (49, 7));
         Check(_map.Battle.State.GoldLeft[village.Id] == village.Gold - 500);
         Check(_map.Battle.State.UnitAt(new Tile(43, 26)) is null && _map.Units.At(new Vector2I(43, 26)) is null);
+        // The events took the castle of Yngvi, whose guard left, and brought two friends.
+        Check(_map.Battle.State.UnitAt(new Tile(33, 23))?.Character.Id == 65);
+        Check(new[] { 7, 77 }.All(gone => _map.Battle.State.Units.All(unit => unit.Character.Id != gone)));
+        Check(_map.Units.At(new Vector2I(44, 3))?.Unit.Character.Id == 10 && _map.Units.At(new Vector2I(43, 3))?.Unit.Character.Id == 14);
         Check(_map.Battle.State.Units.All(unit => _map.Units.Of(unit.Id).Tile == new Vector2I(unit.Position.X, unit.Position.Y)));
+        Check(_map.Units.GetChildCount() == _map.Battle.State.Units.Length);
     }
 
     private async Task CheckRoute()
@@ -489,6 +495,7 @@ public partial class InputCheck : Node
         var (sigurd, barbarian) = (state.Unit(0), state.UnitAt(new Tile(51, 14))!);
         var village = state.Locations.First(place => place.Kind == LocationKind.Village);
         var fighter = new FighterForecast(0, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+        var guest = state.Unit(2) with { Id = state.NextUnitId, Position = new Tile(57, 14) };
         BattleEvent[] events =
         [
             new UnitMoved(0, [new(59, 13), new(59, 14)]),
@@ -513,11 +520,18 @@ public partial class InputCheck : Node
             new PhaseStarted(1, IsAnnounced: true),
             new StatusEnded(0, UnitStatus.Sleep, 0),
             new UnitHealed(0, 30, 35, HealingSource.Church, 0),
+            new CastleTaken(null, 1, 1),
+            new SceneShown(new Pause(20)),
+            new UnitArrived(guest, new Tile(63, 13)),
+            new UnitPlaced(guest.Id, new Tile(56, 14)),
+            new UnitLeft(1),
+            new BattleEnded(BattleOutcome.Won),
         ];
         var known = typeof(BattleEvent).Assembly.GetTypes().Where(type => type.IsSubclassOf(typeof(BattleEvent)));
         Check(known.ToHashSet().SetEquals(events.Select(happened => happened.GetType())));
 
-        var after = state.WithUnits(state.Units.Where(unit => unit.Id != barbarian.Id));
+        var after = state.WithUnits(state.Units.Where(unit => unit.Id != barbarian.Id && unit.Id != 1))
+            .WithArrival(guest with { Position = new Tile(56, 14) });
         var show = _map.Battle.Playback.Show(events, state, after);
         for (var i = 0; !show.IsCompleted && !_map.Battle.Playback.IsWaitingForPlayer && i < 400; i++)
         {
@@ -532,8 +546,35 @@ public partial class InputCheck : Node
         await show;
         await Frames(2);
         Check(_map.Units.At(Barbarian) is null && _map.Units.Of(0).Tile == Sigurd);
-        // Nothing is left on the screen.
-        Check(_map.Interface.GetChildren().All(child => child == _map.Panel));
+        Check(_map.Units.At(new Vector2I(56, 14))?.Unit.Id == guest.Id && _map.Units.At(new Vector2I(59, 12)) is null);
+        // Nothing is left on the screen but the last message.
+        Check(TextOf<MessageWindow>() == "Chapter complete");
+        Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child is MessageWindow));
+    }
+
+    /// <summary>Lets the enemies win.</summary>
+    private async Task CheckDefeat()
+    {
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        while (_map.Battle.Step != BattleStep.Over && _map.Battle.State.Turn < 40)
+        {
+            if (_map.Battle.Step == BattleStep.Busy)
+            {
+                _map.Battle.Playback.Hurry();
+                await Frames(1);
+                continue;
+            }
+
+            await Tap(PhysicalKey(Key.Tab));
+            await keyboard.ChooseOption("End turn");
+        }
+
+        Check(_map.Battle.State.Units.All(unit => unit.Character.Id != 1));
+        Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Game over");
+        await Tap(PhysicalKey(Key.Tab));
+        await keyboard.Accept();
+        Check(_map.Battle.Step == BattleStep.Over);
     }
 
     private const string SettingsFile = "user://input-check.cfg";

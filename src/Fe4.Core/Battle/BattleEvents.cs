@@ -43,9 +43,10 @@ public enum StrikeResult
 /// <param name="GoldLost">What the raid took from it.</param>
 public sealed record VillageRaided(int UnitId, int Village, int GoldLost, int GoldLeft) : BattleEvent;
 
+/// <param name="UnitId">Null if it was an event of the chapter.</param>
 /// <param name="Castle">The number of its location.</param>
 /// <param name="Army">The one that has it now.</param>
-public sealed record CastleTaken(int UnitId, int Castle, int Army) : BattleEvent;
+public sealed record CastleTaken(int? UnitId, int Castle, int Army) : BattleEvent;
 
 /// <summary>Some tiles of the map were replaced.</summary>
 public sealed record MapChanged(TileChange Change) : BattleEvent;
@@ -100,6 +101,22 @@ public enum HealingSource
     /// <summary>A strike of its own, with <see cref="Skill.Sol"/> or a weapon that drains.</summary>
     Strike,
 }
+
+/// <summary>An event of the chapter brought a unit.</summary>
+/// <param name="From">Where it is first seen, before it walks to its tile. Null if it just appears.</param>
+public sealed record UnitArrived(BattleUnit Unit, Tile? From) : BattleEvent;
+
+/// <summary>The unit is no longer on the battlefield, but nobody defeated it.</summary>
+public sealed record UnitLeft(int UnitId) : BattleEvent;
+
+/// <summary>An event of the chapter put a unit on another tile.</summary>
+public sealed record UnitPlaced(int UnitId, Tile Tile) : BattleEvent;
+
+/// <summary>An event of the chapter shows something, which does not change the battle.</summary>
+public sealed record SceneShown(StageStep Step) : BattleEvent;
+
+/// <summary>It is always the last one.</summary>
+public sealed record BattleEnded(BattleOutcome Outcome) : BattleEvent;
 
 /// <summary>A battle after an order, and what happened on the way, in order.</summary>
 public sealed record OrderResult(BattleState State, ImmutableArray<BattleEvent> Events);

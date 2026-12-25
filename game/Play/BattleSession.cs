@@ -15,13 +15,13 @@ public sealed class BattleSession
     private readonly ArmyAi _ai;
 
     private BattleSession(
-        GameData data, CombatData combat, TerrainData terrain, HolyBloodData holyBlood, PlanData plans, BattleState start)
+        GameData data, CombatData combat, TerrainData terrain, HolyBloodData holyBlood, PlanData plans, EventRunner events, BattleState start)
     {
         // The fights and the decisions of the enemies take their luck from the same place, as in the original.
         var random = RandomNumbers.AtPowerOn();
         (_terrain, _holyBlood, State) = (terrain, holyBlood, start);
         Forecaster = new BattleForecaster(combat, terrain, holyBlood, data.Items);
-        _runner = new BattleRunner(combat, terrain, holyBlood, data.Items, random);
+        _runner = new BattleRunner(combat, terrain, holyBlood, data.Items, random, events);
         _ai = new ArmyAi(plans, combat, terrain, holyBlood, random);
     }
 
@@ -35,13 +35,17 @@ public sealed class BattleSession
     {
         var data = GameData.Load(dataFolder);
         var holyBlood = HolyBloodData.Load(Path.Combine(dataFolder, "holy-blood.json"));
+        var terrain = TerrainData.Load(Path.Combine(dataFolder, "terrain.json"));
+        var setup = new BattleSetup(data, holyBlood);
+        var events = ChapterEvents.Load(Path.Combine(dataFolder, "chapters", $"{name}-events.json"), chapter);
         return new BattleSession(
             data,
             CombatData.Load(Path.Combine(dataFolder, "combat.json")),
-            TerrainData.Load(Path.Combine(dataFolder, "terrain.json")),
+            terrain,
             holyBlood,
             PlanData.Load(Path.Combine(dataFolder, "chapters", $"{name}-plans.json"), chapter),
-            new BattleSetup(data, holyBlood).Start(chapter, BattleMap.From(map)));
+            new EventRunner(events, chapter, setup, terrain, holyBlood, data.Items),
+            setup.Start(chapter, BattleMap.From(map)));
     }
 
     public IReadOnlyList<BattleEvent> Begin() => Keep(_runner.Begin(State));

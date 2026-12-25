@@ -18,6 +18,8 @@ public partial class BattlePlayback : Node
     private const double MessageTime = 0.9;
     private const double StrikeTime = 0.55;
     private const double ExperienceTime = 0.9;
+    private const double FadeTime = 0.35;
+    private const double ArrivalTime = 0.25;
 
     private MapScreen _map = null!;
     private Dictionary<int, HpWindow> _hpWindows = [];
@@ -97,8 +99,10 @@ public partial class BattlePlayback : Node
                     await ShowMessage($"{Names.Of(units[raided.UnitId])} raided a village and took {raided.GoldLost} gold");
                     break;
                 case CastleTaken taken:
-                    LookAt(taken.UnitId);
-                    await ShowMessage($"{Names.Of(units[taken.UnitId])} took a castle", SideOf(after, taken.Army));
+                    var castle = after.Locations.Single(place => place.Id == taken.Castle);
+                    _map.Cursor.PlaceAt(new Vector2I(castle.X, castle.Y));
+                    var takenBy = taken.UnitId is { } taker ? $"{Names.Of(units[taker])} took a castle" : "A castle was taken";
+                    await ShowMessage(takenBy, SideOf(after, taken.Army));
                     break;
                 case MapChanged changed:
                     _map.View.Change(changed.Change);
@@ -107,7 +111,24 @@ public partial class BattlePlayback : Node
                     var kind = after.Locations.Single(place => place.Id == destroyed.Location).Kind;
                     await ShowMessage($"The {kind.ToString().ToLowerInvariant()} was destroyed");
                     break;
-                case ActionEnded or CantoStarted:
+                case UnitArrived arrived:
+                    units.Add(arrived.Unit.Id, arrived.Unit);
+                    _map.Units.Add(arrived.Unit, SideOf(after, arrived.Unit.Army));
+                    LookAt(arrived.Unit.Id);
+                    await Wait(ArrivalTime);
+                    break;
+                case UnitLeft left:
+                    LookAt(left.UnitId);
+                    await FadeAway(left.UnitId);
+                    break;
+                case UnitPlaced placed:
+                    _map.Units.Of(placed.UnitId).PlaceAt(VectorOf(placed.Tile));
+                    break;
+                case BattleEnded ended:
+                    ShowEnd(ended.Outcome);
+                    break;
+                // The scenes of the events are not seen yet. It is part of DAN-74.
+                case ActionEnded or CantoStarted or SceneShown:
                     break;
                 default:
                     throw new NotSupportedException($"The game does not show {happened.GetType().Name} yet.");
@@ -151,8 +172,8 @@ public partial class BattlePlayback : Node
 
     private async Task ShowPhase(PhaseStarted phase, BattleState after)
     {
-        // The units that were tired can act again.
-        _map.Units.Update(after);
+        // What the events of the chapter change has not been shown yet.
+        _map.Units.Rest();
         if (!phase.IsAnnounced)
         {
             return;
@@ -222,13 +243,7 @@ public partial class BattlePlayback : Node
 
     private async Task ShowDefeat(UnitDefeated defeated, Dictionary<int, BattleUnit> units)
     {
-        var node = _map.Units.Of(defeated.UnitId);
-        for (var left = 0.35; left > 0; left -= await NextFrame())
-        {
-            node.Modulate = new Color(1, 1, 1, (float)(left / 0.35));
-        }
-
-        _map.Units.Remove(defeated.UnitId);
+        await FadeAway(defeated.UnitId);
         if (_hpWindows.Remove(defeated.UnitId, out var window))
         {
             window.QueueFree();
@@ -243,6 +258,25 @@ public partial class BattlePlayback : Node
         {
             await ShowMessage($"{name} escaped");
         }
+    }
+
+    private async Task FadeAway(int unitId)
+    {
+        var node = _map.Units.Of(unitId);
+        for (var left = FadeTime; left > 0; left -= await NextFrame())
+        {
+            node.Modulate = new Color(1, 1, 1, (float)(left / FadeTime));
+        }
+
+        _map.Units.Remove(unitId);
+    }
+
+    /// <summary>It stays on the screen, because there is nothing after it yet.</summary>
+    private void ShowEnd(BattleOutcome outcome)
+    {
+        EndFight();
+        var (text, side) = outcome == BattleOutcome.Won ? ("Chapter complete", Allegiance.Own) : ("Game over", Allegiance.Enemy);
+        AddMessage(text, side);
     }
 
     private async Task ShowExperience(ExperienceGained gained, BattleState after)
@@ -272,12 +306,18 @@ public partial class BattlePlayback : Node
 
     private async Task ShowMessage(string text, Allegiance? side = null)
     {
+        var window = AddMessage(text, side);
+        await Wait(MessageTime);
+        window.QueueFree();
+    }
+
+    private MessageWindow AddMessage(string text, Allegiance? side)
+    {
         var window = new MessageWindow(text, side);
         _map.Interface.AddChild(window);
         var size = window.GetCombinedMinimumSize();
         window.PlaceAt(new Vector2((window.GetViewportRect().Size.X - size.X) / 2, 90));
-        await Wait(MessageTime);
-        window.QueueFree();
+        return window;
     }
 
     private async Task ShowAtBottom(GameWindow window, double seconds)

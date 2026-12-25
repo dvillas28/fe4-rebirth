@@ -48,6 +48,9 @@ public sealed record CharacterData
 
     public int? FatherId { get; init; }
 
+    /// <summary>Whom it loves as soon as both are in the player's army, by its ID. Null for almost everyone.</summary>
+    public int? DestinedLoverId { get; init; }
+
     public int? LeadershipStars { get; init; }
 
     /// <summary>As stored in the ROM, not yet converted to gold.</summary>
