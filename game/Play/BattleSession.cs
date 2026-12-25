@@ -15,11 +15,20 @@ public sealed class BattleSession
     private readonly ArmyAi _ai;
 
     private BattleSession(
-        GameData data, CombatData combat, TerrainData terrain, HolyBloodData holyBlood, PlanData plans, EventRunner events, BattleState start)
+        GameData data,
+        CombatData combat,
+        TerrainData terrain,
+        HolyBloodData holyBlood,
+        PlanData plans,
+        CastleSeatData castleSeats,
+        EventRunner events,
+        BattleState start)
     {
         // The fights and the decisions of the enemies take their luck from the same place, as in the original.
         var random = RandomNumbers.AtPowerOn();
         (_terrain, _holyBlood, State) = (terrain, holyBlood, start);
+        // The prologue is of the first generation.
+        CastleSeats = castleSeats.FirstGeneration;
         Forecaster = new BattleForecaster(combat, terrain, holyBlood, data.Items);
         _runner = new BattleRunner(combat, terrain, holyBlood, data.Items, random, events);
         _ai = new ArmyAi(plans, combat, terrain, holyBlood, random);
@@ -28,6 +37,9 @@ public sealed class BattleSession
     public BattleState State { get; private set; }
 
     public BattleForecaster Forecaster { get; }
+
+    /// <summary>Those of this generation. See <see cref="CastleSeatData.SeatOf"/>.</summary>
+    public int[] CastleSeats { get; }
 
     /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the files are not usable.</summary>
     /// <param name="name">The chapter's, which its files have.</param>
@@ -44,9 +56,13 @@ public sealed class BattleSession
             terrain,
             holyBlood,
             PlanData.Load(Path.Combine(dataFolder, "chapters", $"{name}-plans.json"), chapter),
+            CastleSeatData.Load(Path.Combine(dataFolder, "castle-seats.json")),
             new EventRunner(events, chapter, setup, terrain, holyBlood, data.Items),
             setup.Start(chapter, BattleMap.From(map)));
     }
+
+    /// <summary>Goes on from another battle of the same chapter. For the tests.</summary>
+    public void Restart(BattleState state) => State = state;
 
     public IReadOnlyList<BattleEvent> Begin() => Keep(_runner.Begin(State));
 
@@ -69,13 +85,15 @@ public sealed class BattleSession
         return new EndPhaseOrder();
     }
 
-    public UnitChoices ChoicesOf(int unitId) => new(State, unitId, _terrain, _holyBlood, Forecaster);
+    /// <param name="goesOut">See <see cref="UnitChoices"/>.</param>
+    public UnitChoices ChoicesOf(int unitId, bool goesOut) => new(State, unitId, _terrain, _holyBlood, Forecaster, goesOut);
 
     /// <summary>Returns the range of any unit, to look at.</summary>
     public MovementRange RangeOf(int unitId) => MovementRange.Of(State, unitId, _terrain, _holyBlood);
 
-    /// <summary>Returns the battle as it would be if a unit were on another tile.</summary>
-    public BattleState With(int unitId, Tile tile) => State.With(State.Unit(unitId) with { Position = tile });
+    /// <summary>Returns the battle as it would be if a unit were on another tile, out of any castle.</summary>
+    public BattleState With(int unitId, Tile tile) =>
+        State.With(State.Unit(unitId) with { Position = tile, InsideCastle = null });
 
     public BattleForecast ForecastOf(int unitId, AttackChoice attack) => Forecaster.Of(
         With(unitId, attack.Destination), unitId, attack.Slot, attack.TargetId, attack.IsAssault);

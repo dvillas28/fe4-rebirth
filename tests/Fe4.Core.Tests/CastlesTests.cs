@@ -286,6 +286,20 @@ public sealed class CastlesTests
     }
 
     [Fact]
+    public void HomeCastleTakesTwelveTiles()
+    {
+        var state = Started(Unit(0, Player, NearHome));
+        var tiles = from y in Enumerable.Range(0, 10)
+                    from x in Enumerable.Range(0, 15)
+                    where Castles.IsAtHome(state, new Tile(x, y), Player)
+                    select (x, y);
+
+        // Around the castle at (3, 1), and down to its gate at (3, 3).
+        Assert.Equal(from y in Enumerable.Range(0, 4) from x in Enumerable.Range(2, 3) select (x, y), tiles);
+        Assert.False(Castles.IsAtHome(state.WithCastleOwner(Home, Foes), HomeGate, Player));
+    }
+
+    [Fact]
     public void OnlyWhoIsAwakeAndFreeActsInside()
     {
         var unit = Inside(Unit(0, Player, HomeGate), Home);

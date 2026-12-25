@@ -11,12 +11,23 @@ public enum ForecastPlace
     Bottom,
 }
 
+public enum CastleView
+{
+    /// <summary>A screen of its own with a seat for each character, as in the original.</summary>
+    Full,
+
+    /// <summary>A list over the map.</summary>
+    Window,
+}
+
 /// <summary>What the player chose in the options. Whatever the original does not have starts off.</summary>
 public sealed class GameSettings
 {
     private const string Section = "forecast";
     private const string PlaceKey = "place";
     private const string OutcomeKey = "outcome";
+    private const string CastleSection = "castle";
+    private const string ViewKey = "view";
 
     private readonly string _file;
 
@@ -29,6 +40,8 @@ public sealed class GameSettings
 
     /// <summary>Whether the forecast also tells the damage and the HP left.</summary>
     public bool ShowsOutcome { get; set; }
+
+    public CastleView CastleView { get; set; } = CastleView.Full;
 
     /// <summary>A missing or damaged file, or a value that is not known, leaves what it had by default.</summary>
     public static GameSettings Load()
@@ -45,6 +58,11 @@ public sealed class GameSettings
             settings.ForecastPlace = place;
         }
 
+        if (Enum.TryParse<CastleView>(file.GetValue(CastleSection, ViewKey, "").AsString(), out var view) && Enum.IsDefined(view))
+        {
+            settings.CastleView = view;
+        }
+
         settings.ShowsOutcome = file.GetValue(Section, OutcomeKey, false).AsBool();
         return settings;
     }
@@ -54,6 +72,7 @@ public sealed class GameSettings
         using var file = new ConfigFile();
         file.SetValue(Section, PlaceKey, ForecastPlace.ToString());
         file.SetValue(Section, OutcomeKey, ShowsOutcome);
+        file.SetValue(CastleSection, ViewKey, CastleView.ToString());
         if (file.Save(_file) is var error && error != Error.Ok)
         {
             GD.PushWarning($"The options could not be saved in {ProjectSettings.GlobalizePath(_file)}: {error}. Check that the folder can be written.");

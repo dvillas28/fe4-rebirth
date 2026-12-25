@@ -31,6 +31,16 @@ public static class Castles
         && (unit.Status == UnitStatus.Captive || castle != state.Armies[unit.Army].HomeCastle);
 
     /// <summary>
+    /// Whether a tile is part of the home castle of an army, and the castle is still its own. It takes 3 tiles across, and 4 down
+    /// to the row of the gate.
+    /// </summary>
+    public static bool IsAtHome(BattleState state, Tile tile, int army) => state.HomeGateOf(army) is { } gate
+        && state.IsOwnHomeGate(gate, army)
+        && Math.Abs(tile.X - gate.X) <= 1
+        && tile.Y <= gate.Y
+        && tile.Y > gate.Y - 4;
+
+    /// <summary>
     /// Whether a unit inside a castle can be asked to do something. Going out also needs the gate to be free, and guarding, that
     /// nobody else does.
     /// </summary>

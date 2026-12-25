@@ -139,7 +139,12 @@ public partial class BattlePlayback : Node
                 case WentOutOfCastle sortie:
                     var outside = units[sortie.UnitId] with { Position = sortie.Tile, InsideCastle = null };
                     units[sortie.UnitId] = outside;
-                    _map.Units.Add(outside, SideOf(after, outside.Army));
+                    // The player's may be out already, because their next step was asked from the gate.
+                    if (!_map.Units.Has(outside.Id))
+                    {
+                        _map.Units.Add(outside, SideOf(after, outside.Army));
+                    }
+
                     break;
                 case UnitLeft left when units[left.UnitId].InsideCastle is not null:
                     break;
@@ -156,7 +161,7 @@ public partial class BattlePlayback : Node
                 // The scenes of the events are not seen yet. It is part of DAN-74.
                 case ActionEnded or CantoStarted or StoppedAtHomeGate or SceneShown:
                     break;
-                // The town's own menus will show them. It is part of DAN-75.
+                // The town's own menus will show them. It is part of DAN-108.
                 case CastleVisited or ItemBought or ItemSold or ItemRepaired or ItemStored or StoredItemTaken:
                     break;
                 default:

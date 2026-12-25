@@ -38,6 +38,7 @@ run_game() {
 }
 
 run_game --quit-after 5
-run_game res://Tests/InputCheck.tscn
+# It plays for many turns, so it does not wait for the clock.
+run_game --fixed-fps 60 res://Tests/InputCheck.tscn
 
 echo "All checks passed."

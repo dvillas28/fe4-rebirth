@@ -9,7 +9,7 @@ using Godot;
 namespace Fe4.Game.Tests;
 
 /// <summary>Plays the map with made-up input and checks where the camera and the cursor end up.</summary>
-/// <remarks>Runs without a screen: <c>godot --headless --path game res://Tests/InputCheck.tscn</c>.</remarks>
+/// <remarks>Runs without a screen: <c>godot --headless --fixed-fps 60 --path game res://Tests/InputCheck.tscn</c>.</remarks>
 public partial class InputCheck : Node
 {
     private readonly List<string> _failures = [];
@@ -41,7 +41,13 @@ public partial class InputCheck : Node
             foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
             {
                 await CheckTurn(device);
+                await CheckPlaces(device);
+                await CheckCastle(device);
+                await CheckCastleWindow(device);
             }
+
+            await CheckCastleKeys();
+            await CheckHomeGate();
 
             await CheckRoute();
             await CheckClassicAttack();
@@ -51,6 +57,7 @@ public partial class InputCheck : Node
             await CheckLooking();
             await CheckEveryEvent();
             await CheckDefeat();
+            await CheckVictory();
         }
         catch (Exception error)
         {
@@ -319,10 +326,10 @@ public partial class InputCheck : Node
         Check(_map.Range.Route.Count == 0);
         await mouse.Choose(new Vector2I(47, 5));
         Check(_map.Battle.Step == BattleStep.Moving);
-        // The gate of the home castle, although the unit can go through it.
-        Check(!_map.Range.IsMarkedToMove(new Tile(60, 12)) && _map.Range.IsMarkedToMove(new Tile(60, 14)));
-        await mouse.Point(new Vector2I(60, 12));
-        Check(_map.Range.Route.Count == 0);
+        // The gate of the home castle, to go in or guard.
+        Check(_map.Range.IsMarkedToMove(new Tile(60, 12)) && _map.Range.IsMarkedToMove(new Tile(60, 14)));
+        await mouse.Point(HomeGate);
+        Check(_map.Range.Route[^1] == new Tile(60, 12));
         await mouse.Back();
         Check(_map.Battle.Step == BattleStep.Free && !_map.Range.HasRange);
     }
@@ -449,10 +456,11 @@ public partial class InputCheck : Node
         var keyboard = new Keyboard(this);
         await Tap(PhysicalKey(Key.Tab));
         await keyboard.ChooseOption("Options");
-        Check(MenuText == "Forecast|At the side|Damage and HP left|Off");
+        Check(MenuText == "Forecast|At the side|Damage and HP left|Off|Castle|Full screen");
         await keyboard.ChooseOption("Forecast");
         await keyboard.ChooseOption("Damage and HP left");
-        Check(MenuText == "Forecast|At the bottom|Damage and HP left|On");
+        await keyboard.ChooseOption("Castle");
+        Check(MenuText == "Forecast|At the bottom|Damage and HP left|On|Castle|Over the map");
         await keyboard.Back();
         Check(MenuText == "Options|End turn");
 
@@ -463,6 +471,10 @@ public partial class InputCheck : Node
         Check(ForecastText.StartsWith("HP|Might|Defense|Hit|Damage|"));
         Check(ForecastText.Contains("Steel sword|›|35 → 25|24|9|100|19 ×2|"));
         Check(ForecastText.Contains("Verdane|Iron axe|36 → 0|19|5|25|10|"));
+        await keyboard.Back();
+        await keyboard.Back();
+        await keyboard.Choose(CastleWall);
+        Check(MenuText == "Nobody is inside");
         DeleteSettings();
     }
 
@@ -476,15 +488,284 @@ public partial class InputCheck : Node
         Check(_map.Battle.Step == BattleStep.Free && !_map.Range.HasRange);
 
         // Arden is inside the castle, with nowhere to go, so what he can do is asked right away.
-        await mouse.Choose(new Vector2I(60, 10));
-        Check(_map.Battle.Step == BattleStep.Menu && MenuText == "Wait");
+        await mouse.Choose(Post);
+        Check(_map.Battle.Step == BattleStep.Menu && MenuText == "Sortie|Wait|Enter");
         await mouse.Back();
         Check(_map.Battle.Step == BattleStep.Free);
-        await mouse.Choose(new Vector2I(60, 10));
+        await mouse.Choose(Post);
         await mouse.ChooseOption("Wait");
         await UntilReady();
         await mouse.Choose(new Vector2I(60, 10));
         Check(_map.Battle.Step == BattleStep.Free);
+    }
+
+    /// <summary>Visits a village and takes a castle. The way there is long, so whoever goes starts next to them.</summary>
+    private async Task CheckPlaces(Device device)
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        var village = state.Locations.First(place => place.Kind == LocationKind.Village);
+        var door = BattleState.EntranceOf(village);
+        var evans = state.Locations.Last(place => place.Kind == LocationKind.Castle);
+        var gate = BattleState.EntranceOf(evans);
+        // Nobody else is near, not even the guard of the castle.
+        var units = state.Units.Where(unit => unit.Army == ChapterData.PlayerArmy).Select(unit => unit.Id switch
+        {
+            0 => unit with { Position = gate with { Y = gate.Y + 1 } },
+            1 => unit with { Position = door with { Y = door.Y + 1 } },
+            _ => unit,
+        });
+        Restart(state.WithUnits(units));
+
+        var noish = _map.Battle.State.Unit(1);
+        await device.Choose(VectorOf(noish.Position));
+        await device.Choose(VectorOf(door));
+        await UntilReady();
+        Check(MenuText == "Visit|Wait");
+        await device.ChooseOption("Visit");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(1) is { HasActed: true } visitor && visitor.Gold == noish.Gold + 5000);
+        Check(!_map.Battle.State.IsOpenVillage(village) && _map.Units.Of(1).Tile == VectorOf(door));
+
+        await device.Choose(VectorOf(gate) + Vector2I.Down);
+        await device.Choose(VectorOf(gate));
+        await UntilReady();
+        Check(MenuText == "Seize|Wait");
+        await device.ChooseOption("Seize");
+        await UntilReady();
+        Check(_map.Battle.State.CastleOwners[evans.Id] == ChapterData.PlayerArmy);
+        Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Chapter complete");
+    }
+
+    /// <summary>Goes in and out of the home castle, and guards it, with one device from beginning to end.</summary>
+    private async Task CheckCastle(Device device)
+    {
+        await OpenGame();
+        // Whoever guards can also go out.
+        await device.Choose(Post);
+        await device.ChooseOption("Sortie");
+        Check(_map.Battle.Step == BattleStep.Moving && _map.Units.Of(ArdenId).Tile == HomeGate);
+        await device.Back();
+        Check(MenuText == "Sortie|Wait|Enter" && _map.Units.Of(ArdenId).Tile == Post);
+        await device.ChooseOption("Sortie");
+        await device.Choose(new Vector2I(60, 14));
+        await UntilReady();
+        await device.ChooseOption("Wait");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(ArdenId) is { HasActed: true, Position: { X: 60, Y: 14 } });
+        CheckThatTheMapIsRight();
+
+        await OpenGame();
+        await EnterAll(device);
+
+        // Those who have acted say so, and have nothing to choose.
+        await device.Choose(CastleWall);
+        Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 1);
+        await device.ChooseSeat(5);
+        Check(Castle is { Seat: 5, IsChoosingCommand: false, Message: "Noish has already acted this turn" });
+        Check(TextOf<CastleScreen>().StartsWith("Home castle|Noish has already acted this turn|Back|Sigurd|HP 35/35|Arden|HP 36/36|Noish|"));
+        await device.LeaveCastle();
+        Check(_map.Battle.Step == BattleStep.Free);
+        await EndTurn(device);
+
+        // Noish goes out, and back in by canceling.
+        await device.Choose(HomeGate);
+        await device.ChooseSeat(5);
+        Check(Castle.IsChoosingCommand && TextOf<CastleScreen>().EndsWith("|Sortie|Guard"));
+        await device.ChooseCommand("Sortie");
+        Check(_map.Battle.Step == BattleStep.Moving && _map.Units.Of(1).Tile == HomeGate);
+        await device.Choose(new Vector2I(57, 13));
+        await UntilReady();
+        await device.Back();
+        Check(_map.Battle.Step == BattleStep.Moving && _map.Units.Of(1).Tile == HomeGate);
+        await device.Back();
+        Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 5 && !_map.Units.Has(1));
+
+        // Arden guards from inside. After that, nobody else can.
+        await device.ChooseSeat(4);
+        await device.ChooseCommand("Guard");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(ArdenId) is { InsideCastle: null, HasActed: true, Position: { X: 60, Y: 10 } });
+        Check(_map.Units.Of(ArdenId).Tile == Post);
+        await device.Choose(HomeGate);
+        await device.ChooseSeat(5);
+        await device.ChooseCommand("Guard");
+        Check(_map.Battle.Step == BattleStep.Castle && Castle.Message == "Arden already guards the castle");
+        await device.ChooseCommand("Sortie");
+        await device.Choose(new Vector2I(57, 13));
+        await UntilReady();
+        await device.ChooseOption("Wait");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(1) is { InsideCastle: null, HasActed: true, Position: { X: 57, Y: 13 } });
+        Check(_map.Units.Of(1) is { IsGray: true, Tile: { X: 57, Y: 13 } });
+        CheckThatTheMapIsRight();
+    }
+
+    /// <summary>The same castle, in the window over the map.</summary>
+    private async Task CheckCastleWindow(Device device)
+    {
+        await OpenGame();
+        await device.OpenMapMenu();
+        await device.ChooseOption("Options");
+        await device.ChooseOption("Castle");
+        await device.Back();
+        await device.Back();
+        await EnterAll(device);
+        await device.Choose(HomeGate);
+        Check(MenuText.StartsWith("Sigurd|HP 35/35|Arden|HP 36/36|Noish|HP 33/33|Alec|HP 32/32|Sigurd has already acted this turn"));
+        await device.ChooseOption("Noish");
+        Check(MenuText.EndsWith("|Noish has already acted this turn"));
+        await device.Back();
+        Check(_map.Battle.Step == BattleStep.Free);
+        await EndTurn(device);
+
+        await device.Choose(HomeGate);
+        await device.ChooseOption("Noish");
+        Check(MenuText.EndsWith("|Sortie|Guard"));
+        await device.Back();
+        Check(MenuText == "Sigurd|HP 35/35|Arden|HP 36/36|Noish|HP 33/33|Alec|HP 32/32");
+        await device.ChooseOption("Arden");
+        await device.ChooseOption("Guard");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(ArdenId) is { InsideCastle: null, HasActed: true, Position: { X: 60, Y: 10 } });
+        await device.Choose(HomeGate);
+        await device.ChooseOption("Noish");
+        await device.ChooseOption("Guard");
+        Check(_map.Battle.Step == BattleStep.Menu && MenuText.EndsWith("|Arden already guards the castle"));
+        await device.ChooseOption("Sortie");
+        await device.Back();
+        Check(MenuText == "Sigurd|HP 35/35|Noish|HP 33/33|Alec|HP 32/32" && !_map.Units.Has(1));
+        DeleteSettings();
+    }
+
+    /// <summary>The seats one by one, and what only a mouse or only buttons can do.</summary>
+    private async Task CheckCastleKeys()
+    {
+        await OpenGame();
+        var (keyboard, mouse) = (new Keyboard(this), new Mouse(this));
+        await EnterAll(keyboard);
+        await EndTurn(keyboard);
+        await keyboard.Choose(HomeGate);
+        Check(Castle.Seat == 1);
+        // It stops at the edges, and goes through the empty ones.
+        await Tap(PhysicalKey(Key.Up));
+        Check(Castle.Seat == 1);
+        await Tap(PhysicalKey(Key.Right));
+        await Tap(PhysicalKey(Key.Down));
+        await Tap(PhysicalKey(Key.Down));
+        Check(Castle.Seat == 10);
+        await keyboard.Accept();
+        Check(!Castle.IsChoosingCommand);
+        // The nearest one with someone, and around.
+        foreach (var (next, seat) in new InputEvent[]
+            {
+                PhysicalKey(Key.Q), PhysicalKey(Key.Q), PhysicalKey(Key.E), PhysicalKey(Key.E),
+                new InputEventJoypadButton { ButtonIndex = JoyButton.RightShoulder },
+                new InputEventJoypadButton { ButtonIndex = JoyButton.LeftShoulder },
+            }.Zip([6, 5, 6, 1, 4, 1]))
+        {
+            await Tap(next);
+            Check(Castle.Seat == seat);
+        }
+
+        // From the commands, back goes to the seats.
+        await keyboard.Accept();
+        Check(Castle.IsChoosingCommand);
+        await keyboard.Back();
+        Check(_map.Battle.Step == BattleStep.Castle && !Castle.IsChoosingCommand);
+        await keyboard.Back();
+        Check(_map.Battle.Step == BattleStep.Free);
+
+        // The mouse has a button to leave, and a click on it does not reach the map.
+        await mouse.Choose(HomeGate);
+        await mouse.LeaveCastle();
+        Check(_map.Battle.Step == BattleStep.Free && !_map.Interface.GetChildren().OfType<CastleScreen>().Any());
+
+        // It fits in wide screens, and in those of phones.
+        foreach (var size in new Vector2I[] { new(1680, 720), new(2400, 1080), new(1280, 800), new(1280, 720) })
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            await keyboard.Choose(HomeGate);
+            var screen = GetViewport().GetVisibleRect();
+            Check(Castle.GetGlobalRect() == screen);
+            Check(LabelsIn(Castle).All(label => screen.Encloses(label.GetGlobalRect())));
+            await keyboard.Back();
+        }
+    }
+
+    /// <summary>Whoever attacks from the home gate cannot stay there, so the menu does not close.</summary>
+    private async Task CheckHomeGate()
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        // Arden is on foot. A rider would move again.
+        var units = state.Units.Select(unit =>
+            unit.Position == new Tile(Barbarian.X, Barbarian.Y) ? unit with { Position = new Tile(60, 13) }
+            : unit.Id == 0 ? unit with { Position = new Tile(58, 13) }
+            : unit.Id == 2 ? unit with { Position = new Tile(62, 14) }
+            : unit.Id == ArdenId ? unit with { Position = new Tile(61, 12) }
+            : unit);
+        Restart(state.WithUnits(units));
+        var keyboard = new Keyboard(this);
+        await keyboard.Choose(new Vector2I(61, 12));
+        await keyboard.Choose(HomeGate);
+        await UntilReady();
+        Check(MenuText == "Attack|Enter|Guard");
+        await keyboard.ChooseOption("Attack");
+        await keyboard.Accept();
+        await keyboard.Accept();
+        await UntilReady();
+        Check(_map.Battle.State.Unit(ArdenId) is { MustLeaveGate: true });
+        Check(MenuText == "Enter|Guard");
+        await keyboard.Back();
+        Check(MenuText == "Enter|Guard");
+        await keyboard.ChooseOption("Guard");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(ArdenId) is { MustLeaveGate: false, HasActed: true, Position: { X: 60, Y: 10 } });
+        Check(_map.Units.Of(ArdenId).Tile == Post && _map.Battle.Step == BattleStep.Free);
+    }
+
+    /// <summary>Everybody goes into the home castle.</summary>
+    private async Task EnterAll(Device device)
+    {
+        await device.Choose(Post);
+        Check(MenuText == "Sortie|Wait|Enter");
+        await device.ChooseOption("Enter");
+        await UntilReady();
+        foreach (var tile in new[] { new Vector2I(59, 12), new Vector2I(61, 12), Sigurd })
+        {
+            await device.Choose(tile);
+            await device.Choose(HomeGate);
+            await UntilReady();
+            Check(MenuText == "Enter|Guard");
+            await device.ChooseOption("Enter");
+            await UntilReady();
+        }
+
+        Check(_map.Battle.State.UnitsInside.Length == 4 && !_map.Units.Has(0) && _map.Units.At(HomeGate) is null);
+    }
+
+    private async Task EndTurn(Device device)
+    {
+        var turn = _map.Battle.State.Turn;
+        await device.OpenMapMenu();
+        await device.ChooseOption("End turn");
+        await UntilReady();
+        Check(_map.Battle.State.Turn == turn + 1);
+    }
+
+    private void CheckThatTheMapIsRight()
+    {
+        Check(_map.Battle.State.Units.All(unit => _map.Units.Of(unit.Id).Tile == VectorOf(unit.Position)));
+        Check(_map.Units.GetChildCount() == _map.Battle.State.Units.Length);
+    }
+
+    /// <summary>Goes on from another battle.</summary>
+    private void Restart(BattleState state)
+    {
+        _map.Battle.Restart(state);
+        _map.Units.Update(state);
     }
 
     /// <summary>The few that a turn of the prologue does not have, too.</summary>
@@ -590,10 +871,226 @@ public partial class InputCheck : Node
         Check(_map.Battle.Step == BattleStep.Over);
     }
 
+    /// <summary>
+    /// Wins the prologue only with the keyboard. Everybody but Arden visits the villages in reach, attacks whom they hurt the
+    /// most, or goes towards a castle of the enemy, as far as the rest let them. Whoever is badly hurt goes home to heal.
+    /// </summary>
+    private async Task CheckVictory()
+    {
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        var holyBlood = HolyBloodData.Load(Path.Combine(DataFolder, "holy-blood.json"));
+        var terrain = TerrainData.Load(Path.Combine(DataFolder, "terrain.json"));
+        var combat = CombatData.Load(Path.Combine(DataFolder, "combat.json"));
+        var forecaster = new BattleForecaster(combat, terrain, holyBlood, GameData.Load(DataFolder).Items);
+        var seats = CastleSeatData.Load(Path.Combine(DataFolder, "castle-seats.json")).FirstGeneration;
+        var (visited, healed) = (0, 0);
+        while (_map.Battle.Step != BattleStep.Over && _map.Battle.State.Turn < 100)
+        {
+            foreach (var id in _map.Battle.State.AllUnits.Where(unit => unit.Army == 0 && unit.Id != ArdenId).Select(unit => unit.Id).ToArray())
+            {
+                var state = _map.Battle.State;
+                if (_map.Battle.Step == BattleStep.Free
+                    && state.AllUnits.FirstOrDefault(unit => unit.Id == id) is { } unit
+                    && UnitChoices.CanAct(state, unit)
+                    && (unit.InsideCastle is null || unit.Hp == UnitStats.MaxHp(unit)))
+                {
+                    await Play(unit, new UnitChoices(state, id, terrain, holyBlood, forecaster));
+                }
+            }
+
+            if (_map.Battle.Step is not (BattleStep.Free or BattleStep.Over))
+            {
+                throw new InvalidOperationException($"The game still waits for something: {_map.Battle.Step}, {MenuText}.");
+            }
+
+            if (_map.Battle.Step == BattleStep.Free)
+            {
+                await Tap(PhysicalKey(Key.Tab));
+                await keyboard.ChooseOption("End turn");
+                await UntilOver();
+            }
+        }
+
+        GD.Print($"The prologue ended in turn {_map.Battle.State.Turn}: {_map.Battle.State.Outcome}, {visited} villages visited, {healed} went home to heal.");
+        Check(_map.Battle.State.Outcome == BattleOutcome.Won && visited > 0);
+        Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Chapter complete");
+
+        async Task Play(BattleUnit unit, UnitChoices choices)
+        {
+            var state = _map.Battle.State;
+            var stops = (from y in Enumerable.Range(0, state.Map.Height)
+                         from x in Enumerable.Range(0, state.Map.Width)
+                         where choices.CanEndAt(new Tile(x, y))
+                         select new Tile(x, y)).ToArray();
+            foreach (var (action, text) in new[] { (PlaceAction.Seize, "Seize"), (PlaceAction.Visit, "Visit") })
+            {
+                if (stops.FirstOrDefault(stop => choices.PlaceActionsAt(stop).Contains(action)) is { } place && place != default)
+                {
+                    visited += action == PlaceAction.Visit ? 1 : 0;
+                    await GoAnd(unit, place, text);
+                    return;
+                }
+            }
+
+            var foes = state.Units.Where(foe => state.RelationBetween(unit, foe) == Allegiance.Enemy && foe.EquippedSlot is not null)
+                .Select(foe => (Range: MovementRange.Of(state, foe.Id, terrain, holyBlood), Harm: HarmOf(state, foe, unit)))
+                .ToArray();
+            // They wait for most of the enemies near home, and then go out for the rest.
+            var isWaiting = foes.Length > 14;
+            var limit = isWaiting ? unit.Hp / 2.5 : unit.Hp / 1.3;
+            var isHurt = unit.Hp * 5 < UnitStats.MaxHp(unit) * 3;
+            var best = (isHurt ? [] : state.Units.SelectMany(foe => foe.Army == 0 ? [] : choices.AttacksOn(foe.Id)))
+                .Where(attack => DangerAt(attack.Destination) < limit)
+                .Select(attack => (Attack: attack, Value: ValueOf(state, unit, attack)))
+                .OrderByDescending(option => option.Value).FirstOrDefault();
+            if (best.Attack is { } chosen && best.Value > 0)
+            {
+                await Start(unit);
+                await keyboard.Choose(VectorOf(state.Unit(chosen.TargetId).Position));
+                var others = choices.AttacksOn(chosen.TargetId).ToList();
+                for (var i = others.FindIndex(attack => attack == chosen); i > 0; i--)
+                {
+                    await Tap(PhysicalKey(Key.Right));
+                }
+
+                await keyboard.Accept();
+                await UntilOver();
+                // In their second move, the riders stay. If they cannot move, they are asked right away.
+                if (_map.Battle.Step == BattleStep.Moving)
+                {
+                    await keyboard.Back();
+                    await UntilOver();
+                }
+
+                if (_map.Battle.Step == BattleStep.Menu)
+                {
+                    await keyboard.ChooseOption("Wait");
+                    await UntilOver();
+                }
+
+                return;
+            }
+
+            if (isHurt && stops.Contains(new Tile(HomeGate.X, HomeGate.Y)))
+            {
+                healed++;
+                await GoAnd(unit, new Tile(HomeGate.X, HomeGate.Y), "Enter");
+                return;
+            }
+
+            // The bridge to the last castle only comes down after the other one falls.
+            var gates = state.Locations
+                .Where(place => !state.DestroyedLocations.Contains(place.Id)
+                    && state.CastleOwners.TryGetValue(place.Id, out var owner)
+                    && state.Armies[ChapterData.PlayerArmy].Relations[owner] == Allegiance.Enemy)
+                .Select(BattleState.EntranceOf)
+                .Prepend(new Tile(HomeGate.X, HomeGate.Y))
+                .ToArray();
+            var way = gates.Skip(isHurt || isWaiting ? 0 : 1).Select(end => WayTo(state, end, unit))
+                .FirstOrDefault(way => way.ContainsKey(choices.Start)) ?? new() { [choices.Start] = 0 };
+            // Only Sigurd takes castles, so the rest leave him the gates.
+            var nearest = stops.Where(stop => choices.CanWaitAt(stop) && !gates.Contains(stop))
+                .OrderBy(stop => Math.Max(0, DangerAt(stop) - limit))
+                .ThenBy(stop => way.GetValueOrDefault(stop, int.MaxValue))
+                .First();
+            await GoAnd(unit, nearest, "Wait");
+
+            double DangerAt(Tile tile) => foes.Where(foe => foe.Range.CanAttack(tile) || foe.Range.CanStopAt(tile)).Sum(foe => foe.Harm);
+        }
+
+        // What a unit is expected to take from another, if it reaches it.
+        double HarmOf(BattleState state, BattleUnit foe, BattleUnit unit)
+        {
+            var fighter = forecaster.Of(state, foe.Id, foe.EquippedSlot!.Value, unit.Id, false).Attacker;
+            return fighter.Damage * fighter.HitChance / 100.0 * (fighter.FollowsUp ? 2 : 1);
+        }
+
+        async Task Start(BattleUnit unit)
+        {
+            await keyboard.Choose(VectorOf(unit.Position));
+            if (unit.InsideCastle is not null)
+            {
+                await keyboard.ChooseSeat(CastleSeatData.SeatOf(seats, unit.Character.GenerationId!.Value));
+                await keyboard.ChooseCommand("Sortie");
+            }
+        }
+
+        async Task GoAnd(BattleUnit unit, Tile place, string option)
+        {
+            await Start(unit);
+            await keyboard.Choose(VectorOf(place));
+            await UntilOver();
+            await keyboard.ChooseOption(option);
+            await UntilOver();
+        }
+
+        // What it is expected to take from the enemy, less some of what it is expected to lose. Never at the risk of falling.
+        double ValueOf(BattleState state, BattleUnit unit, AttackChoice attack)
+        {
+            var there = state.With(unit with { Position = attack.Destination });
+            var forecast = forecaster.Of(there, unit.Id, attack.Slot, attack.TargetId, attack.IsAssault);
+            var (own, other) = (forecast.Attacker, forecast.Defender);
+            var taken = Math.Min(state.Unit(attack.TargetId).Hp, own.Attacks * own.Damage * own.HitChance / 100.0);
+            return other.HitChance > 0 && other.Attacks * other.Damage >= unit.Hp
+                ? 0
+                : taken - other.Attacks * other.Damage * other.HitChance / 300.0;
+        }
+
+        async Task UntilOver()
+        {
+            while (_map.Battle.Step == BattleStep.Busy)
+            {
+                _map.Battle.Playback.Hurry();
+                await Frames(1);
+            }
+
+            await Frames(2);
+        }
+
+        // How much movement there is from each tile to the castle, whoever is on the way. Nobody goes
+        // on the edge of the map.
+        Dictionary<Tile, int> WayTo(BattleState state, Tile end, BattleUnit unit)
+        {
+            var movement = UnitStats.Movement(unit).Total * 10;
+            var way = new Dictionary<Tile, int> { [end] = 0 };
+            var pending = new PriorityQueue<Tile, int>();
+            pending.Enqueue(end, 0);
+            while (pending.TryDequeue(out var tile, out _))
+            {
+                var cost = terrain.MoveCostOf(state.Map.TerrainAt(tile), unit.Class.MovementType);
+                Tile[] around = [tile with { X = tile.X - 1 }, tile with { X = tile.X + 1 }, tile with { Y = tile.Y - 1 }, tile with { Y = tile.Y + 1 }];
+                foreach (var next in around)
+                {
+                    if (cost is { } step
+                        && next.X > 0 && next.Y > 0 && next.X < state.Map.Width - 1 && next.Y < state.Map.Height - 1
+                        && terrain.MoveCostOf(state.Map.TerrainAt(next), unit.Class.MovementType) <= movement
+                        && way[tile] + step < way.GetValueOrDefault(next, int.MaxValue))
+                    {
+                        way[next] = way[tile] + step;
+                        pending.Enqueue(next, way[next]);
+                    }
+                }
+            }
+
+            return way;
+        }
+    }
+
     private const string SettingsFile = "user://input-check.cfg";
 
     private static readonly Vector2I Sigurd = new(60, 13);
     private static readonly Vector2I Barbarian = new(51, 14);
+    private static readonly Vector2I HomeGate = new(60, 12);
+
+    // Where Arden guards.
+    private static readonly Vector2I Post = new(60, 10);
+    private static readonly Vector2I CastleWall = new(59, 9);
+    private const int ArdenId = 28;
+
+    private CastleScreen Castle => _map.Interface.GetChildren().OfType<CastleScreen>().Single(screen => screen.Visible);
+
+    private static Vector2I VectorOf(Tile tile) => new(tile.X, tile.Y);
 
     private string MenuText => TextOf<ChoiceMenu>();
 
@@ -656,6 +1153,14 @@ public partial class InputCheck : Node
 
         public abstract Task Back();
 
+        /// <summary>Chooses who sits there, inside the castle.</summary>
+        public abstract Task ChooseSeat(int seat);
+
+        /// <summary>Of whoever is marked inside the castle.</summary>
+        public abstract Task ChooseCommand(string text);
+
+        public abstract Task LeaveCastle();
+
         /// <summary>On an empty tile.</summary>
         public Task OpenMapMenu() => Choose(new Vector2I(56, 15));
     }
@@ -687,6 +1192,21 @@ public partial class InputCheck : Node
 
         public override Task Back() => Click(Game.ScreenPosition(new Vector2I(56, 15)), MouseButton.Right);
 
+        public override Task ChooseSeat(int seat)
+        {
+            // Those of the seats come before those of the commands, and all of them have a border when marked.
+            var seats = Game.Castle.FindChildren("*", "PanelContainer", true, false).Cast<PanelContainer>()
+                .Where(panel => panel.Size.Y >= 80).ToArray();
+            return Click(seats[seat].GetGlobalRect().GetCenter(), MouseButton.Left);
+        }
+
+        public override Task ChooseCommand(string text) => ClickText(text);
+
+        public override Task LeaveCastle() => ClickText("Back");
+
+        private Task ClickText(string text) =>
+            Click(LabelsIn(Game.Castle).Single(label => label.Text == text).GetGlobalRect().GetCenter(), MouseButton.Left);
+
         private async Task Click(Vector2 place, MouseButton button)
         {
             await Game.Press(button, place, true);
@@ -716,12 +1236,12 @@ public partial class InputCheck : Node
 
         public override async Task ChooseOption(string text)
         {
-            var menu = Map.Interface.GetChildren().OfType<ChoiceMenu>().Single(menu => menu.Visible);
+            var menu = Map.Interface.GetChildren().OfType<ChoiceMenu>().Last(menu => menu.Visible);
             for (var i = 0; menu.SelectedText != text; i++)
             {
                 if (i == 10)
                 {
-                    throw new InvalidOperationException($"The menu has no {text}.");
+                    throw new InvalidOperationException($"The menu has no {text}: {Game.MenuText}.");
                 }
 
                 await Game.Tap(down);
@@ -729,6 +1249,39 @@ public partial class InputCheck : Node
 
             await Accept();
         }
+
+        public override async Task ChooseSeat(int seat)
+        {
+            if (Game.Castle.IsChoosingCommand)
+            {
+                await Back();
+            }
+
+            while (Game.Castle.Seat != seat)
+            {
+                var (across, along) = (seat % 4 - Game.Castle.Seat % 4, seat / 4 - Game.Castle.Seat / 4);
+                await Game.Tap(across < 0 ? left : across > 0 ? right : along < 0 ? up : down);
+            }
+
+            await Accept();
+        }
+
+        public override async Task ChooseCommand(string text)
+        {
+            for (var i = 0; Game.Castle.SelectedCommand != text; i++)
+            {
+                if (i == 10)
+                {
+                    throw new InvalidOperationException($"The castle has no {text}.");
+                }
+
+                await Game.Tap(right);
+            }
+
+            await Accept();
+        }
+
+        public override Task LeaveCastle() => Back();
 
         public override Task Confirm(Vector2I target) => Accept();
 

@@ -11,11 +11,11 @@ Que se pueda ganar el prólogo en el juego. Las reglas ya existen (DAN-102); fal
 - **Menú de la unidad.** En la puerta de un castillo o en una aldea se agregan, en este orden: entrar, tomar, visitar, defender y salir. Van después de atacar y antes de esperar.
 - **Puerta del castillo propio.** No se puede esperar ahí. Si la acción termina en ella, el menú se abre de nuevo y no se puede cerrar: solo ofrece entrar o defender.
 - **Quien defiende.** Su menú ofrece esperar, salir si la puerta está libre, y volver adentro al final.
-- **Abrir el castillo.** A en la puerta de la sede, si no hay nadie en ella.
+- **Abrir el castillo.** A en cualquier casilla vacía de la sede. Un castillo mide 3 de ancho por 4 de alto, con la puerta.
 - **El patio.** Tiene 24 lugares, en 6 filas de 4. Cada personaje tiene siempre el mismo, según la generación. El cursor va de lugar en lugar, también por los vacíos, y L y R saltan al siguiente ocupado. A abre las acciones de la unidad, en una fila; las que no se pueden usar están en gris. Quien ya actuó o duerme no las tiene. B vuelve al mapa.
 - **Salir.** La unidad aparece en la puerta con su alcance. B la devuelve adentro, o a su puesto si estaba defendiendo.
 
-Fuente: capítulos 9, 10 y 15 de la guía del desensamblado, `engine/map/input.asm` y `engine/castle/courtyard.asm`.
+Fuente: capítulos 9, 10 y 15 de la guía del desensamblado, `engine/map/input.asm`, `engine/map/locations.asm` y `engine/castle/courtyard.asm`.
 
 ## Decisiones del autor
 
@@ -44,6 +44,7 @@ Fuente: capítulos 9, 10 y 15 de la guía del desensamblado, `engine/map/input.a
 - `UnitChoices.PlaceActionsAt`: qué se puede hacer en una casilla con el castillo o la aldea que hay ahí. `CanWaitAt` se separa de `CanEndAt`, porque ahora se puede llegar a la puerta propia sin poder esperar en ella.
 - `UnitChoices` acepta que quien defiende salga, con `goesOut`.
 - `AttacksOn` elige la puerta propia solo si el arma no llega desde otra casilla: atacar desde ahí obliga a entrar o defender.
+- `Castles.IsAtHome`: si una casilla es parte de la sede.
 - `Castles.CanActInside`: si una unidad que está adentro puede recibir órdenes.
 - `CastleSeatData`: qué personaje va en cada lugar, para cada generación.
 
@@ -57,7 +58,6 @@ Fuente: capítulos 9, 10 y 15 de la guía del desensamblado, `engine/map/input.a
 **Diferencias con el original**
 
 - Defender termina la acción de inmediato. El original pone a la unidad en su puesto y vuelve a abrir el menú, donde todavía se puede deshacer.
-- El castillo también se abre desde su propia casilla, no solo desde la puerta. Con mouse es lo natural.
 - Lo que no se puede usar dice por qué. El original solo toca un sonido.
 
 ## Cómo se comprueba

@@ -24,6 +24,9 @@ public enum BattleStep
     /// <summary>To choose from a menu.</summary>
     Menu,
 
+    /// <summary>To choose someone inside the castle, or what it does.</summary>
+    Castle,
+
     /// <summary>To confirm the attack.</summary>
     Forecast,
 
@@ -43,6 +46,7 @@ public partial class BattleControl : Node
     private GameSettings _settings = null!;
 
     private int _unitId;
+    private bool _goesOut;
     private UnitChoices? _choices;
     private Tile _destination;
     private Vector2I? _routeEnd;
@@ -53,9 +57,14 @@ public partial class BattleControl : Node
     private bool _isDirect;
 
     private ChoiceMenu? _menu;
+    private ChoiceMenu? _menuBehind;
+    private CastleScreen? _castle;
     private WeaponWindow? _weaponWindow;
     private ForecastWindow? _forecast;
     private Action _goBack = () => { };
+
+    // Where the player was when choosing the unit.
+    private Action _leaveUnit = () => { };
 
     public BattleStep Step { get; private set; } = BattleStep.Busy;
 
@@ -75,6 +84,13 @@ public partial class BattleControl : Node
         _map.Camera.Clicked += Click;
         var before = State;
         Run(() => ShowEvents(_session.Begin(), before, Release));
+    }
+
+    /// <summary>Goes on from another battle, with the player to choose. For the tests.</summary>
+    public void Restart(BattleState state)
+    {
+        _session.Restart(state);
+        Release();
     }
 
     public override void _Input(InputEvent @event)
@@ -114,6 +130,18 @@ public partial class BattleControl : Node
         {
             _menu!.Move(y);
         }
+        else if (Step == BattleStep.Castle)
+        {
+            if (x != 0 || y != 0)
+            {
+                _castle!.Move(x, y);
+            }
+
+            if (Pressed("previous_unit", "next_unit") is var step and not 0)
+            {
+                _castle!.Jump(step);
+            }
+        }
         else if (Step == BattleStep.Forecast && (x != 0 || y != 0))
         {
             // As in the original, right and down go to the next one.
@@ -142,6 +170,9 @@ public partial class BattleControl : Node
                 break;
             case BattleStep.Menu:
                 _menu!.Choose();
+                break;
+            case BattleStep.Castle:
+                _castle!.Accept();
                 break;
             case BattleStep.Forecast:
                 Attack();
@@ -198,7 +229,14 @@ public partial class BattleControl : Node
     {
         if (State.UnitAt(tile) is not { } unit)
         {
-            OpenMapMenu();
+            if (Castles.IsAtHome(State, tile, ChapterData.PlayerArmy))
+            {
+                OpenCastle();
+            }
+            else
+            {
+                OpenMapMenu();
+            }
         }
         else if (UnitChoices.CanAct(State, unit))
         {
@@ -212,14 +250,23 @@ public partial class BattleControl : Node
         }
     }
 
-    private void StartMoving(int unitId)
+    private void StartMoving(int unitId) => StartMoving(unitId, goesOut: false, Release);
+
+    /// <param name="goesOut">Whether it leaves its post at the gate of a castle.</param>
+    /// <param name="leave">What to do if the player does not want to give it an order after all.</param>
+    private void StartMoving(int unitId, bool goesOut, Action leave)
     {
         CloseWindows();
-        _unitId = unitId;
-        _choices = _session.ChoicesOf(unitId);
-        _destination = Unit.Position;
-        _map.Units.Of(unitId).PlaceAt(VectorOf(Unit.Position));
-        _map.Cursor.PlaceAt(VectorOf(Unit.Position));
+        (_unitId, _goesOut, _leaveUnit) = (unitId, goesOut, leave);
+        _choices = _session.ChoicesOf(unitId, goesOut);
+        _destination = _choices.Start;
+        if (!_map.Units.Has(unitId))
+        {
+            _map.Units.Add(Unit with { InsideCastle = null }, Allegiance.Own);
+        }
+
+        _map.Units.Of(unitId).PlaceAt(VectorOf(_choices.Start));
+        _map.Cursor.PlaceAt(VectorOf(_choices.Start));
         if (!_choices.Range.CanMove)
         {
             // As in the original, it does not ask where to go. After attacking, it cannot be undone either.
@@ -230,13 +277,30 @@ public partial class BattleControl : Node
 
         _map.Range.ShowRange(_choices.Range, _choices.CanEndAt, State.Map.Width, State.Map.Height);
         _routeEnd = null;
-        Enter(BattleStep.Moving, IsInCanto ? StayInPlace : Release);
+        Enter(BattleStep.Moving, IsInCanto ? StayInPlace : LeaveUnit);
+    }
+
+    private void StartAgain() => StartMoving(_unitId, _goesOut, _leaveUnit);
+
+    /// <summary>Puts the unit back where the battle has it, which may be inside the castle, and goes back.</summary>
+    private void LeaveUnit()
+    {
+        if (Unit.InsideCastle is null)
+        {
+            _map.Units.Of(_unitId).PlaceAt(VectorOf(Unit.Position));
+        }
+        else
+        {
+            _map.Units.Remove(_unitId);
+        }
+
+        _leaveUnit();
     }
 
     /// <summary>Whether the unit has attacked and is making its second move, which it must finish.</summary>
     private bool IsInCanto => Unit.CantoMovement is not null;
 
-    private void StayInPlace() => GoTo(Unit.Position);
+    private void StayInPlace() => GoTo(_choices!.Start);
 
     private void ShowRoute()
     {
@@ -251,7 +315,7 @@ public partial class BattleControl : Node
     }
 
     private void ShowRouteTo(Tile? end) =>
-        _map.Range.ShowRoute(end is { } tile ? [Unit.Position, .. _choices!.Range.PathTo(tile)] : []);
+        _map.Range.ShowRoute(end is { } tile ? [_choices!.Start, .. _choices.Range.PathTo(tile)] : []);
 
     private IReadOnlyList<AttackChoice> AttacksOn(Tile tile) =>
         State.UnitAt(tile) is { } target && target.Id != _unitId ? _choices!.AttacksOn(target.Id) : [];
@@ -270,7 +334,7 @@ public partial class BattleControl : Node
         }
         else if (AttacksOn(tile) is { Count: > 0 } attacks)
         {
-            OpenForecast(attacks, 0, isDirect: true, () => StartMoving(_unitId));
+            OpenForecast(attacks, 0, isDirect: true, StartAgain);
         }
     }
 
@@ -287,19 +351,150 @@ public partial class BattleControl : Node
             }
         }
 
-        choices.Add(new Choice("Wait", () => Send(new WaitOrder(_unitId, _destination))));
+        // In the original's order, where who guards the castle has going in at the end.
+        var actions = _choices.PlaceActionsAt(_destination).Select(ChoiceOf).ToArray();
+        var isGuarding = !_goesOut && State.IsGuarding(Unit) && _destination == Unit.Position;
+        if (!isGuarding)
+        {
+            choices.AddRange(actions);
+        }
+
+        if (isGuarding && UnitChoices.CanLeavePost(State, Unit))
+        {
+            choices.Add(new Choice("Sortie", () => StartMoving(_unitId, goesOut: true, () => StartMoving(_unitId))));
+        }
+
+        if (_choices.CanWaitAt(_destination))
+        {
+            choices.Add(new Choice("Wait", () => Send(new WaitOrder(_unitId, _destination))));
+        }
+
+        if (isGuarding)
+        {
+            choices.AddRange(actions);
+        }
+
         OpenMenu(new ChoiceMenu(choices), VectorOf(_destination), UndoMove, attacks);
+    }
+
+    private Choice ChoiceOf(PlaceAction action)
+    {
+        Order order = action switch
+        {
+            PlaceAction.Enter => new EnterCastleOrder(_unitId, _destination),
+            PlaceAction.Seize => new SeizeOrder(_unitId, _destination),
+            PlaceAction.Visit => new VisitVillageOrder(_unitId, _destination),
+            PlaceAction.Guard => new GuardCastleOrder(_unitId, _destination),
+            _ => throw new NotSupportedException($"The unit's menu does not have {action} yet."),
+        };
+        return new Choice(action.ToString(), () => Send(order));
+    }
+
+    private void OpenCastle() => OpenCastle(null);
+
+    /// <summary>Shows who is inside the home castle.</summary>
+    /// <param name="selected">The unit marked at first, or null for the first one that can do something.</param>
+    private void OpenCastle(int? selected)
+    {
+        var home = State.Armies[ChapterData.PlayerArmy].HomeCastle;
+        var inside = State.UnitsInside
+            .Where(unit => unit.InsideCastle == home)
+            .Select(unit => (Unit: unit, Seat: CastleSeatData.SeatOf(_session.CastleSeats, unit.Character.GenerationId ?? 0)))
+            .OrderBy(guest => guest.Seat)
+            .ToArray();
+        var first = Math.Max(
+            0,
+            Array.FindIndex(inside, guest => selected is { } id ? guest.Unit.Id == id : Castles.CanActInside(State, guest.Unit)));
+        _choices = null;
+        if (_settings.CastleView == CastleView.Window)
+        {
+            OpenCastleWindow([.. inside.Select(guest => guest.Unit)], first);
+            return;
+        }
+
+        CloseWindows();
+        _castle = new CastleScreen(
+            inside.Select(guest => new CastleGuest(
+                Names.Of(guest.Unit),
+                HpOf(guest.Unit),
+                guest.Seat,
+                _map.Units.PictureOf(guest.Unit, Allegiance.Own),
+                ProblemInside(guest.Unit),
+                CommandsInside(guest.Unit))),
+            inside.Length > 0 ? inside[first].Seat : 0,
+            () => _map.Units.Frame,
+            Release);
+        _map.Interface.AddChild(_castle);
+        Enter(BattleStep.Castle, _castle.GoBack);
+    }
+
+    private void OpenCastleWindow(IReadOnlyList<BattleUnit> inside, int selected)
+    {
+        var gate = VectorOf(State.HomeGateOf(ChapterData.PlayerArmy)!.Value);
+        Choice[] choices = inside.Count == 0
+            ? [new Choice("Nobody is inside", Release)]
+            : [.. inside.Select(unit => new Choice(Names.Of(unit), () => OpenCommands(unit), HpOf(unit), ProblemInside(unit)))];
+        var list = new ChoiceMenu(choices, selected);
+        OpenMenu(list, gate, Release);
+        list.Changed += () =>
+        {
+            // The mouse went for someone else, so the commands that are open are no longer the right ones.
+            if (list.IsBehind)
+            {
+                OpenCastle(inside[list.Selected].Id);
+            }
+        };
+
+        void OpenCommands(BattleUnit unit)
+        {
+            // It may be another list, if it was opened again.
+            var behind = _menu!;
+            behind.IsBehind = true;
+            (_menuBehind, _menu) = (behind, new ChoiceMenu(CommandsInside(unit)));
+            _map.Interface.AddChild(_menu);
+            _menu.PlaceBeside(behind.GetRect());
+            Enter(BattleStep.Menu, () => OpenCastle(unit.Id));
+        }
+    }
+
+    private static string HpOf(BattleUnit unit) => $"HP {unit.Hp}/{UnitStats.MaxHp(unit)}";
+
+    /// <summary>Returns why a unit inside the castle cannot be asked to do anything, or null if it can.</summary>
+    private string? ProblemInside(BattleUnit unit) => Castles.CanActInside(State, unit) ? null
+        : unit.HasActed ? $"{Names.Of(unit)} has already acted this turn"
+        : unit.Status == UnitStatus.Sleep ? $"{Names.Of(unit)} is asleep"
+        : $"{Names.Of(unit)} cannot act now";
+
+    private IReadOnlyList<Choice> CommandsInside(BattleUnit unit)
+    {
+        if (!Castles.CanActInside(State, unit))
+        {
+            return [];
+        }
+
+        var castle = State.Locations.Single(place => place.Id == unit.InsideCastle);
+        return
+        [
+            new Choice(
+                "Sortie",
+                () => StartMoving(unit.Id, goesOut: false, () => OpenCastle(unit.Id)),
+                Problem: UnitChoices.CanAct(State, unit) ? null : $"{Names.Of(State.UnitAt(unit.Position)!)} is at the gate"),
+            new Choice(
+                "Guard",
+                () => Send(new GuardCastleOrder(unit.Id, new Tile(castle.X, castle.Y))),
+                Problem: State.GuardOf(castle) is { } guard ? $"{Names.Of(guard)} already guards the castle" : null),
+        ];
     }
 
     private void UndoMove()
     {
         if (_choices!.Range.CanMove)
         {
-            StartMoving(_unitId);
+            StartAgain();
         }
         else if (!IsInCanto)
         {
-            Release();
+            LeaveUnit();
         }
     }
 
@@ -363,7 +558,7 @@ public partial class BattleControl : Node
         {
             ShowRouteTo(attack.Destination);
             _map.Units.HideGhost();
-            if (attack.Destination != Unit.Position)
+            if (attack.Destination != _choices!.Start)
             {
                 _map.Units.ShowGhost(_unitId, VectorOf(attack.Destination));
             }
@@ -439,6 +634,11 @@ public partial class BattleControl : Node
                     "Damage and HP left",
                     () => Change(() => _settings.ShowsOutcome = !_settings.ShowsOutcome),
                     _settings.ShowsOutcome ? "On" : "Off"),
+                new Choice(
+                    "Castle",
+                    () => Change(() => _settings.CastleView =
+                        _settings.CastleView == CastleView.Full ? CastleView.Window : CastleView.Full),
+                    _settings.CastleView == CastleView.Full ? "Full screen" : "Over the map"),
             ],
             selected);
         OpenMenu(menu, tile, OpenMapMenu);
@@ -522,14 +722,19 @@ public partial class BattleControl : Node
 
     private void CloseWindows()
     {
-        foreach (var window in new Control?[] { _menu, _weaponWindow, _forecast })
+        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle })
         {
-            window?.QueueFree();
-            window?.Hide();
+            Close(window);
         }
 
-        (_menu, _weaponWindow, _forecast) = (null, null, null);
+        (_menu, _menuBehind, _weaponWindow, _forecast, _castle) = (null, null, null, null, null);
         _map.Units.HideGhost();
+    }
+
+    private static void Close(Control? window)
+    {
+        window?.QueueFree();
+        window?.Hide();
     }
 
     private void Enter(BattleStep step, Action goBack)

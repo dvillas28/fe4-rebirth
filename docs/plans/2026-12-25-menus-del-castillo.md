@@ -8,5 +8,5 @@ El trabajo se hace en `../FE4-dan-75`, en la rama `feat/dan-107-castle-menus`.
 2. **Lugares.** Crear `CastleSeatData.cs` y `CastleSeatExtractor.cs`, y guardarlos en `castle-seats.json`. *Verificación:* `CastleSeatExtractorTests` y ninguna diferencia en `tools/compare_castle_seats_with_disassembly.py`.
 3. **Menús.** Mostrar el motivo en `ChoiceMenu.cs`, agregar las acciones a `BattleControl.cs` y dejar que `BattlePlayback.cs` reciba a quien ya se dibujó afuera. *Verificación:* `InputCheck`.
 4. **Castillo.** Crear `CastleScreen.cs`, la ventana sobre el mapa y la opción en `GameSettings.cs`. *Verificación:* `InputCheck` y capturas.
-5. **Ganar el prólogo** en el juego y anotarlo en `docs/PRUEBAS.md`.
+5. **Ganar el prólogo** en el juego, con `CheckVictory` en `InputCheck`, y anotarlo en `docs/PRUEBAS.md`.
 6. **Cerrar.** `tools/check.sh` sin omisiones, PR, revisión e integración según `AGENTS.md`.
