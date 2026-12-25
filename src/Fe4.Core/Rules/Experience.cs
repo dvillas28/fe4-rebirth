@@ -3,7 +3,7 @@ using Fe4.Core.Data;
 
 namespace Fe4.Core.Rules;
 
-/// <summary>What a unit learns in a fight, and the levels it gains with it.</summary>
+/// <summary>What a unit learns by fighting or helping others, and the levels it gains with it.</summary>
 internal static class Experience
 {
     private const int ForStriking = 10;
@@ -22,7 +22,7 @@ internal static class Experience
         return Math.Clamp(isDefeat ? ForDefeating + 2 * difference : ForStriking + difference, 0, Most);
     }
 
-    /// <summary>Returns the unit after a fight. Only the player's units that are still alive learn.</summary>
+    /// <summary>Returns the unit after it learns. Only the player's units that are still alive learn.</summary>
     /// <param name="worth">Before <see cref="Skill.Paragon"/>, which doubles it.</param>
     public static BattleUnit Give(
         BattleUnit unit, int worth, HolyBloodData holyBlood, IRandomNumbers random, ICollection<BattleEvent> events)

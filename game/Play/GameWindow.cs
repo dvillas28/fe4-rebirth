@@ -55,7 +55,7 @@ public partial class GameWindow : PanelContainer
 
     /// <summary>
     /// Puts the window next to a tile and inside the screen. It goes to the side with more room, or to the other one if
-    /// that covers less.
+    /// that covers less. If both cover something, it can also go below or above.
     /// </summary>
     /// <param name="tile">In the units of the window, not in tiles.</param>
     /// <param name="uncovered">Other tiles that should be seen.</param>
@@ -69,7 +69,8 @@ public partial class GameWindow : PanelContainer
             sides = [.. sides.Reverse()];
         }
 
-        PlaceAt(sides.MinBy(Covered));
+        var left = tile.GetCenter().X - Size.X / 2;
+        PlaceAt(sides.Append(new(left, tile.End.Y + EdgeDistance)).Append(new(left, tile.Position.Y - EdgeDistance - Size.Y)).MinBy(Covered));
 
         int Covered(Vector2 side)
         {

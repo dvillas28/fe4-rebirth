@@ -10,6 +10,12 @@ namespace Fe4.Core.Rules;
 /// <param name="IsAssault">See <see cref="AttackOrder"/>.</param>
 public sealed record AttackChoice(Tile Destination, int Slot, int TargetId, bool IsAssault);
 
+/// <summary>A way to heal someone that the rules allow.</summary>
+/// <param name="Destination">Where the unit heals from.</param>
+/// <param name="Slot">The place in its inventory of the staff, counted from 0.</param>
+/// <param name="HpAfter">What the target will have.</param>
+public sealed record HealChoice(Tile Destination, int Slot, int TargetId, int HpAfter);
+
 /// <summary>What a unit can do with the castle or the village where it is. In the original's order.</summary>
 public enum PlaceAction
 {
@@ -30,7 +36,7 @@ public enum PlaceAction
 }
 
 /// <summary>
-/// What a unit can be asked to do in its turn: where it can end, what it can do there and whom it can attack.
+/// What a unit can be asked to do in its turn: where it can end, what it can do there and whom it can attack or heal.
 /// <see cref="BattleRunner"/> accepts all of it.
 /// </summary>
 public sealed class UnitChoices
@@ -41,7 +47,9 @@ public sealed class UnitChoices
     private readonly BattleState _state;
     private readonly BattleUnit _unit;
     private readonly BattleForecaster _forecaster;
+    private readonly HolyBloodData _holyBlood;
     private readonly ImmutableArray<int> _slots;
+    private readonly ImmutableArray<int> _staves;
     private readonly bool _leavesItsPost;
 
     /// <param name="unitId">One of the army whose phase it is, which has not acted.</param>
@@ -56,7 +64,7 @@ public sealed class UnitChoices
         BattleForecaster forecaster,
         bool goesOut = false)
     {
-        (_state, _unit, _forecaster) = (state, state.Unit(unitId), forecaster);
+        (_state, _unit, _forecaster, _holyBlood) = (state, state.Unit(unitId), forecaster, holyBlood);
         if (!CanAct(state, _unit))
         {
             throw new ArgumentException(
@@ -86,6 +94,7 @@ public sealed class UnitChoices
             : [.. Enumerable.Range(0, _unit.Inventory.Length)
                 .Where(slot => Equipment.CanEquip(_unit, _unit.Inventory[slot].Item, holyBlood))
                 .OrderByDescending(slot => slot == _unit.EquippedSlot)];
+        _staves = _unit.CantoMovement is not null ? [] : Healing.StavesOf(_unit, holyBlood);
     }
 
     public MovementRange Range { get; }
@@ -202,14 +211,9 @@ public sealed class UnitChoices
         var target = _state.Unit(targetId);
         // From farther away no weapon reaches.
         var farthest = _slots.IsEmpty ? 0 : _slots.Max(slot => Math.Max(WeaponIn(slot).MaxRange, NearRange));
-        var stops =
-            from y in Enumerable.Range(-farthest, 2 * farthest + 1)
-            from x in Enumerable.Range(-farthest, 2 * farthest + 1)
-            where Math.Abs(x) + Math.Abs(y) <= farthest
-            select new Tile(target.Position.X + x, target.Position.Y + y);
         return
         [
-            .. stops.SelectMany(stop => AttacksFrom(stop))
+            .. Within(farthest, target.Position).SelectMany(stop => AttacksFrom(stop))
                 .Where(attack => attack.TargetId == targetId)
                 .GroupBy(attack => attack.Slot)
                 .Select(attacks => attacks
@@ -223,6 +227,55 @@ public sealed class UnitChoices
                 .ThenBy(attack => _slots.IndexOf(attack.Slot)),
         ];
     }
+
+    /// <summary>Returns every way to heal from a tile, staff by staff, with the targets in the original's order.</summary>
+    public ImmutableArray<HealChoice> HealsFrom(Tile tile)
+    {
+        if (_staves.IsEmpty || !CanEndAt(tile))
+        {
+            return [];
+        }
+
+        return
+        [
+            .. from slot in _staves
+               from target in InOrder(_state.Units.Where(other => Reaches(slot, other)), tile, slot)
+               select new HealChoice(tile, slot, target.Id, Healing.HpAfter(_unit, slot, target, _holyBlood)),
+        ];
+
+        bool Reaches(int slot, BattleUnit other) =>
+            other.Position.DistanceTo(tile) is var distance
+            && distance >= WeaponIn(slot).MinRange
+            && distance <= WeaponIn(slot).MaxRange
+            && Healing.NeedsItFrom(_state, _unit, other);
+    }
+
+    /// <summary>
+    /// Returns, for each staff that can reach a target, the way to heal it that takes the least movement. The gate of the home
+    /// castle, where the unit cannot stay, is only for when there is no other.
+    /// </summary>
+    public ImmutableArray<HealChoice> HealsOn(int targetId)
+    {
+        var farthest = _staves.IsEmpty ? 0 : _staves.Max(slot => WeaponIn(slot).MaxRange);
+        return
+        [
+            .. Within(farthest, _state.Unit(targetId).Position).SelectMany(stop => HealsFrom(stop))
+                .Where(heal => heal.TargetId == targetId)
+                .GroupBy(heal => heal.Slot)
+                .Select(heals => heals
+                    .OrderBy(heal => !CanWaitAt(heal.Destination))
+                    .ThenByDescending(heal => Range.MovementLeftAt(heal.Destination))
+                    .ThenBy(heal => Range.PathTo(heal.Destination).Length)
+                    .First())
+                .OrderBy(heal => heal.Slot),
+        ];
+    }
+
+    private static IEnumerable<Tile> Within(int distance, Tile center) =>
+        from y in Enumerable.Range(-distance, 2 * distance + 1)
+        from x in Enumerable.Range(-distance, 2 * distance + 1)
+        where Math.Abs(x) + Math.Abs(y) <= distance
+        select new Tile(center.X + x, center.Y + y);
 
     private bool IsTarget(BattleState there, int slot, BattleUnit other, bool isAssault)
     {

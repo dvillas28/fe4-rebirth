@@ -260,6 +260,71 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
         Assert.Equal((false, true), (Find(result.State, Quan)!.HasActed, Find(result.State, Ethlyn)!.HasActed));
     }
 
+    /// <summary>As in the original, with Quan's HP raised so that it does not limit it.</summary>
+    [Theory]
+    [InlineData(50, false, 23, 49)]
+    [InlineData(1, false, 41, 0)]
+    [InlineData(50, true, 23, 49)]
+    [InlineData(1, true, 41, 0)]
+    public void EthlynHealsQuan(int uses, bool isInside, int hp, int usesLeft)
+    {
+        var (state, quan, ethlyn) = WithQuanHurt();
+        ethlyn = ethlyn with { Inventory = ethlyn.Inventory.SetItem(1, ethlyn.Inventory[1] with { UsesLeft = uses }) };
+        var target = new Tile(51, 20);
+        if (isInside)
+        {
+            target = new Tile(60, 12);
+            (quan, ethlyn) = (quan with { InsideCastle = 0, Position = target }, ethlyn with { InsideCastle = 0, Position = target });
+        }
+
+        var result = Runner.Execute(state.With(quan).With(ethlyn), new HealOrder(ethlyn.Id, target, 1, quan.Id));
+
+        var (healed, healer) = (result.State.Unit(quan.Id), result.State.Unit(ethlyn.Id));
+        Assert.Equal((hp, 15, usesLeft), (healed.Hp, healer.Experience, healer.Inventory[1].UsesLeft));
+        // The original keeps 61, because it counts one more from the start.
+        Assert.Equal((isInside, isInside ? null : 60), (healer.HasActed, healer.CantoMovement));
+    }
+
+    /// <summary>With the random numbers that the original had. The level took eight.</summary>
+    [Fact]
+    public void EthlynGainsALevelByHealing()
+    {
+        var (state, quan, ethlyn) = WithQuanHurt();
+        int[] table =
+        [
+            64, 17, 15, 33, 15, 83, 41, 70, 98, 50, 90, 17, 85, 94, 36, 73, 41, 89, 82, 37, 44, 52, 80, 66, 19, 61, 86, 55,
+            21, 49, 53, 53, 55, 80, 26, 95, 25, 40, 74, 32, 85, 50, 96, 75, 81, 75, 61, 13, 14, 18, 74, 93, 13, 7, 84,
+        ];
+        var luck = new RandomNumbers(new RandomState(table, 15));
+
+        var result = fixture.PrologueRunner(luck).Execute(
+            state.With(quan).With(ethlyn with { Experience = 90 }), new HealOrder(ethlyn.Id, new Tile(51, 20), 1, quan.Id));
+
+        var healer = result.State.Unit(ethlyn.Id);
+        Assert.Equal((2, 5, 29, 5), (healer.Level, healer.Experience, healer.PersonalStats!.Hp, healer.PersonalStats.Magic));
+        Assert.Equal((23, 23), (result.State.Unit(quan.Id).Hp, luck.State.Position));
+    }
+
+    [Fact]
+    public void SilencedEthlynCannotHeal()
+    {
+        var (state, quan, ethlyn) = WithQuanHurt();
+        state = state.With(quan).With(ethlyn with { Status = UnitStatus.Silence });
+
+        Assert.Throws<InvalidOrderException>(
+            () => Runner.Execute(state, new HealOrder(ethlyn.Id, new Tile(51, 20), 1, quan.Id)));
+    }
+
+    private (BattleState State, BattleUnit Quan, BattleUnit Ethlyn) WithQuanHurt()
+    {
+        var state = At(turn: 3, Player);
+        var quan = Find(state, Quan)!;
+        return (
+            state,
+            quan with { Position = new Tile(50, 20), Hp = 5, PersonalStats = quan.PersonalStats! with { Hp = 80 } },
+            Find(state, Ethlyn)! with { Position = new Tile(52, 21) });
+    }
+
     private BattleState Tell(BattleState state, Occurrence happened) =>
         fixture.PrologueEventRunner.Tell(state, happened, []);
 

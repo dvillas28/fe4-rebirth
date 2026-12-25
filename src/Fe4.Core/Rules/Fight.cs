@@ -301,32 +301,21 @@ internal sealed class Fight
     private void WearOut(Side side, List<BattleEvent> aftermath)
     {
         var slot = side.Numbers.WeaponSlot!.Value;
-        var carried = side.Unit.Inventory[slot];
-        if (!side.CountsItems || carried.UsesLeft is not > 0)
+        var carried = side.Unit.Inventory[slot].Item;
+        var isLastUse = Wear.IsLastUse(side.Unit, slot);
+        side.Unit = Wear.Use(side.Unit, slot, _items);
+        if (!isLastUse)
         {
             return;
         }
 
-        var left = carried with { UsesLeft = carried.UsesLeft - 1 };
-        if (left.UsesLeft == 0)
+        side.CanUseWeapon = false;
+        aftermath.Add(new WeaponBroke(side.Unit.Id, slot));
+        // A drained tome cannot stay equipped, but a broken weapon can.
+        if (carried.Weapon!.Type >= WeaponType.Fire)
         {
-            if (carried.Item.BrokenItemId is not { } brokenId || !_items.TryGetValue(brokenId, out var broken))
-            {
-                throw new InvalidOperationException(
-                    $"There is no item for what item {carried.Item.Id} becomes when it breaks. Run the extractor again, as the README says.");
-            }
-
-            left = left with { Item = broken, Unbroken = carried.Item };
-            side.CanUseWeapon = false;
-            aftermath.Add(new WeaponBroke(side.Unit.Id, slot));
+            side.Unit = side.Unit with { EquippedSlot = null };
         }
-
-        side.Unit = side.Unit with
-        {
-            Inventory = side.Unit.Inventory.SetItem(slot, left),
-            // A drained tome cannot stay equipped, but a broken weapon can.
-            EquippedSlot = left.UsesLeft == 0 && carried.Item.Weapon!.Type >= WeaponType.Fire ? null : side.Unit.EquippedSlot,
-        };
     }
 
     /// <summary>Takes the target's gold. Returns whether the thief looked and there was none.</summary>
@@ -412,7 +401,7 @@ internal sealed class Fight
     /// <param name="slot">Of the weapon it fought with.</param>
     public static BattleUnit CountVictory(BattleUnit winner, int slot)
     {
-        if (winner.Army != ChapterData.PlayerArmy || !HasRecordOf(winner))
+        if (!Wear.Affects(winner))
         {
             return winner;
         }
@@ -424,9 +413,6 @@ internal sealed class Fight
             Inventory = winner.Inventory.SetItem(slot, used with { Kills = Math.Min(used.Kills + 1, MostKills) }),
         };
     }
-
-    /// <summary>The original only keeps the uses, kills and stolen gold of the characters who can be the player's.</summary>
-    private static bool HasRecordOf(BattleUnit unit) => unit.Character.Kind is CharacterKind.Static or CharacterKind.Child;
 
     /// <summary>One of the two in the fight, as it goes.</summary>
     private sealed class Side(BattleUnit unit, FighterForecast numbers)
@@ -458,9 +444,7 @@ internal sealed class Fight
 
         public bool IsArmed => CanUseWeapon && Unit.Status != UnitStatus.Sleep;
 
-        public bool HasRecord => HasRecordOf(Unit);
-
-        public bool CountsItems => HasRecord && Unit.Army == ChapterData.PlayerArmy;
+        public bool HasRecord => Wear.HasRecord(Unit);
 
         /// <summary>Whether it had a skill when the fight began, also from what it carries.</summary>
         public bool Has(Skill skill) => _skills.Contains(skill);

@@ -18,7 +18,7 @@ public sealed record UnitMoved(int UnitId, ImmutableArray<Tile> Path) : BattleEv
 public sealed record ActionEnded(int UnitId) : BattleEvent;
 
 /// <summary>
-/// The unit can move again, and then do anything but attack: wait, talk, visit a village, and take, enter or guard a castle.
+/// The unit can move again, and then do anything but attack or use staves: wait, talk, visit a village, and take, enter or guard a castle.
 /// </summary>
 public sealed record CantoStarted(int UnitId) : BattleEvent;
 
@@ -103,6 +103,7 @@ public sealed record LocationDestroyed(int Location) : BattleEvent;
 /// <param name="Amount">All that the target had. The thief may keep less.</param>
 public sealed record GoldStolen(int UnitId, int TargetId, int Amount) : BattleEvent;
 
+/// <summary>A weapon or a staff ran out of uses.</summary>
 /// <param name="Slot">The place in the inventory, counted from 0.</param>
 public sealed record WeaponBroke(int UnitId, int Slot) : BattleEvent;
 
@@ -128,6 +129,10 @@ public sealed record LevelGained(int UnitId, int Level, Stats Gains) : BattleEve
 /// <summary>A unit got what the enemy it defeated had.</summary>
 public sealed record ItemObtained(int UnitId, ItemData Item) : BattleEvent;
 
+/// <summary>What follows, until the unit learns, is what the staff did.</summary>
+/// <param name="Slot">The place in the unit's inventory, counted from 0.</param>
+public sealed record StaffUsed(int UnitId, int Slot, int TargetId) : BattleEvent;
+
 /// <param name="GoldPaid">0 if it was free.</param>
 public sealed record UnitHealed(int UnitId, int HpBefore, int HpAfter, HealingSource Source, int GoldPaid) : BattleEvent;
 
@@ -147,6 +152,9 @@ public enum HealingSource
 
     /// <summary>A strike of its own, with <see cref="Skill.Sol"/> or a weapon that drains.</summary>
     Strike,
+
+    /// <summary>What another unit did with a staff.</summary>
+    Staff,
 }
 
 /// <summary>An event of the chapter brought a unit.</summary>
