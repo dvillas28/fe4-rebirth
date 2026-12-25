@@ -138,13 +138,24 @@ public sealed class ExperienceTests
     [Fact]
     public void StatsAreRolledInTheOriginalOrder()
     {
-        var growths = TestData.All(50);
-
-        Assert.Equal(new Stats(1, 0, 0, 0, 0, 0, 0, 0), Gains(growths, 49, 50, 50, 50, 50, 50, 50, 50));
         // Luck goes before defense and resistance.
-        Assert.Equal(new Stats(0, 0, 0, 0, 1, 0, 0, 1), Gains(growths, 50, 50, 50, 50, 49, 49, 50, 50));
-        Assert.Equal(new Stats(0, 0, 0, 0, 0, 1, 0, 0), Gains(growths, 50, 50, 50, 50, 50, 50, 49, 50));
-        Assert.Equal(new Stats(0, 0, 0, 0, 0, 0, 1, 0), Gains(growths, 50, 50, 50, 50, 50, 50, 50, 49));
+        Stats[] inOrder =
+        [
+            TestData.Zero with { Hp = 1 },
+            TestData.Zero with { Strength = 1 },
+            TestData.Zero with { Magic = 1 },
+            TestData.Zero with { Skill = 1 },
+            TestData.Zero with { Speed = 1 },
+            TestData.Zero with { Luck = 1 },
+            TestData.Zero with { Defense = 1 },
+            TestData.Zero with { Resistance = 1 },
+        ];
+
+        for (var roll = 0; roll < inOrder.Length; roll++)
+        {
+            int[] luck = [.. Enumerable.Range(0, inOrder.Length).Select(other => other == roll ? 49 : 50)];
+            Assert.Equal(inOrder[roll], Gains(TestData.All(50), luck));
+        }
     }
 
     [Theory]

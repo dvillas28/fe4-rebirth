@@ -18,7 +18,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Obtenido:** ninguna diferencia.
 
 - En los del prólogo hay 5 subidas de nivel. Cuatro quedaron como pruebas automáticas, en `PrologueBattleTests`.
-- En total hay 5805 unidades que ganan experiencia, 857 de ellas con `Paragon`, y 1355 subidas de nivel, 672 con sangre sagrada. En 31 se llega a nivel 30. En 1081 combates hay una unidad del jugador que ya estaba en ese nivel y no gana nada.
+- En total hay 5805 unidades que ganan experiencia, 908 de ellas con `Paragon` (857 propio y 51 por un objeto), y 1355 subidas de nivel, 672 con sangre sagrada. En 31 se llega a nivel 30. En 1081 combates hay una unidad del jugador que ya estaba en ese nivel y no gana nada.
 - En 158 casos el juego muestra más puntos de los que caben en la estadística. Se comparó lo que guarda, no lo que muestra.
 - Con el tope de suerte en 29 fallan 2 de 1000. Sin duplicar la diferencia de nivel en una derrota, 180 de 1000. Si se conserva el resto al llegar a 30, 2 de 1000.
 - Del azar se compara cómo queda el generador, no cada número por separado. No se compararon los personajes hijos, la arena ni la ventana que muestra la subida.
