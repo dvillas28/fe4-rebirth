@@ -399,20 +399,17 @@ public sealed class BattleRunner(
         Require(
             unit.CantoMovement is not { } left || MovementRange.OfCanto(state, unit.Id, terrain, left).CanMove,
             $"Unit {unit.Id} has nowhere to go in its second move, so it can only end it.");
-        var isThief = UnitSkills.HasOfItsOwn(unit, Skill.Steal);
         Require(
-            unit.Army == ChapterData.PlayerArmy
-                && target.Army == unit.Army
-                && (isThief || (unit.LoverId is { } lover && target.Character.Id == lover)),
+            Gifts.IsFor(unit, target),
             $"Unit {unit.Id} cannot give gold to unit {target.Id}. It must love it, or have the skill to steal.");
         Require(unit.Gold > 0, $"Unit {unit.Id} has no gold.");
         Require(target.Gold < TurnStart.MostGold, $"Unit {target.Id} cannot carry more gold.");
 
         Announce(state, unit, path, events);
-        var amount = Math.Min(unit.Gold, TurnStart.MostGold - target.Gold);
+        var amount = Gifts.AmountFor(unit, target);
         events.Add(new GoldGiven(unit.Id, target.Id, amount));
         var giver = unit with { Gold = unit.Gold - amount };
-        giver = Experience.Give(giver, isThief ? ExperienceForGivingGold : 0, holyBlood, random, events);
+        giver = Experience.Give(giver, Gifts.IsThief(unit) ? ExperienceForGivingGold : 0, holyBlood, random, events);
         var after = state.With(target with { Gold = target.Gold + amount });
         if (!isInside)
         {

@@ -278,6 +278,7 @@ public sealed class CastlesTests
         static Order OrderOf(PlaceAction action, Tile tile) => action switch
         {
             PlaceAction.Enter => new EnterCastleOrder(0, tile),
+            PlaceAction.VisitCastle => new VisitCastleOrder(0, tile),
             PlaceAction.Seize => new SeizeOrder(0, tile),
             PlaceAction.Visit => new VisitVillageOrder(0, tile),
             PlaceAction.Guard => new GuardCastleOrder(0, tile),

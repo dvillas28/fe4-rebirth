@@ -131,9 +131,9 @@ public sealed class TownTests
             .WithSecondhandStock([new InventoryItem(Lance, 50), Broken, new InventoryItem(Lance with { Rank = WeaponRank.Holy }, 50)]);
 
         AssertRejected("could not use it", state, new BuyItemOrder(0, 0));
-        AssertRejected("it needs 1000", state, new BuyItemOrder(0, 1));
+        AssertRejected("it needs more", state, new BuyItemOrder(0, 1));
         // Anyone can take a holy weapon.
-        AssertRejected("it needs 1000", state, new BuyItemOrder(0, 2));
+        AssertRejected("it needs more", state, new BuyItemOrder(0, 2));
         AssertRejected("none in place 3", state, new BuyItemOrder(0, 3));
         AssertRejected("no room", state, new BuyItemOrder(1, 1));
     }
@@ -181,7 +181,7 @@ public sealed class TownTests
         var after = Execute(state, new RepairItemOrder(0, 0)).State.Unit(0);
 
         Assert.Equal((Sword, uses, goldAfter), (after.Inventory[0].Item, after.Inventory[0].UsesLeft, after.Gold));
-        AssertRejected("it needs", Battle(after with { Gold = haggles ? 14 : 29 }), new RepairItemOrder(0, 0));
+        AssertRejected("it needs more", Battle(after with { Gold = haggles ? 14 : 29 }), new RepairItemOrder(0, 0));
     }
 
     [Fact]
@@ -299,6 +299,153 @@ public sealed class TownTests
             "not the player's",
             Battle(Unit(0, NearFriends) with { Army = Friends }).WithPhase(1, Friends),
             new VisitCastleOrder(0, FriendsGate));
+    }
+
+    /// <summary>Whatever the town offers is what the order does, and the rest is rejected.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(29)]
+    [InlineData(400)]
+    [InlineData(1500)]
+    [InlineData(49900)]
+    public void OffersAreWhatTheRulesDo(int gold)
+    {
+        var holy = new InventoryItem(Sword with { Rank = WeaponRank.Holy }, 20);
+        var ring = new InventoryItem(Ring, null);
+        InventoryItem[] some = [NewSword, UsedSword, Broken, holy, ring];
+        InventoryItem[][] inventories = [[], some, [.. some, NewSword, UsedSword], [.. some, NewSword, UsedSword, Broken]];
+        var problems = new HashSet<TownProblem?>();
+        foreach (var inventory in inventories)
+        {
+            var unit = AtHome(Unit(0, HomeGate, inventory) with { Gold = gold, StoredItems = [UsedSword, ring] });
+            var state = Battle(unit).WithSecondhandStock([new InventoryItem(Lance, 50), UsedSword, Broken, holy, ring]);
+
+            Compare(TownOffers.ToBuy(state, unit, TestData.HolyBlood), state.SecondhandStock, slot => new BuyItemOrder(0, slot));
+            Compare(TownOffers.ToSell(unit), unit.Inventory, slot => new SellItemOrder(0, slot));
+            Compare(TownOffers.ToRepair(unit), unit.Inventory, slot => new RepairItemOrder(0, slot));
+            Compare(TownOffers.ToStore(unit), unit.Inventory, slot => new StoreItemOrder(0, slot));
+            Compare(TownOffers.ToTake(unit), unit.StoredItems, slot => new TakeStoredItemOrder(0, slot));
+
+            void Compare(ImmutableArray<TownOffer> offers, ImmutableArray<InventoryItem> items, Func<int, Order> orderOf)
+            {
+                Assert.Equal(items.Select((item, slot) => (slot, item)), offers.Select(offer => (offer.Slot, offer.Item)));
+                foreach (var offer in offers)
+                {
+                    problems.Add(offer.Problem);
+                    if (offer.Problem is not null)
+                    {
+                        Assert.Equal(gold, offer.GoldAfter);
+                        Assert.Throws<InvalidOrderException>(() => Execute(state, orderOf(offer.Slot)));
+                        continue;
+                    }
+
+                    var result = Execute(state, orderOf(offer.Slot));
+                    Assert.Equal(result.State.Unit(0).Gold, offer.GoldAfter);
+                    var (price, uses) = Assert.Single(result.Events) switch
+                    {
+                        ItemBought bought => (bought.Price, 0),
+                        ItemSold sold => (sold.Price, 0),
+                        ItemRepaired repaired => (repaired.Price, repaired.Uses),
+                        _ => (0, 0),
+                    };
+                    Assert.Equal((price, uses), (offer.Price, offer.Uses));
+                }
+            }
+        }
+
+        Assert.Contains(null, problems);
+        Assert.Contains(gold < 1500 ? TownProblem.NotEnoughGold : TownProblem.NoRoom, problems);
+    }
+
+    [Fact]
+    public void ServicesAreThoseOfTheCastleWhereTheUnitIs()
+    {
+        var unit = Unit(0, HomeGate);
+
+        Assert.Equal([TownService.Depot], TownOffers.ServicesOf(Battle([TownService.Depot], unit), AtHome(unit)));
+        Assert.Equal([TownService.Depot], TownOffers.ServicesOf(Battle([TownService.Depot], unit), unit with { VisitedCastle = FriendsCastle }));
+        Assert.Empty(TownOffers.ServicesOf(Battle(unit), unit));
+    }
+
+    /// <summary>On every tile, the choices are the orders that the rules accept.</summary>
+    [Fact]
+    public void GiftsAreTheOrdersThatTheRulesAccept()
+    {
+        var giver = Loving(0, NearFriends, 1) with { Gold = 700 };
+        var thief = giver with { LoverId = null, Class = Fencer with { Skills = [Skill.Steal] } };
+        BattleUnit[] others =
+        [
+            Loving(1, new Tile(7, 6), 0), Unit(2, new Tile(8, 5)), Unit(3, new Tile(6, 6)) with { Gold = 50000 },
+            Unit(4, new Tile(5, 5)) with { Army = Foes }, Unit(5, new Tile(9, 5)) with { Army = Friends }, AtHome(Unit(6, HomeGate)),
+        ];
+        var found = 0;
+        foreach (var unit in new[]
+            {
+                giver, thief, giver with { Gold = 0 }, thief with { CantoMovement = 20 }, thief with { CantoMovement = 1 },
+                AtHome(giver),
+            })
+        {
+            var state = Battle([unit, .. others]);
+            var choices = new UnitChoices(
+                state,
+                0,
+                TestData.Terrain,
+                TestData.HolyBlood,
+                new BattleForecaster(TestData.Combat, TestData.Terrain, TestData.HolyBlood, []));
+            foreach (var tile in from y in Enumerable.Range(0, 10) from x in Enumerable.Range(0, 15) select new Tile(x, y))
+            {
+                // The one inside is asked in another way.
+                var accepted = others.Where(other => other.InsideCastle is null && IsAccepted(state, new GiveGoldOrder(0, tile, other.Id)));
+                var ids = accepted.Select(other => other.Id).ToHashSet();
+                Assert.Equal(ids, choices.GiftTargetsFrom(tile).Select(other => other.Id).ToHashSet());
+                found += ids.Count;
+            }
+        }
+
+        Assert.NotEqual(0, found);
+
+        static bool IsAccepted(BattleState state, Order order)
+        {
+            try
+            {
+                Execute(state, order);
+                return true;
+            }
+            catch (InvalidOrderException)
+            {
+                return false;
+            }
+        }
+    }
+
+    [Fact]
+    public void GiftsOnTheMapGoAroundFromAbove()
+    {
+        var thief = Unit(0, NearFriends) with { Gold = 700, Class = Fencer with { Skills = [Skill.Steal] } };
+        var state = Battle(thief, Unit(1, new Tile(6, 5)), Unit(2, new Tile(7, 6)), Unit(3, new Tile(8, 5)), Unit(4, new Tile(7, 4)));
+        var choices = new UnitChoices(
+            state, 0, TestData.Terrain, TestData.HolyBlood, new BattleForecaster(TestData.Combat, TestData.Terrain, TestData.HolyBlood, []));
+
+        Assert.Equal([4, 3, 2, 1], choices.GiftTargetsFrom(NearFriends).Select(unit => unit.Id));
+    }
+
+    [Fact]
+    public void GiftsInsideAreForWhoIsInTheSameCastle()
+    {
+        var giver = AtHome(Loving(0, HomeGate, 1)) with { Gold = 3000 };
+        var lover = AtHome(Loving(1, HomeGate, 0)) with { Gold = 48000 };
+        var other = AtHome(Unit(2, HomeGate));
+
+        Assert.Equal([1], Targets(giver, lover, other));
+        Assert.Equal(2000, Gifts.AmountFor(giver, lover));
+        Assert.Equal([1, 2], Targets(giver with { Class = Fencer with { Skills = [Skill.Steal] } }, lover, other));
+        Assert.Empty(Targets(giver with { Gold = 0 }, lover));
+        Assert.Empty(Targets(giver with { HasActed = true }, lover));
+        Assert.Empty(Targets(giver, lover with { Gold = 50000 }));
+        Assert.Empty(Targets(giver, lover with { InsideCastle = null, Position = NearFriends }));
+
+        static IEnumerable<int> Targets(BattleUnit unit, params BattleUnit[] others) =>
+            Gifts.TargetsInside(Battle([unit, .. others]), unit).Select(target => target.Id);
     }
 
     [Fact]

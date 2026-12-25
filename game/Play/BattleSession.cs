@@ -98,6 +98,21 @@ public sealed class BattleSession
     public BattleForecast ForecastOf(int unitId, AttackChoice attack) => Forecaster.Of(
         With(unitId, attack.Destination), unitId, attack.Slot, attack.TargetId, attack.IsAssault);
 
+    /// <summary>Returns what a unit can do with each item in the town where it is.</summary>
+    public IReadOnlyList<TownOffer> OffersOf(int unitId, TownTab tab)
+    {
+        var unit = State.Unit(unitId);
+        return tab switch
+        {
+            TownTab.Repair => TownOffers.ToRepair(unit),
+            TownTab.Buy => TownOffers.ToBuy(State, unit, _holyBlood),
+            TownTab.Sell => TownOffers.ToSell(unit),
+            TownTab.Store => TownOffers.ToStore(unit),
+            TownTab.TakeOut => TownOffers.ToTake(unit),
+            _ => throw new ArgumentOutOfRangeException(nameof(tab)),
+        };
+    }
+
     public int SpeedOf(BattleUnit unit) => UnitStats.Speed(unit, _holyBlood).Total;
 
     /// <summary>Returns each stat of a unit, in the original's order, with what it has just gained.</summary>

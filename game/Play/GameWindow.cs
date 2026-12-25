@@ -8,6 +8,7 @@ public partial class GameWindow : PanelContainer
 {
     public const int EdgeDistance = 16;
     protected const int SmallText = 18;
+    protected const int MediumText = 22;
     protected const int LargeText = 24;
 
     private const int EdgeWidth = 4;
@@ -127,6 +128,18 @@ public partial class GameWindow : PanelContainer
                 pressed();
             }
         };
+        return button;
+    }
+
+    /// <summary>A button as tall as a finger needs, and only as wide as its text.</summary>
+    /// <param name="style">To change its color.</param>
+    protected static PanelContainer TallButton(string text, Action pressed, Color color, out StyleBoxFlat style)
+    {
+        var button = Button(text, pressed, color);
+        button.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        style = (StyleBoxFlat)button.GetThemeStylebox("panel");
+        style.ContentMarginTop = style.ContentMarginBottom = 8;
+        button.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", MediumText);
         return button;
     }
 

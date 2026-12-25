@@ -161,7 +161,7 @@ public partial class BattlePlayback : Node
                 // The scenes of the events are not seen yet. It is part of DAN-74.
                 case ActionEnded or CantoStarted or StoppedAtHomeGate or SceneShown:
                     break;
-                // The town's own menus will show them. It is part of DAN-108.
+                // The town shows them.
                 case CastleVisited or ItemBought or ItemSold or ItemRepaired or ItemStored or StoredItemTaken:
                     break;
                 default:

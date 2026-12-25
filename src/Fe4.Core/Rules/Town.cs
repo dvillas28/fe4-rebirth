@@ -10,65 +10,42 @@ namespace Fe4.Core.Rules;
 /// </summary>
 internal sealed class Town(HolyBloodData holyBlood)
 {
-    /// <summary>What a unit can carry. Only an item that it gets in some other way can go over it.</summary>
-    private const int MostItems = 7;
-
     public BattleState Buy(BattleState state, BattleUnit unit, BuyItemOrder order, List<BattleEvent> events)
     {
         RequireService(state, unit, TownService.SecondhandShop);
         var item = At(state.SecondhandStock, order.StockSlot, "The secondhand shop");
-        BattleRunner.Require(
-            Equipment.CanUse(unit, item.Item, holyBlood),
-            $"Unit {unit.Id} cannot buy item {item.Item.Id}, because it could not use it.");
-        RequireRoom(unit);
-        var price = Prices.ToBuy(unit, item);
-        RequireGold(unit, price);
+        var offer = TownOffers.ToBuy(unit, item, order.StockSlot, holyBlood);
+        RequireNoProblem(unit, offer);
 
-        events.Add(new ItemBought(unit.Id, item, price));
+        events.Add(new ItemBought(unit.Id, item, offer.Price));
         return state
             .WithSecondhandStock(state.SecondhandStock.RemoveAt(order.StockSlot))
-            .With(Equipment.Receive(unit, item, holyBlood) with { Gold = unit.Gold - price });
+            .With(Equipment.Receive(unit, item, holyBlood) with { Gold = offer.GoldAfter });
     }
 
     public BattleState Sell(BattleState state, BattleUnit unit, SellItemOrder order, List<BattleEvent> events)
     {
         RequireService(state, unit, TownService.SecondhandShop);
         var item = Carried(unit, order.Slot);
-        BattleRunner.Require(
-            order.Slot < MostItems,
-            $"Unit {unit.Id} cannot sell what it carries over {MostItems} items. It must sell or store another first.");
-        BattleRunner.Require(
-            Prices.Whole(item).Rank != WeaponRank.Holy,
-            $"Unit {unit.Id} cannot sell item {item.Item.Id}, which is a holy weapon.");
-        var price = Prices.ToSell(item);
+        var offer = TownOffers.ToSell(unit, item, order.Slot);
+        RequireNoProblem(unit, offer);
 
-        events.Add(new ItemSold(unit.Id, item, price));
+        events.Add(new ItemSold(unit.Id, item, offer.Price));
         return state
             .WithSecondhandStock(InOrder(state.SecondhandStock, item))
-            .With(Equipment.Remove(unit, order.Slot, holyBlood) with { Gold = Math.Min(unit.Gold + price, TurnStart.MostGold) });
+            .With(Equipment.Remove(unit, order.Slot, holyBlood) with { Gold = offer.GoldAfter });
     }
 
     public static BattleState Repair(BattleState state, BattleUnit unit, RepairItemOrder order, List<BattleEvent> events)
     {
         RequireService(state, unit, TownService.RepairShop);
         var item = Carried(unit, order.Slot);
-        var price = Prices.ToRepair(unit, item);
-        BattleRunner.Require(price > 0, $"Item {item.Item.Id} of unit {unit.Id} does not need to be repaired.");
+        var offer = TownOffers.ToRepair(unit, item, order.Slot);
+        RequireNoProblem(unit, offer);
 
-        var whole = Prices.Whole(item);
-        var uses = whole.Durability!.Value - item.UsesLeft!.Value;
-        if (unit.Gold < price)
-        {
-            // It gets the uses that it can pay for. The original does not check if they are too many.
-            var each = Prices.ToRepairOneUse(unit, item);
-            RequireGold(unit, each);
-            uses = unit.Gold / each;
-            price = uses * each;
-        }
-
-        events.Add(new ItemRepaired(unit.Id, order.Slot, uses, price));
-        var repaired = item with { Item = whole, UsesLeft = item.UsesLeft + uses, Unbroken = null };
-        return state.With(unit with { Inventory = unit.Inventory.SetItem(order.Slot, repaired), Gold = unit.Gold - price });
+        events.Add(new ItemRepaired(unit.Id, order.Slot, offer.Uses, offer.Price));
+        var repaired = item with { Item = Prices.Whole(item), UsesLeft = item.UsesLeft + offer.Uses, Unbroken = null };
+        return state.With(unit with { Inventory = unit.Inventory.SetItem(order.Slot, repaired), Gold = offer.GoldAfter });
     }
 
     public BattleState Store(BattleState state, BattleUnit unit, StoreItemOrder order, List<BattleEvent> events)
@@ -98,24 +75,33 @@ internal sealed class Town(HolyBloodData holyBlood)
         BattleRunner.Require(
             unit.Army == ChapterData.PlayerArmy,
             $"Unit {unit.Id} is not the player's, and only the player's units use the towns.");
-        var services = state.Locations.First(place => place.Id == castle).Services
-            ?? throw new InvalidOperationException(
-                $"The services of castle {castle} are missing. Run the extractor again, as the README says.");
-        BattleRunner.Require(
-            services.Contains(service),
-            $"Castle {castle} has no {service}.");
+        BattleRunner.Require(TownOffers.ServicesOf(state, unit).Contains(service), $"Castle {castle} has no {service}.");
     }
 
     /// <summary>Adds an item where the original lists it: by its number, and not by when it arrived.</summary>
     private static ImmutableArray<InventoryItem> InOrder(ImmutableArray<InventoryItem> items, InventoryItem item) =>
         [.. items.Add(item).OrderBy(other => other.Number ?? int.MaxValue)];
 
-    private static void RequireRoom(BattleUnit unit) => BattleRunner.Require(
-        unit.Inventory.Length < MostItems,
-        $"Unit {unit.Id} already carries {unit.Inventory.Length} items, and has no room for more.");
+    private static void RequireRoom(BattleUnit unit) => BattleRunner.Require(TownOffers.HasRoom(unit), NoRoom(unit));
 
-    private static void RequireGold(BattleUnit unit, int price) =>
-        BattleRunner.Require(unit.Gold >= price, $"Unit {unit.Id} has {unit.Gold} gold, and it needs {price}.");
+    private static void RequireNoProblem(BattleUnit unit, TownOffer offer)
+    {
+        var item = $"item {offer.Item.Item.Id}";
+        BattleRunner.Require(offer.Problem is null, offer.Problem switch
+        {
+            TownProblem.CannotUse => $"Unit {unit.Id} cannot buy {item}, because it could not use it.",
+            TownProblem.NoRoom => NoRoom(unit),
+            TownProblem.NotEnoughGold => $"Unit {unit.Id} has {unit.Gold} gold, and it needs more for {item}.",
+            TownProblem.HolyWeapon => $"Unit {unit.Id} cannot sell {item}, which is a holy weapon.",
+            TownProblem.OverTheLimit =>
+                $"Unit {unit.Id} cannot sell what it carries over {TownOffers.MostItems} items. It must sell or store another first.",
+            TownProblem.NotWorn => $"{item} of unit {unit.Id} does not need to be repaired.",
+            _ => "",
+        });
+    }
+
+    private static string NoRoom(BattleUnit unit) =>
+        $"Unit {unit.Id} already carries {unit.Inventory.Length} items, and has no room for more.";
 
     private static InventoryItem Carried(BattleUnit unit, int slot) => At(unit.Inventory, slot, $"Unit {unit.Id}");
 
