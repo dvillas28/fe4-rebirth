@@ -195,7 +195,8 @@ public sealed class ChapterExtractor(Rom rom)
                     x,
                     y,
                     GoldOf(CastleType),
-                    _damage.OfCastle(x, y)),
+                    _damage.OfCastle(x, y),
+                    Services: ReadServices(location)),
                 VillageType => new LocationData(
                     rom.Byte(location),
                     LocationKind.Village,
@@ -209,6 +210,21 @@ public sealed class ChapterExtractor(Rom rom)
             };
         }),
     ];
+
+    private TownService[] ReadServices(int castle)
+    {
+        var bits = rom.Byte(castle + 5);
+        var services = Enum.GetValues<TownService>().Where(service => (bits & (int)service) != 0).ToArray();
+        if (services.Sum(service => (int)service) != bits)
+        {
+            throw new RomException($"Castle {rom.Byte(castle)} of the prologue has unknown services: ${bits:X2}.");
+        }
+
+        // No castle of the prologue has an item shop.
+        return rom.Word(castle + 6) == 0
+            ? services
+            : throw new RomException($"Castle {rom.Byte(castle)} of the prologue has a list of items for sale, which is not read yet.");
+    }
 
     private int GoldOf(int locationType) => rom.Word(DamageExtractor.TypeAddress(rom, locationType));
 

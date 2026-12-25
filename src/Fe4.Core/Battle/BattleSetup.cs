@@ -65,16 +65,20 @@ public sealed class BattleSetup(GameData data, HolyBloodData holyBlood)
 
     private ImmutableArray<InventoryItem> InventoryOf(CharacterData character)
     {
+        var items = character.ItemIds.Select((id, place) => (Id: id, Number: character.ItemNumbers?[place]));
         // An enemy also carries what it drops, which may already be among its items.
-        var ids = character.DropItemId is { } drop && !character.ItemIds.Contains(drop)
-            ? character.ItemIds.Append(drop)
-            : character.ItemIds;
+        if (character.DropItemId is { } drop && !character.ItemIds.Contains(drop))
+        {
+            items = items.Append((drop, character.DropId));
+        }
+
         // The original only counts the uses of the player's items.
         var wearsOut = character.Kind == CharacterKind.Static;
         return
         [
-            .. ids.Select(id => Find(_items, id, "item"))
-                .Select(item => new InventoryItem(item, wearsOut ? item.Durability : null)),
+            .. items.Select(carried => (Item: Find(_items, carried.Id, "item"), carried.Number))
+                .Select(carried => new InventoryItem(
+                    carried.Item, wearsOut ? carried.Item.Durability : null, Number: carried.Number)),
         ];
     }
 

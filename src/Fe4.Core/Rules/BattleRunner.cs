@@ -23,6 +23,10 @@ public sealed class BattleRunner(
     /// <summary>The classes of the player that can take castles: Knight Lord and Junior Lord.</summary>
     private static readonly int[] LordClasses = [6, 44];
 
+    /// <summary>What a unit that has <see cref="Skill.Steal"/> learns by giving its gold.</summary>
+    private const int ExperienceForGivingGold = 10;
+
+    private readonly Town _town = new(holyBlood);
     private readonly BattleForecaster _forecaster = new(combat, terrain, holyBlood, items);
     private readonly ImmutableDictionary<int, ItemData> _items = items.ToImmutableDictionary(item => item.Id);
 
@@ -55,6 +59,13 @@ public sealed class BattleRunner(
             VisitVillageOrder visit => Visit(state, visit, events),
             EnterCastleOrder enter => Enter(state, enter, events),
             GuardCastleOrder guard => Guard(state, guard, events),
+            VisitCastleOrder visit => VisitCastle(state, visit, events),
+            BuyItemOrder buy => _town.Buy(state, FindActor(state, buy.UnitId), buy, events),
+            SellItemOrder sell => _town.Sell(state, FindActor(state, sell.UnitId), sell, events),
+            RepairItemOrder repair => Town.Repair(state, FindActor(state, repair.UnitId), repair, events),
+            StoreItemOrder store => _town.Store(state, FindActor(state, store.UnitId), store, events),
+            TakeStoredItemOrder take => _town.TakeStored(state, FindActor(state, take.UnitId), take, events),
+            GiveGoldOrder give => GiveGold(state, give, events),
             TalkOrder talk => Talk(state, talk, events),
             EndPhaseOrder => EndPhase(state, events),
             _ => throw new NotSupportedException($"There are no rules for {order.GetType().Name}."),
@@ -82,11 +93,18 @@ public sealed class BattleRunner(
                 VisitVillageOrder visit => visit.UnitId,
                 EnterCastleOrder enter => enter.UnitId,
                 GuardCastleOrder guard => guard.UnitId,
+                VisitCastleOrder visit => visit.UnitId,
+                BuyItemOrder buy => buy.UnitId,
+                SellItemOrder sell => sell.UnitId,
+                RepairItemOrder repair => repair.UnitId,
+                StoreItemOrder store => store.UnitId,
+                TakeStoredItemOrder take => take.UnitId,
+                GiveGoldOrder give => give.UnitId,
                 _ => null,
             };
             Require(
                 mover == pending.Id,
-                $"Unit {pending.Id} attacked and must finish its second move first, even if it stays in place. It cannot attack again.");
+                $"Unit {pending.Id} must finish its second move first, even if it stays in place. It cannot attack.");
         }
     }
 
@@ -357,6 +375,68 @@ public sealed class BattleRunner(
             : after;
     }
 
+    private BattleState VisitCastle(BattleState state, VisitCastleOrder order, List<BattleEvent> events)
+    {
+        var (unit, path, movementLeft) = Move(state, order.UnitId, order.Destination);
+        Require(unit.Army == ChapterData.PlayerArmy, $"Unit {unit.Id} is not the player's, and only the player's units visit castles.");
+        var castle = state.Locations.FirstOrDefault(
+            place => place.Kind == LocationKind.Castle && BattleState.EntranceOf(place) == unit.Position);
+        Require(
+            castle is not null
+                && castle.Id != state.Armies[unit.Army].HomeCastle
+                && !state.DestroyedLocations.Contains(castle.Id)
+                && state.CastleOwners.TryGetValue(castle.Id, out var owner)
+                && state.Armies[unit.Army].Relations[owner] is Allegiance.Own or Allegiance.Allied,
+            $"There is no castle to visit at ({order.Destination.X}, {order.Destination.Y}). It must be of the unit's side, and not "
+            + "its home.");
+
+        Announce(state, unit, path, events);
+        events.Add(new CastleVisited(unit.Id, castle!.Id));
+        return state.With(unit with { VisitedCastle = castle.Id, CantoMovement = movementLeft });
+    }
+
+    private BattleState GiveGold(BattleState state, GiveGoldOrder order, List<BattleEvent> events)
+    {
+        var target = state.AllUnits.FirstOrDefault(other => other.Id == order.TargetId);
+        Require(
+            target is not null && target.Id != order.UnitId,
+            $"Unit {order.UnitId} cannot give gold to unit {order.TargetId}: there is no other with that number.");
+        var before = FindActor(state, order.UnitId);
+        var isInside = target!.InsideCastle is not null;
+        var (unit, path, _) = isInside ? (before, [], 0) : Move(state, order.UnitId, order.Destination);
+        Require(
+            isInside
+                ? before.InsideCastle == target.InsideCastle && order.Destination == before.Position
+                : unit.Position.DistanceTo(target.Position) == 1,
+            $"Unit {unit.Id} is not next to unit {target.Id}, so it cannot give it gold.");
+        // Who cannot move any more can only choose where it stays.
+        Require(
+            unit.CantoMovement is not { } left || MovementRange.OfCanto(state, unit.Id, terrain, left).CanMove,
+            $"Unit {unit.Id} has nowhere to go in its second move, so it can only end it.");
+        var isThief = UnitSkills.HasOfItsOwn(unit, Skill.Steal);
+        Require(
+            unit.Army == ChapterData.PlayerArmy
+                && target.Army == unit.Army
+                && (isThief || (unit.LoverId is { } lover && target.Character.Id == lover)),
+            $"Unit {unit.Id} cannot give gold to unit {target.Id}. It must love it, or have the skill to steal.");
+        Require(unit.Gold > 0, $"Unit {unit.Id} has no gold.");
+        Require(target.Gold < TurnStart.MostGold, $"Unit {target.Id} cannot carry more gold.");
+
+        Announce(state, unit, path, events);
+        var amount = Math.Min(unit.Gold, TurnStart.MostGold - target.Gold);
+        events.Add(new GoldGiven(unit.Id, target.Id, amount));
+        var giver = unit with { Gold = unit.Gold - amount };
+        giver = Experience.Give(giver, isThief ? ExperienceForGivingGold : 0, holyBlood, random, events);
+        var after = state.With(target with { Gold = target.Gold + amount });
+        if (!isInside)
+        {
+            return EndAction(after, giver, events);
+        }
+
+        events.Add(new ActionEnded(giver.Id));
+        return after.With(Rest(giver));
+    }
+
     /// <summary>Returns the castle that a unit can take from where it is, or null if there is none.</summary>
     private static LocationData? CastleToTake(BattleState state, BattleUnit unit) => state.Locations.FirstOrDefault(
         place => place.Kind == LocationKind.Castle
@@ -398,7 +478,7 @@ public sealed class BattleRunner(
             : throw new InvalidOperationException(
                 $"There is no item {itemId}, which character {loser.Character.Id} drops. Run the extractor again, as the README says.");
         events.Add(new ItemObtained(winner.Id, item));
-        return (state.WithTakenDrop(drop), Equipment.Receive(winner, item, holyBlood));
+        return (state.WithTakenDrop(drop), Equipment.Receive(winner, item, drop, holyBlood));
     }
 
     /// <summary>Returns the unit that an order is for, which must be able to act.</summary>
@@ -434,7 +514,7 @@ public sealed class BattleRunner(
         Require(range.CanStopAt(destination), $"Unit {unit.Id} cannot stop at ({destination.X}, {destination.Y}).");
         var path = range.PathTo(destination);
         return (
-            unit with { Position = destination },
+            unit with { Position = destination, VisitedCastle = null },
             isGuardLeaving ? [unit.Position, .. path] : path,
             range.MovementLeftAt(destination) ?? 0);
     }
@@ -510,7 +590,7 @@ public sealed class BattleRunner(
         return TurnStart.BeginPhase(after, random, events);
     }
 
-    private static void Require(bool condition, string problem)
+    internal static void Require(bool condition, string problem)
     {
         if (!condition)
         {

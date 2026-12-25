@@ -109,6 +109,7 @@ public sealed class ExperienceTests
         var result = Fight(Player, enemy, Hits);
 
         Assert.Contains(new ItemObtained(0, ParagonRing), result.Events);
+        Assert.Equal(7, result.State.Unit(0).Inventory[^1].Number);
         Assert.Equal(30, result.State.Unit(0).Experience);
     }
 

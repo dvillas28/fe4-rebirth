@@ -68,7 +68,7 @@ public sealed class ChapterEventsTests : IDisposable
         [
             new Remember(1), new Forget(2), new RememberForever(200), new IfHappened(3, [new Leave(4)], [new EndChapter()]),
             new ChangeMap(), Arrival, new ArriveFromGroup(0, new ArrivalWalk(1, 2, 3, 4)), new ArriveRestOfGroup(), new Leave(5),
-            new GiveCastle(1, 0), new GuardCastle(6, 0), new GiveItem(null, 7), new GiveItem(8, 9), new WantToTalk(1, 2),
+            new GiveCastle(1, 0), new GuardCastle(6, 0), new GiveItem(null, 7, 1), new GiveItem(8, 9, 2), new WantToTalk(1, 2),
             new PayForCastles(), new EndChapter(), new Speak(10), new Speak(11, FightMoment.Before, Music: 12),
             new Speak(13, Backdrop: new Backdrop(1, 2, 3)), new ShowCastleName(14, 1, 150), new PlayMusic(15), new ResumeMusic(),
             new PlaySound(16), new Pause(17), new FadeOut(2), new FadeIn(3), new PlaceCamera(1, 2), new ScrollCamera(3, 4, 5),

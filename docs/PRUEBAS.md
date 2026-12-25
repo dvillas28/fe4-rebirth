@@ -2,6 +2,40 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: los servicios de la ciudad cuestan lo mismo que en el juego (DAN-103)
+
+**Caso:** comprar, vender, reparar, guardar objetos, visitar un castillo y dar oro tienen el mismo resultado que en el original.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, entrar con Alec a Chalphy y terminar el turno. En la memoria solo se cambian los usos del arma, el oro y dónde están las unidades; todo se elige en los menús, con los botones.
+2. Con una Iron Sword de costo 1000 y 50 usos, reparar, vender y volver a comprar. Repetir con el arma usada, rota y nueva, y con poco oro.
+3. Guardarla en el depósito y retirarla. Cambiarla por Tyrfing e intentar venderla.
+4. Tomar Yngvi con Sigurd y visitarlo con la unidad que defendía Chalphy, puesta a dos casillas de la puerta.
+5. En el turno 3, dar el oro de Ethlyn a Quan, que tiene 48 000: una vez en el mapa y otra dentro de Chalphy.
+6. Comparar con lo que dan las reglas.
+
+**Esperado:** los mismos precios, usos, oro y movimiento.
+
+**Obtenido:** ninguna diferencia.
+
+| Qué | En el original |
+| --- | --- |
+| Reparar con 33 usos | 340 de oro. Con 107 recupera 5 usos y quedan 7 de oro. Con 19 no se puede |
+| Reparar rota | 1000 de oro, y vuelve a tener 50 usos |
+| Vender y comprar con 33 usos | 330 y 660. Conserva sus usos y sus 60 victorias |
+| Vender y comprar rota | 0 y 1000 |
+| Vender y comprar nueva | 500 y 1000 |
+| Vender Tyrfing | La tienda no la acepta |
+| Depósito | Se conserva igual. Después de todo esto, Alec todavía puede actuar |
+| Visitar Yngvi | Ofrece reparación, casa de empeño, depósito y adivina. Al salir queda en la puerta y se mueve de nuevo con lo que le quedaba: 34 décimas. En las reglas son 33, porque el original suma una al comienzo y no deja llegar a 0; el alcance es el mismo |
+| Dar 3000 a quien tiene 48 000 | Recibe 2000 y se devuelven 1000. Solo termina la acción de quien da |
+
+**Límites**
+
+- En el juego todavía no se pueden elegir estas acciones: el menú es de DAN-75.
+- No se compararon en Mesen `Bargain`, dar oro con `Steal`, el máximo de 7 objetos ni el orden en que se listan los objetos. Salen del desensamblado.
+
 ## 2026-12-25: tomar castillos y visitar aldeas da lo mismo que en el juego (DAN-102)
 
 **Caso:** al tomar un castillo, visitar una aldea, entrar al castillo propio y hablar con Arvis, pasa lo mismo que en el original.

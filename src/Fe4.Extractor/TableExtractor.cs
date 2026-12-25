@@ -84,6 +84,7 @@ public sealed class TableExtractor
                 _japanese.Word(address + 0x1C) | _japanese.Byte(address + 0x1E) << 16),
             HolyBlood = ReadHolyBlood(address + 0x1F),
             ItemIds = ReadItems(address + 0x23, usesPlayerItems),
+            ItemNumbers = usesPlayerItems ? ReadItems(address + 0x23, usesPlayerItems: false) : null,
             DestinedLoverId = _destinedLovers.TryGetValue(id, out var lover) ? lover : null,
             DropItemId = ReadDrop(address + 0x25) is { } drop ? _playerItems.ItemOf(drop) : null,
             DropId = ReadDrop(address + 0x25),
@@ -105,6 +106,7 @@ public sealed class TableExtractor
             GenerationId = _japanese.Byte(address + 0x07),
             Gender = Defined<Gender>(_japanese.Byte(address + 0x08)),
             ItemIds = ReadItems(address + 0x09, usesPlayerItems: true),
+            ItemNumbers = ReadItems(address + 0x09, usesPlayerItems: false),
         };
     }
 

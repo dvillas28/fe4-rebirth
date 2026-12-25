@@ -110,7 +110,8 @@ public sealed record GiveCastle([property: JsonRequired] int Army, [property: Js
 public sealed record GuardCastle([property: JsonRequired] int CharacterId, [property: JsonRequired] int Castle) : EventStep;
 
 /// <param name="CharacterId">If null, who made the event happen.</param>
-public sealed record GiveItem(int? CharacterId, [property: JsonRequired] int ItemId) : EventStep;
+/// <param name="Number">Which of the items that exist once in the game it is.</param>
+public sealed record GiveItem(int? CharacterId, [property: JsonRequired] int ItemId, [property: JsonRequired] int Number) : EventStep;
 
 /// <summary>From now on a character can start a conversation with another.</summary>
 public sealed record WantToTalk([property: JsonRequired] int CharacterId, [property: JsonRequired] int TargetId) : EventStep;

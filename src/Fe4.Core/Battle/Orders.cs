@@ -47,6 +47,43 @@ public sealed record GuardCastleOrder(int UnitId, Tile Destination) : Order;
 /// <param name="Destination">Its own tile to stay in place.</param>
 public sealed record TalkOrder(int UnitId, Tile Destination, int TargetId) : Order;
 
+/// <summary>
+/// Moves one of the player's units to a castle of its side that is not its home, and makes it visit the town. Then it can use
+/// the town's services, and go on with the movement that it had left. Visiting takes away its attack.
+/// </summary>
+/// <param name="Destination">The gate.</param>
+public sealed record VisitCastleOrder(int UnitId, Tile Destination) : Order;
+
+/// <summary>
+/// Makes a unit in a town buy something at the secondhand shop. A unit is in a town if it is inside its home castle and has not
+/// acted, or if it is visiting another.
+/// </summary>
+/// <param name="StockSlot">The place in <see cref="BattleState.SecondhandStock"/>, counted from 0.</param>
+public sealed record BuyItemOrder(int UnitId, int StockSlot) : Order;
+
+/// <summary>Makes a unit in a town sell something at the secondhand shop.</summary>
+/// <param name="Slot">The place in its inventory, counted from 0.</param>
+public sealed record SellItemOrder(int UnitId, int Slot) : Order;
+
+/// <summary>Makes a unit in a town repair something, or as much of it as it can pay.</summary>
+/// <param name="Slot">The place in its inventory, counted from 0.</param>
+public sealed record RepairItemOrder(int UnitId, int Slot) : Order;
+
+/// <summary>Makes a unit in a town leave something in its depot.</summary>
+/// <param name="Slot">The place in its inventory, counted from 0.</param>
+public sealed record StoreItemOrder(int UnitId, int Slot) : Order;
+
+/// <summary>Makes a unit in a town take something from its depot.</summary>
+/// <param name="StoredSlot">The place in <see cref="BattleUnit.StoredItems"/>, counted from 0.</param>
+public sealed record TakeStoredItemOrder(int UnitId, int StoredSlot) : Order;
+
+/// <summary>
+/// Moves a unit next to another and makes it give all its gold, which ends its action. If both are inside the same castle,
+/// nobody moves.
+/// </summary>
+/// <param name="Destination">Its own tile to stay in place.</param>
+public sealed record GiveGoldOrder(int UnitId, Tile Destination, int TargetId) : Order;
+
 /// <summary>Gives the turn to the next army.</summary>
 public sealed record EndPhaseOrder : Order;
 

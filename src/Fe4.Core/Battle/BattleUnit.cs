@@ -33,7 +33,16 @@ public sealed record BattleUnit
     /// <summary>The number of the castle it is inside of. Null if it is on the map.</summary>
     public int? InsideCastle { get; init; }
 
+    /// <summary>
+    /// The number of the castle whose town it is using, while it stands at the gate. Null if it is not visiting any. In its
+    /// army's home castle it is inside instead.
+    /// </summary>
+    public int? VisitedCastle { get; init; }
+
     public ImmutableArray<InventoryItem> Inventory { get; init; } = [];
+
+    /// <summary>What it left in the depot, by <see cref="InventoryItem.Number"/>. The depot is its own and the same in every town.</summary>
+    public ImmutableArray<InventoryItem> StoredItems { get; init; } = [];
 
     /// <summary>The place in the inventory of the equipped weapon, counted from 0. Null if there is none.</summary>
     public int? EquippedSlot { get; init; }
@@ -41,7 +50,7 @@ public sealed record BattleUnit
     /// <summary>Whether it already acted in its army's phase.</summary>
     public bool HasActed { get; init; }
 
-    /// <summary>What it can still move after attacking, in tenths. Null if it does not have a second move pending.</summary>
+    /// <summary>What it can still move after attacking or visiting a castle, in tenths. Null if it does not have a second move pending.</summary>
     public int? CantoMovement { get; init; }
 
     /// <summary>

@@ -454,7 +454,7 @@ public sealed class EventRunnerTests
     public void GiftsGoToWhoTheEventSays()
     {
         var script = Script(
-            On(new PhaseBegan(1, Foes), new GiveItem(Hero, 0), new GiveItem(null, Ring), new GiveItem(Guest, Ring)));
+            On(new PhaseBegan(1, Foes), new GiveItem(Hero, 0, 7), new GiveItem(null, Ring, 7), new GiveItem(Guest, Ring, 7)));
         var unarmed = Unit(Hero, Player, HeroTile) with { Inventory = [], EquippedSlot = null };
 
         var result = EndPhase(Runner(script), Started([unarmed, Foe]));
@@ -462,13 +462,15 @@ public sealed class EventRunnerTests
         // Nobody set it off, and the guest is not there.
         Assert.Equal([new ItemObtained(Hero, Sword)], result.Events.OfType<ItemObtained>());
         var hero = result.State.Unit(Hero);
-        Assert.Equal((new InventoryItem(Sword, 50), 0), (Assert.Single(hero.Inventory), hero.EquippedSlot));
+        Assert.Equal((new InventoryItem(Sword, 50, Number: 7), 0), (Assert.Single(hero.Inventory), hero.EquippedSlot));
     }
 
     [Fact]
     public void GiftsGoToWhoSetTheEventOff()
     {
-        var script = Script(On(new CharacterLost(Brigand, null), new GiveItem(null, Ring)), On(new CharactersTalked(null, Guest), new GiveItem(null, Ring)));
+        var script = Script(
+            On(new CharacterLost(Brigand, null), new GiveItem(null, Ring, 7)),
+            On(new CharactersTalked(null, Guest), new GiveItem(null, Ring, 7)));
         var talkers = Started([.. Units(), Unit(Guest, Player, new Tile(2, 6))]);
         talkers = talkers.With(talkers.Unit(Hero) with { TalkTargetId = Guest });
 

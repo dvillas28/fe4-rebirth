@@ -178,6 +178,8 @@ def compare_characters(source, characters, result):
         result.check(f"{name} level", extracted["level"], source.number(fields["Level"]))
         result.check(f"{name} gender", extracted["gender"], GENDERS[fields["Gender"]])
         result.check(f"{name} items", extracted["itemIds"], [items[item] for item in equipment if item != "NoItem"])
+        numbers = [drops[item] for item in equipment if item != "NoItem"] if items is player_items else None
+        result.check(f"{name} item numbers", extracted.get("itemNumbers"), numbers)
         label = fields["CharacterName"].removesuffix("Name")
         if label in names:
             result.check(f"{name} name", extracted["japaneseName"], names[label])
