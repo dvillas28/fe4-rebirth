@@ -61,6 +61,8 @@ public partial class TownScreen : GameWindow
         AddTitle();
         AddTabs();
         AddColumns();
+        // A warning can contain the unit name even when the rest of the line is in English.
+        _message.CustomMinimumSize = new Vector2(0, LabelText.FontFor(Names.Of(Unit)).GetHeight(MediumText));
         Lines.AddChild(_message);
         ShowTab(Enum.GetValues<TownTab>().FirstOrDefault(HasService));
         SetAnchorsPreset(LayoutPreset.Center);

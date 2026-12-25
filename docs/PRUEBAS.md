@@ -21,6 +21,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 En una lista de dos opciones alterné entre una sin aviso y otra con el nombre de Sigurd en japonés. Antes, el menú crecía de 318 × 118 a 342 × 119 px. Con la corrección mantuvo 342 × 119 px en las dos opciones. También comprobé que el salto de línea del aviso de turno en inglés ya no activa el respaldo.
 
+**Compra con nombre japonés.** En `CheckTownKeys`, con ambas ROMs y sin el nombre inglés de Noish, alterné entre dos espadas de 60 y 120 de oro con 60 disponibles. El aviso de falta de oro debe aparecer y desaparecer sin mover la ventana. Antes cambiaba de 898 × 575 a 898 × 577 px. Tras el arreglo, en las dos capturas a 1280 × 720 la ventana conserva la posición y mide 898 × 577 px. El nombre japonés se lee completo en el título y el aviso.
+
 ## 2026-12-25: la ficha de una unidad dice lo mismo que el original (DAN-109)
 
 **Caso:** la ficha se abre desde el mapa y el castillo, y sus datos son los del juego.

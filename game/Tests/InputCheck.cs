@@ -1300,6 +1300,24 @@ public partial class InputCheck : Node
         await Click(Town.GetGlobalRect().Position - new Vector2(6, 6));
         Check(_map.Battle.Step == BattleStep.Castle);
 
+        // A warning can include the Japanese name even when the rest of the sentence is in English.
+        await OpenGame();
+        var buyer = Home(_map.Battle.State.Unit(1));
+        buyer = buyer with { Character = buyer.Character with { EnglishName = null }, Gold = Prices.ToBuy(buyer, stock.First()) };
+        Restart(_map.Battle.State.WithSecondhandStock([.. stock]).With(buyer));
+        await keyboard.Choose(HomeGate);
+        await keyboard.ChooseSeat(5);
+        await keyboard.ChooseCommand("Town");
+        await keyboard.ChooseTab(TownTab.Buy);
+        await Frames(3);
+        var before = Town.GetGlobalRect();
+        Check(Town.Message == " ");
+        await Tap(PhysicalKey(Key.Down));
+        Check(Town.Message == $"{buyer.Character.JapaneseName} does not have enough gold");
+        Check(Town.GetGlobalRect() == before);
+        await Tap(PhysicalKey(Key.Up));
+        Check(Town.GetGlobalRect() == before);
+
         async Task Click(Vector2 place)
         {
             await Press(MouseButton.Left, place, true);
