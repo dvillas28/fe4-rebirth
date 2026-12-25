@@ -14,8 +14,11 @@ try
     data.Save(args[1]);
     var prologue = new MapExtractor(japanese).Extract(chapter: 0);
     prologue.Save(Path.Combine(args[1], "maps", "prologue"));
-    var chapter = new ChapterExtractor(japanese).ExtractPrologue(prologue.Data, data.Characters);
+    var chapters = new ChapterExtractor(japanese);
+    var chapter = chapters.ExtractPrologue(prologue.Data, data.Characters);
     chapter.Save(Path.Combine(args[1], "chapters", "prologue.json"));
+    var plans = new PlanExtractor(japanese, chapters).ExtractPrologue(chapter);
+    plans.Save(Path.Combine(args[1], "chapters", "prologue-plans.json"));
     var sprites = new MapSpriteExtractor(japanese).Extract();
     sprites.Save(Path.Combine(args[1], "map-sprites"));
     var terrain = new TerrainExtractor(japanese).Extract();
@@ -26,7 +29,7 @@ try
     combat.Save(Path.Combine(args[1], "combat.json"));
     Console.WriteLine(
         $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, "
-        + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, "
+        + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units and {plans.Armies.Sum(army => army.Count)} plans, "
         + $"{sprites.Data.Sprites.Length} map sprites, {terrain.Terrains.Length} terrains, "
         + $"{holyBlood.Bloodlines.Length} holy bloodlines and the weaknesses of {combat.ClassWeaknesses.Length} classes in {args[1]}");
     return 0;

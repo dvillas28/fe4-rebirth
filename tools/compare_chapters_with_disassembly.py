@@ -63,13 +63,41 @@ def read_expected(source):
     for number, army in armies.items():
         army["relations"] = table[number]
 
+    # The castles have no gold, and the disassembly calls the villages' kind by its name.
+    types = (source / "engine/map/locations.asm").read_text(encoding="utf-8")
+    gold = {
+        kind: int(re.search(rf"^\s*a{kind}LocationTypeData ;.*?\.structEventLocationType (\d+),", types, re.S | re.M)[1])
+        for kind in ("Castle", "Village")
+    }
+
+    def read_tiles(label):
+        """The rows of tiles after a label. The first line is their size."""
+        lines = re.search(rf"^\s*{label} ;.*\n\s*\.byte (\d+), (\d+)\s*\n((?:\s*\.word .*\n)+)", types, re.M)
+        rows = [
+            [None if word == "$FFFF" else int(word[1:], 16) for word in re.findall(r"\$\w+", line)]
+            for line in lines[3].splitlines()
+        ]
+        assert [len(rows)] + [len(row) for row in rows] == [int(lines[2])] + [int(lines[1])] * len(rows), label
+        return rows
+
+    def read_damage(kind, number):
+        labels = [f"a{kind}DestroyedTileData"]
+        if kind == "Village":
+            # Four orders, and nine states in each. Their labels count the raids.
+            labels = [f"aVillageDestroyedPattern{number % 4 + 1}State{raid}Tiles" for raid in range(1, 10)] + labels
+        return [read_tiles(label) for label in labels]
+
     locations = []
     pattern = r"\.structChapter(Castle|Village)LocationEntry (\w+),(?: (\w+),)? \[(\d+), (\d+)\]"
     for kind, name, title, x, y in re.findall(pattern, script):
         location = {"id": location_ids[name], "kind": kind.lower()}
         if title:
             location["japaneseName"] = castle_names[title.removesuffix("Name")]
-        locations.append(location | {"x": int(x), "y": int(y)})
+        locations.append(location | {"x": int(x), "y": int(y), "gold": gold[kind]})
+        # It starts one tile above and to the left.
+        locations[-1]["damage"] = [
+            {"x": int(x) - 1, "y": int(y) - 1, "tiles": tiles} for tiles in read_damage(kind, location["id"])
+        ]
 
     def number(text):
         return int(text.replace("$", "0x"), 0)

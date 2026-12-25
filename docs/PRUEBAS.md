@@ -2,6 +2,35 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: los enemigos deciden lo mismo que en el juego (DAN-67)
+
+**Caso:** en la misma situación y con el mismo azar, los enemigos dan las mismas órdenes. En el juego se ve lo que hacen.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, empezar una partida y terminar seis turnos sin mover a nadie. Anotar cada decisión, la posición y el HP de todas las unidades, y el generador de azar.
+2. Repetir los seis turnos con `ArmyAi` y `BattleRunner`. A mano se aplica solo lo que hacen los eventos del capítulo: Gandolf y Midir salen, DiMaggio cuida Yngvi, y llegan Azel, Lex, Quan, Finn y Ethlyn.
+3. Cambiar en la memoria del turno 3 las unidades, sus objetos, estadísticas y estados, el turno, los dueños de los castillos, las aldeas, el plan que se sigue y el azar. Dejar que el juego decida, y comparar la primera unidad que actúa, su orden y el generador.
+4. En el juego, terminar tres turnos seguidos en una ventana de 1280 × 720, con una escena temporal que captura la pantalla, y revisar las capturas.
+
+**Esperado:** ninguna diferencia, y que se vean los ataques y los saqueos.
+
+**Obtenido**
+
+- **Seis turnos:** 6837 valores comparados y ninguna diferencia. Las órdenes quedaron como prueba automática, en `PrologueAiTests`.
+- **Al azar:** 700 situaciones con los planes de los enemigos, sin diferencias. Hubo 433 ataques, 190 avances, 23 castillos tomados, 17 combates entre un castillo y su puerta, 9 saqueos y 28 fases sin órdenes.
+- **Con el plan de hablar:** 300 situaciones y 4 diferencias, todas con Sigurd muerto. El original todavía va hacia él. No puede ocurrir, porque su muerte termina la partida.
+- **Mapa:** tras los seis turnos se compararon las 2048 casillas. Los derrumbes de las cinco aldeas saqueadas son los mismos. Solo difieren el puente (12, 15) y los estandartes de dos castillos, (6, 15) y (34, 25), que no cambian su terreno.
+- **En el juego:** se ven los movimientos, los ataques y los avisos de saqueo, y la cámara los sigue. Cada fase enemiga tardó entre 16 y 20 segundos. En otra partida de diez turnos, la aldea de (49, 7) se va derrumbando hasta quedar en ruinas.
+
+Al preparar esta comparación se corrigieron tres errores: el azar que se gasta con un tomo agotado, el uso de magia en silencio y el terreno de una casilla intransitable. Las situaciones al azar no cubren las casillas derrumbadas: lo encontró la revisión, y se corrigió con el ensamblador.
+
+**Límites**
+
+- El juego todavía no tiene los eventos del capítulo (DAN-68). Por eso sus turnos no son los del original: Gandolf ataca a Midir en Yngvi y no llegan refuerzos.
+- Las situaciones al azar levantan el puente de (12, 15), como hace el original en la apertura. En el juego sigue abajo.
+- No se comparó a una unidad que empieza la fase con el segundo movimiento de `Canto` pendiente, porque no puede ocurrir.
+
 ## 2026-12-25: se puede jugar un turno en el mapa (DAN-73)
 
 **Caso:** los menús, el pronóstico y el resultado de un combate se ven completos y no tapan a quien importa, en 16:9 y 21:9.

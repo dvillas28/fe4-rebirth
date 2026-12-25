@@ -13,7 +13,10 @@ public sealed class ChapterDataTests : IDisposable
             new("軍", 0, [Allegiance.Own, Allegiance.Enemy]),
             new(null, null, [Allegiance.Enemy, Allegiance.Own]),
         ],
-        [new(0, LocationKind.Castle, "城", 2, 3), new(1, LocationKind.Village, null, 9, 7)],
+        [
+            new(0, LocationKind.Castle, "城", 2, 3, Damage: [new(1, 2, [[13, 14], [45, null]])]),
+            new(1, LocationKind.Village, null, 9, 7, 700, [new(8, 6, [[null, 6]]), new(8, 6, [[7, 6]])]),
+        ],
         [new(1, 2, 3, 0, false, null, null), new(69, 9, 0, 1, true, 4, 0)],
         [new(69, 9, 0, 1, false, 7, 13)]);
 
@@ -29,6 +32,9 @@ public sealed class ChapterDataTests : IDisposable
         { "army 2, which does not exist", Chapter with { StartingUnits = [new(1, 2, 3, 2, false, null, null)] } },
         { "Two units start at (2, 3)", Chapter with { StartingUnits = [Chapter.StartingUnits[0], Chapter.StartingUnits[0]] } },
         { "Location 0 is at (-1, 0)", Chapter with { Locations = [new(0, LocationKind.Castle, null, -1, 0)] } },
+        { "damage of location 1 needs 2", WithDamage(new TileChange(8, 6, [[6]])) },
+        { "damage of location 1 is at (10, 6), off", WithDamage(new(8, 6, [[6]]), new(8, 6, [[6, 6, 6]])) },
+        { "tile 1024, which does not exist", WithDamage(new(8, 6, [[6]]), new(8, 6, [[1024]])) },
         { "location is repeated", Chapter with { Locations = [Chapter.Locations[0], Chapter.Locations[0]] } },
         { "location 1, which is not a castle", WithArmy(0, army => army with { HomeCastle = 1 }) },
         { "relation with each of the 2", WithArmy(1, army => army with { Relations = [Allegiance.Enemy] }) },
@@ -78,6 +84,9 @@ public sealed class ChapterDataTests : IDisposable
 
         Assert.Throws<InvalidDataException>(() => ChapterData.Load(FilePath));
     }
+
+    private static ChapterData WithDamage(params TileChange[] damage) =>
+        Chapter with { Locations = [Chapter.Locations[0], Chapter.Locations[1] with { Damage = damage }] };
 
     private static ChapterData WithArmy(int number, Func<ArmyData, ArmyData> change)
     {

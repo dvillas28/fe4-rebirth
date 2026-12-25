@@ -501,6 +501,36 @@ public sealed class FightTests
     }
 
     [Fact]
+    public void OnlyThePlayerDecidesWhetherToGoInAfterAnAssault()
+    {
+        var foe = Unit(0, 1, Gate);
+        var guard = Unit(1, 0, Castle) with { Hp = 10 };
+        var order = new AttackOrder(0, Gate, 0, 1, IsAssault: true);
+
+        var result = Execute(State(foe, guard).WithCastleOwner(0, 0).WithPhase(1, 1), order, 0);
+
+        Assert.Contains(new CastleTaken(0, 0, Army: 1), result.Events);
+        Assert.Equal(1, result.State.CastleOwners[0]);
+        Assert.True(result.State.Unit(0).HasActed);
+
+        var players = Execute(State(foe with { Army = 0 }, guard with { Army = 1 }), order, 0);
+
+        Assert.Empty(players.Events.OfType<CastleTaken>());
+        Assert.Equal(1, players.State.CastleOwners[0]);
+    }
+
+    [Theory]
+    [InlineData(true, 4, true)]
+    [InlineData(false, 4, false)]
+    [InlineData(true, null, false)]
+    public void GroupRemembersThatItLostItsLeader(bool isLeader, int? group, bool expected)
+    {
+        var result = Fight(Attacker, Defender with { Hp = 7, IsLeader = isLeader, Ai = group }, 0);
+
+        Assert.Equal(expected ? [(1, 4)] : [], result.State.LeaderlessGroups);
+    }
+
+    [Fact]
     public void WrongAttacksChangeNothing()
     {
         var mace = Weapon(type: WeaponType.Axe);

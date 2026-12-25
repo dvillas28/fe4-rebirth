@@ -6,8 +6,11 @@ namespace Fe4.Core.Battle;
 /// <summary>The terrain and the areas of each tile of a battlefield.</summary>
 public sealed class BattleMap
 {
-    private readonly ImmutableArray<ImmutableArray<int>> _terrain;
+    private ImmutableArray<ImmutableArray<int>> _terrain;
     private readonly ImmutableArray<ImmutableArray<int>>? _areas;
+
+    /// <summary>The terrain of each tile number. Null if the map was not made from tiles.</summary>
+    private ImmutableArray<int>? _terrainOfTile;
 
     /// <param name="terrain">The terrain's number for each tile, by row and then by column.</param>
     /// <param name="areas">Same order. See <see cref="AreasAt"/>. Null if the map has none.</param>
@@ -26,7 +29,27 @@ public sealed class BattleMap
 
     /// <summary>Takes the terrain of each position from the tile that a chapter's map has there, and its areas.</summary>
     public static BattleMap From(MapData map) =>
-        new([.. map.Tiles.Select(row => row.Select(tile => map.Terrains[tile]).ToArray())], map.Areas);
+        new([.. map.Tiles.Select(row => row.Select(tile => map.Terrains[tile]).ToArray())], map.Areas)
+        {
+            _terrainOfTile = [.. map.Terrains],
+        };
+
+    /// <summary>Returns the map with some of its tiles replaced. The areas stay as they are.</summary>
+    public BattleMap With(TileChange change)
+    {
+        var terrainOfTile = _terrainOfTile
+            ?? throw new InvalidOperationException($"Only a map made with {nameof(From)} knows the terrain of other tiles.");
+        var rows = _terrain.Select(row => row.ToArray()).ToArray();
+        foreach (var (x, y, number) in change.Changed)
+        {
+            RequireInside(new Tile(x, y));
+            rows[y][x] = terrainOfTile[number];
+        }
+
+        var copy = (BattleMap)MemberwiseClone();
+        copy._terrain = Copy(rows, "terrain", TerrainData.TerrainCount, nameof(change));
+        return copy;
+    }
 
     /// <summary>In tiles.</summary>
     public int Width { get; }

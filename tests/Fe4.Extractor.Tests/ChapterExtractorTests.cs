@@ -1,9 +1,12 @@
+using Fe4.Core.Battle;
 using Fe4.Core.Data;
 
 namespace Fe4.Extractor.Tests;
 
 public class ChapterExtractorTests(ExtractedDataFixture fixture) : IClassFixture<ExtractedDataFixture>
 {
+    private const int Ruins = 19;
+
     private const int Sigurd = 1;
     private const int Naoise = 2;
     private const int Alec = 3;
@@ -48,6 +51,41 @@ public class ChapterExtractorTests(ExtractedDataFixture fixture) : IClassFixture
         Assert.Equal(["シアルフィ城", "ユングヴィ城", "エバンス城"], castles.Select(castle => castle.JapaneseName));
         Assert.Equal([(60, 10), (33, 23), (5, 13)], castles.Select(castle => (castle.X, castle.Y)));
         Assert.Equal(5, Prologue.Locations.Count(location => location.Kind == LocationKind.Village));
+    }
+
+    [Fact]
+    public void VillagesHaveGoldAndCastlesDoNot() => Assert.All(
+        Prologue.Locations,
+        place => Assert.Equal(place.Kind == LocationKind.Village ? 5000 : 0, place.Gold));
+
+    [Fact]
+    public void FirstBuildingToFallDependsOnTheVillage()
+    {
+        const int Village = 18;
+        var map = BattleMap.From(fixture.Maps.Extract(chapter: 0).Data);
+        var place = Prologue.Locations.Single(location => (location.X, location.Y) == (49, 7));
+
+        var raided = map.With(place.Damage![0]);
+
+        Assert.Equal((Village, Ruins), (map.TerrainAt(new Tile(50, 6)), raided.TerrainAt(new Tile(50, 6))));
+    }
+
+    [Fact]
+    public void VillagesFallToRuinsInStages()
+    {
+        var map = BattleMap.From(fixture.Maps.Extract(chapter: 0).Data);
+
+        // Some raids only change how a building looks, so the count does not grow with each one.
+        Assert.All(
+            Prologue.Locations.Where(location => location.Kind == LocationKind.Village),
+            place => Assert.Equal(
+                [1, 1, 2, 2, 3, 3, 4, 4, 5, 6],
+                place.Damage!.Select(damage => RuinsAround(place, map.With(damage)))));
+
+        static int RuinsAround(LocationData place, BattleMap map) => (
+            from y in Enumerable.Range(place.Y - 1, 2)
+            from x in Enumerable.Range(place.X - 1, 3)
+            select map.TerrainAt(new Tile(x, y))).Count(terrain => terrain == Ruins);
     }
 
     [Fact]

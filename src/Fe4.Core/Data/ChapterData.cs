@@ -57,6 +57,11 @@ public sealed record ChapterData(
         {
             Require(location is not null, "A location is empty.");
             RequireOnMap(location!.X, location.Y, $"Location {location.Id}");
+            Require(location.Gold >= 0, $"Location {location.Id} has {location.Gold} gold.");
+            if (location.Damage is { } damage)
+            {
+                ValidateDamage(location, damage);
+            }
         }
 
         Require(
@@ -74,6 +79,21 @@ public sealed record ChapterData(
 
         var shared = StartingUnits!.GroupBy(unit => (unit.X, unit.Y)).FirstOrDefault(tile => tile.Count() > 1);
         Require(shared is null, $"Two units start at {shared?.Key}.");
+    }
+
+    private void ValidateDamage(LocationData location, TileChange[] damage)
+    {
+        var raids = location.Kind == LocationKind.Castle ? 1 : location.RaidsFor(location.Gold);
+        Require(
+            damage.Length == raids && damage.All(change => change?.Tiles is not null && change.Tiles.All(row => row is not null)),
+            $"The damage of location {location.Id} needs {raids} changes of the map, but has {damage.Length} or some are empty.");
+        foreach (var (x, y, number) in damage.SelectMany(change => change.Changed))
+        {
+            RequireOnMap(x, y, $"The damage of location {location.Id}");
+            Require(
+                number is >= 0 and < MapData.TileCount,
+                $"The damage of location {location.Id} has the tile {number}, which does not exist.");
+        }
     }
 
     private void ValidateArmies()
@@ -138,8 +158,21 @@ public enum LocationKind
 public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[] Relations);
 
 /// <param name="JapaneseName">Null for villages.</param>
-/// <param name="X">Of the tile a unit enters by.</param>
-public sealed record LocationData(int Id, LocationKind Kind, string? JapaneseName, int X, int Y);
+/// <param name="X">Of its tile. A castle's is where a unit stands to guard it, and a village's is where it enters.</param>
+/// <param name="Gold">What a village starts with. The enemies that raid it take it little by little.</param>
+/// <param name="Damage">
+/// How the map changes. For a village, with each raid, and the last one leaves it destroyed. For a castle, when it is
+/// destroyed. Null if it does not change.
+/// </param>
+public sealed record LocationData(
+    int Id, LocationKind Kind, string? JapaneseName, int X, int Y, int Gold = 0, TileChange[]? Damage = null)
+{
+    /// <summary>What a raid takes from a village.</summary>
+    public const int GoldPerRaid = 500;
+
+    /// <summary>Returns how many raids it takes to leave a village without some gold.</summary>
+    public int RaidsFor(int gold) => (gold + GoldPerRaid - 1) / GoldPerRaid;
+}
 
 /// <summary>A unit and the tile it takes.</summary>
 /// <param name="Ai">Which of its army's plans it follows, as a raw number. Null if the original gives none.</param>

@@ -40,6 +40,8 @@ public sealed class BattleRunner(
         {
             WaitOrder wait => Wait(state, wait, events),
             AttackOrder attack => Attack(state, attack, events),
+            RaidOrder raid => Raid(state, raid, events),
+            SeizeOrder seize => Seize(state, seize, events),
             EndPhaseOrder => EndPhase(state, events),
             _ => throw new NotSupportedException($"There are no rules for {order.GetType().Name}."),
         };
@@ -116,9 +118,21 @@ public sealed class BattleRunner(
         var after = there.WithUnits(
             there.Units.Select(other => other.Id == attacker.Id ? attacker : other.Id == defender.Id ? defender : other)
                 .Where(other => other.Hp > 0));
+        var loser = attacker.Hp == 0 ? attacker : defender.Hp == 0 ? defender : null;
+        if (loser is { IsLeader: true, Ai: { } group })
+        {
+            after = after.WithLeaderlessGroup(loser.Army, group);
+        }
+
         if (attacker.Hp == 0)
         {
             return after;
+        }
+
+        // The original makes the rest of the armies go in at once, without a second move. The player decides.
+        if (order.IsAssault && attacker.Army != ChapterData.PlayerArmy && CastleToTake(after, attacker) is { } castle)
+        {
+            return Take(after, attacker, castle, events);
         }
 
         if (attacker.Status != UnitStatus.Sleep && UnitSkills.Has(attacker, Skill.Canto))
@@ -128,6 +142,85 @@ public sealed class BattleRunner(
         }
 
         return EndAction(after, attacker, events);
+    }
+
+    private BattleState Raid(BattleState state, RaidOrder order, List<BattleEvent> events)
+    {
+        var (unit, path, _) = Move(state, order.UnitId, order.Destination);
+        Require(unit.Army != ChapterData.PlayerArmy, $"Unit {unit.Id} is the player's, whose units do not raid villages.");
+        var village = state.Locations.FirstOrDefault(
+            place => place.Kind == LocationKind.Village && BattleState.EntranceOf(place) == order.Destination);
+        Require(
+            village is not null && !state.DestroyedLocations.Contains(village.Id),
+            $"There is no village to raid at ({order.Destination.X}, {order.Destination.Y}).");
+
+        Announce(unit, path, events);
+        var before = state.GoldLeft[village!.Id];
+        var left = Math.Max(0, before - LocationData.GoldPerRaid);
+        events.Add(new VillageRaided(unit.Id, village.Id, before - left, left));
+        var after = state.WithGoldLeft(village.Id, left);
+        return EndAction(
+            left == 0 ? Destroy(after, village, events) : Damage(after, village, village.RaidsFor(left), events),
+            unit,
+            events);
+    }
+
+    private BattleState Seize(BattleState state, SeizeOrder order, List<BattleEvent> events)
+    {
+        var (unit, path, _) = Move(state, order.UnitId, order.Destination);
+        if (unit.Army == ChapterData.PlayerArmy)
+        {
+            throw new NotSupportedException("The player cannot take castles yet. It is part of DAN-69.");
+        }
+
+        var castle = CastleToTake(state, unit);
+        Require(
+            castle is not null,
+            $"There is no enemy castle without a guard whose gate is ({order.Destination.X}, {order.Destination.Y}).");
+        Announce(unit, path, events);
+        return Take(state, unit, castle!, events);
+    }
+
+    /// <summary>Returns the castle that a unit can take from where it is, or null if there is none.</summary>
+    private static LocationData? CastleToTake(BattleState state, BattleUnit unit) => state.Locations.FirstOrDefault(
+        place => place.Kind == LocationKind.Castle
+            && BattleState.EntranceOf(place) == unit.Position
+            && !state.DestroyedLocations.Contains(place.Id)
+            && state.CastleOwners.TryGetValue(place.Id, out var owner)
+            && state.Armies[unit.Army].Relations[owner] == Allegiance.Enemy
+            && state.GuardOf(place) is null);
+
+    private static BattleState Take(BattleState state, BattleUnit unit, LocationData castle, List<BattleEvent> events)
+    {
+        var wasPlayers = state.CastleOwners[castle.Id] == ChapterData.PlayerArmy;
+        events.Add(new CastleTaken(unit.Id, castle.Id, unit.Army));
+        var after = state.WithCastleOwner(castle.Id, unit.Army);
+        // The player's home is not destroyed, because losing it ends the game.
+        return EndAction(
+            wasPlayers && castle.Id != state.Armies[ChapterData.PlayerArmy].HomeCastle ? Destroy(after, castle, events) : after,
+            unit,
+            events);
+    }
+
+    private static BattleState Destroy(BattleState state, LocationData place, List<BattleEvent> events)
+    {
+        var after = Damage(state.WithDestroyed(place.Id), place, raidsLeft: 0, events);
+        events.Add(new LocationDestroyed(place.Id));
+        return after;
+    }
+
+    /// <summary>Changes the map as a place gets damaged.</summary>
+    /// <param name="raidsLeft">How many more it would take to destroy it.</param>
+    private static BattleState Damage(BattleState state, LocationData place, int raidsLeft, List<BattleEvent> events)
+    {
+        if (place.Damage is not { } damage)
+        {
+            return state;
+        }
+
+        var change = damage[^(raidsLeft + 1)];
+        events.Add(new MapChanged(change));
+        return state.WithTiles(change);
     }
 
     /// <summary>Gives the player's unit the item of who it defeated, unless the player already got it from another.</summary>
@@ -172,9 +265,10 @@ public sealed class BattleRunner(
             ? MovementRange.OfCanto(state, unit.Id, terrain, left)
             : MovementRange.Of(state, unit.Id, terrain, holyBlood);
         Require(range.CanStopAt(destination), $"Unit {unit.Id} cannot stop at ({x}, {y}).");
-        // The original offers the player to go in or guard instead, and sends the others in.
+        // The original offers the player to go in or guard instead, and sends the others in. An army that lost it can go back.
         Require(
-            destination != state.HomeGateOf(unit.Army),
+            destination != state.HomeGateOf(unit.Army)
+                || state.CastleOwners[state.Armies[unit.Army].HomeCastle!.Value] != unit.Army,
             $"Unit {unit.Id} cannot end at ({x}, {y}), the gate of its army's home castle.");
         return (unit with { Position = destination }, range.PathTo(destination), range.MovementLeftAt(destination) ?? 0);
     }

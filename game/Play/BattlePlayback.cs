@@ -92,6 +92,21 @@ public partial class BattlePlayback : Node
                 case ItemObtained item:
                     await ShowMessage($"Got {Names.Of(item.Item)}");
                     break;
+                case VillageRaided raided:
+                    LookAt(raided.UnitId);
+                    await ShowMessage($"{Names.Of(units[raided.UnitId])} raided a village and took {raided.GoldLost} gold");
+                    break;
+                case CastleTaken taken:
+                    LookAt(taken.UnitId);
+                    await ShowMessage($"{Names.Of(units[taken.UnitId])} took a castle", SideOf(after, taken.Army));
+                    break;
+                case MapChanged changed:
+                    _map.View.Change(changed.Change);
+                    break;
+                case LocationDestroyed destroyed:
+                    var kind = after.Locations.Single(place => place.Id == destroyed.Location).Kind;
+                    await ShowMessage($"The {kind.ToString().ToLowerInvariant()} was destroyed");
+                    break;
                 case ActionEnded or CantoStarted:
                     break;
                 default:
@@ -143,7 +158,7 @@ public partial class BattlePlayback : Node
             return;
         }
 
-        var side = after.Armies[ChapterData.PlayerArmy].Relations[phase.Army];
+        var side = SideOf(after, phase.Army);
         var text = side switch
         {
             Allegiance.Own => $"Turn {_turn}\nPlayer phase",
@@ -169,7 +184,7 @@ public partial class BattlePlayback : Node
 
     private void AddHpWindow(BattleUnit unit, bool isAbove)
     {
-        var side = _session.State.Armies[ChapterData.PlayerArmy].Relations[unit.Army];
+        var side = SideOf(_session.State, unit.Army);
         var window = new HpWindow(Names.Of(unit), unit.Hp, UnitStats.MaxHp(unit), side);
         _map.Interface.AddChild(window);
         var size = window.GetCombinedMinimumSize();
@@ -320,6 +335,8 @@ public partial class BattlePlayback : Node
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         return GetProcessDeltaTime();
     }
+
+    private static Allegiance SideOf(BattleState state, int army) => state.Armies[ChapterData.PlayerArmy].Relations[army];
 
     private static Vector2I VectorOf(Tile tile) => new(tile.X, tile.Y);
 
