@@ -22,6 +22,15 @@ public sealed class ExtractedDataFixture
     private readonly CombatData? _combat;
     private readonly CastleSeatData? _castleSeats;
 
+    public Rom Original
+    {
+        get
+        {
+            Assert.SkipWhen(_original is null, "Missing Japanese ROM. See README.");
+            return _original;
+        }
+    }
+
     public ExtractedDataFixture()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);

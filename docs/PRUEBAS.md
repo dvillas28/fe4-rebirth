@@ -33,6 +33,26 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 - Matar el programa no es lo mismo que un corte de luz. Ese caso depende de que el disco cumpla cuando se le pide escribir.
 - Se probó en Linux. En Windows y en Android no.
 - En estos 40 turnos, olvidar la memoria de la IA no cambia nada. Que puede cambiar una decisión lo prueban los casos de `ArmyAiTests`.
+## 2026-12-25 · Música del mapa del prólogo (DAN-64)
+
+**Caso**. Comprobar de oído el tema y la continuidad al repetir.
+
+**Pasos**
+
+1. Ejecutar el extractor con la ROM japonesa 1.0.
+2. Reproducir `extracted/audio/prologue.wav` desde el principio.
+3. Escuchar los cinco segundos que terminan en el último cuadro del
+   bucle, seguidos de los cinco segundos desde el inicio indicado en
+   `smpl`. Así se prueba la unión aunque el reproductor ignore ese bloque.
+
+**Esperado**. Se reconoce el tema y la unión no produce un corte.
+
+**Obtenido**. El autor reconoció el tema y aprobó la continuidad de la
+primera conversión. La revisión detectó que esa versión omitía el eco.
+La conversión corregida activa el eco y la unión cambia en 98 y 120
+unidades de PCM de 16 bits en los canales izquierdo y derecho.
+El autor volvió a escuchar la versión con eco y confirmó que reconoce el
+tema y que la repetición se oye sin cortes.
 
 ## 2026-12-25: Tab recorre las unidades como el botón R del original (DAN-112)
 

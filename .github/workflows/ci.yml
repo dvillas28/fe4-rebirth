@@ -33,3 +33,13 @@ jobs:
       # tools/check.sh runs everything locally.
       - name: Test
         run: dotnet test --no-build
+
+  windows-audio:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet test --project tests/Fe4.Extractor.Tests
