@@ -9,6 +9,7 @@ namespace Fe4.Core.Data;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "what")]
 [JsonDerivedType(typeof(CastleSeized), "castleSeized")]
 [JsonDerivedType(typeof(HomeCastleEntered), "homeCastleEntered")]
+[JsonDerivedType(typeof(CaptiveReturned), "captiveReturned")]
 [JsonDerivedType(typeof(VillageVisited), "villageVisited")]
 [JsonDerivedType(typeof(CharactersTalked), "charactersTalked")]
 [JsonDerivedType(typeof(CharactersFought), "charactersFought")]
@@ -42,6 +43,15 @@ public sealed record HomeCastleEntered(int? CharacterId, int? Castle) : Occurren
 
     public override bool Covers(Occurrence happened) =>
         happened is HomeCastleEntered other && Fits(CharacterId, other.CharacterId) && Fits(Castle, other.Castle);
+}
+
+/// <summary>The player freed a prisoner, which is already in its army's castle. It comes before <see cref="CastleSeized"/>.</summary>
+public sealed record CaptiveReturned(int? CharacterId) : Occurrence
+{
+    public override int? Actor() => CharacterId;
+
+    public override bool Covers(Occurrence happened) =>
+        happened is CaptiveReturned other && Fits(CharacterId, other.CharacterId);
 }
 
 /// <param name="Village">The number of its location.</param>

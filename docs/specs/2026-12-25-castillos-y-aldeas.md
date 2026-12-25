@@ -20,7 +20,7 @@ Detalles que se conservan:
 
 - **La puerta del castillo propio.** Nadie se queda ahí. No se puede esperar, y si una unidad del jugador ataca o habla desde ella, lo único que puede hacer después es entrar o defender, aunque se haya dormido en el combate. Las de otros ejércitos entran solas, sin avisar a los eventos.
 - **Canto.** En el segundo movimiento se puede todo menos atacar. Quien defiende y ataca sin salir se queda en su puesto.
-- **Prisioneros.** Van al último castillo de la lista del capítulo. Al liberarlos aparecen dentro de la sede de su ejército, sanos, con todos sus HP y sin haber actuado. Capturar a alguien no cuenta como perderlo. Si el arma que lo venció le cambió el estado, el original no lo encuentra entre los prisioneros y no lo libera.
+- **Prisioneros.** Van al último castillo de la lista del capítulo. Al liberarlos aparecen dentro de la sede de su ejército, sanos, con todos sus HP y sin haber actuado. Capturar a alguien no cuenta como perderlo. Si el arma que lo venció le cambió el estado, el original no lo encuentra entre los prisioneros y no lo libera. Pasa lo mismo si ya tenía un estado con duración: los turnos siguen corriendo y, al acabarse, deja de contar como prisionero. Cada liberación también se avisa a los eventos, antes que la toma del castillo; el capítulo 1 lo usa.
 - **Curación dentro.** Va después de `Recover` y antes de `Renewal`. El jugador recupera un 20 % de sus HP máximos y paga 5 de oro por HP. Los demás se recuperan gratis y por completo. A un prisionero no se le cura.
 - **El inicio del turno** también alcanza a quienes están dentro: sus estados avanzan y pueden volver a actuar. Los eventos los encuentran, y reciben el pago por los castillos.
 

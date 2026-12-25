@@ -8,17 +8,24 @@ public static class Castles
 {
     /// <summary>
     /// Returns the battle with a unit at the gate of the castle that it is inside of or guards, from where it can move with all
-    /// its movement. Null if it is in none, it is a prisoner, or someone is at the gate.
+    /// its movement. Null if it is in none, it is locked up, or someone is at the gate.
     /// </summary>
     public static BattleState? GoOut(BattleState state, BattleUnit unit)
     {
-        Tile? gate = unit.InsideCastle is not null ? unit.Status == UnitStatus.Captive ? null : unit.Position
+        Tile? gate = unit.InsideCastle is not null ? IsLockedUp(state, unit) ? null : unit.Position
             : state.IsGuarding(unit) ? unit.Position with { Y = unit.Position.Y + BattleState.GateDistance }
             : null;
         return gate is { } tile && state.UnitAt(tile) is null
             ? state.With(unit with { Position = tile, InsideCastle = null })
             : null;
     }
+
+    /// <summary>
+    /// Whether a unit is inside a castle that it cannot leave: it is a prisoner, or was one until the status that it had before
+    /// ended. The original only takes units out of the home castle of their army.
+    /// </summary>
+    public static bool IsLockedUp(BattleState state, BattleUnit unit) => unit.InsideCastle is { } castle
+        && (unit.Status == UnitStatus.Captive || castle != state.Armies[unit.Army].HomeCastle);
 
     /// <summary>Puts a unit inside a castle, wherever it is.</summary>
     internal static BattleState GoIn(BattleState state, BattleUnit unit, int castle, ICollection<BattleEvent> events)

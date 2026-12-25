@@ -183,9 +183,11 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
         // The units that would be in the way, and who guards the castle.
         state = state.WithUnits(state.Units.Where(unit => unit.Army != Enemies || unit.Position.DistanceTo(EvansGate) > 3));
         var sigurd = Find(state, Sigurd)! with { Position = new Tile(5, 16) };
-        var gold = sigurd.Gold;
+        state = state.With(sigurd);
+        var gold = GoldOfPlayer(state);
+        Assert.True(gold.Count > 1);
 
-        var result = Runner.Execute(state.With(sigurd), new SeizeOrder(sigurd.Id, EvansGate));
+        var result = Runner.Execute(state, new SeizeOrder(sigurd.Id, EvansGate));
         var after = result.State;
 
         Assert.Equal(BattleOutcome.Won, after.Outcome);
@@ -193,7 +195,10 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
         Assert.DoesNotContain(after.Units, unit => unit.Army == Enemies);
         Assert.Null(Find(after, Arvis));
         // Three castles pay for one.
-        Assert.Equal(gold + 1000, Find(after, Sigurd)!.Gold);
+        Assert.Equal(gold.ToDictionary(unit => unit.Key, unit => unit.Value + 1000), GoldOfPlayer(after));
+
+        static Dictionary<int, int> GoldOfPlayer(BattleState state) =>
+            state.AllUnits.Where(unit => unit.Army == Player).ToDictionary(unit => unit.Id, unit => unit.Gold);
     }
 
     [Fact]

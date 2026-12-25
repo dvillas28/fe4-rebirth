@@ -95,7 +95,7 @@ public sealed class CastlesTests
             Status = UnitStatus.Captive,
         };
         var state = Started(Lord(0, NearFoes), prisoner, prisoner with { Id = 2, InsideCastle = FriendsCastle, Position = FriendsGate });
-        AssertRejected("is a prisoner", state, new WaitOrder(1, FoesGate));
+        AssertRejected("locked up", state, new WaitOrder(1, FoesGate));
         state = state.With(state.Unit(1) with { HasActed = true });
 
         var result = Execute(state, new SeizeOrder(0, FoesGate));
@@ -111,7 +111,7 @@ public sealed class CastlesTests
     [Fact]
     public void WhoeverIsCapturedGoesToTheLastCastle()
     {
-        var weak = Weak(Skill.PrisonerOfWar) with { Status = UnitStatus.Silence, StatusTurnsLeft = 3 };
+        var weak = Weak(Skill.PrisonerOfWar);
         var state = Battle(Unit(0, Foes, new Tile(5, 5)), weak, Unit(2, Player, new Tile(9, 7))).WithPhase(1, Foes);
 
         var result = Execute(state, new AttackOrder(0, new Tile(5, 5), 0, 1), Hit);
@@ -122,6 +122,85 @@ public sealed class CastlesTests
         // It does not heal there.
         var later = NextTurn(result.State);
         Assert.Equal((0, UnitStatus.Captive), (later.Unit(1).Hp, later.Unit(1).Status));
+    }
+
+    /// <summary>As in the original, the turns of the status that it had go on, and then it is not a prisoner to free.</summary>
+    [Fact]
+    public void PrisonerWhoseOldStatusEndsIsNotFreed()
+    {
+        var weak = Weak(Skill.PrisonerOfWar) with { Status = UnitStatus.Silence, StatusTurnsLeft = 2 };
+        var state = Battle(Unit(0, Foes, new Tile(5, 5)), weak, Lord(2, NearFoes)).WithPhase(1, Foes);
+
+        state = Execute(state, new AttackOrder(0, new Tile(5, 5), 0, 1), Hit).State;
+        Assert.Equal((UnitStatus.Captive, 2), (state.Unit(1).Status, state.Unit(1).StatusTurnsLeft));
+        state = NextTurn(state);
+        Assert.Equal((UnitStatus.Captive, 1), (state.Unit(1).Status, state.Unit(1).StatusTurnsLeft));
+        state = NextTurn(state);
+        Assert.Equal((FoesCastle, UnitStatus.Healthy), (state.Unit(1).InsideCastle, state.Unit(1).Status));
+        AssertRejected("locked up", state, new WaitOrder(1, FoesGate));
+        Assert.False(UnitChoices.CanAct(state, state.Unit(1)));
+
+        var result = Execute(state, new SeizeOrder(2, FoesGate));
+
+        Assert.DoesNotContain(result.Events, happened => happened is CaptiveFreed);
+        Assert.Equal(FoesCastle, result.State.Unit(1).InsideCastle);
+    }
+
+    [Fact]
+    public void EventsKnowOfEachPrisonerBeforeTheCastle()
+    {
+        var prisoner = Inside(Unit(1, Player, FoesGate), FoesCastle) with { Hp = 0, Status = UnitStatus.Captive };
+        var state = Started(Lord(0, NearFoes), prisoner);
+        var script = new ChapterEvents(
+            [],
+            [
+                new EventRule(new CastleSeized(Player, FoesCastle), null, [], [new Speak(1)]),
+                new EventRule(new CaptiveReturned(prisoner.Character.Id), null, [], [new Speak(2)]),
+                new EventRule(new CaptiveReturned(prisoner.Character.Id + 1000), null, [], [new Speak(3)]),
+            ],
+            [],
+            []);
+
+        var result = Runner(script).Execute(state, new SeizeOrder(0, FoesGate));
+
+        Assert.Equal([new SceneShown(new Speak(2)), new SceneShown(new Speak(1))], result.Events.OfType<SceneShown>());
+    }
+
+    [Fact]
+    public void EventTakesAGuardOutOfTheCastle()
+    {
+        var inside = Inside(Unit(1, Player, HomeGate), Home);
+        var state = Started(Lord(0, NearFoes), inside);
+        var script = new ChapterEvents(
+            [],
+            [new EventRule(new CastleSeized(null, null), null, [], [new GuardCastle(inside.Character.Id, Home)])],
+            [],
+            []);
+
+        var result = Runner(script).Execute(state, new SeizeOrder(0, FoesGate));
+
+        var guard = result.State.Unit(1);
+        Assert.Contains(new WentOutOfCastle(1, guard.Position), result.Events);
+        Assert.DoesNotContain(result.Events, happened => happened is UnitPlaced);
+        Assert.Null(guard.InsideCastle);
+        Assert.True(result.State.IsGuarding(guard));
+    }
+
+    [Fact]
+    public void ChoicesOfWhoIsInsideStartAtTheGate()
+    {
+        var inside = Inside(Unit(1, Player, HomeGate), Home);
+        var foe = Unit(3, Foes, new Tile(NearHome.X + 1, NearHome.Y));
+        var state = Started(inside, foe);
+
+        Assert.True(UnitChoices.CanAct(state, inside));
+        var forecaster = new BattleForecaster(TestData.Combat, TestData.Terrain, TestData.HolyBlood, []);
+        var attack = Assert.Single(
+            new UnitChoices(state, 1, TestData.Terrain, TestData.HolyBlood, forecaster).AttacksFrom(NearHome));
+        Assert.Equal(foe.Id, attack.TargetId);
+        Execute(state, new AttackOrder(1, NearHome, attack.Slot, foe.Id), Hit);
+        Assert.False(UnitChoices.CanAct(Started(inside, Unit(2, Player, HomeGate)), inside));
+        Assert.False(UnitChoices.CanAct(state, inside with { InsideCastle = FoesCastle, Status = UnitStatus.Captive }));
     }
 
     [Theory]

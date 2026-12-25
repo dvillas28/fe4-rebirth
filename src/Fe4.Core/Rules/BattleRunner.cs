@@ -369,7 +369,17 @@ public sealed class BattleRunner(
     private BattleState Take(BattleState state, BattleUnit unit, LocationData castle, List<BattleEvent> events)
     {
         var after = EndAction(Places.Take(state.With(unit), castle, unit.Army, unit.Id, events), unit, events);
-        after = unit.Army == ChapterData.PlayerArmy ? Castles.FreeCaptives(after, castle.Id, events) : after;
+        if (unit.Army == ChapterData.PlayerArmy)
+        {
+            List<BattleEvent> releases = [];
+            after = Castles.FreeCaptives(after, castle.Id, releases);
+            events.AddRange(releases);
+            foreach (var freed in releases.OfType<CaptiveFreed>())
+            {
+                after = Tell(after, new CaptiveReturned(after.Unit(freed.UnitId).Character.Id), events);
+            }
+        }
+
         return Tell(after, new CastleSeized(unit.Army, castle.Id), events);
     }
 
@@ -402,7 +412,7 @@ public sealed class BattleRunner(
             unit!.Army == state.ActiveArmy,
             $"Unit {unit.Id} belongs to army {unit.Army}, but it is the phase of army {state.ActiveArmy}.");
         Require(!unit.HasActed, $"Unit {unit.Id} has already acted in this phase.");
-        Require(unit.Status != UnitStatus.Captive, $"Unit {unit.Id} is a prisoner.");
+        Require(!Castles.IsLockedUp(state, unit), $"Unit {unit.Id} is locked up in castle {unit.InsideCastle}.");
         // One that fell asleep in a fight at the gate of its castle still has to leave it.
         Require(unit.Status != UnitStatus.Sleep || unit.MustLeaveGate, $"Unit {unit.Id} is asleep.");
         return unit;

@@ -80,6 +80,7 @@ public sealed class ChapterEventsTests : IDisposable
         [
             new CastleSeized(0, 1), new HomeCastleEntered(1, 0), new VillageVisited(null, 1), new CharactersTalked(1, 2),
             new CharactersFought(0, null, null, 3), new CharacterFell(4, null), new CharacterLost(5, 0), new PhaseBegan(null, 1),
+            new CaptiveReturned(1),
         ];
         Assert.Equal(KnownIn<EventStep>(), steps.Select(step => step.GetType()).ToHashSet());
         Assert.Equal(KnownIn<Occurrence>(), occurrences.Select(occurrence => occurrence.GetType()).ToHashSet());

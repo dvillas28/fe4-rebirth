@@ -191,7 +191,7 @@ public sealed class EventRunner(
 
             var castle = CastleOf(state, guard.Castle);
             var tile = new Tile(castle.X, castle.Y);
-            events.Add(new UnitPlaced(unit.Id, tile));
+            events.Add(unit.InsideCastle is null ? new UnitPlaced(unit.Id, tile) : new WentOutOfCastle(unit.Id, tile));
             return state.With(unit with { Position = tile, InsideCastle = null, HasActed = true });
         }
 

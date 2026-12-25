@@ -35,6 +35,12 @@ public sealed class UnitChoices
                 $"Unit {unitId} cannot act now. Choose one that {nameof(CanAct)} accepts.", nameof(unitId));
         }
 
+        if (_unit.InsideCastle is not null)
+        {
+            _state = Castles.GoOut(state, _unit)!;
+            _unit = _state.Unit(unitId);
+        }
+
         Range = _unit.CantoMovement is { } left
             ? MovementRange.OfCanto(state, unitId, terrain, left)
             : MovementRange.Of(state, unitId, terrain, holyBlood);
@@ -48,11 +54,15 @@ public sealed class UnitChoices
 
     public MovementRange Range { get; }
 
-    /// <summary>Whether a unit can receive orders: in its army's phase, once, and awake. During Canto, nobody else can.</summary>
+    /// <summary>
+    /// Whether a unit can move: in its army's phase, once, and awake. During Canto, nobody else can. Nor can who is inside a
+    /// castle and cannot go out.
+    /// </summary>
     public static bool CanAct(BattleState state, BattleUnit unit) =>
         unit.Army == state.ActiveArmy
         && !unit.HasActed
         && (unit.Status != UnitStatus.Sleep || unit.MustLeaveGate)
+        && (unit.InsideCastle is null || Castles.GoOut(state, unit) is not null)
         && state.Units.All(other => other.CantoMovement is null || other.Id == unit.Id);
 
     /// <summary>

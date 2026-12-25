@@ -254,7 +254,8 @@ internal sealed class Fight
         };
         if (target.Unit.Hp == 0 && OutcomeOf(target.Unit) == Defeat.Captured)
         {
-            target.Unit = target.Unit with { Status = UnitStatus.Captive, StatusTurnsLeft = 0 };
+            // The turns left of the status that it had stay, as in the original. If they run out, nobody finds it to free it.
+            target.Unit = target.Unit with { Status = UnitStatus.Captive };
         }
 
         striker.Worth = Experience.Of(striker.Unit, target.Unit, isDefeat: target.Unit.Hp == 0);
