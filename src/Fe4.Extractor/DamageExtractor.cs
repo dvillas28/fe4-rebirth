@@ -2,7 +2,9 @@ using Fe4.Core.Data;
 
 namespace Fe4.Extractor;
 
-/// <summary>Reads how the map changes when a village is raided, and when a village or a castle is destroyed.</summary>
+/// <summary>
+/// Reads how the map changes when a village is visited or raided, and when a village or a castle is destroyed.
+/// </summary>
 public sealed class DamageExtractor(Rom rom)
 {
     private const int Bank = 0x870000;
@@ -11,6 +13,8 @@ public sealed class DamageExtractor(Rom rom)
     private const int Types = 0x87F453;
     private const int CastleType = 0;
     private const int VillageType = 2;
+
+    private const int ClosedVillage = 0xF096;
 
     // The number of the village chooses one of four orders to destroy its buildings. Each goes from the worst damage to the least.
     private const int Patterns = 0x87F0A4;
@@ -21,6 +25,8 @@ public sealed class DamageExtractor(Rom rom)
     private const int MaxSide = 4;
 
     public TileChange[] OfCastle(int x, int y) => [Destroyed(CastleType, x, y)];
+
+    public TileChange OfClosedVillage(int x, int y) => ReadChange(VillageType, ClosedVillage, x, y);
 
     /// <param name="id">The village's number.</param>
     public TileChange[] OfVillage(int id, int x, int y)

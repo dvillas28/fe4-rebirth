@@ -52,11 +52,14 @@ public sealed class UnitChoices
     public static bool CanAct(BattleState state, BattleUnit unit) =>
         unit.Army == state.ActiveArmy
         && !unit.HasActed
-        && unit.Status != UnitStatus.Sleep
+        && (unit.Status != UnitStatus.Sleep || unit.MustLeaveGate)
         && state.Units.All(other => other.CantoMovement is null || other.Id == unit.Id);
 
-    /// <summary>Whether the unit can end its action on a tile. Not on the gate of its home castle, where it must go in or guard.</summary>
-    public bool CanEndAt(Tile tile) => Range.CanStopAt(tile) && tile != _state.HomeGateOf(_unit.Army);
+    /// <summary>
+    /// Whether the unit can wait on a tile. Not at the gate of its army's home castle, where it has to go in or guard. The rules
+    /// let it attack from there, but these choices leave it out until the game can ask what to do next, which is part of DAN-75.
+    /// </summary>
+    public bool CanEndAt(Tile tile) => Range.CanStopAt(tile) && !_state.IsOwnHomeGate(tile, _unit.Army);
 
     /// <summary>
     /// Returns every attack from a tile. The equipped weapon comes first, and the targets of each weapon follow the

@@ -6,7 +6,7 @@ using Fe4.Core.Rules;
 namespace Fe4.Extractor.Tests;
 
 /// <summary>
-/// Plays the prologue with its events. The player's units cannot take castles yet, so these tests announce it themselves.
+/// Plays the prologue with its events. To get there soon, the player's units appear next to where they have to go.
 /// </summary>
 public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFixture<ExtractedDataFixture>
 {
@@ -35,6 +35,7 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
 
     private static readonly Tile Bridge = new(12, 15);
     private static readonly Tile YngviGate = new(33, 25);
+    private static readonly Tile EvansGate = new(5, 15);
 
     private BattleRunner Runner => fixture.PrologueRunner(RandomNumbers.AtPowerOn());
 
@@ -85,7 +86,7 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
     {
         var state = At(turn: 3, Player);
 
-        var after = Tell(state, new CharacterLost(Quan, Player), out _);
+        var after = Tell(state, new CharacterLost(Quan, Player));
 
         Assert.Null(Find(after, Ethlyn));
         Assert.NotNull(Find(after, Finn));
@@ -127,18 +128,19 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
     {
         var state = At(turn: 3, Player);
         state = state.WithUnits(state.Units.Where(unit => unit.Army == Player));
-        var sigurd = Find(state, Sigurd)! with { Position = YngviGate };
-        state = state.With(sigurd).WithCastleOwner(Yngvi, Player);
+        var sigurd = Find(state, Sigurd)! with { Position = new Tile(33, 26) };
 
-        var after = Tell(state, new CastleSeized(Player, Yngvi), out var events);
+        var result = Runner.Execute(state.With(sigurd), new SeizeOrder(sigurd.Id, YngviGate));
+        var (after, events) = (result.State, result.Events);
 
-        // The castle's walls are above and to the sides of the gate.
+        // The same tile as in the original.
         var midir = Find(after, Midir)!;
-        Assert.Equal((Player, 1), (midir.Army, midir.Position.DistanceTo(YngviGate)));
+        Assert.Equal((Player, new Tile(32, 25)), (midir.Army, midir.Position));
         Assert.Equal((UnitStats.MaxHp(midir), false), (midir.Hp, midir.HasActed));
+        Assert.Equal((YngviGate, Player), (Find(after, Sigurd)!.Position, after.CastleOwners[Yngvi]));
         Assert.Contains(events, happened => happened is UnitArrived { From: { X: 33, Y: 25 } });
         // Only once.
-        Assert.Equal(after.Units.Length, Tell(after, new CastleSeized(Player, Yngvi), out _).Units.Length);
+        Assert.Equal(after.Units.Length, Tell(after, new CastleSeized(Player, Yngvi)).Units.Length);
     }
 
     [Fact]
@@ -177,12 +179,18 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
     [Fact]
     public void TakingEvansEndsTheChapter()
     {
-        var state = At(turn: 4, ArvisArmy, yngviTaken: true).WithCastleOwner(Evans, Player);
-        var gold = Find(state, Sigurd)!.Gold;
+        var state = Runner.Execute(At(turn: 4, ArvisArmy, yngviTaken: true), new EndPhaseOrder()).State;
+        // The units that would be in the way, and who guards the castle.
+        state = state.WithUnits(state.Units.Where(unit => unit.Army != Enemies || unit.Position.DistanceTo(EvansGate) > 3));
+        var sigurd = Find(state, Sigurd)! with { Position = new Tile(5, 16) };
+        var gold = sigurd.Gold;
 
-        var after = Tell(state, new CastleSeized(Player, Evans), out _);
+        var result = Runner.Execute(state.With(sigurd), new SeizeOrder(sigurd.Id, EvansGate));
+        var after = result.State;
 
         Assert.Equal(BattleOutcome.Won, after.Outcome);
+        Assert.Equal(new BattleEnded(BattleOutcome.Won), result.Events[^1]);
+        Assert.DoesNotContain(after.Units, unit => unit.Army == Enemies);
         Assert.Null(Find(after, Arvis));
         // Three castles pay for one.
         Assert.Equal(gold + 1000, Find(after, Sigurd)!.Gold);
@@ -191,14 +199,37 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
     [Fact]
     public void SpeedRingGoesToWhoVisitsItsVillage()
     {
-        var after = Tell(At(turn: 3, Player), new VillageVisited(Finn, 7), out var events);
+        var state = At(turn: 3, Player);
+        var village = fixture.Prologue.Locations.Single(place => place.Id == 7);
+        var tile = new Tile(village.X, village.Y);
+        var finn = Find(state, Finn)! with { Position = tile };
 
-        Assert.Equal([115], events.OfType<ItemObtained>().Select(gift => gift.Item.Id));
-        Assert.Equal(115, Find(after, Finn)!.Inventory[^1].Item.Id);
+        var result = Runner.Execute(
+            state.WithUnits(state.Units.Where(unit => unit.Position != tile)).With(finn), new VisitVillageOrder(finn.Id, tile));
+
+        Assert.Equal([115], result.Events.OfType<ItemObtained>().Select(gift => gift.Item.Id));
+        var after = Find(result.State, Finn)!;
+        Assert.Equal((115, finn.Gold + 5000), (after.Inventory[^1].Item.Id, after.Gold));
+        // Its door is shut, but it can still be walked on.
+        Assert.Contains(result.Events, happened => happened is MapChanged);
+        Assert.Equal(state.Map.TerrainAt(tile), result.State.Map.TerrainAt(tile));
     }
 
-    private BattleState Tell(BattleState state, Occurrence happened, out List<BattleEvent> events) =>
-        fixture.PrologueEventRunner.Tell(state, happened, events = []);
+    [Fact]
+    public void SigurdReturnsToChalphy()
+    {
+        var state = At(turn: 3, Player);
+        var sigurd = Find(state, Sigurd)! with { Position = new Tile(60, 13) };
+        state = state.WithUnits(state.Units.Where(unit => unit.Position != sigurd.Position || unit.Id == sigurd.Id)).With(sigurd);
+
+        var result = Runner.Execute(state, new EnterCastleOrder(sigurd.Id, new Tile(60, 12)));
+
+        Assert.Equal((0, true), (result.State.Unit(sigurd.Id).InsideCastle, result.State.Unit(sigurd.Id).HasActed));
+        Assert.Contains(result.Events, happened => happened is SceneShown { Step: Speak });
+    }
+
+    private BattleState Tell(BattleState state, Occurrence happened) =>
+        fixture.PrologueEventRunner.Tell(state, happened, []);
 
     private static BattleUnit? Find(BattleState state, int character) =>
         state.Units.FirstOrDefault(unit => unit.Character.Id == character);
@@ -213,7 +244,7 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
         {
             var isLastOfPlayer = yngviTaken && state.Turn == turn && state.ActiveArmy == Player;
             state = isLastOfPlayer
-                ? Tell(state.WithCastleOwner(Yngvi, Player), new CastleSeized(Player, Yngvi), out _)
+                ? Tell(state.WithCastleOwner(Yngvi, Player), new CastleSeized(Player, Yngvi))
                 : state;
             state = runner.Execute(state, new EndPhaseOrder()).State;
         }

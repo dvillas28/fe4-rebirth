@@ -252,6 +252,11 @@ internal sealed class Fight
             Hp = hpBefore - hpLost,
             IsMiracleReady = target.Unit.IsMiracleReady || (hpLost > 0 && hpBefore - hpLost is > 0 and <= MiracleHp),
         };
+        if (target.Unit.Hp == 0 && OutcomeOf(target.Unit) == Defeat.Captured)
+        {
+            target.Unit = target.Unit with { Status = UnitStatus.Captive, StatusTurnsLeft = 0 };
+        }
+
         striker.Worth = Experience.Of(striker.Unit, target.Unit, isDefeat: target.Unit.Hp == 0);
         Report(isCritical ? StrikeResult.Critical : StrikeResult.Hit, hpLost);
 
@@ -362,9 +367,7 @@ internal sealed class Fight
     private void TryToInflictStatus(Side striker, Side target)
     {
         var status = (UnitStatus)striker.Carried!.Weapon!.AdditionalInfo;
-        // A prisoner's status changes as soon as it is defeated.
-        var current = target.Unit.Hp == 0 && OutcomeOf(target.Unit) == Defeat.Captured ? UnitStatus.Captive : target.Unit.Status;
-        if (current == status)
+        if (target.Unit.Status == status)
         {
             return;
         }
@@ -382,6 +385,11 @@ internal sealed class Fight
         {
             target.Unit = target.Unit with { Status = status, StatusTurnsLeft = turns };
             _events.Add(new StatusInflicted(target.Unit.Id, status, turns));
+        }
+        else if (target.Unit.Status == UnitStatus.Captive)
+        {
+            // Without that status, nobody will find it among the prisoners.
+            target.Unit = target.Unit with { Status = status };
         }
     }
 

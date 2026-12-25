@@ -2,6 +2,38 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: tomar castillos y visitar aldeas da lo mismo que en el juego (DAN-102)
+
+**Caso:** al tomar un castillo, visitar una aldea, entrar al castillo propio y hablar con Arvis, pasa lo mismo que en el original.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, empezar una partida y terminar el turno 1. En la memoria solo se cambia dónde están las unidades y algún HP; las acciones se eligen en el menú del juego, con los botones.
+2. Alejar a los enemigos de Yngvi, poner a Sigurd a dos casillas de la puerta y tomarlo.
+3. Visitar con Naoise la aldea de (28, 30). Dejar a Alec con 10 HP, entrar con él a Chalphy y terminar dos turnos.
+4. En el turno 3, hablar con Arvis. En una partida empieza Sigurd y en otra se deja que empiece Arvis en su fase.
+5. En el turno 4, alejar a los enemigos de Evans y tomarlo.
+6. Atacar con Alec desde la puerta de Chalphy.
+7. Comparar con lo que dan las reglas.
+
+**Esperado:** las mismas casillas, objetos, HP y oro.
+
+**Obtenido:** ninguna diferencia.
+
+| Qué | En el original |
+| --- | --- |
+| Midir al tomar Yngvi | Queda en (32, 25), con todos sus HP y sin haber actuado. Sigurd queda en la puerta, (33, 25) |
+| Visitar la aldea | Naoise pasa de 2000 a 7000 de oro y recibe el Speed Ring. La aldea queda cerrada |
+| Curarse dentro de Chalphy | Alec pasa de 10 a 16 y a 22 HP, y paga 30 de oro cada vez |
+| Hablar con Arvis | Sigurd recibe la Silver Sword y Arvis se va, empiece quien empiece |
+| Tomar Evans | Cada unidad recibe 1000 de oro, también Alec, que estaba dentro de Chalphy, y termina el capítulo |
+| La puerta de Chalphy | El menú ofrece entrar, pero no esperar. Después de atacar, Alec puede moverse de nuevo por `Canto`; si se queda, solo puede entrar |
+
+**Límites**
+
+- En el juego todavía no se pueden elegir estas acciones: el menú es de DAN-75.
+- No se comparó liberar prisioneros, porque en el prólogo nadie puede ser capturado, ni atacar desde la puerta con una unidad sin `Canto`. Ambas reglas salen del desensamblado.
+
 ## 2026-12-25: los eventos del prólogo ocurren como en el juego (DAN-68)
 
 **Caso:** el rapto de Edain, los refuerzos y el puente ocurren en el mismo turno y con el mismo resultado que en el original.
@@ -28,7 +60,7 @@ La segunda partida mostró un error, ya corregido: para el original, la pelea de
 
 **Límites**
 
-- En el juego todavía no se puede tomar un castillo (DAN-69). La llegada de Midir y el fin del capítulo solo se probaron avisándole a las reglas que se tomó, no jugando ni contra el original.
+- En el juego todavía no se puede tomar un castillo. La llegada de Midir y el fin del capítulo se compararon después, en DAN-102.
 - Las escenas no se ven (DAN-74): las unidades aparecen y desaparecen sin caminar ni hablar.
 - Hablar con otra unidad tiene reglas, pero no está en el menú (DAN-74).
 

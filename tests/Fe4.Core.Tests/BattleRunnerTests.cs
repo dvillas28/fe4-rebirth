@@ -123,8 +123,8 @@ public sealed class BattleRunnerTests
         { "is asleep", Started(Unit() with { Status = UnitStatus.Sleep }), new WaitOrder(0, Field) },
         { "cannot stop at (0, 0)", Started(Unit()), new WaitOrder(0, new Tile(0, 0)) },
         { "cannot stop at (3, 1)", Started(Unit(), Unit(1, Player, Church)), new WaitOrder(0, Church) },
-        { "cannot end at (5, 3), the gate", Started(Unit()), new WaitOrder(0, Gate) },
-        { "cannot end at (5, 3), the gate", Started(Unit(0, Player, Gate)), new WaitOrder(0, Gate) },
+        { "cannot wait at (5, 3), the gate", Started(Unit()), new WaitOrder(0, Gate) },
+        { "cannot wait at (5, 3), the gate", Started(Unit(0, Player, Gate)), new WaitOrder(0, Gate) },
     };
 
     [Theory]
@@ -468,7 +468,7 @@ public sealed class BattleRunnerTests
             second.Events);
         Assert.Equal([Village.Id], second.State.DestroyedLocations);
         var third = second.State.With(second.State.Unit(1) with { HasActed = false });
-        Assert.Contains("no village", Assert.Throws<InvalidOrderException>(() => Runner().Execute(third, raid)).Message);
+        Assert.Contains("no open village", Assert.Throws<InvalidOrderException>(() => Runner().Execute(third, raid)).Message);
     }
 
     [Fact]
@@ -555,12 +555,6 @@ public sealed class BattleRunnerTests
 
         Assert.Contains("without a guard", error.Message);
     }
-
-    [Fact]
-    public void PlayerCannotTakeCastlesYet() => Assert.Contains(
-        "DAN-69",
-        Assert.Throws<NotSupportedException>(
-            () => Runner().Execute(Started(Unit()), new SeizeOrder(0, new Tile(2, 1)))).Message);
 
     private static BattleState Started(params BattleUnit[] units) => Battle(units).WithPhase(turn: 1, army: Player);
 

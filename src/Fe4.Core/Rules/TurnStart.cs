@@ -8,7 +8,7 @@ public static class TurnStart
 {
     private const int ChurchTerrain = 22;
     private const int GoldPerHp = 5;
-    private const int GuardHealingPercent = 20;
+    private const int CastleHealingPercent = 20;
     private const int MostHealing = 80;
     private const int FreelancerPay = 3000;
     internal const int MostGold = 50000;
@@ -17,18 +17,18 @@ public static class TurnStart
     internal static BattleState BeginTurn(BattleState state, ICollection<BattleEvent> events)
     {
         // The original goes from the last army to the first.
-        var counted = state.Units
+        var counted = state.AllUnits
             .OrderByDescending(unit => unit.Army)
             .Select(unit => CountDown(unit, events, out _) with { IsMiracleReady = false })
             .ToDictionary(unit => unit.Id);
-        return state.WithUnits([.. state.Units.Select(unit => counted[unit.Id])]);
+        return state.WithAllUnits([.. state.AllUnits.Select(unit => counted[unit.Id])]);
     }
 
     /// <summary>Heals the units of the active army, and counts down again the statuses that give a reward.</summary>
     internal static BattleState BeginPhase(BattleState state, IRandomNumbers random, ICollection<BattleEvent> events) =>
-        state.WithUnits(
+        state.WithAllUnits(
         [
-            .. state.Units.Select(unit => unit.Army == state.ActiveArmy
+            .. state.AllUnits.Select(unit => unit.Army == state.ActiveArmy
                 ? BeginPhase(state, unit, random, events)
                 : unit),
         ]);
@@ -76,7 +76,7 @@ public static class TurnStart
             return unit;
         }
 
-        if (state.Map.TerrainAt(unit.Position) == ChurchTerrain && CanPay(unit))
+        if (unit.InsideCastle is null && state.Map.TerrainAt(unit.Position) == ChurchTerrain && CanPay(unit))
         {
             return HealForGold(maxHp - unit.Hp, HealingSource.Church);
         }
@@ -86,10 +86,18 @@ public static class TurnStart
             return HealBy(maxHp, HealingSource.Recover, goldPaid: 0);
         }
 
-        if (state.IsGuarding(unit) && CanPay(unit))
+        // The original rounds twice.
+        var fromCastle = maxHp * 256 / 100 * CastleHealingPercent / 256;
+        if (unit.InsideCastle is not null && CanPay(unit))
         {
-            // The original rounds twice.
-            return HealForGold(maxHp * 256 / 100 * GuardHealingPercent / 256, HealingSource.GuardedCastle);
+            return Pays(unit)
+                ? HealForGold(fromCastle, HealingSource.InsideCastle)
+                : HealBy(maxHp, HealingSource.InsideCastle, goldPaid: 0);
+        }
+
+        if (unit.InsideCastle is null && state.IsGuarding(unit) && CanPay(unit))
+        {
+            return HealForGold(fromCastle, HealingSource.GuardedCastle);
         }
 
         return UnitSkills.Has(unit, Skill.Renewal)

@@ -130,6 +130,12 @@ public sealed class ArmyAi(
 
     private void BeginPhase(BattleState state)
     {
+        if (state.UnitsInside.FirstOrDefault(
+            unit => unit.Army == state.ActiveArmy && unit.Status != UnitStatus.Captive) is { } inside)
+        {
+            throw new NotSupportedException($"The AI does not know how to take unit {inside.Id} out of its castle yet.");
+        }
+
         _phase = (state.Turn, state.ActiveArmy);
         (_group, _groupNumber, _hasDecided) = (null, 0, false);
         _targets =
@@ -242,7 +248,7 @@ public sealed class ArmyAi(
 
                     break;
                 case RaidVillages:
-                    if (state.Locations.Any(place => IsOpenVillage(state, place)))
+                    if (state.Locations.Any(state.IsOpenVillage))
                     {
                         group.Objective = Objective.RaidVillages;
                         return true;
@@ -399,9 +405,6 @@ public sealed class ArmyAi(
 
     private static bool IsOwn(BattleState state, int castle) =>
         state.CastleOwners.TryGetValue(castle, out var owner) && owner == state.ActiveArmy;
-
-    private static bool IsOpenVillage(BattleState state, LocationData place) =>
-        place.Kind == LocationKind.Village && !state.DestroyedLocations.Contains(place.Id);
 
     /// <summary>Returns how many tiles some movement points are by road, which costs 7 tenths. The original rounds up.</summary>
     private static int TilesReachedWith(int movement) => (movement * 256 + 178) / 179;
@@ -581,7 +584,7 @@ public sealed class ArmyAi(
 
         private Tile? NearestVillage()
         {
-            var villages = _state.Locations.Where(place => IsOpenVillage(_state, place))
+            var villages = _state.Locations.Where(place => _state.IsOpenVillage(place))
                 .Select(BattleState.EntranceOf)
                 .Where(IsFreeFor)
                 .ToHashSet();
