@@ -719,7 +719,9 @@ public partial class BattleControl : Node
 
     private void GuardFromInside(BattleUnit unit)
     {
+        // As in the original, it counts as chosen, unlike whoever heals inside.
         _unitId = unit.Id;
+        _lastStop = unit.Id;
         _leaveUnit = () => OpenCastle(unit.Id);
         _map.Units.Add(unit with { InsideCastle = null }, Allegiance.Own);
         ConfirmGuard(

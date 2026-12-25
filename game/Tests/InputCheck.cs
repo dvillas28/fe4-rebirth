@@ -583,6 +583,18 @@ public partial class InputCheck : Node
         await Tap(tab);
         Check(_map.Cursor.Tile == alec);
 
+        // The same goes for who guards from inside.
+        var away = start.Unit(ArdenId) with { Position = new Tile(57, 14) };
+        Restart(start.With(away).With(Home(start.Unit(1))));
+        await keyboard.Choose(HomeGate);
+        await keyboard.ChooseSeat(5);
+        await keyboard.ChooseCommand("Guard");
+        await keyboard.ChooseOption("Wait");
+        await UntilReady();
+        Check(_map.Battle.State.Unit(1) is { InsideCastle: null, HasActed: true });
+        await Tap(tab);
+        Check(_map.Cursor.Tile == alec);
+
         // Without the arrows, everybody waits. Then there is nowhere to go, and the next turn starts from the first one.
         Restart(start.With(start.Unit(ArdenId) with { HasActed = true }));
         foreach (var id in new[] { 0, 1, 2 })
