@@ -32,6 +32,7 @@ dotnet run --project src/Fe4.Extractor -- <rom japonesa> extracted [rom inglesa]
 dotnet test                 # las pruebas que leen datos necesitan ambas ROMs en la raíz
 dotnet build && godot --headless --path game --import && godot --path game
 tools/check.sh              # todos los chequeos antes de integrar
+tools/heavy.py <comando>    # correr algo pesado cuando no haya otra tarea pesada en curso
 
 # Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
 python3 tools/check_map_view.py
@@ -54,6 +55,8 @@ python3 tools/compare_holy_blood_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_combat_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_castle_seats_with_disassembly.py <carpeta del desensamblado>
 ```
+
+`tools/check.sh` y las comparaciones que abren el emulador esperan su turno: solo corre una a la vez entre todos los worktrees. Si hay menos de 2 GB de memoria disponibles, no empiezan.
 
 El juego usa [Noto Sans JP Regular 2.004](https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf) como respaldo para el japonés. Se distribuye con su [licencia SIL Open Font License 1.1](game/Fonts/OFL.txt). El paso `--import` prepara la fuente al clonar o actualizar el proyecto.
 
@@ -119,6 +122,10 @@ En *Options*, del menú del mapa, se cambia dónde aparece el pronóstico y si d
 | `game` | Proyecto de Godot |
 | `tests` | Pruebas |
 | `tools` | Chequeos |
+
+## Licencia
+
+El código se distribuye con la [GPL-3.0](LICENSE). No cubre el juego original, que pertenece a sus dueños, ni la fuente, que tiene su propia licencia.
 
 ## Referencias
 

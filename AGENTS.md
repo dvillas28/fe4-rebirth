@@ -80,8 +80,11 @@ Todo commit posterior al informe se revisa antes de integrar. Basta con revisar 
 - `dev`: integración. Las tareas entran con squash: una tarea, un commit.
 - `tipo/dan-51-nombre-en-ingles`: una sola tarea, sale de `dev`. Tipos: feat, fix, docs, refactor, test, chore.
 - Mensajes con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en inglés. El título del PR se vuelve el mensaje del squash, y su descripción termina en `Fixes DAN-51`.
+- Cada agente se incluye como coautor en todos sus commits y en el mensaje del squash: `Co-authored-by: Codex <noreply@openai.com>` o `Co-authored-by: Claude Code <noreply@anthropic.com>`. Si participaron los dos, van las dos líneas.
 - Nunca `git add .`: agregar archivos específicos y revisar `git diff --cached`.
 - Push, PR e integración en `dev`, según el [ciclo de una tarea](#ciclo-de-una-tarea). Integrar en `main` y publicar, solo cuando el usuario lo pide.
+
+El equipo no tiene memoria para dos tareas pesadas a la vez. `tools/check.sh` y las comparaciones con Mesen esperan su turno solas, y puede tomar varios minutos: no se cancelan ni se saltan. Todo lo demás que sea pesado, como exportar, correr todas las pruebas o abrir el juego o un emulador, se corre con `tools/heavy.py <comando>`.
 
 Cada tarea usa su propio worktree. Git no copia las ROMs, así que hay que enlazarlas:
 
