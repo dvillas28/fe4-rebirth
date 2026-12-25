@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="../../native/spc/libfe4spc.so;../../native/spc/fe4spc.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Fe4.Core/Fe4.Core.csproj" />
   </ItemGroup>
 

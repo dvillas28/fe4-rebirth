@@ -33,6 +33,7 @@ try
     combat.Save(Path.Combine(args[1], "combat.json"));
     var castleSeats = new CastleSeatExtractor(japanese).Extract();
     castleSeats.Save(Path.Combine(args[1], "castle-seats.json"));
+    new AudioExtractor(japanese).Save(Path.Combine(args[1], "audio"));
     Console.WriteLine(
         $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, "
         + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, {plans.Armies.Sum(army => army.Count)} plans and {events.Rules.Length} events, "
