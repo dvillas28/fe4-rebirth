@@ -20,7 +20,7 @@ public sealed class AudioExtractor(Rom rom)
         _uploads.Clear();
         int play = Prepare();
         byte[] blocks = _uploads.ToArray();
-        foreach (var (name, command) in new[] { ("cursor", 6), ("confirm", 8), ("cancel", 33), ("prologue", play) })
+        foreach (var (name, command) in new[] { ("map-cursor", 5), ("menu-cursor", 6), ("confirm", 8), ("cancel", 33), ("prologue", play) })
         {
             bool music = command == play;
             var pcm = new short[64000 * (music ? 64 : 3)];

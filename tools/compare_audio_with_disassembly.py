@@ -44,7 +44,7 @@ def compare(root, output):
     blocks.extend(bytes(4))
     library = "fe4spc.dll" if sys.platform == "win32" else "libfe4spc.so"
     render = ctypes.CDLL(str(Path("native/spc", library).resolve())).render
-    for name, command in (("cursor", 6), ("confirm", 8), ("cancel", 33), ("prologue", 203)):
+    for name, command in (("map-cursor", 5), ("menu-cursor", 6), ("confirm", 8), ("cancel", 33), ("prologue", 203)):
         with wave.open(str(output / (name + ".wav")), "rb") as wav:
             pcm = wav.readframes(wav.getnframes())
         expected = ctypes.create_string_buffer(128000 * (64 if command == 203 else 3))

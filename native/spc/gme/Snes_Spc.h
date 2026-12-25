@@ -118,7 +118,7 @@ public:
 	regs_t& smp_regs() { return m.cpu_regs; }
 	
 	uint8_t* smp_ram() { return m.ram.ram; }
-    // FE4: expose DSP registers for verification of uploads.
+    // FE4, 2026-12-25: expose DSP registers for verification of uploads.
     int dsp_register(int address) const { return dsp.read(address); }
 	
 	void run_until( time_t t ) { run_until_( t ); }

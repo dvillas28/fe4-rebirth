@@ -30,7 +30,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
         try
         {
             new AudioExtractor(rom).Save(folder.FullName);
-            foreach (string name in new[] { "cursor", "confirm", "cancel", "prologue" })
+            foreach (string name in new[] { "map-cursor", "menu-cursor", "confirm", "cancel", "prologue" })
             {
                 byte[] wav = File.ReadAllBytes(Path.Combine(folder.FullName, name + ".wav"));
                 Assert.Equal(wav.Length - 8, BitConverter.ToInt32(wav, 4));

@@ -22,7 +22,8 @@ Los hashes se calculan sin el header de 512 bytes, si lo hay.
 | Inglesa (Project Naga) | Texto en inglés | `2b6eb74646a527ba293b0e004db3e0134a28dc6c` |
 
 El extractor genera en `extracted/audio` la música del mapa del prólogo
-y los efectos de cursor, confirmación y cancelación. Son WAV estéreo de
+y los efectos de cursor del mapa (`map-cursor`), cursor de menú (`menu-cursor`),
+confirmación y cancelación. Son WAV estéreo de
 16 bits a 32 kHz. El bloque `smpl` marca el bucle de la música con final
 inclusivo. La conversión usa las [bibliotecas SPC](native/spc/README.md)
 incluidas para Linux y Windows x64.
