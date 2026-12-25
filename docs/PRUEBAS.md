@@ -2,6 +2,41 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: Ethlyn cura lo mismo que en el juego (DAN-113)
+
+**Caso:** curar con el bastón Heal en el mapa y dentro del castillo tiene el mismo resultado que en el original, y se puede hacer con mouse, teclado y control.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, llegar al turno 3 sin mover a nadie. Todo se elige en los menús, con los botones. En la memoria se cambian la posición de las unidades, para alejar a los enemigos, y el HP de Quan, que queda en 5 de 80 para que el máximo no limite la cura; y, según el caso, los usos del bastón, la experiencia de Ethlyn o su estado.
+2. Curar a Quan en el mapa: con 50 usos, con 1 uso y con 90 de experiencia. Abrir el menú con Ethlyn en silencio.
+3. Entrar con los dos a Chalphy y curarlo desde el patio en el turno 4, con 50 usos y con 1.
+4. Repetir los casos de 50 y 1 uso en el mapa y el de 50 en el castillo con las reglas del remake (`EthlynHealsQuan`).
+5. Correr `InputCheck`. `CheckHealing` cura de la forma clásica, con un clic directo y en las dos vistas del castillo, con los tres controles.
+6. En el juego, con la Ethlyn del turno 3, abrir los menús, curar en el mapa y dentro del castillo en ventanas de 1280×720, 1680×720 y 1600×720, y mirar capturas de cada paso.
+
+**Esperado:** los mismos HP, usos, experiencia y movimiento, y todo se lee.
+
+**Obtenido:** ninguna diferencia.
+
+| Caso | En el original |
+| --- | --- |
+| Mapa, 50 usos | HP de 5 a 23, 49 usos, 15 de experiencia. Ethlyn se mueve de nuevo. El generador de azar no avanza |
+| Mapa, último uso | HP de 5 a 41: cura el doble. 0 usos, 15 de experiencia |
+| Mapa, con 90 de experiencia | Sube a nivel 2 y quedan 5. El azar avanza 8 números, los de la subida |
+| En silencio | El menú no ofrece el bastón |
+| Castillo, 50 usos y último uso | Lo mismo que en el mapa. La acción termina, Ethlyn sigue adentro y no se mueve de nuevo |
+
+En el segundo movimiento el original guarda 61 décimas y las reglas 60, la misma diferencia sin efecto que se vio en DAN-103.
+
+La primera corrida de `InputCheck` mostró que la lista podía tapar al herido y que el clic en él no llegaba. Se corrigió: la ventana ahora también puede ir arriba o abajo.
+
+**Límites**
+
+- No se compararon en Mesen `Paragon`, curar a un aliado de otro ejército, el orden de los heridos ni que un neutral no se pueda elegir. Salen del desensamblado y tienen pruebas automáticas.
+- El último uso dentro del castillo se vio en Mesen, pero no se repitió con los datos de la ROM: en el remake lo calcula la misma función que en el mapa.
+- El aspecto se revisó en un PC, no en un teléfono ni con un control real.
+
 ## 2026-12-25 — Fuente japonesa sin respaldo del sistema (DAN-82)
 
 **Caso.** El panel de una unidad muestra el nombre y la clase con la ROM japonesa en Linux, aunque el sistema no aporte letras japonesas. Al añadir la ROM inglesa se conserva la presentación anterior.

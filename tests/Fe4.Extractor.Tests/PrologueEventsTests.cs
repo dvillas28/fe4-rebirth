@@ -260,6 +260,32 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
         Assert.Equal((false, true), (Find(result.State, Quan)!.HasActed, Find(result.State, Ethlyn)!.HasActed));
     }
 
+    /// <summary>As in the original, with Quan's HP raised so that it does not limit it.</summary>
+    [Theory]
+    [InlineData(50, false, 23, 49)]
+    [InlineData(1, false, 41, 0)]
+    [InlineData(50, true, 23, 49)]
+    public void EthlynHealsQuan(int uses, bool isInside, int hp, int usesLeft)
+    {
+        var state = At(turn: 3, Player);
+        var (quan, ethlyn) = (Find(state, Quan)!, Find(state, Ethlyn)!);
+        quan = quan with { Position = new Tile(50, 20), Hp = 5, PersonalStats = quan.PersonalStats! with { Hp = 80 } };
+        ethlyn = ethlyn with { Position = new Tile(52, 21), Inventory = ethlyn.Inventory.SetItem(1, ethlyn.Inventory[1] with { UsesLeft = uses }) };
+        var target = new Tile(51, 20);
+        if (isInside)
+        {
+            target = new Tile(60, 12);
+            (quan, ethlyn) = (quan with { InsideCastle = 0, Position = target }, ethlyn with { InsideCastle = 0, Position = target });
+        }
+
+        var result = Runner.Execute(state.With(quan).With(ethlyn), new HealOrder(ethlyn.Id, target, 1, quan.Id));
+
+        var (healed, healer) = (result.State.Unit(quan.Id), result.State.Unit(ethlyn.Id));
+        Assert.Equal((hp, 15, usesLeft), (healed.Hp, healer.Experience, healer.Inventory[1].UsesLeft));
+        // The original keeps 61, because it counts one more from the start.
+        Assert.Equal((isInside, isInside ? null : 60), (healer.HasActed, healer.CantoMovement));
+    }
+
     private BattleState Tell(BattleState state, Occurrence happened) =>
         fixture.PrologueEventRunner.Tell(state, happened, []);
 

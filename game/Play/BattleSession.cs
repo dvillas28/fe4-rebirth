@@ -65,6 +65,12 @@ public sealed class BattleSession
     /// <summary>Goes on from another battle of the same chapter. For the tests.</summary>
     public void Restart(BattleState state) => State = state;
 
+    /// <summary>Whether a unit has a staff with which it can heal now.</summary>
+    public bool CanHeal(BattleUnit unit) => !Healing.StavesOf(unit, _holyBlood).IsEmpty;
+
+    /// <summary>See <see cref="Healing.ChoicesInside"/>.</summary>
+    public IReadOnlyList<HealChoice> HealsInside(BattleUnit unit) => Healing.ChoicesInside(State, unit, _holyBlood);
+
     public IReadOnlyList<BattleEvent> Begin() => Keep(_runner.Begin(State));
 
     public IReadOnlyList<BattleEvent> Execute(Order order) => Keep(_runner.Execute(State, order));

@@ -18,7 +18,7 @@ public enum BattleStep
     /// <summary>To stop looking at the range of a unit that cannot be moved.</summary>
     Looking,
 
-    /// <summary>To choose where the unit goes, or whom it attacks.</summary>
+    /// <summary>To choose where the unit goes, or whom it attacks or heals.</summary>
     Moving,
 
     /// <summary>To choose from a menu.</summary>
@@ -43,7 +43,8 @@ public enum BattleStep
 /// <summary>Turns what the player does into orders. The rules decide everything else.</summary>
 /// <remarks>
 /// There are two ways to attack, and both are always there. The original's: choose a tile, and then attack, the weapon
-/// and the target from menus. The modern one: choose the enemy right away, and the unit goes to the nearest tile.
+/// and the target from menus. The modern one: choose the enemy right away, and the unit goes to the nearest tile. Healing with
+/// a staff has the same two.
 /// </remarks>
 public partial class BattleControl : Node
 {
@@ -64,6 +65,9 @@ public partial class BattleControl : Node
 
     private ChoiceMenu? _menu;
     private ChoiceMenu? _menuBehind;
+
+    // What a click on the map does while the menu is open, or null to go back.
+    private Action<Vector2I>? _clickMenu;
     private CastleScreen? _castle;
     private TownScreen? _town;
     private UnitSheetScreen? _sheet;
@@ -246,6 +250,9 @@ public partial class BattleControl : Node
     {
         switch (Step)
         {
+            case BattleStep.Menu when _clickMenu is not null:
+                _clickMenu(tile);
+                break;
             case BattleStep.Menu:
             case BattleStep.Town:
             case BattleStep.Sheet:
@@ -367,7 +374,8 @@ public partial class BattleControl : Node
         }
 
         _routeEnd = _map.Cursor.Tile;
-        var end = _choices!.CanEndAt(CursorTile) ? CursorTile : AttacksOn(CursorTile).FirstOrDefault()?.Destination;
+        var end = _choices!.CanEndAt(CursorTile) ? CursorTile
+            : AttacksOn(CursorTile).FirstOrDefault()?.Destination ?? HealsOn(CursorTile).FirstOrDefault()?.Destination;
         ShowRouteTo(end);
     }
 
@@ -376,6 +384,9 @@ public partial class BattleControl : Node
 
     private IReadOnlyList<AttackChoice> AttacksOn(Tile tile) =>
         State.UnitAt(tile) is { } target && target.Id != _unitId ? _choices!.AttacksOn(target.Id) : [];
+
+    private IReadOnlyList<HealChoice> HealsOn(Tile tile) =>
+        State.UnitAt(tile) is { } target && target.Id != _unitId ? _choices!.HealsOn(target.Id) : [];
 
     private void GoTo(Tile tile)
     {
@@ -393,6 +404,10 @@ public partial class BattleControl : Node
         {
             OpenForecast(attacks, 0, isDirect: true, StartAgain);
         }
+        else if (HealsOn(tile) is { Count: > 0 } heals)
+        {
+            ConfirmHeal(heals);
+        }
     }
 
     private void OpenUnitMenu()
@@ -406,6 +421,12 @@ public partial class BattleControl : Node
             {
                 choices.Add(new Choice(name, () => OpenWeapons(some)));
             }
+        }
+
+        var heals = _choices.HealsFrom(_destination);
+        if (!heals.IsEmpty)
+        {
+            choices.Add(new Choice("Staff", () => OpenStaves(heals)));
         }
 
         // In the original's order, where who guards the castle has going in at the end.
@@ -436,23 +457,125 @@ public partial class BattleControl : Node
             choices.AddRange(actions);
         }
 
-        OpenMenu(new ChoiceMenu(choices), VectorOf(_destination), UndoMove, attacks);
+        OpenMenu(new ChoiceMenu(choices), VectorOf(_destination), UndoMove, attacks, TargetsOf(heals));
     }
 
     /// <summary>Asks to whom the unit gives its gold, with the cursor on each one.</summary>
     private void OpenGifts(IReadOnlyList<BattleUnit> targets)
     {
         var menu = new ChoiceMenu([.. targets.Select(target => ChoiceToGive(Unit, target, _destination, Continue))]);
-        OpenMenu(menu, VectorOf(_destination), GoBack);
+        OpenTargets(menu, [.. targets.Select(target => VectorOf(target.Position))], OpenUnitMenu);
+    }
+
+    /// <summary>
+    /// Opens a list of units, with the cursor on the marked one. A click on one on the map marks it, and a second one chooses it.
+    /// </summary>
+    /// <param name="tiles">Of each one of the list.</param>
+    private void OpenTargets(ChoiceMenu menu, IReadOnlyList<Vector2I> tiles, Action goBack)
+    {
+        OpenMenu(menu, VectorOf(_destination), GoBack, uncovered: tiles);
         menu.Changed += ShowTarget;
         ShowTarget();
+        _clickMenu = tile =>
+        {
+            var index = tiles.ToList().IndexOf(tile);
+            if (index < 0)
+            {
+                GoBack();
+            }
+            else if (index == menu.Selected)
+            {
+                menu.Choose();
+            }
+            else
+            {
+                menu.Select(index);
+            }
+        };
 
-        void ShowTarget() => _map.Cursor.PlaceAt(VectorOf(targets[menu.Selected].Position));
+        void ShowTarget() => _map.Cursor.PlaceAt(tiles[menu.Selected]);
 
         void GoBack()
         {
             _map.Cursor.PlaceAt(VectorOf(_destination));
-            OpenUnitMenu();
+            goBack();
+        }
+    }
+
+    /// <summary>Asks with which staff to heal, and then whom.</summary>
+    private void OpenStaves(IReadOnlyList<HealChoice> heals) => OpenMenu(
+        MenuOfStaves(Unit, heals, some => OpenTargets(
+            new ChoiceMenu([.. some.Select(heal => ChoiceToHeal(Unit, heal, Continue))]),
+            TargetsOf(some),
+            () => OpenStaves(heals))),
+        VectorOf(_destination),
+        OpenUnitMenu,
+        uncovered: TargetsOf(heals));
+
+    private Vector2I[] TargetsOf(IEnumerable<HealChoice> heals) => [.. heals.Select(heal => VectorOf(State.Unit(heal.TargetId).Position))];
+
+    /// <param name="choose">Takes what can be done with the staff chosen.</param>
+    private static ChoiceMenu MenuOfStaves(BattleUnit unit, IEnumerable<HealChoice> heals, Action<IReadOnlyList<HealChoice>> choose) =>
+        new(
+        [
+            .. heals.GroupBy(heal => heal.Slot).Select(some => new Choice(
+                Names.Of(unit.Inventory[some.Key].Item),
+                () => choose([.. some]),
+                unit.Inventory[some.Key].UsesLeft?.ToString())),
+        ]);
+
+    /// <param name="next">What to do after healing.</param>
+    /// <param name="name">The target's, unless something else tells the choices apart.</param>
+    private Choice ChoiceToHeal(BattleUnit unit, HealChoice heal, Action next, string? name = null)
+    {
+        var target = State.Unit(heal.TargetId);
+        return new Choice(
+            name ?? Names.Of(target),
+            () => Send(new HealOrder(unit.Id, heal.Destination, heal.Slot, target.Id), next),
+            $"HP {target.Hp} → {heal.HpAfter}");
+    }
+
+    /// <summary>
+    /// Asks to confirm that the unit goes and heals someone. A click on who it heals confirms it too, and one on another who can be
+    /// healed changes to it.
+    /// </summary>
+    /// <param name="heals">One for each staff, all on the same target.</param>
+    private void ConfirmHeal(IReadOnlyList<HealChoice> heals)
+    {
+        var target = VectorOf(State.Unit(heals[0].TargetId).Position);
+        var menu = new ChoiceMenu(
+            [.. heals.Select(heal => ChoiceToHeal(Unit, heal, Continue, Names.Of(Unit.Inventory[heal.Slot].Item)))]);
+        OpenMenu(menu, target, StartAgain, uncovered: [.. heals.Select(heal => VectorOf(heal.Destination))]);
+        _map.Cursor.PlaceAt(target);
+        menu.Changed += ShowWay;
+        ShowWay();
+        _clickMenu = tile =>
+        {
+            if (tile == target)
+            {
+                menu.Choose();
+            }
+            else if (HealsOn(TileOf(tile)) is { Count: > 0 } others)
+            {
+                ConfirmHeal(others);
+            }
+            else
+            {
+                StartAgain();
+            }
+        };
+
+        void ShowWay() => ShowGoing(heals[menu.Selected].Destination);
+    }
+
+    /// <summary>Shows the way to a tile, and the unit there.</summary>
+    private void ShowGoing(Tile destination)
+    {
+        ShowRouteTo(destination);
+        _map.Units.HideGhost();
+        if (destination != _choices!.Start)
+        {
+            _map.Units.ShowGhost(_unitId, VectorOf(destination));
         }
     }
 
@@ -508,7 +631,7 @@ public partial class BattleControl : Node
         var home = State.Armies[ChapterData.PlayerArmy].HomeCastle;
         var inside = State.UnitsInside
             .Where(unit => unit.InsideCastle == home)
-            .Select(unit => (Unit: unit, Seat: CastleSeatData.SeatOf(_session.CastleSeats, unit.Character.GenerationId ?? 0)))
+            .Select(unit => (Unit: unit, Seat: SeatOf(unit)))
             .OrderBy(guest => guest.Seat)
             .ToArray();
         var first = Math.Max(
@@ -606,6 +729,13 @@ public partial class BattleControl : Node
                 () => GuardFromInside(unit),
                 Problem: State.GuardOf(castle) is { } guard ? $"{Names.Of(guard)} already guards the castle" : null),
             new Choice(
+                "Staff",
+                () => OpenStavesInside(unit),
+                Problem: _session.HealsInside(unit).Count > 0 ? null
+                    : _session.CanHeal(unit) ? "Nobody else inside is hurt"
+                    : _session.CanHeal(unit with { Status = UnitStatus.Healthy }) ? $"{Names.Of(unit)} is silenced"
+                    : $"{Names.Of(unit)} has no staff to heal with"),
+            new Choice(
                 "Give",
                 () => OpenGiftsInside(unit),
                 Problem: !Gifts.TargetsInside(State, unit).IsEmpty ? null
@@ -618,9 +748,27 @@ public partial class BattleControl : Node
     private void OpenGiftsInside(BattleUnit unit)
     {
         Action goBack = () => OpenCastle(unit.Id);
-        var targets = Gifts.TargetsInside(State, unit)
-            .OrderBy(target => CastleSeatData.SeatOf(_session.CastleSeats, target.Character.GenerationId ?? 0));
-        var menu = new ChoiceMenu([.. targets.Select(target => ChoiceToGive(unit, target, unit.Position, goBack))]);
+        var targets = Gifts.TargetsInside(State, unit).OrderBy(SeatOf);
+        OpenMenuInside(new ChoiceMenu([.. targets.Select(target => ChoiceToGive(unit, target, unit.Position, goBack))]), unit, goBack);
+    }
+
+    private void OpenStavesInside(BattleUnit unit)
+    {
+        Action leave = () => OpenCastle(unit.Id);
+        OpenMenuInside(MenuOfStaves(unit, _session.HealsInside(unit), OpenTargetsInside), unit, leave);
+
+        void OpenTargetsInside(IReadOnlyList<HealChoice> heals)
+        {
+            var choices = heals.OrderBy(heal => SeatOf(State.Unit(heal.TargetId))).Select(heal => ChoiceToHeal(unit, heal, leave));
+            OpenMenuInside(new ChoiceMenu([.. choices]), unit, () => OpenStavesInside(unit));
+        }
+    }
+
+    private int SeatOf(BattleUnit unit) => CastleSeatData.SeatOf(_session.CastleSeats, unit.Character.GenerationId ?? 0);
+
+    /// <summary>Opens a menu that comes out of a command inside the castle, in place of any other.</summary>
+    private void OpenMenuInside(ChoiceMenu menu, BattleUnit unit, Action goBack)
+    {
         if (_castle is null)
         {
             OpenMenu(menu, VectorOf(unit.Position), goBack);
@@ -629,6 +777,7 @@ public partial class BattleControl : Node
 
         // The castle stays behind, and a click on it goes back.
         _castle.MouseBehaviorRecursive = Control.MouseBehaviorRecursiveEnum.Disabled;
+        Close(_menu);
         _menu = menu;
         // The units are drawn over what comes after them otherwise.
         menu.ZIndex = 1000;
@@ -761,12 +910,7 @@ public partial class BattleControl : Node
         _map.Cursor.PlaceAt(target);
         if (_isDirect)
         {
-            ShowRouteTo(attack.Destination);
-            _map.Units.HideGhost();
-            if (attack.Destination != _choices!.Start)
-            {
-                _map.Units.ShowGhost(_unitId, VectorOf(attack.Destination));
-            }
+            ShowGoing(attack.Destination);
         }
 
         var there = _session.With(_unitId, attack.Destination);
@@ -934,14 +1078,20 @@ public partial class BattleControl : Node
     }
 
     /// <param name="attacks">Those on offer, whose targets it tries not to cover.</param>
-    private void OpenMenu(ChoiceMenu menu, Vector2I tile, Action goBack, IReadOnlyList<AttackChoice>? attacks = null)
+    /// <param name="uncovered">Other tiles that it tries not to cover.</param>
+    private void OpenMenu(
+        ChoiceMenu menu,
+        Vector2I tile,
+        Action goBack,
+        IReadOnlyList<AttackChoice>? attacks = null,
+        IReadOnlyList<Vector2I>? uncovered = null)
     {
         CloseWindows();
         _menu = menu;
         _map.Interface.AddChild(menu);
-        var targets = (attacks ?? []).Select(attack => attack.TargetId).Distinct();
+        var targets = (attacks ?? []).Select(attack => VectorOf(State.Unit(attack.TargetId).Position)).Concat(uncovered ?? []).Distinct();
         menu.PlaceBeside(
-            _map.PlaceOf(tile), [.. targets.Select(id => _map.PlaceOf(VectorOf(State.Unit(id).Position)))]);
+            _map.PlaceOf(tile), [.. targets.Select(_map.PlaceOf)]);
         Enter(BattleStep.Menu, goBack);
     }
 
@@ -953,6 +1103,7 @@ public partial class BattleControl : Node
         }
 
         (_menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet) = (null, null, null, null, null, null, null);
+        _clickMenu = null;
         _map.Units.HideGhost();
     }
 

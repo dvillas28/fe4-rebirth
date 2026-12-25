@@ -63,6 +63,7 @@ public sealed class BattleRunner(
             StoreItemOrder store => _town.Store(state, FindActor(state, store.UnitId), store, events),
             TakeStoredItemOrder take => _town.TakeStored(state, FindActor(state, take.UnitId), take, events),
             GiveGoldOrder give => GiveGold(state, give, events),
+            HealOrder heal => Heal(state, heal, events),
             TalkOrder talk => Talk(state, talk, events),
             EndPhaseOrder => EndPhase(state, events),
             _ => throw new NotSupportedException($"There are no rules for {order.GetType().Name}."),
@@ -101,7 +102,7 @@ public sealed class BattleRunner(
             };
             Require(
                 mover == pending.Id,
-                $"Unit {pending.Id} must finish its second move first, even if it stays in place. It cannot attack.");
+                $"Unit {pending.Id} must finish its second move first, even if it stays in place. It cannot attack or use staves.");
         }
     }
 
@@ -239,13 +240,19 @@ public sealed class BattleRunner(
             return Take(after, attacker, castle, events);
         }
 
-        if (attacker.Status != UnitStatus.Sleep && UnitSkills.Has(attacker, Skill.Canto))
+        return MoveAgain(after, attacker, movementLeft, events);
+    }
+
+    /// <summary>Lets a unit with <see cref="Skill.Canto"/> move with what it had left, and ends the action of the rest.</summary>
+    private static BattleState MoveAgain(BattleState state, BattleUnit unit, int movementLeft, List<BattleEvent> events)
+    {
+        if (unit.Status != UnitStatus.Sleep && UnitSkills.Has(unit, Skill.Canto))
         {
-            events.Add(new CantoStarted(attacker.Id));
-            return after.With(attacker with { CantoMovement = movementLeft });
+            events.Add(new CantoStarted(unit.Id));
+            return state.With(unit with { CantoMovement = movementLeft });
         }
 
-        return EndAction(after, attacker, events);
+        return EndAction(state, unit, events);
     }
 
     private BattleState Raid(BattleState state, RaidOrder order, List<BattleEvent> events)
@@ -418,6 +425,53 @@ public sealed class BattleRunner(
 
         events.Add(new ActionEnded(giver.Id));
         return after.With(Rest(giver));
+    }
+
+    private BattleState Heal(BattleState state, HealOrder order, List<BattleEvent> events)
+    {
+        var target = state.AllUnits.FirstOrDefault(other => other.Id == order.TargetId);
+        Require(
+            target is not null && target.Id != order.UnitId,
+            $"Unit {order.UnitId} cannot heal unit {order.TargetId}: there is no other with that number.");
+        var before = FindActor(state, order.UnitId);
+        var isInside = target!.InsideCastle is not null;
+        var (unit, path, movementLeft) = isInside ? (before, [], 0) : Move(state, order.UnitId, order.Destination);
+        Require(
+            order.Slot >= 0 && order.Slot < unit.Inventory.Length,
+            $"Unit {unit.Id} carries {unit.Inventory.Length} items, so it has none in place {order.Slot}.");
+        var staff = unit.Inventory[order.Slot].Item;
+        Require(
+            Healing.CanUse(unit, staff, holyBlood),
+            $"Unit {unit.Id} cannot heal with the item in place {order.Slot}. It must be a Heal staff that is not broken, of a rank "
+            + "that the unit can use, and the unit must not be silenced.");
+        var distance = unit.Position.DistanceTo(target.Position);
+        Require(
+            isInside
+                ? before.InsideCastle == target.InsideCastle && order.Destination == before.Position
+                : distance >= staff.Weapon!.MinRange && distance <= staff.Weapon.MaxRange,
+            $"Unit {unit.Id} does not reach unit {target.Id} with the staff.");
+        Require(Healing.IsFriend(state, unit, target), $"Unit {target.Id} is not on the side of unit {unit.Id}, so it cannot heal it.");
+        Require(target.Hp < UnitStats.MaxHp(target), $"Unit {target.Id} has all its HP.");
+
+        Announce(state, unit, path, events);
+        var hp = Healing.HpAfter(unit, order.Slot, target, holyBlood);
+        events.Add(new StaffUsed(unit.Id, order.Slot, target.Id));
+        events.Add(new UnitHealed(target.Id, target.Hp, hp, HealingSource.Staff, 0));
+        if (Wear.IsLastUse(unit, order.Slot))
+        {
+            events.Add(new WeaponBroke(unit.Id, order.Slot));
+        }
+
+        var healer = Wear.Use(unit, order.Slot, _items);
+        healer = Experience.Give(healer, Healing.ExperienceFor(staff), holyBlood, random, events);
+        var after = state.With(target with { Hp = hp });
+        if (!isInside)
+        {
+            return MoveAgain(after, healer, movementLeft, events);
+        }
+
+        events.Add(new ActionEnded(healer.Id));
+        return after.With(Rest(healer));
     }
 
     private BattleState Take(BattleState state, BattleUnit unit, LocationData castle, List<BattleEvent> events)

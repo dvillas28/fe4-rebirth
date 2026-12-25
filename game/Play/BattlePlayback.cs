@@ -17,12 +17,17 @@ public partial class BattlePlayback : Node
 
     private const double MessageTime = 0.9;
     private const double StrikeTime = 0.55;
+    private const double HealedTime = 0.35;
     private const double ExperienceTime = 0.9;
     private const double FadeTime = 0.35;
     private const double ArrivalTime = 0.25;
 
+    private static readonly Color Healed = new(0.48f, 0.88f, 0.54f);
+
     private MapScreen _map = null!;
     private Dictionary<int, HpWindow> _hpWindows = [];
+    // Those in the fight, or who heals and whom.
+    private HashSet<int> _involved = [];
     private BattleSession _session = null!;
     private bool _isHurried;
     private int _turn;
@@ -63,8 +68,15 @@ public partial class BattlePlayback : Node
                 case Struck struck:
                     await ShowStrike(struck, units);
                     break;
+                case StaffUsed staff:
+                    await StartHealing(staff, units);
+                    break;
                 // The original shows nothing of those inside a castle.
                 case UnitHealed { Source: HealingSource.InsideCastle } or CaptiveFreed:
+                    break;
+                case UnitHealed { Source: HealingSource.Staff } healed:
+                    await ShowHealing(healed, units[healed.UnitId]);
+                    units[healed.UnitId] = units[healed.UnitId] with { Hp = healed.HpAfter };
                     break;
                 case UnitHealed healed when units[healed.UnitId].InsideCastle is not null:
                     break;
@@ -72,7 +84,7 @@ public partial class BattlePlayback : Node
                     units[healed.UnitId] = units[healed.UnitId] with { Hp = healed.HpAfter };
                     _hpWindows.GetValueOrDefault(healed.UnitId)?.Set(healed.HpAfter);
                     LookAt(healed.UnitId);
-                    await ShowOver(healed.UnitId, $"+{healed.HpAfter - healed.HpBefore}", new Color(0.48f, 0.88f, 0.54f));
+                    await ShowOver(healed.UnitId, $"+{healed.HpAfter - healed.HpBefore}", Healed);
                     break;
                 case GoldStolen stolen:
                     await ShowMessage($"{Names.Of(units[stolen.UnitId])} stole {stolen.Amount} gold");
@@ -232,6 +244,7 @@ public partial class BattlePlayback : Node
         // One window goes above and the other below, so that neither covers a fighter.
         var (one, other) = (_map.Units.Of(attacker.Id).Tile, _map.Units.Of(defender.Id).Tile);
         var isAttackerAbove = one.Y < other.Y || (one.Y == other.Y && one.X < other.X);
+        _involved = [attacker.Id, defender.Id];
         AddHpWindow(attacker, isAttackerAbove);
         AddHpWindow(defender, !isAttackerAbove);
         await Wait(StrikeTime);
@@ -257,7 +270,43 @@ public partial class BattlePlayback : Node
             window.QueueFree();
         }
 
-        _hpWindows = [];
+        (_hpWindows, _involved) = ([], []);
+    }
+
+    /// <summary>Shows the HP of who will be healed, on the other side of the healer. The healer's does not change.</summary>
+    private async Task StartHealing(StaffUsed staff, Dictionary<int, BattleUnit> units)
+    {
+        var target = units[staff.TargetId];
+        if (target.InsideCastle is not null)
+        {
+            return;
+        }
+
+        LookAt(target.Id);
+        _involved = [staff.UnitId, target.Id];
+        AddHpWindow(target, isAbove: _map.Units.Of(target.Id).Tile.Y <= _map.Units.Of(staff.UnitId).Tile.Y);
+        await Wait(StrikeTime);
+    }
+
+    private async Task ShowHealing(UnitHealed healed, BattleUnit target)
+    {
+        var amount = healed.HpAfter - healed.HpBefore;
+        if (target.InsideCastle is not null)
+        {
+            await ShowMessage($"{Names.Of(target)} recovered {amount} HP");
+            return;
+        }
+
+        var window = _hpWindows[healed.UnitId];
+        var glow = new HealGlow();
+        _map.Units.Of(healed.UnitId).AddChild(glow);
+        await ShowOver(healed.UnitId, $"+{amount}", Healed, progress =>
+        {
+            window.Set(healed.HpBefore + (int)Math.Round(amount * progress));
+            glow.ShowAt((float)progress);
+        });
+        glow.QueueFree();
+        await Wait(HealedTime);
     }
 
     private async Task ShowStrike(Struck struck, Dictionary<int, BattleUnit> units)
@@ -365,7 +414,8 @@ public partial class BattlePlayback : Node
     }
 
     /// <summary>Shows a word that rises next to a unit, where it does not cover who it fights with.</summary>
-    private async Task ShowOver(int unitId, string text, Color color)
+    /// <param name="showProgress">Takes how much of the time has passed, from 0 to 1, which is always the last one.</param>
+    private async Task ShowOver(int unitId, string text, Color color, Action<double>? showProgress = null)
     {
         var label = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 1 };
         label.AddThemeFontSizeOverride("font_size", 34);
@@ -377,15 +427,17 @@ public partial class BattlePlayback : Node
         var width = label.GetCombinedMinimumSize().X;
         var right = place.End.X + 8;
         var tile = _map.Units.Of(unitId).Tile;
-        var isFree = _hpWindows.Keys.All(other => _map.Units.Of(other).Tile != tile + Vector2I.Right);
+        var isFree = _involved.All(other => _map.Units.Of(other).Tile != tile + Vector2I.Right);
         var goesRight = isFree && right + width < label.GetViewportRect().Size.X;
         var start = new Vector2(goesRight ? right : place.Position.X - 8 - width, place.Position.Y + 8);
         _isHurried = false;
         for (var passed = 0.0; passed < StrikeTime && !_isHurried; passed += await NextFrame())
         {
             label.Position = start - new Vector2(0, (float)(Math.Min(passed * 4, 1) * 16));
+            showProgress?.Invoke(passed / StrikeTime);
         }
 
+        showProgress?.Invoke(1);
         label.QueueFree();
     }
 

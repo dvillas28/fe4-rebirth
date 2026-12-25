@@ -131,7 +131,8 @@ public partial class ChoiceMenu : GameWindow
         }
     }
 
-    private void Select(int index)
+    /// <summary>Marks a choice by its place in the list.</summary>
+    public void Select(int index)
     {
         Selected = index;
         for (var i = 0; i < _rows.Count; i++)

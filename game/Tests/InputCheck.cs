@@ -48,6 +48,7 @@ public partial class InputCheck : Node
                 await CheckTown(device);
                 await CheckVisit(device);
                 await CheckGifts(device);
+                await CheckHealing(device);
                 await CheckSheet(device);
             }
 
@@ -648,7 +649,7 @@ public partial class InputCheck : Node
         // Noish goes out, and back in by canceling.
         await device.Choose(HomeGate);
         await device.ChooseSeat(5);
-        Check(Castle.IsChoosingCommand && TextOf<CastleScreen>().EndsWith("|Town|Sortie|Guard|Give|Status"));
+        Check(Castle.IsChoosingCommand && TextOf<CastleScreen>().EndsWith("|Town|Sortie|Guard|Staff|Give|Status"));
         await device.ChooseCommand("Sortie");
         Check(_map.Battle.Step == BattleStep.Moving && _map.Units.Of(1).Tile == HomeGate);
         await device.Choose(HomeGate);
@@ -710,7 +711,7 @@ public partial class InputCheck : Node
 
         await device.Choose(HomeGate);
         await device.ChooseOption("Noish");
-        Check(MenuText.EndsWith("|Town|Sortie|Guard|Give|Status| "));
+        Check(MenuText.EndsWith("|Town|Sortie|Guard|Staff|Give|Status| "));
         await device.Back();
         Check(MenuText == "Sigurd|HP 35/35|Arden|HP 36/36|Noish|HP 33/33|Alec|HP 32/32");
         await device.ChooseOption("Arden");
@@ -979,6 +980,163 @@ public partial class InputCheck : Node
         }
 
         DeleteSettings();
+    }
+
+    /// <summary>
+    /// Ethlyn comes in the third turn, so she takes Alec's place. She heals in the two ways that the map has, and inside the castle.
+    /// </summary>
+    private async Task CheckHealing(Device device)
+    {
+        await OpenGame();
+        var data = GameData.Load(DataFolder);
+        var character = data.Characters.First(other => other.EnglishName == "Ethlyn");
+        var staff = data.Items.First(item => item.EnglishName == "Heal");
+        var state = _map.Battle.State;
+        var ethlyn = state.Unit(2) with
+        {
+            Character = character,
+            Class = data.Classes[character.ClassId],
+            PersonalStats = character.PersonalStats,
+            Hp = 28,
+            Level = 1,
+            Inventory = [new InventoryItem(staff, 50)],
+            EquippedSlot = null,
+        };
+        var (sigurd, noish) = (state.Unit(0) with { Hp = 33 }, state.Unit(1) with { Hp = 5 });
+        state = state.With(ethlyn).With(sigurd).With(noish);
+        Restart(state);
+
+        // The original's way.
+        var below = new Vector2I(61, 13);
+        await device.Choose(new Vector2I(61, 12));
+        await device.Choose(below);
+        await UntilReady();
+        Check(MenuText == "Staff|Wait");
+        await device.ChooseOption("Staff");
+        Check(MenuText == "Heal|50");
+        await device.ChooseOption("Heal");
+        Check(MenuText == "Sigurd|HP 33 → 35" && _map.Cursor.Tile == Sigurd);
+        await device.Back();
+        Check(MenuText == "Heal|50" && _map.Cursor.Tile == below);
+        await device.Back();
+        Check(MenuText == "Staff|Wait");
+        await device.ChooseOption("Staff");
+        await device.ChooseOption("Heal");
+        await device.Confirm(Sigurd);
+        await UntilReady();
+        Check(_map.Battle.State.Unit(0).Hp == 35 && !_map.Battle.State.Unit(0).HasActed);
+        Check(_map.Battle.State.Unit(2) is { Experience: 15, Inventory: [{ UsesLeft: 49 }] });
+        // She has Canto, which is only to move.
+        Check(_map.Battle.Step == BattleStep.Moving);
+        await device.Choose(new Vector2I(60, 14));
+        await UntilReady();
+        Check(MenuText == "Wait");
+        await device.ChooseOption("Wait");
+        await UntilReady();
+        CheckThatTheMapIsRight();
+
+        // The modern one, from the nearest tile.
+        Restart(state);
+        await device.Choose(new Vector2I(61, 12));
+        await device.Choose(new Vector2I(59, 12));
+        Check(_map.Battle.Step == BattleStep.Menu && MenuText == "Heal|HP 5 → 23" && _map.Units.GhostTile is not null);
+        var destination = _map.Units.GhostTile!.Value;
+        await device.Back();
+        Check(_map.Battle.Step == BattleStep.Moving && _map.Units.GhostTile is null);
+        await device.Choose(new Vector2I(59, 12));
+        var seen = new HashSet<string>();
+        var glowed = false;
+        GetTree().ProcessFrame += Watch;
+        await device.Confirm(new Vector2I(59, 12));
+        await UntilReady();
+        GetTree().ProcessFrame -= Watch;
+        // The bar fills little by little, and nothing is left over.
+        Check(glowed && seen.Count > 5 && seen.Contains("5/33") && seen.Contains("23/33"));
+        Check(!_map.Units.Of(1).GetChildren().OfType<HealGlow>().Any() && TextOf<HpWindow>() == "");
+        Check(Noish.Hp == 23 && VectorOf(_map.Battle.State.Unit(2).Position) == destination && Distance(destination, new(59, 12)) == 1);
+        await device.Back();
+        await UntilReady();
+        await device.ChooseOption("Wait");
+        await UntilReady();
+        CheckThatTheMapIsRight();
+
+        // Who is silenced, or has nobody to heal, does not have it.
+        foreach (var other in new[]
+            {
+                state.With(ethlyn with { Status = UnitStatus.Silence }), state.With(sigurd with { Hp = 35 }),
+            })
+        {
+            Restart(other);
+            await device.Choose(new Vector2I(61, 12));
+            await device.Choose(below);
+            await UntilReady();
+            Check(MenuText == "Wait");
+        }
+
+        var seats = CastleSeatData.Load(Path.Combine(DataFolder, "castle-seats.json")).FirstGeneration;
+        foreach (var view in new[] { CastleView.Full, CastleView.Window })
+        {
+            await OpenGame();
+            if (view == CastleView.Window)
+            {
+                await device.OpenMapMenu();
+                await device.ChooseOption("Options");
+                await device.ChooseOption("Castle");
+                await device.Back();
+                await device.Back();
+            }
+
+            Restart(state.With(Home(noish)).With(Home(ethlyn)));
+            var inside = view == CastleView.Full ? BattleStep.Castle : BattleStep.Menu;
+            await ChooseInside(noish, "Staff");
+            Check((view == CastleView.Full ? Castle.Message : MenuText).EndsWith("Noish has no staff to heal with"));
+            await device.Back();
+            await device.Back();
+            await ChooseInside(ethlyn, "Staff");
+            Check(_map.Battle.Step == BattleStep.Menu && MenuText == "Heal|50");
+            await device.ChooseOption("Heal");
+            Check(MenuText == "Noish|HP 5 → 23");
+            await device.Back();
+            Check(MenuText == "Heal|50");
+            await device.Back();
+            Check(_map.Battle.Step == inside);
+            await device.Back();
+            await ChooseInside(ethlyn, "Staff");
+            await device.ChooseOption("Heal");
+            await device.ChooseOption("Noish");
+            await UntilReady();
+            Check(Noish is { Hp: 23, HasActed: false, InsideCastle: 0 } && _map.Battle.Step == inside);
+            Check(_map.Battle.State.Unit(2) is { Experience: 15, HasActed: true, InsideCastle: 0, Inventory: [{ UsesLeft: 49 }] });
+
+            async Task ChooseInside(BattleUnit unit, string command)
+            {
+                if (_map.Battle.Step == BattleStep.Free)
+                {
+                    await device.Choose(HomeGate);
+                }
+
+                if (view == CastleView.Full)
+                {
+                    await device.ChooseSeat(CastleSeatData.SeatOf(seats, unit.Character.GenerationId!.Value));
+                    await device.ChooseCommand(command);
+                }
+                else
+                {
+                    await device.ChooseOption(unit.Character.EnglishName!);
+                    await device.ChooseOption(command);
+                }
+            }
+        }
+
+        DeleteSettings();
+
+        void Watch()
+        {
+            glowed |= _map.Units.Of(1).GetChildren().OfType<HealGlow>().Any();
+            seen.UnionWith(_map.Interface.GetChildren().OfType<HpWindow>().SelectMany(LabelsIn).Select(label => label.Text));
+        }
+
+        static int Distance(Vector2I one, Vector2I other) => Math.Abs(one.X - other.X) + Math.Abs(one.Y - other.Y);
     }
 
     /// <summary>The sheet of a unit, from the map and from both views of the castle.</summary>
@@ -1446,6 +1604,8 @@ public partial class InputCheck : Node
             new ItemStored(0, sigurd.Inventory[0]),
             new StoredItemTaken(0, sigurd.Inventory[0]),
             new GoldGiven(0, 2, 1000),
+            new StaffUsed(2, 0, 0),
+            new UnitHealed(0, 30, 35, HealingSource.Staff, 0),
             new StoppedAtHomeGate(2),
             new WentIntoCastle(2, 0),
             new CaptiveFreed(2),

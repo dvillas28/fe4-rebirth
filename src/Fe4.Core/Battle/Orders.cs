@@ -84,6 +84,13 @@ public sealed record TakeStoredItemOrder(int UnitId, int StoredSlot) : Order;
 /// <param name="Destination">Its own tile to stay in place.</param>
 public sealed record GiveGoldOrder(int UnitId, Tile Destination, int TargetId) : Order;
 
+/// <summary>
+/// Moves a unit next to another and makes it heal it with a staff. If both are inside the same castle, nobody moves.
+/// </summary>
+/// <param name="Destination">Its own tile to stay in place.</param>
+/// <param name="Slot">The place in its inventory of the staff, counted from 0.</param>
+public sealed record HealOrder(int UnitId, Tile Destination, int Slot, int TargetId) : Order;
+
 /// <summary>Gives the turn to the next army.</summary>
 public sealed record EndPhaseOrder : Order;
 
