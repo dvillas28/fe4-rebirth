@@ -16,6 +16,9 @@ public enum PlaceAction
     /// <summary>See <see cref="EnterCastleOrder"/>.</summary>
     Enter,
 
+    /// <summary>See <see cref="VisitCastleOrder"/>. The original also calls it to enter.</summary>
+    VisitCastle,
+
     /// <summary>See <see cref="SeizeOrder"/>.</summary>
     Seize,
 
@@ -135,6 +138,9 @@ public sealed class UnitChoices
         var isPlayer = unit.Army == ChapterData.PlayerArmy;
         var actions = ImmutableArray.CreateBuilder<PlaceAction>();
         Add(PlaceAction.Enter, _state.IsOwnHomeGate(tile, unit.Army));
+        Add(
+            PlaceAction.VisitCastle,
+            isPlayer && Castles.OfSideAt(_state, unit) is { } visited && visited.Id != _state.Armies[unit.Army].HomeCastle);
         Add(PlaceAction.Seize, Castles.CanTake(unit) && Castles.ToTake(_state, unit) is not null);
         Add(PlaceAction.Visit, isPlayer && Places.OpenVillageAt(_state, tile) is not null);
         Add(
@@ -151,6 +157,18 @@ public sealed class UnitChoices
                 actions.Add(action);
             }
         }
+    }
+
+    /// <summary>Returns those to whom the unit can give its gold from a tile, in the original's order.</summary>
+    public ImmutableArray<BattleUnit> GiftTargetsFrom(Tile tile)
+    {
+        // Who cannot move any more can only choose where it stays.
+        if (!CanEndAt(tile) || (_unit.CantoMovement is not null && !Range.CanMove))
+        {
+            return [];
+        }
+
+        return [.. Around(tile, _state.Units.Where(other => other.Position.DistanceTo(tile) == 1 && Gifts.CanGive(_unit, other)))];
     }
 
     /// <summary>
@@ -223,9 +241,11 @@ public sealed class UnitChoices
     private IEnumerable<BattleUnit> InOrder(IEnumerable<BattleUnit> targets, Tile from, int slot) =>
         WeaponIn(slot).MaxRange > NearRange
             ? targets.OrderBy(target => target.Position.Y).ThenBy(target => target.Position.X)
-            : targets
-                .OrderBy(target => Angle(target.Position.X - from.X, target.Position.Y - from.Y))
-                .ThenByDescending(target => Math.Abs(target.Position.X - from.X) + Math.Abs(target.Position.Y - from.Y));
+            : Around(from, targets);
+
+    private static IEnumerable<BattleUnit> Around(Tile from, IEnumerable<BattleUnit> units) => units
+        .OrderBy(unit => Angle(unit.Position.X - from.X, unit.Position.Y - from.Y))
+        .ThenByDescending(unit => Math.Abs(unit.Position.X - from.X) + Math.Abs(unit.Position.Y - from.Y));
 
     /// <summary>Returns a number that grows clockwise from straight up.</summary>
     private static double Angle(int x, int y) => (Math.Atan2(x, -y) + 2 * Math.PI) % (2 * Math.PI);

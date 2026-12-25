@@ -44,9 +44,14 @@ public partial class InputCheck : Node
                 await CheckPlaces(device);
                 await CheckCastle(device);
                 await CheckCastleWindow(device);
+                await CheckTown(device);
+                await CheckVisit(device);
+                await CheckGifts(device);
             }
 
             await CheckCastleKeys();
+            await CheckTownKeys();
+            await CheckManyGifts();
             await CheckHomeGate();
 
             await CheckRoute();
@@ -594,7 +599,7 @@ public partial class InputCheck : Node
         // Noish goes out, and back in by canceling.
         await device.Choose(HomeGate);
         await device.ChooseSeat(5);
-        Check(Castle.IsChoosingCommand && TextOf<CastleScreen>().EndsWith("|Sortie|Guard"));
+        Check(Castle.IsChoosingCommand && TextOf<CastleScreen>().EndsWith("|Town|Sortie|Guard|Give"));
         await device.ChooseCommand("Sortie");
         Check(_map.Battle.Step == BattleStep.Moving && _map.Units.Of(1).Tile == HomeGate);
         await device.Choose(HomeGate);
@@ -655,7 +660,7 @@ public partial class InputCheck : Node
 
         await device.Choose(HomeGate);
         await device.ChooseOption("Noish");
-        Check(MenuText.EndsWith("|Sortie|Guard"));
+        Check(MenuText.EndsWith("|Town|Sortie|Guard|Give| "));
         await device.Back();
         Check(MenuText == "Sigurd|HP 35/35|Arden|HP 36/36|Noish|HP 33/33|Alec|HP 32/32");
         await device.ChooseOption("Arden");
@@ -739,6 +744,287 @@ public partial class InputCheck : Node
             Check(Castle.GetGlobalRect() == screen);
             Check(LabelsIn(Castle).All(label => screen.Encloses(label.GetGlobalRect())));
             await keyboard.Back();
+        }
+    }
+
+    /// <summary>Everything that a town does, for Noish and Alec, who are inside.</summary>
+    private async Task CheckTown(Device device)
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        var items = GameData.Load(DataFolder).Items;
+        // It costs 1000, and has 50 uses.
+        var sword = new InventoryItem(items.Single(item => item.Id == 0), 33, Kills: 60, Number: 1);
+        var holy = sword with { Item = sword.Item with { Rank = WeaponRank.Holy }, Number = 2 };
+        var ring = items.First(item => item.EquipmentType == EquipmentType.Ring);
+        Restart(state
+            .With(Home(state.Unit(1)) with { Inventory = [sword, holy, new InventoryItem(ring, null, Number: 3)], EquippedSlot = 0, Gold = 107 })
+            .With(Home(state.Unit(2)) with { Gold = 200, Inventory = [], EquippedSlot = null }));
+        var name = Names.Of(sword.Item);
+        await device.Choose(HomeGate);
+        await device.ChooseSeat(5);
+        await device.ChooseCommand("Town");
+        Check(_map.Battle.Step == BattleStep.Town && Town is { Tab: TownTab.Repair, Selected: 0, IsAsking: false });
+        // He can only pay for 5 of the 17 uses, at 20 gold each.
+        Check(Town.Message == "The gold is only enough for 5 uses");
+        Check(TownText.Contains($"|E|{name}|33/50|100|") && TownText.Contains("|Uses|33 → 38|") && TownText.Contains("|Gold|107 → 7|"));
+        await device.ChooseItem(0);
+        Check(Town is { IsAsking: true, IsYes: true } && TownText.Contains("|Repair for 100 gold?|Yes|No|"));
+        await device.Answer(false);
+        Check(Town is { IsAsking: false } && Noish.Gold == 107);
+        await device.ChooseItem(0);
+        await device.Back();
+        Check(Town is { IsAsking: false } && Noish.Gold == 107);
+        await device.ChooseItem(0);
+        await device.Answer(true);
+        Check(Noish is { Gold: 7 } && Noish.Inventory[0].UsesLeft == 38 && !Town.IsAsking);
+        // It stays in the same place, and says what it did.
+        Check(Town.Done == $"{name} got 5 uses back for 100 gold");
+        // With what is left he cannot go on, and it says that too.
+        Check(Town.Message == "Noish does not have enough gold");
+        await device.ChooseItem(2);
+        Check(Town is { IsAsking: false, Selected: 2, Message: "It never wears out" });
+        await device.ChooseItem(0);
+        Check(Town is { IsAsking: false, Message: "Noish does not have enough gold" });
+
+        // There is nothing to buy until someone sells.
+        await device.ChooseTab(TownTab.Buy);
+        Check(Town.Message == "There is nothing for sale");
+        await device.ChooseTab(TownTab.Sell);
+        await device.ChooseItem(1);
+        Check(Town is { IsAsking: false, Message: "Holy weapons cannot be sold" });
+        await device.ChooseItem(0);
+        Check(TownText.Contains("|Gold|7 → 387|") && TownText.Contains("|Sell for 380 gold?|"));
+        await device.Answer(true);
+        Check(Noish is { Gold: 387, Inventory.Length: 2 } && Town.Done == $"Sold {name} for 380 gold");
+        await device.ChooseTab(TownTab.Buy);
+        await device.ChooseItem(0);
+        Check(Town is { IsAsking: false, Message: "Noish does not have enough gold" });
+
+        // The depot does not ask.
+        await device.ChooseTab(TownTab.TakeOut);
+        Check(Town.Message == "Noish has nothing in the depot");
+        await device.ChooseTab(TownTab.Store);
+        await device.ChooseItem(1);
+        Check(Noish is { Inventory.Length: 1, StoredItems.Length: 1 } && Town.Done == $"Stored {Names.Of(ring)}");
+        await device.ChooseTab(TownTab.TakeOut);
+        await device.ChooseItem(0);
+        Check(Noish is { Inventory.Length: 2, StoredItems.Length: 0, HasActed: false });
+        await device.LeaveTown();
+        Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 5);
+
+        // Alec buys what Noish sold.
+        _map.Battle.Restart(_map.Battle.State.With(_map.Battle.State.Unit(2) with { Gold = 1000 }));
+        await device.Choose(HomeGate);
+        await device.ChooseSeat(6);
+        await device.ChooseCommand("Town");
+        Check(Town.Message == "Alec carries nothing");
+        await device.ChooseTab(TownTab.Buy);
+        await device.ChooseItem(0);
+        await device.Answer(true);
+        Check(_map.Battle.State.Unit(2) is { Gold: 240, EquippedSlot: 0, Inventory: [{ UsesLeft: 38, Kills: 60 }] });
+        Check(Town.Done == $"Bought {name} for 760 gold" && _map.Battle.State.SecondhandStock.IsEmpty);
+    }
+
+    /// <summary>Noish visits Yngvi, which is of the player, and then goes on.</summary>
+    private async Task CheckVisit(Device device)
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        var gate = new Vector2I(33, 25);
+        Restart(state.WithCastleOwner(1, 0).WithUnits(
+            state.Units.Where(unit => unit.Army == 0).Select(unit => unit.Id == 1 ? unit with { Position = new Tile(33, 27) } : unit)));
+        await device.Choose(new Vector2I(33, 27));
+        await device.Choose(gate);
+        await UntilReady();
+        Check(MenuText == "Enter|Guard|Wait");
+        await device.ChooseOption("Enter");
+        await UntilReady();
+        Check(_map.Battle.Step == BattleStep.Town && Town.Tab == TownTab.Repair && Noish.VisitedCastle == 1);
+        await device.LeaveTown();
+        Check(_map.Battle.Step == BattleStep.Moving && _map.Units.Of(1).Tile == gate);
+        // He can go in again.
+        await device.Choose(gate);
+        await UntilReady();
+        await device.ChooseOption("Enter");
+        await UntilReady();
+        Check(_map.Battle.Step == BattleStep.Town);
+        await device.LeaveTown();
+        await device.Choose(new Vector2I(33, 26));
+        await UntilReady();
+        await device.ChooseOption("Wait");
+        await UntilReady();
+        Check(_map.Battle.Step == BattleStep.Free && Noish is { HasActed: true, VisitedCastle: null, Position: { X: 33, Y: 26 } });
+        CheckThatTheMapIsRight();
+    }
+
+    /// <summary>Noish loves Alec here, and gives him his gold on the map and inside the castle.</summary>
+    private async Task CheckGifts(Device device)
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        var (noish, alec) = (state.Unit(1) with { LoverId = state.Unit(2).Character.Id, Gold = 3000 }, state.Unit(2) with { Gold = 48000 });
+        Restart(state.With(noish).With(alec));
+        await device.Choose(new Vector2I(59, 12));
+        await device.Choose(new Vector2I(61, 13));
+        await UntilReady();
+        Check(MenuText == "Wait|Give");
+        await device.ChooseOption("Give");
+        Check(MenuText == "Alec|2000 gold" && _map.Cursor.Tile == new Vector2I(61, 12));
+        await device.Back();
+        Check(MenuText == "Wait|Give" && _map.Cursor.Tile == new Vector2I(61, 13));
+        await device.ChooseOption("Give");
+        await device.ChooseOption("Alec");
+        await UntilReady();
+        Check(Noish is { Gold: 1000, HasActed: true, Position: { X: 61, Y: 13 } });
+        Check(_map.Battle.State.Unit(2) is { Gold: 50000, HasActed: false } && _map.Battle.Step == BattleStep.Free);
+
+        foreach (var view in new[] { CastleView.Full, CastleView.Window })
+        {
+            await OpenGame();
+            if (view == CastleView.Window)
+            {
+                await device.OpenMapMenu();
+                await device.ChooseOption("Options");
+                await device.ChooseOption("Castle");
+                await device.Back();
+                await device.Back();
+            }
+
+            Restart(_map.Battle.State.With(Home(noish)).With(Home(alec)));
+            await ChooseInside("Alec", 6, "Give");
+            Check((view == CastleView.Full ? Castle.Message : MenuText).EndsWith("Alec has nobody inside to give gold to"));
+            await device.Back();
+            await device.Back();
+            await ChooseInside("Noish", 5, "Give");
+            Check(_map.Battle.Step == BattleStep.Menu && MenuText == "Alec|2000 gold");
+            await device.Back();
+            Check(_map.Battle.Step == (view == CastleView.Full ? BattleStep.Castle : BattleStep.Menu));
+            await device.Back();
+            await ChooseInside("Noish", 5, "Give");
+            await device.ChooseOption("Alec");
+            await UntilReady();
+            Check(Noish is { Gold: 1000, HasActed: true, InsideCastle: 0 } && _map.Battle.State.Unit(2).Gold == 50000);
+            // It goes back to the castle.
+            Check(_map.Battle.Step == (view == CastleView.Full ? BattleStep.Castle : BattleStep.Menu));
+
+            async Task ChooseInside(string name, int seat, string command)
+            {
+                if (_map.Battle.Step == BattleStep.Free)
+                {
+                    await device.Choose(HomeGate);
+                }
+
+                if (view == CastleView.Full)
+                {
+                    await device.ChooseSeat(seat);
+                    await device.ChooseCommand(command);
+                }
+                else
+                {
+                    await device.ChooseOption(name);
+                    await device.ChooseOption(command);
+                }
+            }
+        }
+
+        DeleteSettings();
+    }
+
+    /// <summary>A thief gives to anyone, so it may have to choose among everybody.</summary>
+    private async Task CheckManyGifts()
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        var (noish, mouse) = (state.Unit(1), new Mouse(this));
+        var others = Enumerable.Range(0, 23).Select(i => Home(state.Unit(2)) with
+        {
+            Id = 1000 + i,
+            Character = noish.Character with { Id = 1000 + i, GenerationId = i < 1 ? 1 : i + 2, EnglishName = $"Guest {i}" },
+        });
+        var thief = Home(noish) with { Gold = 3000, Class = noish.Class with { Skills = [Skill.Steal] } };
+        Restart(state.WithUnits([.. others, thief, .. state.Units.Where(unit => unit.Army != 0)]));
+        await mouse.Choose(HomeGate);
+        await mouse.ChooseSeat(5);
+        await mouse.ChooseCommand("Give");
+        var menu = _map.Interface.GetChildren().OfType<ChoiceMenu>().Single(menu => menu.Visible);
+        Check(LabelsIn(menu).Count(label => label.Text.StartsWith("Guest")) == 23);
+        // Up from the first goes to the last, which the mouse can then reach.
+        await Tap(PhysicalKey(Key.Up));
+        await Frames(3);
+        Check(GetViewport().GetVisibleRect().Encloses(menu.GetGlobalRect()));
+        var last = menu.SelectedText;
+        Check(menu.GetGlobalRect().Encloses(LabelsIn(menu).Single(label => label.Text == last).GetGlobalRect()));
+        await mouse.ChooseOption(last);
+        await UntilReady();
+        Check(_map.Battle.State.AllUnits.Single(unit => unit.Character.EnglishName == last).Gold == state.Unit(2).Gold + 3000);
+    }
+
+    /// <summary>A town without services, one with a lot for sale, and the screens where it has to fit.</summary>
+    private async Task CheckTownKeys()
+    {
+        await OpenGame();
+        var (keyboard, mouse) = (new Keyboard(this), new Mouse(this));
+        var state = _map.Battle.State;
+        var sword = state.Unit(1).Inventory[0];
+        var stock = Enumerable.Range(1, 20).Select(number => sword with { Number = number, UsesLeft = number });
+        // Evans has no services.
+        var gate = VectorOf(BattleState.EntranceOf(state.Locations.Single(place => place.Id == 2)));
+        Restart(state.WithCastleOwner(2, 0).With(state.Unit(1) with { Position = new Tile(gate.X, gate.Y + 1) }));
+        await keyboard.Choose(gate + Vector2I.Down);
+        await keyboard.Choose(gate);
+        await UntilReady();
+        await keyboard.ChooseOption("Enter");
+        await UntilReady();
+        Check(Town.Message == "This town has no repair shop");
+        await Tap(PhysicalKey(Key.E));
+        Check(Town is { Tab: TownTab.Buy, Message: "This town has no secondhand shop" });
+        await Tap(PhysicalKey(Key.Q));
+        await Tap(PhysicalKey(Key.Q));
+        Check(Town is { Tab: TownTab.TakeOut, Message: "This town has no depot" });
+        await keyboard.Accept();
+        await Tap(PhysicalKey(Key.Down));
+        Check(_map.Battle.Step == BattleStep.Town);
+        await keyboard.Back();
+
+        await OpenGame();
+        Restart(_map.Battle.State.WithSecondhandStock([.. stock]).With(Home(_map.Battle.State.Unit(1)) with { Gold = 5000 }));
+        foreach (var size in new Vector2I[] { new(1680, 720), new(2400, 1080), new(1280, 800), new(1280, 720) })
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            await keyboard.Choose(HomeGate);
+            await keyboard.ChooseSeat(5);
+            await keyboard.ChooseCommand("Town");
+            await keyboard.ChooseTab(TownTab.Buy);
+            var window = Town.GetGlobalRect();
+            await Tap(PhysicalKey(Key.Up));
+            await keyboard.Accept();
+            await Frames(3);
+            // Up from the first goes to the last, which has to be seen.
+            Check(Town is { Selected: 19, IsAsking: true });
+            var list = Town.FindChildren("*", "ScrollContainer", true, false).Cast<ScrollContainer>().Single();
+            Check(list.GetGlobalRect().Encloses(list.GetChild(0).GetChild<Control>(19).GetGlobalRect()));
+            Check(Town.GetGlobalRect() == window && GetViewport().GetVisibleRect().Encloses(window));
+            Check(LabelsIn(Town).Where(label => !list.IsAncestorOf(label)).All(label => window.Encloses(label.GetGlobalRect())));
+            await keyboard.Back();
+            await keyboard.Back();
+            await keyboard.Back();
+        }
+
+        // A click out of the window leaves, but not one inside.
+        await mouse.Choose(HomeGate);
+        await mouse.ChooseSeat(5);
+        await mouse.ChooseCommand("Town");
+        await Click(Town.GetGlobalRect().Position + new Vector2(6, 6));
+        Check(_map.Battle.Step == BattleStep.Town);
+        await Click(Town.GetGlobalRect().Position - new Vector2(6, 6));
+        Check(_map.Battle.Step == BattleStep.Castle);
+
+        async Task Click(Vector2 place)
+        {
+            await Press(MouseButton.Left, place, true);
+            await Press(MouseButton.Left, place, false);
         }
     }
 
@@ -1143,6 +1429,14 @@ public partial class InputCheck : Node
 
     private CastleScreen Castle => _map.Interface.GetChildren().OfType<CastleScreen>().Single(screen => screen.Visible);
 
+    private TownScreen Town => _map.Interface.GetChildren().OfType<TownScreen>().Single(screen => screen.Visible);
+
+    private string TownText => TextOf<TownScreen>();
+
+    private BattleUnit Noish => _map.Battle.State.Unit(1);
+
+    private static BattleUnit Home(BattleUnit unit) => unit with { InsideCastle = 0, Position = new Tile(HomeGate.X, HomeGate.Y) };
+
     private static Vector2I VectorOf(Tile tile) => new(tile.X, tile.Y);
 
     private string MenuText => TextOf<ChoiceMenu>();
@@ -1214,6 +1508,16 @@ public partial class InputCheck : Node
 
         public abstract Task LeaveCastle();
 
+        public abstract Task ChooseTab(TownTab tab);
+
+        /// <summary>Of the town, by its place in the list.</summary>
+        public abstract Task ChooseItem(int index);
+
+        /// <summary>Whether the player is sure of what the town asks.</summary>
+        public abstract Task Answer(bool isYes);
+
+        public abstract Task LeaveTown();
+
         /// <summary>On an empty tile.</summary>
         public Task OpenMapMenu() => Choose(new Vector2I(56, 15));
     }
@@ -1257,8 +1561,22 @@ public partial class InputCheck : Node
 
         public override Task LeaveCastle() => ClickText("Back");
 
-        private Task ClickText(string text) =>
-            Click(LabelsIn(Game.Castle).Single(label => label.Text == text).GetGlobalRect().GetCenter(), MouseButton.Left);
+        public override Task ChooseTab(TownTab tab) => ClickText(tab == TownTab.TakeOut ? "Take out" : tab.ToString(), Game.Town);
+
+        public override Task ChooseItem(int index)
+        {
+            var list = Game.Town.FindChildren("*", "ScrollContainer", true, false).Single().GetChild(0);
+            return Click(list.GetChild<Control>(index).GetGlobalRect().GetCenter(), MouseButton.Left);
+        }
+
+        public override Task Answer(bool isYes) => ClickText(isYes ? "Yes" : "No", Game.Town);
+
+        public override Task LeaveTown() => ClickText("Leave", Game.Town);
+
+        private Task ClickText(string text) => ClickText(text, Game.Castle);
+
+        private Task ClickText(string text, Control window) =>
+            Click(LabelsIn(window).Single(label => label.Text == text).GetGlobalRect().GetCenter(), MouseButton.Left);
 
         private async Task Click(Vector2 place, MouseButton button)
         {
@@ -1335,6 +1653,41 @@ public partial class InputCheck : Node
         }
 
         public override Task LeaveCastle() => Back();
+
+        public override async Task ChooseTab(TownTab tab)
+        {
+            while (Game.Town.Tab != tab)
+            {
+                await Game.Tap(Game.Town.Tab < tab ? right : left);
+            }
+        }
+
+        public override async Task ChooseItem(int index)
+        {
+            for (var i = 0; Game.Town.Selected != index; i++)
+            {
+                if (i == 10)
+                {
+                    throw new InvalidOperationException($"The town has no item {index}.");
+                }
+
+                await Game.Tap(Game.Town.Selected < index ? down : up);
+            }
+
+            await Accept();
+        }
+
+        public override async Task Answer(bool isYes)
+        {
+            if (Game.Town.IsYes != isYes)
+            {
+                await Game.Tap(right);
+            }
+
+            await Accept();
+        }
+
+        public override Task LeaveTown() => Back();
 
         public override Task Confirm(Vector2I target) => Accept();
 

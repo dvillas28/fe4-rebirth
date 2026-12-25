@@ -2,6 +2,29 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: la ciudad y dar oro se usan desde los menús (DAN-108)
+
+**Caso:** desde los menús se repara, compra, vende, guarda y retira, se visita Yngvi y se da oro.
+
+**Pasos**
+
+1. Correr `godot --headless --fixed-fps 60 --path game res://Tests/InputCheck.tscn`. Con mouse, teclado y control simulados:
+   - `CheckTown`: Noish entra a la ciudad de Chalphy con 107 de oro y una Iron Sword de 33 usos. Repara, vende, guarda y retira; Alec compra lo vendido. Una reparación se cancela con *No* y otra con volver.
+   - `CheckVisit`: Noish visita Yngvi, sale, entra de nuevo y se mueve.
+   - `CheckGifts`: Noish da su oro a Alec en el mapa y dentro del castillo, en las dos vistas.
+   - `CheckManyGifts`: Noish, con la habilidad `Steal`, elige entre 23 unidades. La lista se desplaza.
+2. Abrir la ciudad en ventanas de 1280×720, 1600×720 y 1680×720, con 14 objetos en venta y con la pregunta abierta. Mirar las capturas.
+
+**Esperado:** los precios de DAN-103, todo cabe y se lee, y lo que no se puede hacer dice por qué.
+
+**Obtenido:** lo esperado. Con 107 de oro recupera 5 usos y quedan 7, como en el original. En la primera captura la pregunta agrandaba la ventana y la lista de *Give* quedaba detrás de las unidades; se corrigieron.
+
+**Límites**
+
+- La ventana se abrió en un PC. No se probó en un teléfono, con pantalla táctil ni con un control real.
+- La prueba pone a las unidades y su oro donde hacen falta. En el prólogo, Yngvi se marca como del jugador.
+- No se repitió nada en Mesen: los precios y el movimiento al salir de Yngvi se compararon en DAN-103. El orden de los menús sale del desensamblado.
+
 ## 2026-12-25: el prólogo se puede ganar en el juego (DAN-107)
 
 **Caso:** con los menús del castillo y de la unidad se juega el prólogo completo, hasta tomar Evans.

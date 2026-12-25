@@ -8,6 +8,7 @@ public partial class GameWindow : PanelContainer
 {
     public const int EdgeDistance = 16;
     protected const int SmallText = 18;
+    protected const int MediumText = 22;
     protected const int LargeText = 24;
 
     private const int EdgeWidth = 4;
@@ -129,6 +130,37 @@ public partial class GameWindow : PanelContainer
         };
         return button;
     }
+
+    /// <summary>A button as tall as a finger needs, and only as wide as its text.</summary>
+    /// <param name="style">To change its color.</param>
+    protected static PanelContainer TallButton(string text, Action pressed, Color color, out StyleBoxFlat style)
+    {
+        var button = Button(text, pressed, color);
+        button.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        style = (StyleBoxFlat)button.GetThemeStylebox("panel");
+        style.ContentMarginTop = style.ContentMarginBottom = 8;
+        button.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", MediumText);
+        return button;
+    }
+
+    /// <summary>A list that moves up and down if it does not fit.</summary>
+    protected static ScrollContainer Scrolling(Control list)
+    {
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(list);
+        return scroll;
+    }
+
+    /// <summary>Moves a list to show one of its rows. It does it later, because new rows have no place yet.</summary>
+    /// <param name="row">Tells which one, because by then it may be another. It may also not exist any more.</param>
+    protected void ShowRow(ScrollContainer scroll, Func<int> row) => Callable.From(() =>
+    {
+        if (IsInstanceValid(this) && IsInsideTree() && scroll.GetChild(0) is var list && row() < list.GetChildCount())
+        {
+            scroll.EnsureControlVisible(list.GetChild<Control>(row()));
+        }
+    }).CallDeferred();
 
     protected static bool IsClick(InputEvent input) =>
         input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true };

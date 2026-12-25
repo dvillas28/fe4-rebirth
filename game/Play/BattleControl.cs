@@ -27,6 +27,9 @@ public enum BattleStep
     /// <summary>To choose someone inside the castle, or what it does.</summary>
     Castle,
 
+    /// <summary>To choose what to do with the items in a town.</summary>
+    Town,
+
     /// <summary>To confirm the attack.</summary>
     Forecast,
 
@@ -59,6 +62,7 @@ public partial class BattleControl : Node
     private ChoiceMenu? _menu;
     private ChoiceMenu? _menuBehind;
     private CastleScreen? _castle;
+    private TownScreen? _town;
     private WeaponWindow? _weaponWindow;
     private ForecastWindow? _forecast;
     private Action _goBack = () => { };
@@ -142,6 +146,18 @@ public partial class BattleControl : Node
                 _castle!.Jump(step);
             }
         }
+        else if (Step == BattleStep.Town)
+        {
+            if (x != 0 || y != 0)
+            {
+                _town!.Move(x, y);
+            }
+
+            if (Pressed("previous_unit", "next_unit") is var step and not 0)
+            {
+                _town!.Jump(step);
+            }
+        }
         else if (Step == BattleStep.Forecast && (x != 0 || y != 0))
         {
             // As in the original, right and down go to the next one.
@@ -174,6 +190,9 @@ public partial class BattleControl : Node
             case BattleStep.Castle:
                 _castle!.Accept();
                 break;
+            case BattleStep.Town:
+                _town!.Accept();
+                break;
             case BattleStep.Forecast:
                 Attack();
                 break;
@@ -201,6 +220,7 @@ public partial class BattleControl : Node
         switch (Step)
         {
             case BattleStep.Menu:
+            case BattleStep.Town:
                 _goBack();
                 break;
             case BattleStep.Forecast:
@@ -370,6 +390,11 @@ public partial class BattleControl : Node
             choices.Add(new Choice("Wait", () => Send(new WaitOrder(_unitId, _destination))));
         }
 
+        if (_choices.GiftTargetsFrom(_destination) is { IsEmpty: false } targets)
+        {
+            choices.Add(new Choice("Give", () => OpenGifts(targets)));
+        }
+
         if (isGuarding)
         {
             choices.AddRange(actions);
@@ -378,11 +403,35 @@ public partial class BattleControl : Node
         OpenMenu(new ChoiceMenu(choices), VectorOf(_destination), UndoMove, attacks);
     }
 
+    /// <summary>Asks to whom the unit gives its gold, with the cursor on each one.</summary>
+    private void OpenGifts(IReadOnlyList<BattleUnit> targets)
+    {
+        var menu = new ChoiceMenu([.. targets.Select(target => ChoiceToGive(Unit, target, _destination, Continue))]);
+        OpenMenu(menu, VectorOf(_destination), GoBack);
+        menu.Changed += ShowTarget;
+        ShowTarget();
+
+        void ShowTarget() => _map.Cursor.PlaceAt(VectorOf(targets[menu.Selected].Position));
+
+        void GoBack()
+        {
+            _map.Cursor.PlaceAt(VectorOf(_destination));
+            OpenUnitMenu();
+        }
+    }
+
+    /// <param name="next">What to do after giving it.</param>
+    private Choice ChoiceToGive(BattleUnit unit, BattleUnit target, Tile from, Action next) => new(
+        Names.Of(target),
+        () => Send(new GiveGoldOrder(unit.Id, from, target.Id), next),
+        $"{Gifts.AmountFor(unit, target)} gold");
+
     private Choice ChoiceOf(PlaceAction action)
     {
         Order order = action switch
         {
             PlaceAction.Enter => new EnterCastleOrder(_unitId, _destination),
+            PlaceAction.VisitCastle => new VisitCastleOrder(_unitId, _destination),
             PlaceAction.Seize => new SeizeOrder(_unitId, _destination),
             PlaceAction.Visit => new VisitVillageOrder(_unitId, _destination),
             PlaceAction.Guard => new GuardCastleOrder(_unitId, _destination),
@@ -391,7 +440,8 @@ public partial class BattleControl : Node
         // As in the original, undoing it leaves the unit where it was chosen, or goes on with it if it was already going somewhere.
         Action undoGuard = Unit.InsideCastle is null && !IsInCanto ? LeaveUnit : StartAgain;
         return new Choice(
-            action.ToString(),
+            // The original says the same for any castle.
+            action == PlaceAction.VisitCastle ? "Enter" : action.ToString(),
             action == PlaceAction.Guard ? () => ConfirmGuard((GuardCastleOrder)order, _destination, undoGuard) : () => Send(order));
     }
 
@@ -507,6 +557,7 @@ public partial class BattleControl : Node
         var castle = State.Locations.Single(place => place.Id == unit.InsideCastle);
         return
         [
+            new Choice("Town", () => OpenTown(unit.Id, () => OpenCastle(unit.Id))),
             new Choice(
                 "Sortie",
                 () => StartMoving(unit.Id, goesOut: false, () => OpenCastle(unit.Id)),
@@ -515,7 +566,50 @@ public partial class BattleControl : Node
                 "Guard",
                 () => GuardFromInside(unit),
                 Problem: State.GuardOf(castle) is { } guard ? $"{Names.Of(guard)} already guards the castle" : null),
+            new Choice(
+                "Give",
+                () => OpenGiftsInside(unit),
+                Problem: !Gifts.TargetsInside(State, unit).IsEmpty ? null
+                    : unit.Gold == 0 ? $"{Names.Of(unit)} has no gold"
+                    : $"{Names.Of(unit)} has nobody inside to give gold to"),
         ];
+    }
+
+    private void OpenGiftsInside(BattleUnit unit)
+    {
+        Action goBack = () => OpenCastle(unit.Id);
+        var targets = Gifts.TargetsInside(State, unit)
+            .OrderBy(target => CastleSeatData.SeatOf(_session.CastleSeats, target.Character.GenerationId ?? 0));
+        var menu = new ChoiceMenu([.. targets.Select(target => ChoiceToGive(unit, target, unit.Position, goBack))]);
+        if (_castle is null)
+        {
+            OpenMenu(menu, VectorOf(unit.Position), goBack);
+            return;
+        }
+
+        // The castle stays behind, and a click on it goes back.
+        _castle.MouseBehaviorRecursive = Control.MouseBehaviorRecursiveEnum.Disabled;
+        _menu = menu;
+        // The units are drawn over what comes after them otherwise.
+        menu.ZIndex = 1000;
+        _map.Interface.AddChild(menu);
+        menu.PlaceAt(_castle.CommandArea.Position - new Vector2(0, menu.GetCombinedMinimumSize().Y + 8));
+        Enter(BattleStep.Menu, goBack);
+    }
+
+    /// <param name="leave">What to do after leaving the town.</param>
+    private void OpenTown(int unitId, Action leave)
+    {
+        CloseWindows();
+        _town = new TownScreen(_session, unitId, Trade, leave);
+        _map.Interface.AddChild(_town);
+        Enter(BattleStep.Town, _town.GoBack);
+
+        void Trade(Order order)
+        {
+            _session.Execute(order);
+            _map.Units.Update(State);
+        }
     }
 
     private void UndoMove()
@@ -710,21 +804,32 @@ public partial class BattleControl : Node
         Release();
     });
 
-    private void Send(Order order) => Run(async () =>
+    private void Send(Order order) => Send(order, Continue);
+
+    /// <param name="next">What to do after showing what happened.</param>
+    private void Send(Order order, Action next) => Run(async () =>
     {
         var before = State;
-        await ShowEvents(_session.Execute(order), before, () =>
-        {
-            if (State.Units.FirstOrDefault(unit => unit.CantoMovement is not null) is { } unit)
-            {
-                StartMoving(unit.Id);
-            }
-            else
-            {
-                Release();
-            }
-        });
+        await ShowEvents(_session.Execute(order), before, next);
     });
+
+    /// <summary>Goes on with a unit that has not ended its action, or lets the player choose another.</summary>
+    private void Continue()
+    {
+        if (State.Units.FirstOrDefault(unit => unit.CantoMovement is not null) is not { } pending)
+        {
+            Release();
+        }
+        else if (pending.VisitedCastle is not null)
+        {
+            // As in the original, whoever leaves the town moves again with what it had left.
+            OpenTown(pending.Id, () => StartMoving(pending.Id));
+        }
+        else
+        {
+            StartMoving(pending.Id);
+        }
+    }
 
     private async Task ShowEvents(IReadOnlyList<BattleEvent> events, BattleState before, Action next)
     {
@@ -763,12 +868,12 @@ public partial class BattleControl : Node
 
     private void CloseWindows()
     {
-        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle })
+        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town })
         {
             Close(window);
         }
 
-        (_menu, _menuBehind, _weaponWindow, _forecast, _castle) = (null, null, null, null, null);
+        (_menu, _menuBehind, _weaponWindow, _forecast, _castle, _town) = (null, null, null, null, null, null);
         _map.Units.HideGhost();
     }
 

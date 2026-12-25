@@ -16,7 +16,6 @@ public sealed record CastleGuest(string Name, string Hp, int Seat, MapUnit Pictu
 public partial class CastleScreen : GameWindow
 {
     private const int NameSize = 24;
-    private const int HpSize = 22;
     private const int PictureScale = 3;
     private const int RowSeparation = 6;
 
@@ -34,7 +33,7 @@ public partial class CastleScreen : GameWindow
     private readonly List<StyleBoxFlat> _seats = [];
     private readonly Dictionary<int, CastleGuest> _guests = [];
     private readonly HBoxContainer _commands = new();
-    private readonly Label _message = Text(" ", HpSize);
+    private readonly Label _message = Text(" ", MediumText);
     private readonly Func<int> _frame = () => 0;
     private readonly Action _close = () => { };
     private readonly List<StyleBoxFlat> _buttons = [];
@@ -73,6 +72,9 @@ public partial class CastleScreen : GameWindow
 
     /// <summary>The seat marked.</summary>
     public int Seat { get; private set; }
+
+    /// <summary>Where the command marked is on the screen.</summary>
+    public Rect2 CommandArea => _commands.GetChild<Control>(_command).GetGlobalRect();
 
     /// <summary>Whether a command is being chosen, and not a seat.</summary>
     public bool IsChoosingCommand { get; private set; }
@@ -172,7 +174,7 @@ public partial class CastleScreen : GameWindow
         _message.VerticalAlignment = VerticalAlignment.Center;
         _message.SizeFlagsStretchRatio = 3;
         line.AddChild(_message);
-        var back = Command("Back", _close, out _);
+        var back = TallButton("Back", _close, CommandColor, out _);
         back.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(back);
         Lines.AddChild(line);
@@ -231,7 +233,7 @@ public partial class CastleScreen : GameWindow
         var texts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
         texts.AddThemeConstantOverride("separation", 0);
         texts.AddChild(Text(guest.Name, NameSize, guest.Problem is null ? null : Dim));
-        texts.AddChild(Text(guest.Hp, HpSize, Dim));
+        texts.AddChild(Text(guest.Hp, MediumText, Dim));
         line.AddChild(texts);
         seat.AddChild(line);
         return seat;
@@ -280,7 +282,7 @@ public partial class CastleScreen : GameWindow
         for (var i = 0; i < commands.Count; i++)
         {
             var index = i;
-            var button = Command(
+            var button = TallButton(
                 commands[i].Text,
                 () =>
                 {
@@ -288,6 +290,7 @@ public partial class CastleScreen : GameWindow
                     SelectCommand(index);
                     Accept();
                 },
+                CommandColor,
                 out var style);
             button.CustomMinimumSize = new Vector2(200, 0);
             button.Modulate = commands[i].IsEnabled ? Colors.White : new Color(1, 1, 1, 0.5f);
@@ -311,16 +314,5 @@ public partial class CastleScreen : GameWindow
     {
         _message.Text = problem ?? " ";
         _message.AddThemeColorOverride("font_color", ProblemColor);
-    }
-
-    /// <summary>A button as tall as a finger needs.</summary>
-    private static PanelContainer Command(string text, Action pressed, out StyleBoxFlat style)
-    {
-        var button = Button(text, pressed, CommandColor);
-        button.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        style = (StyleBoxFlat)button.GetThemeStylebox("panel");
-        style.ContentMarginTop = style.ContentMarginBottom = 8;
-        button.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", HpSize);
-        return button;
     }
 }
