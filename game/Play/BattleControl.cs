@@ -109,10 +109,17 @@ public partial class BattleControl : Node
             return;
         }
 
-        // With nobody chosen there is nothing to go back from, so the right button is free. It is only for the mouse, which has
-        // no other one.
-        var isRightClick = @event is InputEventMouseButton { ButtonIndex: MouseButton.Right } && Step == BattleStep.Free;
-        Action? action = @event.IsActionPressed("unit_sheet") || (isRightClick && @event.IsPressed()) ? OpenOrCloseSheet
+        // With nobody chosen there is nothing to go back from, so the right button shows the sheet of who is under the mouse. The
+        // cursor may be somewhere else, if the keys moved it.
+        if (Step == BattleStep.Free && @event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } click)
+        {
+            GetViewport().SetInputAsHandled();
+            _map.Cursor.PlaceAt(_map.Camera.TileAt(click.Position));
+            OpenOrCloseSheet();
+            return;
+        }
+
+        Action? action = @event.IsActionPressed("unit_sheet") ? OpenOrCloseSheet
             : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
             : @event.IsActionPressed("open_menu") ? OpenMapMenuIfFree
@@ -285,10 +292,18 @@ public partial class BattleControl : Node
         }
         else if (unit.Army != State.ActiveArmy && unit.Status != UnitStatus.Sleep)
         {
-            var range = _session.RangeOf(unit.Id);
-            _map.Range.ShowRange(range, range.CanStopAt, State.Map.Width, State.Map.Height);
-            Enter(BattleStep.Looking, Release);
+            LookAt(unit.Id);
         }
+    }
+
+    /// <summary>Shows the range of a unit that is not the player's to move.</summary>
+    private void LookAt(int unitId)
+    {
+        CloseWindows();
+        _unitId = unitId;
+        var range = _session.RangeOf(unitId);
+        _map.Range.ShowRange(range, range.CanStopAt, State.Map.Width, State.Map.Height);
+        Enter(BattleStep.Looking, Release);
     }
 
     private void StartMoving(int unitId) => StartMoving(unitId, goesOut: false, Release);
@@ -646,8 +661,9 @@ public partial class BattleControl : Node
             case BattleStep.Looking:
                 if (State.UnitAt(CursorTile) is { } unit)
                 {
-                    var tile = CursorTile;
-                    OpenSheet(unit.Id, Step == BattleStep.Free ? Release : () => Choose(tile));
+                    // The range may be that of another one, because the cursor goes on moving.
+                    var looked = _unitId;
+                    OpenSheet(unit.Id, Step == BattleStep.Free ? Release : () => LookAt(looked));
                 }
 
                 break;

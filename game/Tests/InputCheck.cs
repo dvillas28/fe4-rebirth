@@ -1048,8 +1048,24 @@ public partial class InputCheck : Node
         await Tap(sheet);
         Check(_map.Battle.Step == BattleStep.Sheet && Sheet.UnitId == 4 && !_map.Range.HasRange);
         await Tap(sheet);
-        Check(_map.Battle.Step == BattleStep.Looking && _map.Range.HasRange);
+        Check(_map.Battle.Step == BattleStep.Looking && _map.Range.HasRange && !HasSheet());
+        // It is the same range after the sheet of someone else.
+        var range = RangeShown();
+        Check(range.Length > 0);
+        await keyboard.Point(new Vector2I(59, 12));
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.UnitId == 1);
+        await Tap(sheet);
+        Check(_map.Battle.Step == BattleStep.Looking && !HasSheet() && RangeShown().SequenceEqual(range));
         await keyboard.Back();
+        Check(_map.Battle.Step == BattleStep.Free);
+
+        // The right button is for who is under the mouse, even if the keys took the cursor somewhere else.
+        await mouse.Point(new Vector2I(59, 12));
+        await keyboard.Point(new Vector2I(60, 13));
+        await mouse.Click(ScreenPosition(new Vector2I(59, 12)), MouseButton.Right);
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.UnitId == 1 && _map.Cursor.Tile == new Vector2I(59, 12));
+        await Tap(sheet);
 
         // The key also works in the castle, on the seat or the name marked, and does nothing on an empty seat.
         Restart(state.With(Home(state.Unit(1))));
@@ -1121,6 +1137,14 @@ public partial class InputCheck : Node
             Check(LabelsIn(Sheet).All(label => window.Encloses(label.GetGlobalRect())));
             await keyboard.CloseSheet();
         }
+
+        Tile[] RangeShown() =>
+        [
+            .. Enumerable.Range(0, state.Map.Width * state.Map.Height)
+                .Select(i => new Tile(i % state.Map.Width, i / state.Map.Width)).Where(_map.Range.IsMarkedToMove),
+        ];
+
+        bool HasSheet() => _map.Interface.GetChildren().OfType<UnitSheetScreen>().Any(screen => screen.Visible);
     }
 
     /// <summary>A thief gives to anyone, so it may have to choose among everybody.</summary>
