@@ -4,12 +4,14 @@
     tools/heavy.py <command> [argument ...]
 
 While another one runs, it waits for its turn. A turn lasts until the command and all
-that it started end, even if this script is killed first. With too little memory it
-runs nothing.
+that it started end. If this script is killed with SIGKILL, what goes on running keeps
+the turn unless a program in between closed the lock, as Python does by default.
+With too little memory it runs nothing.
 tools/check.sh and tools/mesen/emulator.py already take their turn by themselves.
 """
 
 import contextlib
+import ctypes
 import fcntl
 import os
 import signal
@@ -22,6 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 INSIDE = "FE4_HEAVY_TURN"
 # tools/check.sh takes about 1 GB at its peak, and Mesen less. The rest is so that nothing else runs out.
 NEEDED_MB = 2048
+# From Linux's prctl.h: the processes that lose their parent become children of this one, which can then wait for them.
+PR_SET_CHILD_SUBREAPER = 36
 
 
 def lock_file():
@@ -80,22 +84,42 @@ def turn(what):
             del os.environ[INSIDE]
 
 
+def run(command, environment):
+    """Runs a command and waits for it and for all that it started. Returns its exit code."""
+    if sys.platform == "linux":
+        ctypes.CDLL(None).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)
+    try:
+        process = subprocess.Popen(command, env=environment, close_fds=False)
+    except OSError as error:
+        sys.exit(f"{command[0]} could not run: {error.strerror}.")
+
+    def forward(number, _):
+        # The terminal already sends SIGINT to the command.
+        if process.returncode is not None:
+            sys.exit(128 + number)
+        if number != signal.SIGINT:
+            process.send_signal(number)
+
+    for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, forward)
+    code = process.wait()
+    with contextlib.suppress(ChildProcessError):
+        while True:
+            if os.waitpid(-1, os.WNOHANG)[0] == 0:
+                print(f"{command[0]} ended, but not all that it started. Waiting for it: 'pgrep -aP {os.getpid()}' lists it.", file=sys.stderr, flush=True)
+                os.wait()
+    return 128 - code if code < 0 else code
+
+
 def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         sys.exit(__doc__)
     command = sys.argv[1:]
-    # .NET leaves servers running to build faster the next time. They would keep the turn, and about 1 GB, for minutes.
     with turn(" ".join(command)):
+        # .NET leaves servers running to build faster the next time. They would keep the turn, and about 1 GB, for minutes.
         servers = {"MSBUILDDISABLENODEREUSE": "1", "UseSharedCompilation": "false"}
-        try:
-            process = subprocess.Popen(command, env={**os.environ, **servers}, close_fds=False)
-        except OSError as error:
-            sys.exit(f"{command[0]} could not run: {error.strerror}.")
-        # The command decides what to do with these.
-        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            signal.signal(number, lambda received, _: received == signal.SIGINT or process.send_signal(received))
-        code = process.wait()
-    sys.exit(128 - code if code < 0 else code)
+        code = run(command, {**os.environ, **servers})
+    sys.exit(code)
 
 
 if __name__ == "__main__":
