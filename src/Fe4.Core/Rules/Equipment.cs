@@ -55,11 +55,49 @@ public static class Equipment
         return rank == WeaponRank.Holy || rank <= item.Rank;
     }
 
-    /// <summary>Returns a unit after it gets an item, which it equips if it had no weapon.</summary>
-    internal static BattleUnit Receive(BattleUnit unit, ItemData item, HolyBloodData holyBlood)
+    /// <summary>
+    /// Whether a unit could use an item, which is what the shops ask. It is less than <see cref="CanEquip"/>: anyone can take a
+    /// holy weapon or a drained tome.
+    /// </summary>
+    public static bool CanUse(BattleUnit unit, ItemData item, HolyBloodData holyBlood)
     {
-        var after = unit with { Inventory = unit.Inventory.Add(new InventoryItem(item, item.Durability)) };
+        if (item.EquipmentType is not (EquipmentType.Weapon or EquipmentType.Staff) || item.Weapon is not { } weapon)
+        {
+            return true;
+        }
+
+        if (item.EquipmentType == EquipmentType.Weapon
+            && weapon.Trait == WeaponTrait.FemaleOnly
+            && unit.Character.Gender != Gender.Female)
+        {
+            return false;
+        }
+
+        var rank = WeaponRanks.Of(unit.Class, unit.Character.HolyBlood, weapon.Type, holyBlood);
+        return item.Rank == WeaponRank.Holy || rank == WeaponRank.Holy || (rank != WeaponRank.None && rank <= item.Rank);
+    }
+
+    /// <summary>Returns a unit after it gets a new item, which it equips if it had no weapon.</summary>
+    internal static BattleUnit Receive(BattleUnit unit, ItemData item, HolyBloodData holyBlood) =>
+        Receive(unit, new InventoryItem(item, item.Durability), holyBlood);
+
+    /// <summary>Returns a unit after it gets an item, which it equips if it had no weapon.</summary>
+    internal static BattleUnit Receive(BattleUnit unit, InventoryItem item, HolyBloodData holyBlood)
+    {
+        var after = unit with { Inventory = unit.Inventory.Add(item) };
         return after.EquippedSlot is null ? after with { EquippedSlot = FirstUsableWeapon(after, holyBlood) } : after;
+    }
+
+    /// <summary>Returns a unit without an item. If it was equipped, the first weapon that it can use takes its place.</summary>
+    internal static BattleUnit Remove(BattleUnit unit, int slot, HolyBloodData holyBlood)
+    {
+        var after = unit with { Inventory = unit.Inventory.RemoveAt(slot) };
+        return after with
+        {
+            EquippedSlot = unit.EquippedSlot == slot ? FirstUsableWeapon(after, holyBlood)
+                : unit.EquippedSlot > slot ? unit.EquippedSlot - 1
+                : unit.EquippedSlot,
+        };
     }
 
     private static bool IsMagic(WeaponType type) => type is

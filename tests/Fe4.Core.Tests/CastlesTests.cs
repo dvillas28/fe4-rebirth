@@ -427,7 +427,7 @@ public sealed class CastlesTests
         var rider = Lord(0, new Tile(7, 5)) with { CantoMovement = 60 };
         var state = Started(rider, Unit(1, Foes, new Tile(6, 5)));
 
-        AssertRejected("cannot attack again", state, new AttackOrder(0, new Tile(7, 5), 0, 1));
+        AssertRejected("cannot attack", state, new AttackOrder(0, new Tile(7, 5), 0, 1));
         Assert.True(Execute(state, new VisitVillageOrder(0, Village)).State.Unit(0).HasActed);
         Assert.Equal(Home, Execute(state, new EnterCastleOrder(0, HomeGate)).State.Unit(0).InsideCastle);
         Assert.Equal(new Tile(FriendsGate.X, 1), Execute(state, new GuardCastleOrder(0, FriendsGate)).State.Unit(0).Position);

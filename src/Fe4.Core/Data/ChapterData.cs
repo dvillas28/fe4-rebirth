@@ -180,6 +180,7 @@ public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[
 /// destroyed. Null if it does not change.
 /// </param>
 /// <param name="Closed">How the map changes when someone visits a village. Null if it does not change.</param>
+/// <param name="Services">What the town of a castle offers. Null for villages.</param>
 public sealed record LocationData(
     int Id,
     LocationKind Kind,
@@ -188,7 +189,8 @@ public sealed record LocationData(
     int Y,
     int Gold = 0,
     TileChange[]? Damage = null,
-    TileChange? Closed = null)
+    TileChange? Closed = null,
+    TownService[]? Services = null)
 {
     /// <summary>What a raid takes from a village.</summary>
     public const int GoldPerRaid = 500;

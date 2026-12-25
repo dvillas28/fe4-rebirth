@@ -64,6 +64,28 @@ public sealed record VillageRaided(int UnitId, int Village, int GoldLost, int Go
 /// <param name="Gold">All that the village had. The unit may keep less.</param>
 public sealed record VillageClosed(int UnitId, int Village, int Gold) : BattleEvent;
 
+/// <summary>The unit is in the town of a castle that is not its home. It can still move afterwards.</summary>
+/// <param name="Castle">The number of its location.</param>
+public sealed record CastleVisited(int UnitId, int Castle) : BattleEvent;
+
+public sealed record ItemBought(int UnitId, InventoryItem Item, int Price) : BattleEvent;
+
+/// <param name="Price">What it is worth. The unit may keep less.</param>
+public sealed record ItemSold(int UnitId, InventoryItem Item, int Price) : BattleEvent;
+
+/// <param name="Slot">The place in the unit's inventory, counted from 0.</param>
+/// <param name="Uses">Those it got back.</param>
+public sealed record ItemRepaired(int UnitId, int Slot, int Uses, int Price) : BattleEvent;
+
+/// <summary>The unit left something in its depot.</summary>
+public sealed record ItemStored(int UnitId, InventoryItem Item) : BattleEvent;
+
+/// <summary>The unit took something from its depot.</summary>
+public sealed record StoredItemTaken(int UnitId, InventoryItem Item) : BattleEvent;
+
+/// <param name="Amount">What the target kept. The rest went back to the unit.</param>
+public sealed record GoldGiven(int UnitId, int TargetId, int Amount) : BattleEvent;
+
 /// <summary>The player took the castle where the unit was a prisoner. It is now inside its army's home castle, healed.</summary>
 public sealed record CaptiveFreed(int UnitId) : BattleEvent;
 

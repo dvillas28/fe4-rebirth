@@ -105,6 +105,10 @@ public partial class BattlePlayback : Node
                     LookAt(raided.UnitId);
                     await ShowMessage($"{Names.Of(units[raided.UnitId])} raided a village and took {raided.GoldLost} gold");
                     break;
+                case GoldGiven given:
+                    await ShowMessage(
+                        $"{Names.Of(units[given.UnitId])} gave {given.Amount} gold to {Names.Of(units[given.TargetId])}");
+                    break;
                 case VillageClosed visited:
                     LookAt(visited.UnitId);
                     await ShowMessage($"{Names.Of(units[visited.UnitId])} received {visited.Gold} gold");
@@ -151,6 +155,9 @@ public partial class BattlePlayback : Node
                     break;
                 // The scenes of the events are not seen yet. It is part of DAN-74.
                 case ActionEnded or CantoStarted or StoppedAtHomeGate or SceneShown:
+                    break;
+                // The town's own menus will show them. It is part of DAN-75.
+                case CastleVisited or ItemBought or ItemSold or ItemRepaired or ItemStored or StoredItemTaken:
                     break;
                 default:
                     throw new NotSupportedException($"The game does not show {happened.GetType().Name} yet.");

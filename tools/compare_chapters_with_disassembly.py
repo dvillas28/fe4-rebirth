@@ -88,8 +88,8 @@ def read_expected(source):
         return [read_tiles(label) for label in labels]
 
     locations = []
-    pattern = r"\.structChapter(Castle|Village)LocationEntry (\w+),(?: (\w+),)? \[(\d+), (\d+)\]"
-    for kind, name, title, x, y in re.findall(pattern, script):
+    pattern = r"\.structChapter(Castle|Village)LocationEntry (\w+),(?: (\w+),)? \[(\d+), (\d+)\](?:, ([^,\n]+),)?"
+    for kind, name, title, x, y, facilities in re.findall(pattern, script):
         location = {"id": location_ids[name], "kind": kind.lower()}
         if title:
             location["japaneseName"] = castle_names[title.removesuffix("Name")]
@@ -98,6 +98,9 @@ def read_expected(source):
         locations[-1]["damage"] = [
             {"x": int(x) - 1, "y": int(y) - 1, "tiles": tiles} for tiles in read_damage(kind, location["id"])
         ]
+        if kind == "Castle":
+            names = re.findall(r"CastleFacility(\w+)", facilities)
+            locations[-1]["services"] = sorted(name[0].lower() + name[1:] for name in names)
         if kind == "Village":
             locations[-1]["closed"] = {"x": int(x) - 1, "y": int(y) - 1, "tiles": read_tiles("aVillageClosedTiles")}
 

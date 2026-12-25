@@ -73,6 +73,9 @@ public sealed class BattleState
     /// <summary>The villages that someone already visited, by their numbers. Nobody else can, nor raid them.</summary>
     public ImmutableHashSet<int> ClosedVillages { get; private set; } = [];
 
+    /// <summary>What the units sold, in that order. All the secondhand shops have the same.</summary>
+    public ImmutableArray<InventoryItem> SecondhandStock { get; private set; } = [];
+
     /// <summary>What has already happened in the chapter, by the numbers that <see cref="IfEventHappened"/> uses.</summary>
     public ImmutableHashSet<int> PastEvents { get; private set; } = [];
 
@@ -186,6 +189,9 @@ public sealed class BattleState
     /// <param name="village">The number of its location.</param>
     public BattleState WithClosedVillage(int village) =>
         Change(state => state.ClosedVillages = ClosedVillages.Add(village));
+
+    /// <summary>Returns the battlefield with other items for sale. See <see cref="SecondhandStock"/>.</summary>
+    public BattleState WithSecondhandStock(ImmutableArray<InventoryItem> stock) => Change(state => state.SecondhandStock = stock);
 
     /// <summary>Returns the battlefield once something has happened. See <see cref="PastEvents"/>.</summary>
     public BattleState WithPastEvent(int number) => Change(state => state.PastEvents = PastEvents.Add(number));

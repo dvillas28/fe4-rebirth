@@ -54,6 +54,17 @@ public class ChapterExtractorTests(ExtractedDataFixture fixture) : IClassFixture
     }
 
     [Fact]
+    public void EvansHasNoTownAndTheOthersHaveNoItemShop()
+    {
+        TownService[] services = [TownService.Augury, TownService.Depot, TownService.RepairShop, TownService.SecondhandShop];
+
+        Assert.Equal(
+            [services, services, []],
+            Prologue.Locations.Where(place => place.Kind == LocationKind.Castle).Select(castle => castle.Services!.Order().ToArray()));
+        Assert.All(Prologue.Locations.Where(place => place.Kind == LocationKind.Village), village => Assert.Null(village.Services));
+    }
+
+    [Fact]
     public void VillagesHaveGoldAndCastlesDoNot() => Assert.All(
         Prologue.Locations,
         place => Assert.Equal(place.Kind == LocationKind.Village ? 5000 : 0, place.Gold));

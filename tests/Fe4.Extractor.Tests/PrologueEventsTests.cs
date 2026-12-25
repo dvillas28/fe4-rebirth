@@ -233,6 +233,33 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
         Assert.Contains(result.Events, happened => happened is SceneShown { Step: Speak });
     }
 
+    [Fact]
+    public void VisitingYngviLeavesTheMovementThatTheOriginalLeaves()
+    {
+        var state = At(turn: 2, Player).WithCastleOwner(Yngvi, Player);
+        var chalphy = fixture.Prologue.Locations.Single(place => place.Id == 0);
+        var guard = state.Units.Single(unit => unit.Position == new Tile(chalphy.X, chalphy.Y)) with { Position = new Tile(33, 27) };
+        state = state.WithUnits(state.Units.Where(unit => unit.Army == Player)).With(guard);
+
+        var result = Runner.Execute(state, new VisitCastleOrder(guard.Id, YngviGate));
+
+        // The original keeps 34: it counts one more from the start, and does not let it get to 0.
+        Assert.Equal((Yngvi, 33), (result.State.Unit(guard.Id).VisitedCastle, result.State.Unit(guard.Id).CantoMovement));
+    }
+
+    [Fact]
+    public void EthlynGivesQuanWhatHeCanCarry()
+    {
+        var state = At(turn: 3, Player);
+        var quan = Find(state, Quan)! with { Position = new Tile(50, 20), Gold = 48000 };
+        var ethlyn = Find(state, Ethlyn)! with { Position = new Tile(51, 20), Gold = 3000 };
+
+        var result = Runner.Execute(state.With(quan).With(ethlyn), new GiveGoldOrder(ethlyn.Id, ethlyn.Position, quan.Id));
+
+        Assert.Equal((50000, 1000), (Find(result.State, Quan)!.Gold, Find(result.State, Ethlyn)!.Gold));
+        Assert.Equal((false, true), (Find(result.State, Quan)!.HasActed, Find(result.State, Ethlyn)!.HasActed));
+    }
+
     private BattleState Tell(BattleState state, Occurrence happened) =>
         fixture.PrologueEventRunner.Tell(state, happened, []);
 
