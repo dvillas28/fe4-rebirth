@@ -151,7 +151,9 @@ internal sealed class EventScriptReader(Rom rom, ChapterData chapter)
         0x4E when !isOpening && rom.Byte(address + 1) == ArrivingGroup => (new ArriveRestOfGroup(), 2),
         0x57 => (
             new GiveItem(
-                rom.Word(address + 1) == None ? null : CharacterAt(address + 1), _playerItems.ItemOf(rom.Byte(address + 3))),
+                rom.Word(address + 1) == None ? null : CharacterAt(address + 1),
+                _playerItems.ItemOf(rom.Byte(address + 3)),
+                rom.Byte(address + 3)),
             4),
         0x5C => (new ChangeMap(), 1),
         0x5F => ReadAction(address),

@@ -207,6 +207,39 @@ public sealed class TownTests
     }
 
     [Fact]
+    public void ItemsAreListedByTheirNumbersAndNotByWhenTheyArrived()
+    {
+        var second = NewSword with { Number = 20 };
+        var first = UsedSword with { Number = 10 };
+        var state = Battle(AtHome(Unit(0, HomeGate, second, first)));
+
+        var stored = Execute(Execute(state, new StoreItemOrder(0, 0)).State, new StoreItemOrder(0, 0)).State;
+        var sold = Execute(Execute(state, new SellItemOrder(0, 0)).State, new SellItemOrder(0, 0)).State;
+
+        Assert.Equal([first, second], stored.Unit(0).StoredItems);
+        Assert.Equal([first, second], sold.SecondhandStock);
+    }
+
+    [Fact]
+    public void ItemOverTheLimitIsNotSold()
+    {
+        var state = Battle(AtHome(Unit(0, HomeGate, [.. Enumerable.Repeat(NewSword, 8)])));
+
+        AssertRejected("over 7 items", state, new SellItemOrder(0, 7));
+        Assert.Equal(7, Execute(state, new SellItemOrder(0, 6)).State.Unit(0).Inventory.Length);
+    }
+
+    [Fact]
+    public void MissingServicesAskToExtractAgain()
+    {
+        var state = Battle(services: null, AtHome(Unit(0, HomeGate, UsedSword)));
+
+        var problem = Assert.Throws<InvalidOperationException>(() => Execute(state, new RepairItemOrder(0, 0)));
+
+        Assert.Contains("Run the extractor again", problem.Message);
+    }
+
+    [Fact]
     public void WhoCannotUseATown()
     {
         var unit = AtHome(Unit(0, HomeGate, UsedSword) with { Gold = 5000 });
@@ -361,7 +394,7 @@ public sealed class TownTests
     private static BattleState Battle(params BattleUnit[] units) => Battle(AllServices, units);
 
     /// <summary>All plains, but for the castles, whose walls leave only the gate.</summary>
-    private static BattleState Battle(TownService[] services, params BattleUnit[] units)
+    private static BattleState Battle(TownService[]? services, params BattleUnit[] units)
     {
         var terrains = new int[MapData.TileCount];
         (terrains[1], terrains[2], terrains[3]) = (Plain, CastleTerrain, Wall);

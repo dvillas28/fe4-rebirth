@@ -29,6 +29,7 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
         Assert.Equal([new HolyBlood(HolyBloodline.Baldr, IsMajor: true)], sigurd.HolyBlood);
         // Player item IDs are resolved: a Steel Sword and an Iron Lance.
         Assert.Equal(["はがねの剣", "てつのやり"], sigurd.ItemIds.Select(id => fixture.Data.Items[id].JapaneseName));
+        Assert.Equal(sigurd.ItemIds.Count, sigurd.ItemNumbers!.Distinct().Count());
     }
 
     [Fact]

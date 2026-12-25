@@ -78,8 +78,9 @@ public static class Equipment
     }
 
     /// <summary>Returns a unit after it gets a new item, which it equips if it had no weapon.</summary>
-    internal static BattleUnit Receive(BattleUnit unit, ItemData item, HolyBloodData holyBlood) =>
-        Receive(unit, new InventoryItem(item, item.Durability), holyBlood);
+    /// <param name="number">See <see cref="InventoryItem.Number"/>.</param>
+    internal static BattleUnit Receive(BattleUnit unit, ItemData item, int number, HolyBloodData holyBlood) =>
+        Receive(unit, new InventoryItem(item, item.Durability, Number: number), holyBlood);
 
     /// <summary>Returns a unit after it gets an item, which it equips if it had no weapon.</summary>
     internal static BattleUnit Receive(BattleUnit unit, InventoryItem item, HolyBloodData holyBlood)

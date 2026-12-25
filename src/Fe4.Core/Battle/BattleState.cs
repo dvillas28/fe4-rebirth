@@ -73,7 +73,7 @@ public sealed class BattleState
     /// <summary>The villages that someone already visited, by their numbers. Nobody else can, nor raid them.</summary>
     public ImmutableHashSet<int> ClosedVillages { get; private set; } = [];
 
-    /// <summary>What the units sold, in that order. All the secondhand shops have the same.</summary>
+    /// <summary>What the units sold, by <see cref="InventoryItem.Number"/>. All the secondhand shops have the same.</summary>
     public ImmutableArray<InventoryItem> SecondhandStock { get; private set; } = [];
 
     /// <summary>What has already happened in the chapter, by the numbers that <see cref="IfEventHappened"/> uses.</summary>

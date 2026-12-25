@@ -34,7 +34,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Límites**
 
 - En el juego todavía no se pueden elegir estas acciones: el menú es de DAN-75.
-- No se compararon en Mesen `Bargain`, dar oro con `Steal` ni el máximo de 7 objetos. Salen del desensamblado.
+- No se compararon en Mesen `Bargain`, dar oro con `Steal`, el máximo de 7 objetos ni el orden en que se listan los objetos. Salen del desensamblado.
 
 ## 2026-12-25: tomar castillos y visitar aldeas da lo mismo que en el juego (DAN-102)
 

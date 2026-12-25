@@ -206,7 +206,7 @@ public sealed class EventRunner(
                 ?? throw new InvalidOperationException(
                     $"There is no item {give.ItemId}, which an event gives. Run the extractor again, as the README says.");
             events.Add(new ItemObtained(unit.Id, item));
-            return state.With(Equipment.Receive(unit, item, runner._holyBlood));
+            return state.With(Equipment.Receive(unit, item, give.Number, runner._holyBlood));
         }
 
         private static BattleState Pay(BattleState state)

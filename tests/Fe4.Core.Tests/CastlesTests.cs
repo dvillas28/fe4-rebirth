@@ -477,7 +477,7 @@ public sealed class CastlesTests
     {
         var script = new ChapterEvents(
             [],
-            [new EventRule(new PhaseBegan(1, Foes), null, [], [new GiveItem(90, 0), new PayForCastles()])],
+            [new EventRule(new PhaseBegan(1, Foes), null, [], [new GiveItem(90, 0, 7), new PayForCastles()])],
             [],
             []);
         var state = Started(Inside(Unit(0, Player, HomeGate), Home), Unit(1, Foes, NearFoes)).WithCastleOwner(FoesCastle, Player);

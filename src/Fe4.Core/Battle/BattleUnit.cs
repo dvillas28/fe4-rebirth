@@ -41,7 +41,7 @@ public sealed record BattleUnit
 
     public ImmutableArray<InventoryItem> Inventory { get; init; } = [];
 
-    /// <summary>What it left in the depot, which is its own and the same in every town.</summary>
+    /// <summary>What it left in the depot, by <see cref="InventoryItem.Number"/>. The depot is its own and the same in every town.</summary>
     public ImmutableArray<InventoryItem> StoredItems { get; init; } = [];
 
     /// <summary>The place in the inventory of the equipped weapon, counted from 0. Null if there is none.</summary>

@@ -24,7 +24,7 @@ Que las reglas permitan comprar, vender, reparar y guardar objetos en la ciudad 
 
 | Servicio | Reglas |
 | --- | --- |
-| Casa de empeño | Todas venden lo mismo: lo que vendió el jugador, con sus usos y sus victorias. No se compra lo que la unidad no podría usar, ni con 7 objetos encima. Las armas sagradas no se venden |
+| Casa de empeño | Todas venden lo mismo: lo que vendió el jugador, con sus usos y sus victorias. No se compra lo que la unidad no podría usar, ni con 7 objetos encima. No se venden las armas sagradas ni lo que pase de 7 objetos |
 | Reparación | Si el oro no alcanza, se reparan los usos que se puedan pagar, a costo / usos máximos cada uno. Un arma rota vuelve a ser la de antes |
 | Depósito | Cada unidad tiene el suyo. No se retira con 7 objetos encima |
 
@@ -44,16 +44,16 @@ Al vender o guardar el arma equipada, se equipa la primera que se pueda usar.
 
 - **Órdenes:** `VisitCastleOrder`, `BuyItemOrder`, `SellItemOrder`, `RepairItemOrder`, `StoreItemOrder`, `TakeStoredItemOrder` y `GiveGoldOrder`. Cada una tiene su suceso.
 - **Estado:** `BattleState.SecondhandStock` es lo que hay a la venta. `BattleUnit.StoredItems` es el depósito y `VisitedCastle`, el castillo que visita; se borra al moverse.
-- **Datos:** el extractor agrega a cada castillo sus servicios. Un servicio desconocido, o una lista de objetos en venta, detiene la extracción.
+- **Datos:** el extractor agrega a cada castillo sus servicios. Si faltan, porque los datos son anteriores, usar la ciudad pide volver a extraer. Un servicio desconocido, o una lista de objetos en venta, detiene la extracción.
 - **Juego:** avisa cuando se entrega oro. Lo demás se mostrará en el menú, que es de DAN-75.
 
-**Diferencia con el original:** la casa de empeño lista los objetos en el orden en que se vendieron. El original los lista por su número interno, que aquí no existe. No cambia qué se puede comprar ni a qué precio.
+**Orden de las listas.** La casa de empeño y el depósito muestran los objetos según su número en la tabla de objetos únicos de la ROM, no según cuándo llegaron. Por eso el extractor guarda ese número en los objetos de los personajes y en los que dan los eventos, y `InventoryItem.Number` lo conserva.
 
 ## Cómo se comprueba
 
 1. `TownTests`, sin ROM: precios, condiciones y rechazos de cada operación.
 2. `PrologueEventsTests` y `ChapterExtractorTests`, con la ROM: servicios de cada castillo, movimiento que queda al visitar Yngvi y oro que Ethlyn da a Quan.
-3. `tools/compare_chapters_with_disassembly.py` compara los servicios.
+3. `tools/compare_chapters_with_disassembly.py` compara los servicios. `compare_with_disassembly.py` y `compare_events_with_disassembly.py`, los números de los objetos.
 4. En Mesen, usando los menús: precios de un arma nueva, usada y rota, reparación completa y parcial, depósito, visita a Yngvi y dar oro.
 5. `tools/check.sh` sin errores.
 

@@ -478,7 +478,7 @@ public sealed class BattleRunner(
             : throw new InvalidOperationException(
                 $"There is no item {itemId}, which character {loser.Character.Id} drops. Run the extractor again, as the README says.");
         events.Add(new ItemObtained(winner.Id, item));
-        return (state.WithTakenDrop(drop), Equipment.Receive(winner, item, holyBlood));
+        return (state.WithTakenDrop(drop), Equipment.Receive(winner, item, drop, holyBlood));
     }
 
     /// <summary>Returns the unit that an order is for, which must be able to act.</summary>

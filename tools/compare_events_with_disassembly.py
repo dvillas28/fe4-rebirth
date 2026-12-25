@@ -84,8 +84,10 @@ class Source:
         for number, row in enumerate(read_rows(folder / "data/character/CharacterData.csv"), start=1):
             self.names["".join(row[:3])] = number
         items = {row[0] or row[1]: number for number, row in enumerate(read_rows(folder / "data/item/ItemData.csv"))}
-        for row in read_rows(folder / "data/item/PlayerItemTable.csv"):
+        self.player_items = {}
+        for number, row in enumerate(read_rows(folder / "data/item/PlayerItemTable.csv"), start=1):
             self.names[row[0]] = items[row[1]]
+            self.player_items[row[0]] = number
         # The addresses of the texts are in the comments, and those of the names of the castles in a list.
         for label, address in re.findall(r"^\s*(dialogue\w+) .*; ([0-9A-F]{2}/?[0-9A-F]{4})\s*$", self.text("build.asm"), re.M):
             self.names[label] = int(address.replace("/", ""), 16)
@@ -247,7 +249,8 @@ def read_steps(source, lines, start, is_opening):
                 step("pointAt", characterId=pointed)
             case "GIVE_UNIT_PID":
                 character, item = numbers()
-                step("giveItem", **({} if character == ANYTHING else {"characterId": character}), itemId=item)
+                step("giveItem", **({} if character == ANYTHING else {"characterId": character}), itemId=item,
+                    number=source.player_items[words[1]])
             case "SET_SCRIPTED_ACTION" if source.value(words[3]) == GUARD and source.value(words[4]) == NOBODY:
                 character, x, y = numbers(0, 3)
                 # The gate of a castle is two tiles below its place.

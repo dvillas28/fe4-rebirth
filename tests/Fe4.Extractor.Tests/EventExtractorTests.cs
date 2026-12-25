@@ -65,7 +65,7 @@ public sealed class EventExtractorTests(ExtractedDataFixture fixture) : IClassFi
         Assert.Equal([new CharactersTalked(Sigurd, Arvis), new CharactersTalked(Arvis, Sigurd)], rules.Select(rule => rule.When));
 
         // The silver sword.
-        Assert.Contains(new GiveItem(Sigurd, 2), rules[0].Then);
+        Assert.Contains(new GiveItem(Sigurd, 2, 10), rules[0].Then);
         var branch = Assert.Single(rules[0].Then.OfType<IfHappened>());
         Assert.Equal(26, branch.Event);
         Assert.NotEqual(branch.Then[0], branch.Otherwise[0]);

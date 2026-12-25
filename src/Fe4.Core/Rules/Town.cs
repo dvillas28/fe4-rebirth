@@ -35,13 +35,16 @@ internal sealed class Town(HolyBloodData holyBlood)
         RequireService(state, unit, TownService.SecondhandShop);
         var item = Carried(unit, order.Slot);
         BattleRunner.Require(
+            order.Slot < MostItems,
+            $"Unit {unit.Id} cannot sell what it carries over {MostItems} items. It must sell or store another first.");
+        BattleRunner.Require(
             Prices.Whole(item).Rank != WeaponRank.Holy,
             $"Unit {unit.Id} cannot sell item {item.Item.Id}, which is a holy weapon.");
         var price = Prices.ToSell(item);
 
         events.Add(new ItemSold(unit.Id, item, price));
         return state
-            .WithSecondhandStock(state.SecondhandStock.Add(item))
+            .WithSecondhandStock(InOrder(state.SecondhandStock, item))
             .With(Equipment.Remove(unit, order.Slot, holyBlood) with { Gold = Math.Min(unit.Gold + price, TurnStart.MostGold) });
     }
 
@@ -74,7 +77,7 @@ internal sealed class Town(HolyBloodData holyBlood)
         var item = Carried(unit, order.Slot);
 
         events.Add(new ItemStored(unit.Id, item));
-        return state.With(Equipment.Remove(unit, order.Slot, holyBlood) with { StoredItems = unit.StoredItems.Add(item) });
+        return state.With(Equipment.Remove(unit, order.Slot, holyBlood) with { StoredItems = InOrder(unit.StoredItems, item) });
     }
 
     public BattleState TakeStored(BattleState state, BattleUnit unit, TakeStoredItemOrder order, List<BattleEvent> events)
@@ -95,10 +98,17 @@ internal sealed class Town(HolyBloodData holyBlood)
         BattleRunner.Require(
             unit.Army == ChapterData.PlayerArmy,
             $"Unit {unit.Id} is not the player's, and only the player's units use the towns.");
+        var services = state.Locations.First(place => place.Id == castle).Services
+            ?? throw new InvalidOperationException(
+                $"The services of castle {castle} are missing. Run the extractor again, as the README says.");
         BattleRunner.Require(
-            state.Locations.First(place => place.Id == castle).Services?.Contains(service) == true,
+            services.Contains(service),
             $"Castle {castle} has no {service}.");
     }
+
+    /// <summary>Adds an item where the original lists it: by its number, and not by when it arrived.</summary>
+    private static ImmutableArray<InventoryItem> InOrder(ImmutableArray<InventoryItem> items, InventoryItem item) =>
+        [.. items.Add(item).OrderBy(other => other.Number ?? int.MaxValue)];
 
     private static void RequireRoom(BattleUnit unit) => BattleRunner.Require(
         unit.Inventory.Length < MostItems,

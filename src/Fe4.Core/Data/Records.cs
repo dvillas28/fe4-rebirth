@@ -34,6 +34,12 @@ public sealed record CharacterData
     /// <summary>Item IDs the character starts with.</summary>
     public required IReadOnlyList<int> ItemIds { get; init; }
 
+    /// <summary>
+    /// The numbers of those items among the ones that exist once in the game, in the same order. Null for generic enemies,
+    /// whose items are not among them.
+    /// </summary>
+    public IReadOnlyList<int>? ItemNumbers { get; init; }
+
     /// <summary>Added to the class's base stats. Null when the character has none of its own.</summary>
     public Stats? PersonalStats { get; init; }
 
