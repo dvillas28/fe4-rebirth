@@ -5,7 +5,7 @@ namespace Fe4.Extractor.Tests;
 public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFixture<ExtractedDataFixture>
 {
     [DllImport("fe4spc", EntryPoint = "render", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int Render(byte[] state, int size, byte[] uploads, byte[] mask,
+    private static extern int Render(byte[] state, int size, byte[] uploads, int length,
         int command, [Out] short[] samples, int count);
 
     [Fact]
@@ -17,7 +17,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
         // Synthetic SPC700 loop at $0200: read port 0, echo it, branch back.
         new byte[] { 0xE4, 0xF4, 0xC4, 0xF4, 0x2F, 0xFA }.CopyTo(state, 0x300);
         var samples = new short[3200];
-        Assert.Equal(0, Render(state, state.Length, new byte[65536], new byte[65536], 6, samples, samples.Length));
+        Assert.Equal(0, Render(state, state.Length, [], 0, 6, samples, samples.Length));
     }
 
     [Fact]
@@ -47,6 +47,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                     int start = BitConverter.ToInt32(wav, 88);
                     int end = BitConverter.ToInt32(wav, 92);
                     Assert.Equal(samples.Length / 2 - 1, end);
+                    Assert.InRange(end + 1 - start, 1797520, 1797584);
                     Assert.InRange(start, 5 * 32000, 7 * 32000);
                     for (int c = 0; c < 2; c++)
                     {

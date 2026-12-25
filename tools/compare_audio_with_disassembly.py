@@ -16,15 +16,13 @@ def compare(root, output):
         data = (audio / "driver" / f"{target:04X}.bin").read_bytes()
         state[256 + target:256 + target + len(data)] = data
 
-    ram = bytearray(65536)
-    mask = bytearray(65536)
+    blocks = bytearray()
 
     def upload(target, directory, *ids):
         suffix = "brr" if directory == "samples" else "bin"
         for number in ids:
             data = (audio / directory / f"{number:03X}.{suffix}").read_bytes()
-            ram[target:target + len(data)] = data
-            mask[target:target + len(data)] = bytes([1]) * len(data)
+            blocks.extend(struct.pack("<HH", target, len(data)) + data + bytes(len(data) % 2))
             target += len(data)
 
     # Startup, script 17 and indirect list 0x3C in audio/sound_data.asm.
@@ -32,22 +30,25 @@ def compare(root, output):
     upload(0xFE6C, "instruments", 0x328)
     upload(0xFD48, "directories", 0x329)
     upload(0x3204, "samples", 0x32A)
+    blocks.extend(bytes(4))
     upload(0xC500, "sequences", 0x65)
     upload(0xFE00, "instruments", 0x146)
     upload(0xFD00, "directories", 0x147)
     upload(0x7400, "samples", *range(0xD7, 0xDC))
+    upload(0xFFF8, "chunks", 0x340)
     upload(0x2380, "chunks", 0xD4)
     upload(0xFEE4, "instruments", 0x32B)
     upload(0xFD98, "directories", 0x32C)
     upload(0x4BA7, "samples", 0x32D)
 
+    blocks.extend(bytes(4))
     library = "fe4spc.dll" if sys.platform == "win32" else "libfe4spc.so"
     render = ctypes.CDLL(str(Path("native/spc", library).resolve())).render
     for name, command in (("cursor", 6), ("confirm", 8), ("cancel", 33), ("prologue", 203)):
         with wave.open(str(output / (name + ".wav")), "rb") as wav:
             pcm = wav.readframes(wav.getnframes())
         expected = ctypes.create_string_buffer(128000 * (64 if command == 203 else 3))
-        result = render(bytes(state), len(state), bytes(ram), bytes(mask),
+        result = render(bytes(state), len(state), bytes(blocks), len(blocks),
                         command, expected, len(expected) // 2)
         if result < 0 or not pcm or pcm != expected.raw[:len(pcm)]:
             raise ValueError(f"{name}: PCM differs or rendering failed ({result})")

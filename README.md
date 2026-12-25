@@ -21,6 +21,12 @@ Los hashes se calculan sin el header de 512 bytes, si lo hay.
 | Japonesa 1.0 | Datos, gráficos y audio | `90f0bdeaf0151899f96281258fcb30899fbd0d44` |
 | Inglesa (Project Naga) | Texto en inglés | `2b6eb74646a527ba293b0e004db3e0134a28dc6c` |
 
+El extractor genera en `extracted/audio` la música del mapa del prólogo
+y los efectos de cursor, confirmación y cancelación. Son WAV estéreo de
+16 bits a 32 kHz. El bloque `smpl` marca el bucle de la música con final
+inclusivo. La conversión usa las [bibliotecas SPC](native/spc/README.md)
+incluidas para Linux y Windows x64.
+
 ## Desarrollo
 
 Se necesitan el SDK de .NET 10 y Godot 4.8 (versión .NET). Desde la raíz del repositorio:
@@ -45,6 +51,7 @@ python3 tools/compare_portraits_with_game.py
 python3 tools/compare_english_names.py <rom inglesa>
 
 # Comparar lo extraído con el desensamblado (los de mapas y sprites necesitan Pillow)
+python3 tools/compare_audio_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_maps_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_sprites_with_disassembly.py <carpeta del desensamblado>
@@ -137,9 +144,3 @@ El código se distribuye con la [GPL-3.0](LICENSE). No cubre el juego original, 
   se consulta para saber qué hace el juego. No se copia su código.
 - [Super Metroid: Rebirth](https://github.com/MrJackSpade/SuperMetroidDecomp):
   inspiración del proyecto.
-
-El extractor genera en `extracted/audio` la música del mapa del prólogo
-y los efectos de cursor, confirmación y cancelación. Son WAV estéreo de
-16 bits a 32 kHz. El bloque `smpl` marca el bucle de la música con final
-inclusivo. La conversión usa las [bibliotecas SPC](native/spc/README.md)
-incluidas para Linux y Windows x64.

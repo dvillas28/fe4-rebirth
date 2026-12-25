@@ -8,17 +8,18 @@ public sealed class AudioExtractor(Rom rom)
     private const int Header = 0xF77C00;
     private const int Bank = 0xF70000;
     private readonly byte[] _state = new byte[0x10200];
-    private readonly byte[] _uploads = new byte[65536];
-    private readonly byte[] _mask = new byte[65536];
+    private readonly List<byte> _uploads = [];
 
     [DllImport("fe4spc", EntryPoint = "render", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int Render(byte[] state, int size, byte[] uploads, byte[] mask,
+    private static extern int Render(byte[] state, int size, byte[] uploads, int length,
         int command, [Out] short[] samples, int count);
 
     public void Save(string folder)
     {
         Directory.CreateDirectory(folder);
+        _uploads.Clear();
         int play = Prepare();
+        byte[] blocks = _uploads.ToArray();
         foreach (var (name, command) in new[] { ("cursor", 6), ("confirm", 8), ("cancel", 33), ("prologue", play) })
         {
             bool music = command == play;
@@ -26,7 +27,7 @@ public sealed class AudioExtractor(Rom rom)
             int status;
             try
             {
-                status = Render(_state, _state.Length, _uploads, _mask, command, pcm, pcm.Length);
+                status = Render(_state, _state.Length, blocks, blocks.Length, command, pcm, pcm.Length);
             }
             catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
             {
@@ -88,6 +89,11 @@ public sealed class AudioExtractor(Rom rom)
             int id = rom.Word(p);
             if (id == 0)
             {
+                if (!indirect)
+                {
+                    _uploads.AddRange([0, 0, 0, 0]);
+                }
+
                 return;
             }
 
@@ -125,8 +131,13 @@ public sealed class AudioExtractor(Rom rom)
                 1 => Decompressor.Decompress(rom, address, length),
                 _ => throw Invalid(entry)
             };
-            bytes.CopyTo(_uploads.AsSpan(destination));
-            _mask.AsSpan(destination, length).Fill(1);
+            _uploads.AddRange([(byte)destination, (byte)(destination >> 8), (byte)length, (byte)(length >> 8)]);
+            _uploads.AddRange(bytes);
+            if ((length & 1) != 0)
+            {
+                _uploads.Add(rom.Byte(entry + 7) == 0 ? rom.Byte(address + length) : (byte)0);
+            }
+
             destination += length;
         }
 

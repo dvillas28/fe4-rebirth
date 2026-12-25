@@ -12,7 +12,7 @@ internal static class WaveWriter
         int end = samples.Length / 2;
         if (music)
         {
-            const int period = 5617 * 320;
+            const int period = 1797552;
             int best = int.MaxValue;
             for (int i = 6 * 32000; i < 7 * 32000; i++)
             {
