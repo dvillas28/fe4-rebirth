@@ -23,14 +23,14 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 - En 685 derrotas el enemigo tenía un objeto que soltar. El jugador lo recibió en 466, de ellas 226 anillos, y en 219 ya lo había obtenido antes. En 165 el enemigo no lo llevaba, y eso no cambia nada.
 - La comparación encontró un error: un prisionero recién vencido ya no cuenta como silenciado, y el juego gasta números al azar que el código no gastaba.
 - La revisión encontró otros dos, y se corrigieron antes del resultado de arriba: un objeto único se podía obtener dos veces, y otra unidad podía actuar antes de que terminara el `Canto`. Lo segundo se comprobó con una prueba automática, no en el emulador.
-- Si se quita la regla de no repetir objetos, fallan 9 de 1000. Con una versión anterior de la comparación, repetir `Accost` hasta 44 entradas en vez de 40 fallaba en 1 de 2000, y quitar el error del ladrón con `Wrath`, en varios de 1500.
+- Si se quita la regla de no repetir objetos, fallan 9 de 1000. Si se informa mal lo que quita `Hel`, fallan 8 de 2500. Con una versión anterior de la comparación, repetir `Accost` hasta 44 entradas en vez de 40 fallaba en 1 de 2000, y quitar el error del ladrón con `Wrath`, en varios de 1500.
 
 **Límites de la comparación**
 
 - Del azar se compara cómo queda el generador, no cada número por separado.
 - El movimiento que queda para `Canto` lo calcula `Fe4.Core` y se le entrega al juego. Solo se compara que se conserve.
 - De un arma rota se comparan el objeto original y sus 0 usos. En qué se convierte se compara con el desensamblado.
-- Con `Hel`, el juego muestra el HP que el rival tenía al empezar menos 1, aunque haya cambiado durante el combate. `Fe4.Core` informa lo que perdió de verdad. Son 44 golpes, y el HP final coincide.
+- Con `Hel`, el juego muestra el HP que el rival tenía al empezar menos 1, aunque haya cambiado durante el combate. Por eso, en los 291 golpes de `Hel` lo perdido se midió con el HP en la memoria del juego justo antes de cada golpe. En 44 no es lo que el juego muestra.
 - No se compararon los combates con `Adept` y velocidad de ataque menor que −20, porque el juego se congela. Tampoco los personajes hijos, un inventario lleno, las derrotas propias de un capítulo ni la animación.
 
 ## 2026-12-24: el pronóstico de combate es el del juego (DAN-90)
