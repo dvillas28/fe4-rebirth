@@ -113,8 +113,10 @@ public sealed record SavedGame
         var characters = data.Characters.ToDictionary(row => row.Id);
         var classes = data.Classes.ToDictionary(row => row.Id);
         var items = data.Items.ToDictionary(row => row.Id);
+        var start = BattleMap.From(map);
+        BattleSetup.RequireMapOf(chapter, start);
         var state = new BattleState(
-            BattleMap.From(map).WithTiles(ReplacedTiles.Select(tile => KeyValuePair.Create(new Tile(tile.X, tile.Y), tile.Number))),
+            start.WithTiles(ReplacedTiles.Select(tile => KeyValuePair.Create(new Tile(tile.X, tile.Y), tile.Number))),
             chapter.Armies,
             Units.Select(unit => unit.Restore(characters, classes, items)),
             chapter.Locations,
@@ -136,6 +138,13 @@ public sealed record SavedGame
     /// <summary>Checks what would only fail later, in the middle of the battle.</summary>
     private void Validate(ChapterData chapter)
     {
+        // The file's format does not tell when a list has nothing in one of its places.
+        Require(
+            !ReplacedTiles.Contains(null)
+                && !LeaderlessGroups.Contains(null)
+                && !SecondhandStock.Contains(null)
+                && Units.All(unit => unit is not null && !unit.Inventory.Contains(null) && !unit.StoredItems.Contains(null)),
+            "One of its lists has an empty place.");
         var castles = chapter.Locations.Where(place => place.Kind == LocationKind.Castle).Select(place => place.Id).ToHashSet();
         var villages = chapter.Locations.Where(place => place.Kind == LocationKind.Village).Select(place => place.Id).ToHashSet();
         Require(Turn > 0, $"The turn {Turn} is not valid.");

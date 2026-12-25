@@ -59,6 +59,9 @@ public sealed class ArmyAi(
     private int _attackTerrain = memory?.AttackTerrain ?? 0;
 
     private (int Turn, int Army)? _phase;
+
+    /// <summary>The battle when the phase ended. Null while it goes on.</summary>
+    private BattleState? _phaseEnd;
     private ImmutableArray<Target> _targets = [];
     private int _groupNumber;
     private Group? _group;
@@ -77,7 +80,8 @@ public sealed class ArmyAi(
             throw new InvalidOperationException("The AI only decides in the phases of the other armies.");
         }
 
-        if (_phase != (state.Turn, state.ActiveArmy))
+        // The last turn repeats its number, so a battle that went on after the phase ended is in another one.
+        if (_phase != (state.Turn, state.ActiveArmy) || (_phaseEnd is not null && _phaseEnd != state))
         {
             BeginPhase(state);
         }
@@ -101,6 +105,7 @@ public sealed class ArmyAi(
 
             if (_groupNumber == PlanData.GroupCount)
             {
+                _phaseEnd = state;
                 return null;
             }
 
@@ -147,7 +152,7 @@ public sealed class ArmyAi(
             throw new NotSupportedException($"The AI does not know how to take unit {inside.Id} out of its castle yet.");
         }
 
-        _phase = (state.Turn, state.ActiveArmy);
+        (_phase, _phaseEnd) = ((state.Turn, state.ActiveArmy), null);
         (_group, _groupNumber, _hasDecided) = (null, 0, false);
         _targets =
         [

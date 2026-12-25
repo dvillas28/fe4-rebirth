@@ -21,7 +21,7 @@ public static class SaveFile
     private const string ChecksumKey = "sha256";
     private const string GameKey = "game";
 
-    /// <summary>What a file has while it is being written.</summary>
+    /// <summary>How the name of a file ends while it is being written.</summary>
     private const string UnfinishedSuffix = ".tmp";
 
     // Something missing or unknown is an error, never a default value.
@@ -40,14 +40,23 @@ public static class SaveFile
     public static void Write(string path, SavedGame game)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        var unfinished = path + UnfinishedSuffix;
-        using (var stream = new FileStream(unfinished, FileMode.Create, FileAccess.Write, FileShare.None))
+        // A name that no other file has, so that it never replaces any.
+        var unfinished = $"{path}.{Guid.NewGuid():N}{UnfinishedSuffix}";
+        try
         {
-            stream.Write(Serialize(game));
-            stream.Flush(flushToDisk: true);
-        }
+            using (var stream = new FileStream(unfinished, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(Serialize(game));
+                stream.Flush(flushToDisk: true);
+            }
 
-        File.Move(unfinished, path, overwrite: true);
+            File.Move(unfinished, path, overwrite: true);
+        }
+        finally
+        {
+            // It is only still there if something failed.
+            File.Delete(unfinished);
+        }
     }
 
     /// <summary>

@@ -281,17 +281,62 @@ public sealed class SavedGameTests : IDisposable
         var before = File.ReadAllBytes(SavePath);
 
         // As the game leaves it if it closes while it writes.
-        File.WriteAllBytes(SavePath + ".tmp", before[..100]);
+        var unfinished = SavePath + ".0123456789abcdef.tmp";
+        File.WriteAllBytes(unfinished, before[..100]);
         Assert.Equal(7, SaveFile.Read(SavePath).Turn);
 
         SaveFile.Write(SavePath, Save(FullState().WithPhase(8, Player)));
         Assert.Equal(8, SaveFile.Read(SavePath).Turn);
-        Assert.Equal(["slot-1.json"], _folder.GetFiles().Select(file => file.Name));
 
-        // Nothing can be written there.
-        Directory.CreateDirectory(SavePath + ".tmp");
-        Assert.ThrowsAny<Exception>(() => SaveFile.Write(SavePath, Save(FullState())));
-        Assert.Equal(8, SaveFile.Read(SavePath).Turn);
+        // It fails when it is about to replace what is there, which is a folder, and leaves nothing behind.
+        File.Delete(unfinished);
+        var folder = Path.Combine(_folder.FullName, "folder");
+        Directory.CreateDirectory(folder);
+        Assert.ThrowsAny<Exception>(() => SaveFile.Write(folder, Save(FullState())));
+        Assert.Equal(["slot-1.json"], _folder.GetFiles().Select(file => file.Name));
+    }
+
+    [Fact]
+    public void SavingLeavesTheOtherFilesAlone()
+    {
+        var other = SavePath + ".tmp";
+        SaveFile.Write(other, Save(FullState()));
+
+        SaveFile.Write(SavePath, Save(FullState().WithPhase(8, Player)));
+
+        Assert.Equal((7, 8), (SaveFile.Read(other).Turn, SaveFile.Read(SavePath).Turn));
+    }
+
+    [Fact]
+    public void RejectsAMapOfAnotherSize()
+    {
+        var error = Assert.Throws<InvalidDataException>(() => Save(FullState()).Resume(Data, Chapter with { MapWidth = 7 }, Map));
+
+        Assert.Contains("needs a 7x5 map", error.Message);
+    }
+
+    /// <summary>With a valid checksum, so the file itself is read.</summary>
+    [Fact]
+    public void RejectsListsWithAnEmptyPlace()
+    {
+        var saved = Save(FullState());
+        var unit = saved.Units[0];
+        SavedGame[] cases =
+        [
+            saved with { Units = [null!] },
+            saved with { Units = [unit with { Inventory = [null!] }] },
+            saved with { Units = [unit with { StoredItems = [null!] }] },
+            saved with { SecondhandStock = [null!] },
+            saved with { ReplacedTiles = [null!] },
+            saved with { LeaderlessGroups = [null!] },
+        ];
+
+        Assert.All(cases, game =>
+        {
+            SaveFile.Write(SavePath, game);
+            var error = Assert.Throws<InvalidDataException>(() => SaveFile.Read(SavePath).Resume(Data, Chapter, Map));
+            Assert.Contains("an empty place", error.Message);
+        });
     }
 
     private ResumedGame SaveAndLoad(BattleState state)

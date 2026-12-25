@@ -242,6 +242,24 @@ public sealed class ArmyAiTests
         }
     }
 
+    /// <summary>The turns stop at the last number, but the battle goes on.</summary>
+    [Fact]
+    public void ActsEachTimeThatTheLastTurnRepeats()
+    {
+        var state = Battle(Enemy(1, 5, 5), Foe(10, 8, 5));
+        var turn = (state.Turn, state.ActiveArmy);
+        var ai = Ai(Fight);
+        Assert.Equal(1, ai.NextUnit(state));
+        ai.Decide(state);
+        Assert.Null(ai.NextUnit(state));
+        Assert.Null(ai.NextUnit(state));
+
+        var again = state.WithPhase(turn.Turn, Player).WithPhase(turn.Turn, turn.ActiveArmy);
+
+        Assert.Equal(1, ai.NextUnit(again));
+        Assert.IsType<AttackOrder>(ai.Decide(again));
+    }
+
     [Fact]
     public void AttacksTheFriendsOfItsFoesToo() =>
         Assert.Equal(10, Attack(Battle(Enemy(1, 5, 5), Foe(10, 8, 5) with { Army = Friends })).TargetId);

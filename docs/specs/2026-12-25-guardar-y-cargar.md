@@ -12,7 +12,7 @@ Que `Fe4.Core` guarde una partida en un archivo y la retome sin que cambie nada 
 - **Dónde.** Cuatro espacios en la memoria del cartucho. Cada uno lleva una suma de verificación.
 - **Qué.** Capítulo, turno, unidades con sus objetos, castillos, oro de las aldeas, sucesos, cambios del mapa, cursor, opciones y los números al azar. Por eso, repetir lo mismo después de cargar da el mismo resultado.
 - **Al cargar.** Sigue en la fase del jugador. No se repite lo que pasa al comenzar el turno.
-- **Aparte.** Las bajas y el tiempo de juego se escriben al momento, así que apagar la consola no los deshace.
+- **Aparte.** Las bajas se escriben al momento y el tiempo de juego cada 2048 cuadros, unos 34 segundos. Apagar la consola no deshace lo que ya se escribió.
 - **Autoguardado.** Una opción pregunta si guardar al comenzar cada turno, desde el segundo.
 
 Fuente: `engine/save/save.asm`, `engine/menus/main_map_menu.asm`, `engine/map/map_step.asm` y `engine/map/deployment.asm` del desensamblado. El menú y los números al azar se vieron también en el emulador, en el turno 1.
@@ -31,15 +31,17 @@ Fuente: `engine/save/save.asm`, `engine/menus/main_map_menu.asm`, `engine/map/ma
 - `SavedGame.Of` toma el estado, los números al azar y la memoria de la IA. `Resume` los devuelve y rechaza lo que no calza con los datos del capítulo.
 - Personajes, clases y objetos se guardan por su número. Lo que ya dicen los datos extraídos no se repite.
 - `BattleMap.ReplacedTiles` tiene las casillas que cambiaron. Con ellas DAN-114 puede dibujar el mapa.
-- `SaveFile.Write` escribe en un archivo aparte, espera a que esté en el disco y recién entonces reemplaza el anterior.
+- `SaveFile.Write` escribe en un archivo aparte, con un nombre que ningún otro tiene, espera a que esté en el disco y recién entonces reemplaza el anterior.
 - `SaveFile.Read` distingue tres problemas: no es una partida, es de otra versión, o está dañada. Falla con `InvalidDataException` y un mensaje que dice qué hacer.
 - **Versión.** Solo se lee la versión exacta. Cualquier cambio en lo que se guarda, o en su significado, sube `SaveFile.Version`. Convertir partidas viejas se decidirá cuando exista una segunda versión.
 
 **La memoria de la IA.** `ArmyAi` recuerda dos cosas de una fase a otra, igual que el original: la última fila de destino y el último terreno que miró. A veces las usa sin haberlas renovado, así que pueden cambiar una decisión.
 
+**El turno 999.** Es el último número, y se repite. La IA creía que su fase ya había terminado y no actuaba más, salvo después de cargar. Ahora actúa siempre, como si el número cambiara.
+
 **Diferencias con el original**
 
-- El original no guarda esa memoria de la IA. Aquí se guarda, porque el ticket exige que cargar no cambie nada.
+- El original no guarda esa memoria de la IA. Aquí se guarda, para que cargar no cambie nada. Decisión del autor.
 - El formato es propio y no hay un máximo de espacios.
 
 ## Cómo se comprueba
