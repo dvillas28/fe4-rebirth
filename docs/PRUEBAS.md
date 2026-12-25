@@ -2,6 +2,37 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-24: los golpes de un combate son los del juego (DAN-91)
+
+**Caso:** el mismo combate, con el mismo azar, da los mismos golpes y deja igual a ambas unidades.
+
+**Pasos**
+
+1. Abrir la ROM japonesa en Mesen 2.1.1, empezar una partida nueva y llegar al primer turno. Se hizo con un script de Mesen.
+2. Cambiar en la memoria las unidades y la tabla de números al azar, y hacer que el juego ejecute su propia rutina de combate.
+3. Anotar los golpes en orden, con el HP que quita cada uno, los avisos de habilidades y el estado final del generador de azar. Después, de cada sobreviviente: HP, estado, oro, inventario, arma equipada, victorias, y si puede moverse por `Canto`. De cada vencido: HP, oro y si murió, huyó o quedó capturado.
+4. Repetir con 8 combates entre unidades del prólogo y con 16 500 al azar en que cambian personajes, clases, habilidades, armas, usos, HP, oro, estados y objetos que sueltan. De ellos, 5000 favorecen combates largos con `Accost` y 1500, ladrones con `Wrath`.
+5. Dar la misma orden a `BattleRunner` y comparar.
+
+**Esperado:** ninguna diferencia.
+
+**Obtenido:** ninguna diferencia, después de corregir tres reglas.
+
+- Los 8 combates del prólogo coinciden y quedaron como pruebas automáticas, en `PrologueBattleTests`.
+- Los 16 500 al azar coinciden. Contando los del prólogo, hay 2305 asaltos, 6004 derrotas (261 huidas y 184 capturas), 3637 habilidades de espada, 2389 armas rotas, 1136 robos, 4350 `Canto` y 19 combates de 30 golpes o más.
+- En 685 derrotas el enemigo tenía un objeto que soltar. El jugador lo recibió en 466, de ellas 226 anillos, y en 219 ya lo había obtenido antes. En 165 el enemigo no lo llevaba, y eso no cambia nada.
+- La comparación encontró un error: un prisionero recién vencido ya no cuenta como silenciado, y el juego gasta números al azar que el código no gastaba.
+- La revisión encontró otros dos, y se corrigieron antes del resultado de arriba: un objeto único se podía obtener dos veces, y otra unidad podía actuar antes de que terminara el `Canto`. Lo segundo se comprobó con una prueba automática, no en el emulador.
+- Si se quita la regla de no repetir objetos, fallan 9 de 1000. Si se informa mal lo que quita `Hel`, fallan 8 de 2500. Con una versión anterior de la comparación, repetir `Accost` hasta 44 entradas en vez de 40 fallaba en 1 de 2000, y quitar el error del ladrón con `Wrath`, en varios de 1500.
+
+**Límites de la comparación**
+
+- Del azar se compara cómo queda el generador, no cada número por separado.
+- El movimiento que queda para `Canto` lo calcula `Fe4.Core` y se le entrega al juego. Solo se compara que se conserve.
+- De un arma rota se comparan el objeto original y sus 0 usos. En qué se convierte se compara con el desensamblado.
+- Con `Hel`, el juego muestra el HP que el rival tenía al empezar menos 1, aunque haya cambiado durante el combate. Por eso, en los 291 golpes de `Hel` lo perdido se midió con el HP en la memoria del juego justo antes de cada golpe. En 44 no es lo que el juego muestra.
+- No se compararon los combates con `Adept` y velocidad de ataque menor que −20, porque el juego se congela. Tampoco los personajes hijos, un inventario lleno, las derrotas propias de un capítulo ni la animación.
+
 ## 2026-12-24: el pronóstico de combate es el del juego (DAN-90)
 
 **Caso:** los valores que el juego calcula antes de atacar, para el atacante y el defensor.
@@ -20,9 +51,10 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 - Los 10 combates del prólogo coinciden. Siete quedaron como pruebas automáticas, en `PrologueBattleTests`.
 - Los 2000 combates al azar coinciden. Hay 163 asaltos a un castillo, 158 atacantes con una espada mágica usada de lejos, 128 armas sin contraataque, 120 defensores sin arma, y 916 atacantes con el bono de crítico por amante, hermano o trío.
+- Los 163 asaltos se hicieron mal: se marcó a ambas unidades como asaltantes, y el juego marca solo a la que actúa. Por eso se creyó que se pelea a distancia 0, cuando es a distancia 1. Se corrigió y se volvió a comprobar en DAN-91.
 - La cantidad de ataques se comparó en los 1233 combates en que nadie tiene `Adept`, `Accost` ni `Astra`, que agregan ataques al azar.
 - Al cambiar la ayuda de `Charm` de 10 a 11 en el código, fallan 72 de 500.
-- No se comparó el daño contra el emulador, porque la ventana del juego no lo muestra. Tampoco los anillos, los hijos de la segunda generación, ni la ventana en pantalla: se leyeron los valores que ella dibuja.
+- No se comparó el daño contra el emulador, porque la ventana del juego no lo muestra: se hizo en DAN-91. Tampoco los anillos, los hijos de la segunda generación, ni la ventana en pantalla: se leyeron los valores que ella dibuja.
 
 ## 2026-12-24: un comando compara el mapa con el juego (DAN-80)
 

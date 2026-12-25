@@ -77,6 +77,30 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
         Assert.Null(ring.Durability);
     }
 
+    [Theory]
+    [InlineData(0, 27)] // Iron sword
+    [InlineData(21, 122)] // Tyrfing
+    [InlineData(28, 39)] // Iron lance
+    [InlineData(49, 57)] // Iron bow
+    [InlineData(63, 86)] // Elfire
+    [InlineData(91, 104)] // Physic
+    [InlineData(98, 136)] // Valkyria
+    public void ItemsBecomeOthersWhenTheyBreak(int id, int broken) =>
+        Assert.Equal(broken, fixture.Data.Items[id].BrokenItemId);
+
+    [Fact]
+    public void OnlyRingsNeverBreak() => Assert.All(
+        fixture.Data.Items,
+        item => Assert.Equal(item.EquipmentType == EquipmentType.Ring, item.BrokenItemId is null));
+
+    [Theory]
+    [InlineData(288, 69, 87)] // Ishtore, with stats of his own
+    [InlineData(170, 117, 117)] // Duvall
+    [InlineData(353, 117, 117)] // Travant, with the same ring as Duvall
+    [InlineData(1, null, null)] // Sigurd
+    public void SomeCharactersDropAnItem(int id, int? item, int? drop) => Assert.Equal(
+        (item, drop), (fixture.Data.Characters[id - 1].DropItemId, fixture.Data.Characters[id - 1].DropId));
+
     [Fact]
     public void EveryReferenceExists()
     {
@@ -86,7 +110,9 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
         {
             Assert.InRange(character.ClassId, 0, data.Classes.Count - 1);
             Assert.All(character.ItemIds, id => Assert.InRange(id, 0, data.Items.Count - 1));
+            Assert.InRange(character.DropItemId ?? 0, 0, data.Items.Count - 1);
         });
+        Assert.All(data.Items, item => Assert.InRange(item.BrokenItemId ?? 0, 0, data.Items.Count - 1));
     }
 
     [Fact]

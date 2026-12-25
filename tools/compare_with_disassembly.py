@@ -21,7 +21,7 @@ GENDERS = {"GenderMale": "male", "GenderFemale": "female", "Genderless": "none"}
 
 # Names this project spells differently from the disassembly.
 RENAMED = {
-    "poW": "powerOfWill",
+    "poW": "prisonerOfWar",
     "unused3": "unused",
     "odo": "od",
     "thord": "thrud",
@@ -106,6 +106,14 @@ def compare_classes(source, classes, result):
 def compare_items(source, items, result):
     header, rows = source.table("data/item/ItemData.csv")
     names = source.names("ItemNames")
+    item_ids = {row[0] or row[1]: index for index, row in enumerate(rows)}
+    broken_rows = {row[0]: dict(zip(("Holy", "A", "B", "C"), (item_ids[item] for item in row[1:])))
+                   for row in source.table("data/item/BrokenWeaponData.csv")[1]}
+    # Each type points to a row, and two of them share one.
+    broken_items = {
+        "WeaponType" + row[0].removeprefix("BrokenWeapon"):
+            broken_rows[re.search(r"\.(\w+)BrokenWeaponDataEntry", row[1])[1]]
+        for row in source.table("data/item/BrokenWeaponOffsets.csv")[1]}
     result.check("item count", len(items), len(rows))
     for row, extracted in zip(rows, items):
         name, fields = row[0] or row[1], dict(zip(header[2:], row[2:]))
@@ -122,10 +130,14 @@ def compare_items(source, items, result):
         if label in names:
             result.check(f"{name} name", extracted["japaneseName"], names[label])
         if not fields["WeaponType"]:
+            result.check(f"{name} does not break", "brokenItemId" in extracted, False)
             result.check(f"{name} is no weapon", "weapon" in extracted, False)
             continue
 
         weapon = extracted["weapon"]
+        rank = fields["WeaponRank"].removeprefix("WeaponRank")
+        result.check(
+            f"{name} broken", extracted["brokenItemId"], broken_items[fields["WeaponType"]][rank])
         result.check(f"{name} weapon type", weapon["type"], ours(fields["WeaponType"].removeprefix("WeaponType")))
         for field in ("Might", "Accuracy", "Weight", "MinRange", "MaxRange"):
             result.check(f"{name} {field}", weapon[ours(field)], source.number(fields[field]))
@@ -144,6 +156,7 @@ def compare_characters(source, characters, result):
     class_ids = {row[0]: index for index, row in enumerate(source.table("data/class/ClassData.csv")[1])}
     item_ids = {row[0] or row[1]: index for index, row in enumerate(source.table("data/item/ItemData.csv")[1])}
     player_items = {row[0]: item_ids[row[1]] for row in source.table("data/item/PlayerItemTable.csv")[1]}
+    drops = {row[0]: index for index, row in enumerate(source.table("data/item/PlayerItemTable.csv")[1], start=1)}
     result.check("character count", len(characters), len(rows))
     for row, extracted in zip(rows, characters):
         name, fields = row[0] or row[1] or row[2], dict(zip(header[3:], row[3:]))
@@ -163,7 +176,10 @@ def compare_characters(source, characters, result):
             result.check(f"{name} stars", extracted["leadershipStars"], source.number(fields["LeadershipStars"]))
         if kind == "Enemy":
             result.check(f"{name} drop", extracted.get("dropItemId"), player_items.get(fields["Drops"]))
+            result.check(f"{name} drop number", extracted.get("dropId"), drops.get(fields["Drops"]))
         if kind in ("Static", "Holy"):
+            result.check(f"{name} unique item", extracted.get("dropItemId"), player_items.get(fields["UniqueEquipment"]))
+            result.check(f"{name} unique item number", extracted.get("dropId"), drops.get(fields["UniqueEquipment"]))
             compare_full_character(source, name, fields, extracted, result)
 
 

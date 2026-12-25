@@ -12,7 +12,7 @@ internal static class SkillBits
         [2] = Skill.Adept,
         [3] = Skill.Dismount,
         [4] = Skill.Charm,
-        [5] = Skill.PowerOfWill,
+        [5] = Skill.PrisonerOfWar,
         [6] = Skill.Nihil,
         [7] = Skill.Miracle,
         [8] = Skill.Critical,

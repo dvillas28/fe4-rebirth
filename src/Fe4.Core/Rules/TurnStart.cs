@@ -13,13 +13,13 @@ public static class TurnStart
     private const int FreelancerPay = 3000;
     private const int MostGold = 50000;
 
-    /// <summary>Counts down the status of every unit. Ending here gives no reward.</summary>
+    /// <summary>Counts down the status of every unit, without a reward if it ends here, and calms Miracle.</summary>
     internal static BattleState BeginTurn(BattleState state, ICollection<BattleEvent> events)
     {
         // The original goes from the last army to the first.
         var counted = state.Units
             .OrderByDescending(unit => unit.Army)
-            .Select(unit => CountDown(unit, events, out _))
+            .Select(unit => CountDown(unit, events, out _) with { IsMiracleReady = false })
             .ToDictionary(unit => unit.Id);
         return state.WithUnits([.. state.Units.Select(unit => counted[unit.Id])]);
     }

@@ -34,6 +34,17 @@ public sealed record BattleUnit
     /// <summary>Whether it already acted in its army's phase.</summary>
     public bool HasActed { get; init; }
 
+    /// <summary>What it can still move after attacking, in tenths. Null if it does not have a second move pending.</summary>
+    public int? CantoMovement { get; init; }
+
+    /// <summary>
+    /// Whether a strike left it with 10 HP or less since the turn began, which is when <see cref="Skill.Miracle"/> works.
+    /// </summary>
+    public bool IsMiracleReady { get; init; }
+
+    /// <summary>How many it has defeated. The original only counts those of the player's units.</summary>
+    public int Wins { get; init; }
+
     public int Gold { get; init; }
 
     public UnitStatus Status { get; init; }
