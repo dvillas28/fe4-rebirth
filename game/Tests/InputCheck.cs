@@ -555,6 +555,15 @@ public partial class InputCheck : Node
         Check(_map.Battle.State.Unit(ArdenId) is { HasActed: true, Position: { X: 60, Y: 14 } });
         CheckThatTheMapIsRight();
 
+        // His place is free. If Alec does not take it after all, he is where he was.
+        await device.Choose(new Vector2I(61, 12));
+        await device.Choose(HomeGate);
+        await UntilReady();
+        await device.ChooseOption("Guard");
+        Check(MenuText == "Wait" && _map.Units.Of(2).Tile == Post);
+        await device.Back();
+        Check(_map.Battle.Step == BattleStep.Free && _map.Units.Of(2).Tile == new Vector2I(61, 12));
+
         await OpenGame();
         await EnterAll(device);
 
@@ -574,6 +583,11 @@ public partial class InputCheck : Node
         Check(Castle.IsChoosingCommand && TextOf<CastleScreen>().EndsWith("|Sortie|Guard"));
         await device.ChooseCommand("Sortie");
         Check(_map.Battle.Step == BattleStep.Moving && _map.Units.Of(1).Tile == HomeGate);
+        await device.Choose(HomeGate);
+        await UntilReady();
+        await device.ChooseOption("Guard");
+        await device.Back();
+        Check(_map.Battle.Step == BattleStep.Moving && _map.Units.Of(1).Tile == HomeGate);
         await device.Choose(new Vector2I(57, 13));
         await UntilReady();
         await device.Back();
@@ -584,6 +598,12 @@ public partial class InputCheck : Node
         // Arden guards from inside. After that, nobody else can.
         await device.ChooseSeat(4);
         await device.ChooseCommand("Guard");
+        Check(MenuText == "Wait" && _map.Units.Of(ArdenId).Tile == Post);
+        await device.Back();
+        Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 4 && !_map.Units.Has(ArdenId));
+        await device.ChooseSeat(4);
+        await device.ChooseCommand("Guard");
+        await device.ChooseOption("Wait");
         await UntilReady();
         Check(_map.Battle.State.Unit(ArdenId) is { InsideCastle: null, HasActed: true, Position: { X: 60, Y: 10 } });
         Check(_map.Units.Of(ArdenId).Tile == Post);
@@ -626,6 +646,7 @@ public partial class InputCheck : Node
         Check(MenuText == "Sigurd|HP 35/35|Arden|HP 36/36|Noish|HP 33/33|Alec|HP 32/32");
         await device.ChooseOption("Arden");
         await device.ChooseOption("Guard");
+        await device.ChooseOption("Wait");
         await UntilReady();
         Check(_map.Battle.State.Unit(ArdenId) is { InsideCastle: null, HasActed: true, Position: { X: 60, Y: 10 } });
         await device.Choose(HomeGate);
@@ -635,6 +656,7 @@ public partial class InputCheck : Node
         await device.ChooseOption("Sortie");
         await device.Back();
         Check(MenuText == "Sigurd|HP 35/35|Noish|HP 33/33|Alec|HP 32/32" && !_map.Units.Has(1));
+        Check(!_map.Range.HasRange && _map.Range.Route.Count == 0);
         DeleteSettings();
     }
 
@@ -667,6 +689,16 @@ public partial class InputCheck : Node
             await Tap(next);
             Check(Castle.Seat == seat);
         }
+
+        // The menu of the map opens here too, and goes back to the same seat.
+        await Tap(PhysicalKey(Key.Right));
+        await Tap(PhysicalKey(Key.Tab));
+        Check(MenuText == "Options|End turn");
+        await keyboard.ChooseOption("Options");
+        await keyboard.Back();
+        await keyboard.Back();
+        Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 2);
+        await Tap(PhysicalKey(Key.Left));
 
         // From the commands, back goes to the seats.
         await keyboard.Accept();
@@ -721,6 +753,11 @@ public partial class InputCheck : Node
         await keyboard.Back();
         Check(MenuText == "Enter|Guard");
         await keyboard.ChooseOption("Guard");
+        Check(MenuText == "Wait" && _map.Units.Of(ArdenId).Tile == Post);
+        await keyboard.Back();
+        Check(MenuText == "Enter|Guard" && _map.Units.Of(ArdenId).Tile == HomeGate);
+        await keyboard.ChooseOption("Guard");
+        await keyboard.ChooseOption("Wait");
         await UntilReady();
         Check(_map.Battle.State.Unit(ArdenId) is { MustLeaveGate: false, HasActed: true, Position: { X: 60, Y: 10 } });
         Check(_map.Units.Of(ArdenId).Tile == Post && _map.Battle.Step == BattleStep.Free);

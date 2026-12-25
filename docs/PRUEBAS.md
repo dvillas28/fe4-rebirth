@@ -20,7 +20,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 - La ventana se abrió en un PC. No se probó en un teléfono ni con un control real.
 - La visita a la aldea y la toma de Evans con cada dispositivo parten con las unidades ya cerca. Lo mismo el ataque desde la puerta de la sede.
-- Ninguna de estas acciones se comparó de nuevo con el original: sus reglas se compararon en DAN-102.
+- Nada de esto se comparó con el original en Mesen. DAN-102 comparó tomar, visitar y entrar. Defender, salir y atacar desde la puerta sin segundo movimiento salen solo del desensamblado.
 
 ## 2026-12-25: los servicios de la ciudad cuestan lo mismo que en el juego (DAN-103)
 

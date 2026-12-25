@@ -231,7 +231,7 @@ public partial class BattleControl : Node
         {
             if (Castles.IsAtHome(State, tile, ChapterData.PlayerArmy))
             {
-                OpenCastle();
+                OpenCastle(null);
             }
             else
             {
@@ -294,6 +294,7 @@ public partial class BattleControl : Node
             _map.Units.Remove(_unitId);
         }
 
+        _map.Range.Clear();
         _leaveUnit();
     }
 
@@ -387,14 +388,29 @@ public partial class BattleControl : Node
             PlaceAction.Guard => new GuardCastleOrder(_unitId, _destination),
             _ => throw new NotSupportedException($"The unit's menu does not have {action} yet."),
         };
-        return new Choice(action.ToString(), () => Send(order));
+        // As in the original, undoing it leaves the unit where it was chosen, or goes on with it if it was already going somewhere.
+        Action undoGuard = Unit.InsideCastle is null && !IsInCanto ? LeaveUnit : StartAgain;
+        return new Choice(
+            action.ToString(),
+            action == PlaceAction.Guard ? () => ConfirmGuard(order, _destination, undoGuard) : () => Send(order));
     }
 
-    private void OpenCastle() => OpenCastle(null);
+    /// <summary>
+    /// As in the original, the unit takes its place, but it does not guard until the player says that it waits there. Until then
+    /// it can be undone.
+    /// </summary>
+    /// <param name="gate">Of the castle.</param>
+    private void ConfirmGuard(Order order, Tile gate, Action goBack)
+    {
+        var post = gate with { Y = gate.Y - BattleState.GateDistance };
+        _map.Units.Of(_unitId).PlaceAt(VectorOf(post));
+        OpenMenu(new ChoiceMenu([new Choice("Wait", () => Send(order))]), VectorOf(post), goBack);
+    }
 
     /// <summary>Shows who is inside the home castle.</summary>
     /// <param name="selected">The unit marked at first, or null for the first one that can do something.</param>
-    private void OpenCastle(int? selected)
+    /// <param name="seat">The seat marked at first, whoever is there.</param>
+    private void OpenCastle(int? selected = null, int? seat = null)
     {
         var home = State.Armies[ChapterData.PlayerArmy].HomeCastle;
         var inside = State.UnitsInside
@@ -421,7 +437,7 @@ public partial class BattleControl : Node
                 _map.Units.PictureOf(guest.Unit, Allegiance.Own),
                 ProblemInside(guest.Unit),
                 CommandsInside(guest.Unit))),
-            inside.Length > 0 ? inside[first].Seat : 0,
+            seat ?? (inside.Length > 0 ? inside[first].Seat : 0),
             () => _map.Units.Frame,
             Release);
         _map.Interface.AddChild(_castle);
@@ -457,6 +473,15 @@ public partial class BattleControl : Node
         }
     }
 
+    private void GuardFromInside(BattleUnit unit)
+    {
+        _unitId = unit.Id;
+        _leaveUnit = () => OpenCastle(unit.Id);
+        _map.Units.Add(unit with { InsideCastle = null }, Allegiance.Own);
+        ConfirmGuard(
+            new GuardCastleOrder(unit.Id, unit.Position with { Y = unit.Position.Y - BattleState.GateDistance }), unit.Position, LeaveUnit);
+    }
+
     private static string HpOf(BattleUnit unit) => $"HP {unit.Hp}/{UnitStats.MaxHp(unit)}";
 
     /// <summary>Returns why a unit inside the castle cannot be asked to do anything, or null if it can.</summary>
@@ -481,7 +506,7 @@ public partial class BattleControl : Node
                 Problem: UnitChoices.CanAct(State, unit) ? null : $"{Names.Of(State.UnitAt(unit.Position)!)} is at the gate"),
             new Choice(
                 "Guard",
-                () => Send(new GuardCastleOrder(unit.Id, new Tile(castle.X, castle.Y))),
+                () => GuardFromInside(unit),
                 Problem: State.GuardOf(castle) is { } guard ? $"{Names.Of(guard)} already guards the castle" : null),
         ];
     }
@@ -609,19 +634,28 @@ public partial class BattleControl : Node
         {
             OpenMapMenu();
         }
+        else if (Step == BattleStep.Castle)
+        {
+            // The original has it here too.
+            var selected = _castle!.Seat;
+            OpenMapMenu(() => OpenCastle(seat: selected));
+        }
     }
 
-    private void OpenMapMenu()
+    private void OpenMapMenu() => OpenMapMenu(Release);
+
+    /// <param name="goBack">What to do if nothing is chosen.</param>
+    private void OpenMapMenu(Action goBack)
     {
         var tile = _map.Cursor.Tile;
         // In the original's order. It also has the units, the items, the data, the skills and saving.
         OpenMenu(
-            new ChoiceMenu([new Choice("Options", () => OpenOptions(tile, 0)), new Choice("End turn", EndTurn)]),
+            new ChoiceMenu([new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack))), new Choice("End turn", EndTurn)]),
             tile,
-            Release);
+            goBack);
     }
 
-    private void OpenOptions(Vector2I tile, int selected)
+    private void OpenOptions(Vector2I tile, int selected, Action goBack)
     {
         var menu = new ChoiceMenu(
             [
@@ -641,13 +675,13 @@ public partial class BattleControl : Node
                     _settings.CastleView == CastleView.Full ? "Full screen" : "Over the map"),
             ],
             selected);
-        OpenMenu(menu, tile, OpenMapMenu);
+        OpenMenu(menu, tile, goBack);
 
         void Change(Action change)
         {
             change();
             _settings.Save();
-            OpenOptions(tile, _menu!.Selected);
+            OpenOptions(tile, _menu!.Selected, goBack);
         }
     }
 

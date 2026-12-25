@@ -13,6 +13,8 @@ Que se pueda ganar el prólogo en el juego. Las reglas ya existen (DAN-102); fal
 - **Quien defiende.** Su menú ofrece esperar, salir si la puerta está libre, y volver adentro al final.
 - **Abrir el castillo.** A en cualquier casilla vacía de la sede. Un castillo mide 3 de ancho por 4 de alto, con la puerta.
 - **El patio.** Tiene 24 lugares, en 6 filas de 4. Cada personaje tiene siempre el mismo, según la generación. El cursor va de lugar en lugar, también por los vacíos, y L y R saltan al siguiente ocupado. A abre las acciones de la unidad, en una fila; las que no se pueden usar están en gris. Quien ya actuó o duerme no las tiene. B vuelve al mapa.
+- **Defender.** La unidad pasa a su puesto y el menú se abre de nuevo, solo con esperar. B lo deshace: la unidad vuelve a donde empezó, o a la puerta si venía de adentro o ya había atacado.
+- **Menú general.** Select lo abre también desde el patio.
 - **Salir.** La unidad aparece en la puerta con su alcance. B la devuelve adentro, o a su puesto si estaba defendiendo.
 
 Fuente: capítulos 9, 10 y 15 de la guía del desensamblado, `engine/map/input.asm`, `engine/map/locations.asm` y `engine/castle/courtyard.asm`.
@@ -57,7 +59,6 @@ Fuente: capítulos 9, 10 y 15 de la guía del desensamblado, `engine/map/input.a
 
 **Diferencias con el original**
 
-- Defender termina la acción de inmediato. El original pone a la unidad en su puesto y vuelve a abrir el menú, donde todavía se puede deshacer.
 - Lo que no se puede usar dice por qué. El original solo toca un sonido.
 
 ## Cómo se comprueba
