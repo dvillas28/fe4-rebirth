@@ -564,6 +564,20 @@ public partial class InputCheck : Node
         await device.Back();
         Check(_map.Battle.Step == BattleStep.Free && _map.Units.Of(2).Tile == new Vector2I(61, 12));
 
+        // If he does, he does not walk again.
+        await device.Choose(new Vector2I(61, 12));
+        await device.Choose(HomeGate);
+        await UntilReady();
+        await device.ChooseOption("Guard");
+        var walks = 0;
+        void CountWalks() => walks += _map.Units.Of(2).IsWalking ? 1 : 0;
+        GetTree().ProcessFrame += CountWalks;
+        await device.ChooseOption("Wait");
+        await UntilReady();
+        GetTree().ProcessFrame -= CountWalks;
+        Check(walks == 0 && _map.Units.Of(2).Tile == Post);
+        Check(_map.Battle.State.Unit(2) is { HasActed: true, Position: { X: 60, Y: 10 } });
+
         await OpenGame();
         await EnterAll(device);
 
@@ -703,6 +717,8 @@ public partial class InputCheck : Node
         // From the commands, back goes to the seats.
         await keyboard.Accept();
         Check(Castle.IsChoosingCommand);
+        await Tap(PhysicalKey(Key.Tab));
+        Check(_map.Battle.Step == BattleStep.Castle && Castle.IsChoosingCommand);
         await keyboard.Back();
         Check(_map.Battle.Step == BattleStep.Castle && !Castle.IsChoosingCommand);
         await keyboard.Back();

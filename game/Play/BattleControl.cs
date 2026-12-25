@@ -392,7 +392,7 @@ public partial class BattleControl : Node
         Action undoGuard = Unit.InsideCastle is null && !IsInCanto ? LeaveUnit : StartAgain;
         return new Choice(
             action.ToString(),
-            action == PlaceAction.Guard ? () => ConfirmGuard(order, _destination, undoGuard) : () => Send(order));
+            action == PlaceAction.Guard ? () => ConfirmGuard((GuardCastleOrder)order, _destination, undoGuard) : () => Send(order));
     }
 
     /// <summary>
@@ -400,11 +400,18 @@ public partial class BattleControl : Node
     /// it can be undone.
     /// </summary>
     /// <param name="gate">Of the castle.</param>
-    private void ConfirmGuard(Order order, Tile gate, Action goBack)
+    private void ConfirmGuard(GuardCastleOrder order, Tile gate, Action goBack)
     {
         var post = gate with { Y = gate.Y - BattleState.GateDistance };
         _map.Units.Of(_unitId).PlaceAt(VectorOf(post));
-        OpenMenu(new ChoiceMenu([new Choice("Wait", () => Send(order))]), VectorOf(post), goBack);
+        OpenMenu(new ChoiceMenu([new Choice("Wait", Confirm)]), VectorOf(post), goBack);
+
+        void Confirm()
+        {
+            // It already walked, so what happened is shown from where the order takes it: the gate, or its place from inside.
+            _map.Units.Of(_unitId).PlaceAt(VectorOf(order.Destination));
+            Send(order);
+        }
     }
 
     /// <summary>Shows who is inside the home castle.</summary>
@@ -634,10 +641,10 @@ public partial class BattleControl : Node
         {
             OpenMapMenu();
         }
-        else if (Step == BattleStep.Castle)
+        else if (Step == BattleStep.Castle && !_castle!.IsChoosingCommand)
         {
-            // The original has it here too.
-            var selected = _castle!.Seat;
+            // The original has it here too, but not while choosing a command.
+            var selected = _castle.Seat;
             OpenMapMenu(() => OpenCastle(seat: selected));
         }
     }
