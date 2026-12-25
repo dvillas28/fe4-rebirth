@@ -7,16 +7,17 @@ namespace Fe4.Game.Play;
 
 /// <summary>Someone inside the castle.</summary>
 /// <param name="Seat">From 0, row by row.</param>
-/// <param name="Problem">Why it cannot be asked to do anything, or null if it can.</param>
-/// <param name="Commands">What can be asked of it. Empty if nothing can.</param>
-public sealed record CastleGuest(string Name, string Hp, int Seat, MapUnit Picture, string? Problem, IReadOnlyList<Choice> Commands);
+/// <param name="Problem">Why it cannot be given orders, or null if it can.</param>
+/// <param name="Commands">What can be done with it. At least one.</param>
+/// <param name="OpenSheet">Shows all that is known of it.</param>
+public sealed record CastleGuest(
+    string Name, string Hp, int Seat, MapUnit Picture, string? Problem, IReadOnlyList<Choice> Commands, Action OpenSheet);
 
 /// <summary>The inside of the home castle, over the whole screen: a seat for each character, and below, what it can do.</summary>
 /// <remarks>As in the original, the player first chooses the seat and then the command. The mouse can do both at once.</remarks>
 public partial class CastleScreen : GameWindow
 {
     private const int NameSize = 24;
-    private const int PictureScale = 3;
     private const int RowSeparation = 6;
 
     // The aisle in the middle, where the original has the carpet.
@@ -27,7 +28,7 @@ public partial class CastleScreen : GameWindow
 
     private static readonly Color Floor = new(0.11f, 0.12f, 0.17f);
     private static readonly Color Taken = new(0.19f, 0.21f, 0.3f);
-    private static readonly Color Empty = new(0.14f, 0.15f, 0.21f);
+    private static readonly Color EmptySeat = new(0.14f, 0.15f, 0.21f);
     private static readonly Color CommandColor = new(0.22f, 0.24f, 0.34f);
 
     private readonly List<StyleBoxFlat> _seats = [];
@@ -125,7 +126,7 @@ public partial class CastleScreen : GameWindow
 
     public void Accept()
     {
-        if (Guest is not { Commands.Count: > 0 } guest)
+        if (Guest is not { } guest)
         {
             return;
         }
@@ -140,6 +141,9 @@ public partial class CastleScreen : GameWindow
             guest.Commands[_command].Choose();
         }
     }
+
+    /// <summary>Of who sits there, if anybody does.</summary>
+    public void OpenSheet() => Guest?.OpenSheet();
 
     public void GoBack()
     {
@@ -207,7 +211,7 @@ public partial class CastleScreen : GameWindow
     private PanelContainer SeatAt(int index)
     {
         var guest = _guests.GetValueOrDefault(index);
-        var style = new StyleBoxFlat { BgColor = guest is null ? Empty : Taken, BorderColor = Colors.White };
+        var style = new StyleBoxFlat { BgColor = guest is null ? EmptySeat : Taken, BorderColor = Colors.White };
         style.SetCornerRadiusAll(6);
         style.ContentMarginLeft = style.ContentMarginRight = 10;
         _seats.Add(style);
@@ -239,30 +243,13 @@ public partial class CastleScreen : GameWindow
         return seat;
     }
 
-    /// <summary>The unit stands on a tile at the bottom, because the tall ones also take the tile above.</summary>
-    private static Control PlaceFor(MapUnit picture)
-    {
-        const int size = MapFrame.TileSize * PictureScale;
-        var place = new Control { CustomMinimumSize = new Vector2(size + 16, 0), MouseFilter = MouseFilterEnum.Ignore };
-        var tile = new Node2D
-        {
-            Position = new Vector2(8, 26),
-            Scale = new Vector2(PictureScale, PictureScale),
-            TextureFilter = TextureFilterEnum.Nearest,
-        };
-        picture.PlaceAt(Vector2I.Zero);
-        tile.AddChild(picture);
-        place.AddChild(tile);
-        return place;
-    }
-
     private void SelectSeat(int seat)
     {
         (Seat, IsChoosingCommand) = (seat, false);
         for (var i = 0; i < _seats.Count; i++)
         {
             _seats[i].SetBorderWidthAll(i == seat ? 3 : 0);
-            _seats[i].BgColor = !_guests.ContainsKey(i) ? Empty : i == seat ? Highlight : Taken;
+            _seats[i].BgColor = !_guests.ContainsKey(i) ? EmptySeat : i == seat ? Highlight : Taken;
         }
 
         ShowCommands();
@@ -307,7 +294,7 @@ public partial class CastleScreen : GameWindow
             _buttons[i].BgColor = i == command ? Highlight : CommandColor;
         }
 
-        Say(Guest!.Commands[command].Problem);
+        Say(Guest!.Commands[command].Problem ?? Guest.Problem);
     }
 
     private void Say(string? problem)

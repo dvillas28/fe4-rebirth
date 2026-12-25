@@ -7,7 +7,7 @@
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
 Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
 
-Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad y dar oro. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones todavía no se ven. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
+Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad, dar oro y ver la ficha de cada unidad. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones todavía no se ven. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
 
 El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
 
@@ -93,6 +93,8 @@ El juego exportado todavía no extrae los datos de la ROM: sin ellos solo muestr
 | Abrir el menú del mapa | Clic en una casilla vacía | Tab, o aceptar en una casilla vacía | Start, o aceptar en una casilla vacía |
 | Cambiar de enemigo o de arma en el pronóstico | Clic en otro enemigo, o en las flechas del arma | Flechas | Cruceta o palanca izquierda |
 | Saltar a otra unidad en el castillo, o a otra pestaña en la ciudad | Clic en ella | Q y E | LB y RB |
+| Ver la ficha de una unidad | Clic derecho en ella, o *Status* en el castillo | R | Y |
+| Pasar a otra unidad en la ficha | Clic en < o > | Q y E | LB y RB |
 | Mover el cursor | Apuntar | Flechas (Shift: más rápido) | Cruceta o palanca izquierda (X: más rápido) |
 | Mover la cámara | Arrastrar, o llevar el mouse al borde | WASD | Palanca derecha |
 | Acercar y alejar | Rueda | + y - | Gatillos |

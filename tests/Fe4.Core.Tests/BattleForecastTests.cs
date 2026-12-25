@@ -71,6 +71,16 @@ public sealed class BattleForecastTests
     }
 
     [Fact]
+    public void NumbersOfAUnitLeaveOutTheTerrain()
+    {
+        Assert.Equal(new WeaponNumbers(21, 92, 17), Forecaster().NumbersOf(With(Attacker, Sword)));
+        // Without a weapon it is faster.
+        var unarmed = Forecaster().NumbersOf(Attacker with { Inventory = [], EquippedSlot = null });
+        Assert.Equal((0, 0), (unarmed.Might, unarmed.Hit));
+        Assert.Equal(17 + 2 * Sword.Weapon!.Weight, unarmed.Avoid);
+    }
+
+    [Fact]
     public void AGenericEnemyHasNoLuck()
     {
         var generic = Defender with { PersonalStats = null, Level = 0 };

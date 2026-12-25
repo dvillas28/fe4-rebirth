@@ -40,19 +40,28 @@ public static class Equipment
             return false;
         }
 
-        var rank = WeaponRanks.Of(unit.Class, unit.Character.HolyBlood, weapon.Type, holyBlood);
-        if (rank == WeaponRank.None)
+        return HasRankFor(unit, item, weapon, holyBlood);
+    }
+
+    /// <summary>
+    /// Whether an item is of any use to a unit as it is now. A silenced one cannot use magic or staves. Rings always work, just by
+    /// being carried.
+    /// </summary>
+    public static bool IsUseful(BattleUnit unit, ItemData item, HolyBloodData holyBlood)
+    {
+        if (item.EquipmentType is not (EquipmentType.Weapon or EquipmentType.Staff) || item.Weapon is not { } weapon)
+        {
+            return true;
+        }
+
+        if (unit.Status == UnitStatus.Silence && (weapon.Type == WeaponType.Staff || IsMagic(weapon.Type)))
         {
             return false;
         }
 
-        if (item.Rank == WeaponRank.Holy)
-        {
-            return isBroken || unit.Character.HolyBlood.Any(
-                blood => blood.IsMajor && holyBlood.Of(blood.Bloodline).HolyItemId == item.Id);
-        }
-
-        return rank == WeaponRank.Holy || rank <= item.Rank;
+        return item.EquipmentType == EquipmentType.Staff
+            ? item.Durability != 0 && HasRankFor(unit, item, weapon, holyBlood)
+            : CanEquip(unit, item, holyBlood);
     }
 
     /// <summary>
@@ -99,6 +108,24 @@ public static class Equipment
                 : unit.EquippedSlot > slot ? unit.EquippedSlot - 1
                 : unit.EquippedSlot,
         };
+    }
+
+    /// <summary>Whether its rank is enough, and for a holy weapon, its blood.</summary>
+    private static bool HasRankFor(BattleUnit unit, ItemData item, WeaponData weapon, HolyBloodData holyBlood)
+    {
+        var rank = WeaponRanks.Of(unit.Class, unit.Character.HolyBlood, weapon.Type, holyBlood);
+        if (rank == WeaponRank.None)
+        {
+            return false;
+        }
+
+        if (item.Rank == WeaponRank.Holy)
+        {
+            return item.Durability == 0 || unit.Character.HolyBlood.Any(
+                blood => blood.IsMajor && holyBlood.Of(blood.Bloodline).HolyItemId == item.Id);
+        }
+
+        return rank == WeaponRank.Holy || rank <= item.Rank;
     }
 
     private static bool IsMagic(WeaponType type) => type is

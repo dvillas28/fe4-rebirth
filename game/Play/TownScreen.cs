@@ -443,13 +443,4 @@ public partial class TownScreen : GameWindow
         _message.Text = text;
         _message.AddThemeColorOverride("font_color", color);
     }
-
-    private static void Empty(Node box)
-    {
-        foreach (var child in box.GetChildren())
-        {
-            box.RemoveChild(child);
-            child.QueueFree();
-        }
-    }
 }

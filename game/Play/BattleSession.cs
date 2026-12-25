@@ -9,6 +9,7 @@ namespace Fe4.Game.Play;
 /// <summary>The battle being played, and the rules it is played with.</summary>
 public sealed class BattleSession
 {
+    private readonly IReadOnlyList<CharacterData> _characters;
     private readonly TerrainData _terrain;
     private readonly HolyBloodData _holyBlood;
     private readonly BattleRunner _runner;
@@ -26,7 +27,7 @@ public sealed class BattleSession
     {
         // The fights and the decisions of the enemies take their luck from the same place, as in the original.
         var random = RandomNumbers.AtPowerOn();
-        (_terrain, _holyBlood, State) = (terrain, holyBlood, start);
+        (_characters, _terrain, _holyBlood, State) = (data.Characters, terrain, holyBlood, start);
         // The prologue is of the first generation.
         CastleSeats = castleSeats.FirstGeneration;
         Forecaster = new BattleForecaster(combat, terrain, holyBlood, data.Items);
@@ -112,6 +113,28 @@ public sealed class BattleSession
             _ => throw new ArgumentOutOfRangeException(nameof(tab)),
         };
     }
+
+    /// <summary>Returns all that the player can know of a unit.</summary>
+    public UnitSheet SheetOf(int unitId) => UnitSheet.Of(State, unitId, Forecaster, _holyBlood);
+
+    /// <summary>Returns what a unit is to the player.</summary>
+    public Allegiance SideOf(BattleUnit unit) => State.Armies[ChapterData.PlayerArmy].Relations[unit.Army];
+
+    /// <summary>Returns a character by its ID, even if it is not in the battle.</summary>
+    public CharacterData CharacterOf(int id) => _characters.Single(character => character.Id == id);
+
+    /// <summary>Returns each stat of a unit but its HP, in the original's order, with what its equipment adds.</summary>
+    public IReadOnlyList<(string Name, StatValue Value)> StatsOf(BattleUnit unit) =>
+    [
+        ("Strength", UnitStats.Strength(unit, _holyBlood)),
+        ("Magic", UnitStats.Magic(unit, _holyBlood)),
+        ("Skill", UnitStats.Skill(unit, _holyBlood)),
+        ("Speed", UnitStats.Speed(unit, _holyBlood)),
+        ("Luck", new StatValue(UnitStats.Luck(unit) ?? 0, 0)),
+        ("Defense", UnitStats.Defense(unit, _holyBlood)),
+        ("Resistance", UnitStats.Resistance(unit, _holyBlood)),
+        ("Movement", UnitStats.Movement(unit)),
+    ];
 
     public int SpeedOf(BattleUnit unit) => UnitStats.Speed(unit, _holyBlood).Total;
 
