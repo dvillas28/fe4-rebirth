@@ -299,7 +299,7 @@ public partial class CastleScreen : GameWindow
 
     private void Say(string? problem)
     {
-        _message.Text = problem ?? " ";
+        _message.SetGameText(problem ?? " ");
         _message.AddThemeColorOverride("font_color", ProblemColor);
     }
 }

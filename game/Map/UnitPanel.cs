@@ -58,5 +58,5 @@ public partial class UnitPanel : PanelContainer
         SetLine("Numbers/Hp", $"HP {unit.Hp}/{UnitStats.MaxHp(unit)}");
     }
 
-    private void SetLine(string line, string text) => GetNode<Label>($"Margin/Lines/{line}").Text = text;
+    private void SetLine(string line, string text) => GetNode<Label>($"Margin/Lines/{line}").SetGameText(text);
 }

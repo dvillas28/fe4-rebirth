@@ -241,6 +241,31 @@ public partial class InputCheck : Node
         // As the extractor leaves them with only the Japanese ROM.
         var japanese = japaneseClasses with { Characters = [.. data.Characters.Select(row => row with { EnglishName = null })] };
         await CheckPanelWith(japanese, "シグルド|ロードナイト|Lv 5|HP 35/35", "ゲラルド|アクスファイター|Lv 20|HP 55/55");
+        CheckJapaneseFont(data);
+    }
+
+    private void CheckJapaneseFont(GameData data)
+    {
+        // Checking Label.Text alone would pass even if the player saw boxes.
+        var japanese = GD.Load<FontFile>("res://Fonts/NotoSansJP-Regular.otf");
+        foreach (var line in new[] { "Name", "Class" })
+        {
+            var label = _map.Panel.GetNode<Label>($"Margin/Lines/{line}");
+            var fonts = label.GetThemeFont("font").GetRids();
+            Check(fonts[0] == ThemeDB.FallbackFont.GetRids()[0]);
+            Check(fonts.Contains(japanese.GetRids()[0]));
+            label.SetGameText("Knight Lord");
+            Check(label.GetThemeFont("font") == ThemeDB.FallbackFont);
+        }
+
+        var names = data.Characters.Select(row => row.JapaneseName)
+            .Concat(data.Classes.Select(row => row.JapaneseName))
+            .Concat(data.Items.Select(row => row.JapaneseName))
+            .Append("áéíóúüñÁÉÍÓÚÜÑ¿¡");
+        foreach (var rune in string.Concat(names).EnumerateRunes().Distinct())
+        {
+            Check(japanese.HasChar(rune.Value), $"Noto Sans JP is missing U+{rune.Value:X4}. Check the bundled font.");
+        }
     }
 
     private async Task CheckPanelWith(GameData data, string sigurd, string gerrard)

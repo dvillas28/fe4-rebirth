@@ -30,7 +30,7 @@ Se necesitan el SDK de .NET 10 y Godot 4.8 (versión .NET). Desde la raíz del r
 dotnet run --project src/Fe4.Extractor -- <rom japonesa> extracted [rom inglesa]
 
 dotnet test                 # las pruebas que leen datos necesitan ambas ROMs en la raíz
-dotnet build && godot --path game
+dotnet build && godot --headless --path game --import && godot --path game
 tools/check.sh              # todos los chequeos antes de integrar
 
 # Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
@@ -54,6 +54,8 @@ python3 tools/compare_holy_blood_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_combat_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_castle_seats_with_disassembly.py <carpeta del desensamblado>
 ```
+
+El juego usa [Noto Sans JP Regular 2.004](https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf) como respaldo para el japonés. Se distribuye con su [licencia SIL Open Font License 1.1](game/Fonts/OFL.txt). El paso `--import` prepara la fuente al clonar o actualizar el proyecto.
 
 ### Comparar con el juego original
 

@@ -139,7 +139,7 @@ public partial class ChoiceMenu : GameWindow
         if (_problem is not null)
         {
             // A space keeps the height of the line.
-            _problem.Text = _choices[index].Reason ?? " ";
+            _problem.SetGameText(_choices[index].Reason ?? " ");
         }
 
         Changed?.Invoke();
