@@ -137,3 +137,9 @@ El código se distribuye con la [GPL-3.0](LICENSE). No cubre el juego original, 
   se consulta para saber qué hace el juego. No se copia su código.
 - [Super Metroid: Rebirth](https://github.com/MrJackSpade/SuperMetroidDecomp):
   inspiración del proyecto.
+
+El extractor genera en `extracted/audio` la música del mapa del prólogo
+y los efectos de cursor, confirmación y cancelación. Son WAV estéreo de
+16 bits a 32 kHz. El bloque `smpl` marca el bucle de la música con final
+inclusivo. La conversión usa las [bibliotecas SPC](native/spc/README.md)
+incluidas para Linux y Windows x64.
