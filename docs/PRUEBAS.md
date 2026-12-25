@@ -2,6 +2,37 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: Tab recorre las unidades como el botón R del original (DAN-112)
+
+**Caso:** Tab lleva el cursor a las mismas unidades que el botón R del original, en el mismo orden, y funciona en una ventana real.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, apretar R varias veces y anotar la casilla del cursor: en el turno 1, en el turno 3 y en el turno 4. En la memoria se marca a Noish como que ya actuó, a Alec como dormido y, al final, a todos como que ya actuaron. En el turno 3 se acercan Ethlyn y Quan a Chalphy, también en la memoria, y entran con los menús.
+2. Repetir los recorridos de los turnos 3 y 4 con las reglas del remake y los datos de la ROM (`CursorGoesThroughTheUnitsInTheOriginalsOrder`).
+3. Correr `InputCheck`. `CheckJumps` recorre las unidades con Tab, con Q y E, y con LB y RB.
+4. Abrir el juego en Linux (X11) a 1280×720. Enviar a su ventana Tab cuatro veces, Shift+Tab, E, Q y M, y mirar una captura después de cada tecla.
+
+**Esperado:** el mismo recorrido que en el original. Cada captura muestra el cursor y el panel de la unidad que corresponde.
+
+**Obtenido:** ninguna diferencia.
+
+| Caso | Recorrido en el original |
+| --- | --- |
+| Turno 1 | Sigurd, Noish, Alec, Arden y de nuevo Sigurd |
+| Noish ya actuó, o Alec duerme | Los salta |
+| Turno 3 | Los cuatro, Azel, Lex, Quan, Finn, Ethlyn y de nuevo Sigurd |
+| Turno 4, con Quan y Ethlyn listos dentro de Chalphy | Los cuatro, Azel, Lex, Finn, la puerta de Chalphy y de nuevo Sigurd |
+| Los dos adentro, pero ya actuaron | No se detiene en Chalphy |
+| Nadie puede actuar | El cursor no se mueve |
+
+En la ventana: Sigurd, Noish, Alec, Arden, Alec con Shift+Tab, Arden con E, Alec con Q, y el menú del mapa con M.
+
+**Límites**
+
+- El original no tiene un botón para ir a la unidad anterior, ni sigue desde la unidad bajo el cursor. Esas dos partes solo tienen pruebas automáticas.
+- Las teclas de la ventana fueron eventos enviados por un script, no un teclado físico. No se probó con un control real.
+
 ## 2026-12-25: Ethlyn cura lo mismo que en el juego (DAN-113)
 
 **Caso:** curar con el bastón Heal en el mapa y dentro del castillo tiene el mismo resultado que en el original, y se puede hacer con mouse, teclado y control.

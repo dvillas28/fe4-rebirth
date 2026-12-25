@@ -75,6 +75,9 @@ public partial class BattleControl : Node
     private ForecastWindow? _forecast;
     private Action _goBack = () => { };
 
+    // The last one of the player's that was chosen or to which the cursor jumped in this turn.
+    private int? _lastUnitId;
+
     // Where the player was when choosing the unit.
     private Action _leaveUnit = () => { };
 
@@ -102,6 +105,7 @@ public partial class BattleControl : Node
     public void Restart(BattleState state)
     {
         _session.Restart(state);
+        _lastUnitId = null;
         Release();
     }
 
@@ -127,6 +131,7 @@ public partial class BattleControl : Node
             : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
             : @event.IsActionPressed("open_menu") ? OpenMapMenuIfFree
+            : @event.IsActionPressed("cycle_units") ? () => JumpToUnit(@event is InputEventKey { ShiftPressed: true } ? -1 : 1)
             : null;
         if (action is not null)
         {
@@ -149,7 +154,12 @@ public partial class BattleControl : Node
 
         var x = Pressed("cursor_left", "cursor_right");
         var y = Pressed("cursor_up", "cursor_down");
-        if (Step == BattleStep.Menu && y != 0)
+        var jump = Pressed("previous_unit", "next_unit");
+        if (Step == BattleStep.Free && jump != 0)
+        {
+            JumpToUnit(jump);
+        }
+        else if (Step == BattleStep.Menu && y != 0)
         {
             _menu!.Move(y);
         }
@@ -160,9 +170,9 @@ public partial class BattleControl : Node
                 _castle!.Move(x, y);
             }
 
-            if (Pressed("previous_unit", "next_unit") is var step and not 0)
+            if (jump != 0)
             {
-                _castle!.Jump(step);
+                _castle!.Jump(jump);
             }
         }
         else if (Step == BattleStep.Town)
@@ -172,9 +182,9 @@ public partial class BattleControl : Node
                 _town!.Move(x, y);
             }
 
-            if (Pressed("previous_unit", "next_unit") is var step and not 0)
+            if (jump != 0)
             {
-                _town!.Jump(step);
+                _town!.Jump(jump);
             }
         }
         else if (Step == BattleStep.Sheet)
@@ -184,9 +194,9 @@ public partial class BattleControl : Node
                 _sheet!.Move(x, y);
             }
 
-            if (Pressed("previous_unit", "next_unit") is var step and not 0)
+            if (jump != 0)
             {
-                _sheet!.Jump(step);
+                _sheet!.Jump(jump);
             }
         }
         else if (Step == BattleStep.Forecast && (x != 0 || y != 0))
@@ -303,6 +313,21 @@ public partial class BattleControl : Node
         }
     }
 
+    /// <summary>Takes the cursor to the next unit that can still act, or to the one before with -1. See <see cref="ReadyStops"/>.</summary>
+    private void JumpToUnit(int step)
+    {
+        if (Step != BattleStep.Free || ReadyStops.NextTo(State, CursorTile, _lastUnitId, step) is not { } tile)
+        {
+            return;
+        }
+
+        // None if it is the castle, which is where the round starts and ends.
+        _lastUnitId = State.UnitAt(tile)?.Id;
+        // Otherwise the mouse would take the cursor back.
+        _map.Camera.ReleaseMouse();
+        _map.Cursor.PlaceAt(VectorOf(tile));
+    }
+
     /// <summary>Shows the range of a unit that is not the player's to move.</summary>
     private void LookAt(int unitId)
     {
@@ -321,6 +346,7 @@ public partial class BattleControl : Node
     {
         CloseWindows();
         (_unitId, _goesOut, _leaveUnit) = (unitId, goesOut, leave);
+        _lastUnitId = unitId;
         _choices = _session.ChoicesOf(unitId, goesOut);
         _destination = _choices.Start;
         if (!_map.Units.Has(unitId))
@@ -1026,6 +1052,7 @@ public partial class BattleControl : Node
             order = _session.NextOrder();
         }
 
+        _lastUnitId = null;
         Release();
     });
 

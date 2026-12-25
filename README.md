@@ -95,8 +95,9 @@ El juego exportado todavía no extrae los datos de la ROM: sin ellos solo muestr
 | --- | --- | --- | --- |
 | Elegir, aceptar o acortar lo que se muestra | Clic izquierdo | Enter, Espacio o Z | A |
 | Volver un paso | Clic derecho, o clic fuera del menú | Esc, Retroceso o X | B |
-| Abrir el menú del mapa | Clic en una casilla vacía | Tab, o aceptar en una casilla vacía | Start, o aceptar en una casilla vacía |
+| Abrir el menú del mapa | Clic en una casilla vacía | M, o aceptar en una casilla vacía | Start, o aceptar en una casilla vacía |
 | Cambiar de enemigo o de arma en el pronóstico | Clic en otro enemigo, o en las flechas del arma | Flechas | Cruceta o palanca izquierda |
+| Ir a la siguiente unidad que puede actuar, o a la anterior | — | Tab y Shift+Tab, o E y Q | RB y LB |
 | Saltar a otra unidad en el castillo, o a otra pestaña en la ciudad | Clic en ella | Q y E | LB y RB |
 | Ver la ficha de una unidad | Clic derecho en ella, o *Status* en el castillo | R | Y |
 | Pasar a otra unidad en la ficha | Clic en < o > | Q y E | LB y RB |
