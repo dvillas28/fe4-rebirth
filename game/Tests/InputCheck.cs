@@ -359,6 +359,8 @@ public partial class InputCheck : Node
         var names = data.Characters.Select(row => row.JapaneseName)
             .Concat(data.Classes.Select(row => row.JapaneseName))
             .Concat(data.Items.Select(row => row.JapaneseName))
+            .Concat(data.Items.Select(row => row.JapaneseDescription ?? ""))
+            .Concat(SkillTexts.Skills.Select(row => row.Japanese))
             .Append("áéíóúüñÁÉÍÓÚÜÑ¿¡");
         foreach (var rune in string.Concat(names).EnumerateRunes().Distinct())
         {
@@ -1540,7 +1542,7 @@ public partial class InputCheck : Node
         await device.Mark(1);
         Check(Sheet.Details.StartsWith("Iron lance|Lance|"));
         await device.Mark(2);
-        Check(Sheet.Details == "Pursuit|Personal skill");
+        Check(Sheet.Details == $"Pursuit|{EnglishOf(Skill.Pursuit)}|Personal skill");
 
         // The next one, in the original's order. It goes back to where the first one was opened.
         await device.NextUnit();
@@ -1552,7 +1554,7 @@ public partial class InputCheck : Node
         await device.OpenSheet(new Vector2I(33, 25));
         Check(Sheet.UnitId == 27 && SheetText.Contains("|Experience|—|") && SheetText.EndsWith("|Range|1–2|Weight|20"));
         Check(SheetText.Contains("|E|Hand axe|Skill ring|Drops it|") && SheetText.Contains("|Skill|11|+5|"));
-        Check(SheetText.Contains("|Army|Enemy|") && !SheetText.Contains("Lover") && !SheetText.Contains('>'));
+        Check(SheetText.Contains("|Army|Evans, enemy|") && !SheetText.Contains("Lover") && !SheetText.Contains('>'));
         await device.CloseSheet();
         Check(_map.Battle.Step == BattleStep.Free);
 
@@ -1689,12 +1691,12 @@ public partial class InputCheck : Node
         await keyboard.OpenSheet(new Vector2I(33, 25));
         Check(SheetText.StartsWith("Gandolf|Warrior|Level|20|Experience|—|HP|60/60|Status|Healthy|Back|"
             + "Strength|17|Magic|0|Skill|11|+5|Speed|18|Luck|0|Defense|16|Resistance|5|Movement|6|E|Hand axe|Skill ring|Drops it|"
-            + "Might|27|Hit|82|Range|1–2|Avoid|-4|Skills|None|Weapons|Axe|A|Bow|B|Holy blood|None|Gold|3000|Leadership|Army|Enemy|"));
+            + "Might|27|Hit|82|Range|1–2|Avoid|-4|Skills|None|Weapons|Axe|A|Bow|B|Holy blood|None|Gold|3000|Leadership|Army|Evans, enemy|"));
         await keyboard.CloseSheet();
         await keyboard.OpenSheet(new Vector2I(33, 23));
         Check(SheetText.StartsWith("Midir|Bow Knight|Level|2|Experience|—|HP|32/32|Status|Healthy|Back|"
             + "Strength|9|Magic|0|Skill|7|Speed|9|Luck|3|Defense|7|Resistance|0|Movement|8|E|Iron bow|"
-            + "Might|19|Hit|84|Range|2|Avoid|5|Skills|Pursuit|Accost|Weapons|Bow|B|Holy blood|None|Gold|2000|Leadership|None|Army|Allied|"));
+            + "Might|19|Hit|84|Range|2|Avoid|5|Skills|Pursuit|Accost|Weapons|Bow|B|Holy blood|None|Gold|2000|Leadership|None|Army|Jungby, allied|"));
         await keyboard.CloseSheet();
 
         // Someone without a weapon, and someone with everything.
@@ -1714,7 +1716,7 @@ public partial class InputCheck : Node
             },
         }));
         await keyboard.OpenSheet(new Vector2I(59, 12));
-        Check(SheetText.Contains("|Carries nothing|Might|—|Hit|—|Range|—|Avoid|") && Sheet.Details == "Critical|Personal skill");
+        Check(SheetText.Contains("|Carries nothing|Might|—|Hit|—|Range|—|Avoid|") && Sheet.Details == $"Critical|{EnglishOf(Skill.Critical)}|Personal skill");
         await keyboard.CloseSheet();
         foreach (var size in new Vector2I[] { new(1680, 720), new(2400, 1080), new(1280, 800), new(1280, 720) })
         {
@@ -1728,6 +1730,8 @@ public partial class InputCheck : Node
             await keyboard.CloseSheet();
         }
 
+        await CheckDescriptions();
+
         Tile[] RangeShown() =>
         [
             .. Enumerable.Range(0, state.Map.Width * state.Map.Height)
@@ -1736,6 +1740,73 @@ public partial class InputCheck : Node
 
         bool HasSheet() => _map.Interface.GetChildren().OfType<UnitSheetScreen>().Any(screen => screen.Visible);
     }
+
+    /// <summary>The descriptions of everything that has one, in the narrowest screen, and an army without a name.</summary>
+    private async Task CheckDescriptions()
+    {
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        var state = _map.Battle.State;
+        var sigurd = state.Unit(0);
+        var items = GameData.Load(DataFolder).Items.Where(item => item.EnglishDescription is not null).ToArray();
+        Check(items.Length > 0 && SkillTexts.Skills.All(text => text.English is not null));
+        foreach (var isJapanese in new[] { false, true })
+        {
+            foreach (var group in items.Select(item => isJapanese ? item with { EnglishDescription = null } : item).Chunk(8))
+            {
+                Restart(state.With(sigurd with { Inventory = [.. group.Select(item => new InventoryItem(item, item.Durability))] }));
+                await keyboard.OpenSheet(new Vector2I(60, 13));
+                var size = Sheet.Size;
+                foreach (var item in group)
+                {
+                    var description = isJapanese ? item.JapaneseDescription : item.EnglishDescription;
+                    Check(Sheet.Details.Split('|')[1] == description);
+                    await CheckDetailsFit(size);
+                    Sheet.Move(0, 1);
+                }
+
+                await keyboard.CloseSheet();
+            }
+        }
+
+        foreach (var group in SkillTexts.Skills.Chunk(6))
+        {
+            Restart(state.With(sigurd with
+            {
+                Inventory = [],
+                EquippedSlot = null,
+                Character = sigurd.Character with { Skills = [.. group.Select(text => text.Skill)] },
+            }));
+            await keyboard.OpenSheet(new Vector2I(60, 13));
+            var size = Sheet.Size;
+            foreach (var text in group)
+            {
+                Check(Sheet.Details == $"{text.Skill}|{text.English}|Personal skill");
+                await CheckDetailsFit(size);
+                Sheet.Move(0, 1);
+            }
+
+            await keyboard.CloseSheet();
+        }
+
+        var nameless = state.Armies.ToList().FindIndex(army => army.JapaneseName is null);
+        Restart(state.With(state.Unit(27) with { Army = nameless }));
+        await keyboard.OpenSheet(new Vector2I(33, 25));
+        Check(SheetText.Contains("|Army|Allied|"));
+        await keyboard.CloseSheet();
+
+        async Task CheckDetailsFit(Vector2 size)
+        {
+            await Frames(1);
+            var window = Sheet.GetGlobalRect();
+            Check(window.Size == size && GetViewport().GetVisibleRect().Encloses(window));
+            Check(LabelsIn(Sheet).All(label => window.Encloses(label.GetGlobalRect())));
+        }
+    }
+
+    private SkillDescriptions SkillTexts => SkillDescriptions.Load(Path.Combine(DataFolder, "skills.json"));
+
+    private string? EnglishOf(Skill skill) => SkillTexts.Of(skill)?.English;
 
     /// <summary>A thief gives to anyone, so it may have to choose among everybody.</summary>
     private async Task CheckManyGifts()

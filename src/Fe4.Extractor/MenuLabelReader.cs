@@ -47,7 +47,7 @@ public sealed class MenuLabelReader
 
             var picture = ReadColumns(pictureOffset, width, width * BytesPerTile);
             var readings = new List<string>();
-            FindReadings(picture, 0, default, "", readings);
+            FindReadings(picture, 0, default, "", startsSentence: true, canLoseItsEdge: false, readings);
             return readings.Count switch
             {
                 1 when readings[0].Trim() == readings[0] && readings[0] != "" => readings[0],
@@ -63,8 +63,34 @@ public sealed class MenuLabelReader
         }
     }
 
+    /// <summary>Reads a line of a longer text, which can lack the outline after its last letter. Returns "" if it is blank.</summary>
+    /// <param name="pictureOffset">Where the row of the picture that has the line is in the file.</param>
+    /// <param name="tilesPerRow">Those of the whole picture.</param>
+    /// <param name="firstTile">Where the line starts in the row.</param>
+    /// <param name="startsSentence">Whether a first letter that can be "I" or "l" is "I".</param>
+    public string ReadLine(int pictureOffset, int tilesPerRow, int firstTile, int tiles, bool startsSentence)
+    {
+        var line = ReadColumns(pictureOffset + firstTile * BytesPerTile, tiles, tilesPerRow * BytesPerTile);
+        if (line.All(column => column == default))
+        {
+            return "";
+        }
+
+        var readings = new List<string>();
+        FindReadings(line, 0, default, "", startsSentence, canLoseItsEdge: true, readings);
+        return readings.Count == 1
+            ? readings[0].Trim()
+            : throw new RomException(
+                $"the line at 0x{pictureOffset:X}, tile {firstTile}, "
+                + (readings.Count == 0
+                    ? "has something that is not a known letter."
+                    : $"can be read as '{readings[0]}' or '{readings[1]}'."));
+    }
+
     /// <summary>Tries every letter at a position. The last column of each one is also the first of the next.</summary>
-    private void FindReadings(Column[] picture, int start, Column shared, string text, List<string> readings)
+    /// <param name="canLoseItsEdge">Whether that last column can be outside of the picture.</param>
+    private void FindReadings(
+        Column[] picture, int start, Column shared, string text, bool startsSentence, bool canLoseItsEdge, List<string> readings)
     {
         // Two are enough to know that the picture is ambiguous.
         if (readings.Count > 1)
@@ -72,7 +98,7 @@ public sealed class MenuLabelReader
             return;
         }
 
-        if (ColumnAt(picture, start) == shared && picture.Skip(start + 1).All(column => column == default))
+        if ((ColumnAt(picture, start) == shared || (canLoseItsEdge && start == picture.Length)) && picture.Skip(start + 1).All(column => column == default))
         {
             readings.Add(text);
             return;
@@ -81,7 +107,7 @@ public sealed class MenuLabelReader
         foreach (var glyph in _glyphs)
         {
             // The font draws I and l alike. Use capital I initially and lowercase l elsewhere.
-            if (glyph.Letter == (text == "" ? 'l' : 'I'))
+            if (glyph.Letter == (text == "" && startsSentence ? 'l' : 'I'))
             {
                 continue;
             }
@@ -94,7 +120,8 @@ public sealed class MenuLabelReader
 
             if (fits)
             {
-                FindReadings(picture, start + glyph.Advance, glyph.Columns[glyph.Advance], text + glyph.Letter, readings);
+                FindReadings(
+                    picture, start + glyph.Advance, glyph.Columns[glyph.Advance], text + glyph.Letter, startsSentence, canLoseItsEdge, readings);
             }
         }
     }

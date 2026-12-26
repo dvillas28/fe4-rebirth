@@ -11,6 +11,7 @@ public sealed class TableExtractor
 
     private readonly Rom _japanese;
     private readonly EnglishNameExtractor? _englishNames;
+    private readonly DescriptionExtractor _descriptions;
     private readonly OffsetTable _classNames;
     private readonly OffsetTable _classes;
     private readonly OffsetTable _characterNames;
@@ -22,11 +23,12 @@ public sealed class TableExtractor
     private readonly IReadOnlyDictionary<int, int> _destinedLovers;
 
     /// <param name="japanese">Where every value comes from.</param>
-    /// <param name="english">Where English names come from, if given.</param>
+    /// <param name="english">Where English names and descriptions come from, if given.</param>
     public TableExtractor(Rom japanese, Rom? english = null)
     {
         _japanese = japanese;
         _englishNames = english is null ? null : new EnglishNameExtractor(english);
+        _descriptions = new DescriptionExtractor(japanese, english);
         _classNames = new OffsetTable(japanese, 0x838AB3, 72);
         _classes = new OffsetTable(japanese, 0x838F35, 72);
         _characterNames = new OffsetTable(japanese, 0x839A59, 570);
@@ -165,6 +167,8 @@ public sealed class TableExtractor
             Id = id,
             JapaneseName = Names.Japanese(_japanese, _itemNames[nameId]),
             EnglishName = _englishNames?.OfItem(id, nameId),
+            JapaneseDescription = _descriptions.OfItem(nameId),
+            EnglishDescription = _descriptions.EnglishOfItem(id, nameId),
             EquipmentType = type,
             Durability = durability == Unbreakable ? null : durability,
             BrokenItemId = weapon is null ? null : ReadBrokenItem(id, weapon.Type, rank),

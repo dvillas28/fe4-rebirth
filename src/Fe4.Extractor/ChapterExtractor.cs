@@ -3,7 +3,8 @@ using Fe4.Core.Data;
 namespace Fe4.Extractor;
 
 /// <summary>Reads who is on the map of the prologue.</summary>
-public sealed class ChapterExtractor(Rom rom)
+/// <param name="english">Where the English names of the armies come from, if given.</param>
+public sealed class ChapterExtractor(Rom rom, Rom? english = null)
 {
     private const int EventBank = 0x900000;
     private const int EndOfList = 0xFFFF;
@@ -37,6 +38,7 @@ public sealed class ChapterExtractor(Rom rom)
 
     private readonly DamageExtractor _damage = new(rom);
     private readonly BannerExtractor _banners = new(rom);
+    private readonly EnglishNameExtractor? _englishNames = english is null ? null : new EnglishNameExtractor(english);
     private readonly OffsetTable _armyNames = new(rom, 0x83D8E8, 55);
     private readonly OffsetTable _castleNames = new(rom, 0x83F517, 46);
 
@@ -162,7 +164,8 @@ public sealed class ChapterExtractor(Rom rom)
             ? new ArmyData(
                 name == None ? null : Names.Japanese(rom, _armyNames[name]),
                 homes.Length == 0 ? null : homes[0],
-                relations)
+                relations,
+                name == None ? null : _englishNames?.OfArmy(id, name))
             : throw new RomException($"Army {id} starts with {homes.Length} castles instead of one.");
     }
 

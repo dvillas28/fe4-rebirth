@@ -40,6 +40,7 @@ public class ChapterExtractorTests(ExtractedDataFixture fixture) : IClassFixture
     public void ArmiesHaveNamesAndHomes()
     {
         Assert.Equal(["シグルド軍", "エバンス軍", "ユングヴィ軍", null], Prologue.Armies.Select(army => army.JapaneseName));
+        Assert.Equal(["Sigurd's", "Evans", "Jungby", null], Prologue.Armies.Select(army => army.EnglishName));
         Assert.Equal([0, 2, 1, null], Prologue.Armies.Select(army => army.HomeCastle));
     }
 

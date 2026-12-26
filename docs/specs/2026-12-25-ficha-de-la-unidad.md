@@ -56,7 +56,7 @@ Fuente: capítulo 25 de la guía del desensamblado y `engine/menus/status_screen
 **Diferencias con el original**
 
 - La evasión y los demás números, las habilidades, la sangre y los rangos se ven a la vez. Los rangos que la unidad no tiene no aparecen.
-- De los ejércitos dice si es enemigo, aliado o neutral, porque sus nombres en inglés no están extraídos (DAN-110).
+- De los ejércitos dice si es enemigo, aliado o neutral, porque sus nombres en inglés no estaban extraídos. Desde [DAN-110](2026-12-26-descripciones-y-ejercitos.md) dice también el nombre.
 - No se puede pasar por las unidades muertas con Select.
 
 ## Cómo se comprueba

@@ -17,6 +17,9 @@ public partial class UnitSheetScreen : GameWindow
     private const int RowHeight = 40;
     private const int ColumnSeparation = 28;
 
+    // For three lines of text, also in Japanese, so that the window stays as it is with what has no description.
+    private const int DetailsHeight = 112;
+
     // Those of the inventory.
     private const int ItemRows = 8;
 
@@ -119,7 +122,7 @@ public partial class UnitSheetScreen : GameWindow
         style.SetCornerRadiusAll(4);
         style.ContentMarginLeft = style.ContentMarginRight = 14;
         style.ContentMarginTop = style.ContentMarginBottom = 6;
-        var box = new PanelContainer { CustomMinimumSize = new Vector2(0, 80) };
+        var box = new PanelContainer { CustomMinimumSize = new Vector2(0, DetailsHeight) };
         box.AddThemeStyleboxOverride("panel", style);
         _details.AddThemeConstantOverride("separation", 0);
         box.AddChild(_details);
@@ -275,7 +278,9 @@ public partial class UnitSheetScreen : GameWindow
         }
         else
         {
-            column.AddChild(Line("Army", $"{_session.SideOf(_sheet.Unit)}"));
+            var side = $"{_session.SideOf(_sheet.Unit)}";
+            var name = Names.Of(_session.State.Armies[_sheet.Unit.Army]);
+            column.AddChild(Line("Army", name is null ? side : $"{name}, {side.ToLowerInvariant()}"));
         }
 
         return column;
@@ -365,7 +370,16 @@ public partial class UnitSheetScreen : GameWindow
         {
             var skill = _sheet.Skills[index - _sheet.Items.Length];
             _details.AddChild(Text($"{skill.Skill}", MediumText));
+            AddDescription(_session.DescriptionOf(skill.Skill));
             _details.AddChild(Text(skill.IsPersonal ? "Personal skill" : $"Skill of its class, {Names.Of(_sheet.Unit.Class)}", MediumText, Dim));
+        }
+    }
+
+    private void AddDescription(string? text)
+    {
+        if (text is not null)
+        {
+            _details.AddChild(Text(text, MediumText));
         }
     }
 
@@ -373,6 +387,7 @@ public partial class UnitSheetScreen : GameWindow
     {
         var item = shown.Carried.Item;
         _details.AddChild(Text(Names.Of(item) + (shown.CanUse ? "" : " (cannot use it now)"), MediumText));
+        AddDescription(Names.DescriptionOf(item));
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 8);
         if (item.Weapon is { } weapon)
