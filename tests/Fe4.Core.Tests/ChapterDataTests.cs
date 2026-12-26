@@ -16,7 +16,7 @@ public sealed class ChapterDataTests : IDisposable
             new(null, null, [Allegiance.Enemy, Allegiance.Own]),
         ],
         [
-            new(0, LocationKind.Castle, "城", 2, 3, Damage: [new(1, 2, [[13, 14], [45, null]])], Services: [], Banner: Banner),
+            new(0, LocationKind.Castle, "城", 2, 3, Damage: [new(1, 2, [[13, 14], [45, null]])], Services: [], Banner: Banner, TownSong: 0x6D),
             new(1, LocationKind.Village, null, 9, 7, 700, [new(8, 6, [[null, 6]]), new(8, 6, [[7, 6]])], new(9, 7, [[5]])),
         ],
         [new(1, 2, 3, 0, false, null, null), new(69, 9, 0, 1, true, 4, 0)],
@@ -113,6 +113,7 @@ public sealed class ChapterDataTests : IDisposable
     [InlineData("locations", 0, "japaneseName")]
     [InlineData("locations", 0, "services")]
     [InlineData("locations", 0, "banner")]
+    [InlineData("locations", 0, "townSong")]
     [InlineData("locations", 1, "damage")]
     [InlineData("locations", 1, "closed")]
     [InlineData("startingUnits", 1, "ai")]

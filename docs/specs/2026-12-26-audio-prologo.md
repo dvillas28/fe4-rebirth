@@ -22,10 +22,12 @@ la fase que corresponda. El número es el guion de la CPU, no el comando SPC.
 | $6A | death | Muerte de Finn, Quan o Ethlyn |
 | $6B | chapter-intro | Introducción del capítulo |
 | $6C | abduction | Secuestro de Edain, dos órdenes |
+| $6D | town-grannvale | Pueblo de Chalphy y de Yngvi ([DAN-131](2026-12-26-pueblo-y-letras.md)) |
 | $72 | game-over | Derrota, una sola reproducción sin bucle |
 | $73 | reinforcements | Llegada de Lex y Azel, grupo de Quan y toma de Yngvi |
 | $74 | arvis | Aparición de Arvis y conversación con Sigurd |
 | $76 | ending | Final del prólogo |
+| $88 | town-verdane | Pueblo de Evans, que no lo tiene en el prólogo |
 
 El guion $75 aparece solo en conversaciones sin uso de Naoise con Alec y
 Alec con Ethlyn. La conversación sin uso de Midir con Azel pide $73.
@@ -47,6 +49,7 @@ horizontal cambia con la unidad. Las órdenes de parada no son archivos.
 
 | Puerto | Orden | Archivo | Momento |
 | --- | --- | --- | --- |
+| 0 | $01 | text | Cada letra de una conversación |
 | 0 | $05 | map-cursor | Mover el cursor del mapa, cambiar de objetivo o cancelar su selección |
 | 0 | $06 | menu-cursor | Recorrer filas de listas, opciones, objetos, unidades, comandos de partida o ranuras |
 | 0 | $07 | menu-switch | Cambiar valor en opciones, página de unidades, habilidad en la ficha, animación o posición en la cuadrícula del castillo |
@@ -80,7 +83,8 @@ horizontal cambia con la unidad. Las órdenes de parada no son archivos.
 | 2 | $51, $4B | fire-launch, fire-impact | Lanzamiento e impacto de Fire |
 | 2 | $4C | village-fire | Fuego de la aldea |
 | 2 | $4D, $64 | valflame-orb, valflame-impact | Orbe e impacto de Valflame |
-| 2 | $71 | heal | Inicio de Heal |
+| 2 | $71 | heal | Inicio de Heal. Al empezar el turno, curación en el castillo defendido o por habilidad |
+| 2 | $73 | recover | Al empezar el turno, curación en la iglesia |
 | 2 | $29, $2C | lovers, crit-arrival | Inicio y llegada en el crítico de amantes |
 | 2 | $2C, $2D | crit-arrival, siblings | Inicio del crítico de hermanos y unión 32 cuadros después |
 

@@ -107,10 +107,17 @@ public partial class InputCheck
     private async Task CheckSceneInput(SceneInput input)
     {
         await OpenGameToWatch();
+        Check(Screens.Sound.Song == "chapter-intro");
         Check(_map.Battle.Step == BattleStep.Busy && Scene.IsInEvent && Scene.Darkness > 0);
         Check(_map.Battle.State.Units.Any(unit => Scene.IsHidden(unit.Id)));
         var first = await UntilTalking(null);
         await UntilWaiting(first, isWaiting: false);
+        for (var i = 0; i < 60 && !Screens.Sound.Letters.Playing; i++)
+        {
+            await Frames(1);
+        }
+
+        Check(Screens.Sound.Letters.Playing, "A conversation without the sound of its letters");
 
         // Once shows the rest of the text, and twice goes on.
         await input.Accept();
@@ -130,6 +137,7 @@ public partial class InputCheck
         // The turn is still announced.
         await Seconds(1.5);
         Check(_map.Battle.Step == BattleStep.Free);
+        Check(Screens.Sound.Song == "prologue" && !Screens.Sound.IsWalking);
         CheckThatNothingIsLeft();
         CheckThatTheMapIsRight();
 
@@ -165,6 +173,7 @@ public partial class InputCheck
         await OpenGameToWatch();
         var moments = new List<(string, string)>();
         var save = "";
+        var (heardPrecombat, heardWalkers) = (false, false);
         var seen = new HashSet<DialogueScript>();
         await Watch(() => _map.Battle.Step != BattleStep.Busy);
         Keep("opening");
@@ -233,6 +242,11 @@ public partial class InputCheck
         Check(state.Outcome == BattleOutcome.Won && save == nameof(BattleOutcome.Won));
         Check(moments.Count(moment => moment.Item2.EndsWith(save)) == 1);
 
+        if (isWatching)
+        {
+            Check(heardPrecombat && heardWalkers);
+        }
+
         return (moments, seen.Count);
 
         async Task Watch(Func<bool> isDone)
@@ -244,8 +258,10 @@ public partial class InputCheck
                     throw new InvalidOperationException("An event does not end.");
                 }
 
+                heardWalkers |= Scene.WalkerCount > 0 && Screens.Sound.IsWalking;
                 if (Scene.Conversation is { } script)
                 {
+                    heardPrecombat |= Screens.Sound.Song == "precombat" && Screens.Sound.Music.Playing;
                     seen.Add(script);
                     if (script.IsWaiting)
                     {
@@ -276,7 +292,10 @@ public partial class InputCheck
             var now = _map.Battle.State;
             // A battle that is over cannot be saved.
             save = now.CanSave ? JsonSerializer.Serialize(_map.Battle.Save()) : now.Outcome.ToString();
-            moments.Add((name, $"{DescribeMap()}\n{save}"));
+            Check(!Screens.Sound.IsWalking);
+            // A jingle may go on after what it is about.
+            var isQuiet = Screens.Sound.IsQuiet && !Screens.Sound.Jingles.Playing;
+            moments.Add((name, $"{Screens.Sound.Song} {isQuiet}\n{DescribeMap()}\n{save}"));
         }
     }
 

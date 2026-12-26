@@ -29,7 +29,11 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
         Assert.Equal(0x96CC, rom.Word(0xF7947E));
         Assert.Equal(0xC8, rom.Word(0xF79A20));
         Assert.Equal(4, rom.Byte(0x88C1AA));
+        Assert.Equal(0xA81E, rom.Word(0xF798F0));
+        Assert.Equal(0xC9, rom.Word(0xF7A81E));
         Assert.Equal(0x21, rom.Word(0x9EB0EC));
+        Assert.Equal(0xCB, rom.Word(0xF798E0));
+        Assert.Equal(0xCB, rom.Word(0xF7989A));
         var folder = Directory.CreateTempSubdirectory();
         try
         {
@@ -41,6 +45,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                 ["allied"] = 990330,
                 ["victory"] = 694684,
                 ["world-map"] = 2199128,
+                ["precombat"] = 589824,
                 ["talk"] = 725933,
                 ["death"] = 1398096,
                 ["chapter-intro"] = 1677984,
@@ -48,6 +53,8 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                 ["reinforcements"] = 590241,
                 ["arvis"] = 1199147,
                 ["ending"] = 1088899,
+                ["town-grannvale"] = 1438045,
+                ["town-verdane"] = 699051,
                 ["minimap-scroll"] = 16896,
                 ["walk"] = 8704,
                 ["march"] = 9728,
@@ -57,13 +64,13 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
             };
             string[] effects =
             [
-                "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
+                "text", "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
                 "menu-switch", "menu-open", "accept", "save-write", "invalid", "status-down", "status-up",
                 "minimap-open", "minimap-close", "title-fade", "title-flash",
                 "unit-previous", "unit-next", "transaction",
                 "hit", "ranged", "fatal", "no-damage", "dodge", "critical", "skill",
                 "cry-1", "cry-2", "cry-3", "raid", "destroyed", "fire-launch", "fire-impact",
-                "village-fire", "heal", "valflame-orb", "valflame-impact", "siblings", "crit-arrival",
+                "village-fire", "heal", "recover", "valflame-orb", "valflame-impact", "siblings", "crit-arrival",
                 "level-up", "obtained", "loss", "village-gold", "castle-taken",
                 "sortie", "lovers", "game-over", "exp-start", "edain-event", "evans-event"
             ];
@@ -92,9 +99,16 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                     {
                         Assert.InRange(start, 5 * 32000, 7 * 32000);
                     }
+                    int jump = name switch
+                    {
+                        "prologue" => 128,
+                        // One in a hundred of its samples changes more than 1200 from the one before, so this is not heard as a click.
+                        "precombat" => 640,
+                        _ => 512
+                    };
                     for (int c = 0; c < 2; c++)
                     {
-                        Assert.InRange(Math.Abs(samples[start * 2 + c] - samples[end * 2 + c]), 0, name == "prologue" ? 128 : 512);
+                        Assert.InRange(Math.Abs(samples[start * 2 + c] - samples[end * 2 + c]), 0, jump);
                     }
                 }
             }

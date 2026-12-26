@@ -15,7 +15,8 @@ public partial class TitleScreen : Control
     private readonly MapCamera _camera = new() { IsHeld = true };
     private readonly MapView _view = new();
     private readonly VBoxContainer _content = new() { Alignment = BoxContainer.AlignmentMode.Center };
-    private readonly VBoxContainer _menuPlace = new() { CustomMinimumSize = new Vector2(0, 230) };
+    // As tall as the options, so that the emblem stays where it is.
+    private readonly VBoxContainer _menuPlace = new() { CustomMinimumSize = new Vector2(0, 262) };
     private readonly Label _message = new();
     private readonly Func<SaveSlot?, string?> _play = _ => null;
     private GameSettings _settings = null!;
@@ -85,6 +86,10 @@ public partial class TitleScreen : Control
         {
             _menu.Move(y);
         }
+        else if (_saves is null && x != 0)
+        {
+            _menu.Change(x);
+        }
 
         static int Pressed(StringName negative, StringName positive) =>
             (Input.IsActionJustPressed(positive) ? 1 : 0) - (Input.IsActionJustPressed(negative) ? 1 : 0);
@@ -136,6 +141,13 @@ public partial class TitleScreen : Control
         notice.OffsetTop = -34;
         notice.OffsetBottom = -12;
         AddChild(notice);
+
+        var version = new Label { Text = About.Version, HorizontalAlignment = HorizontalAlignment.Right };
+        version.AddThemeFontSizeOverride("font_size", 15);
+        version.AddThemeColorOverride("font_color", new Color(0.76f, 0.78f, 0.85f));
+        version.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        (version.OffsetTop, version.OffsetBottom, version.OffsetRight) = (-34, -12, -16);
+        AddChild(version);
     }
 
     private static Label Centered(Label label, int size, Color color)
@@ -175,7 +187,11 @@ public partial class TitleScreen : Control
     private void Play(SaveSlot? saved) => _message.SetGameText(_play(saved) ?? "");
 
     private void OpenOptions(int selected) =>
-        Open(OptionsMenu.Create(_settings, selected, OpenOptions), () => OpenMainMenu(4));
+        Open(OptionsMenu.Create(_settings, selected, OpenOptions), () =>
+        {
+            this.Sound("cancel");
+            OpenMainMenu(4);
+        });
 
     private void Open(ChoiceMenu menu, Action goBack)
     {

@@ -34,6 +34,41 @@ public sealed class DialogueScriptTests
         Assert.True(script.IsWaiting);
     }
 
+    [Theory]
+    [InlineData(6, 1, 7, 13, 19, 25)]
+    [InlineData(3, 1, 4, 7, 10, 13)]
+    [InlineData(1, 4)] // The original makes one in four frames sound.
+    public void LettersAndSpacesAreHeardWhenTheyCome(int ticks, params int[] expected)
+    {
+        var script = new DialogueScript([Text("a b･c"), Wait, Text("d")], ticks);
+
+        var heard = Enumerable.Range(1, 40).Where(_ =>
+        {
+            script.Tick();
+            return script.IsLetterHeard;
+        });
+
+        Assert.Equal(expected, heard);
+        Assert.True(script.IsWaiting);
+    }
+
+    [Fact]
+    public void TextThatIsShownAtOnceIsNotHeard()
+    {
+        var script = new DialogueScript([Text("abc"), Wait, Text("def"), Wait], 3);
+
+        script.Accept();
+        script.Tick();
+        Assert.False(script.IsLetterHeard);
+
+        script.Accept();
+        script.Tick();
+        Assert.True(script.IsLetterHeard);
+        script.Skip();
+        script.Tick();
+        Assert.False(script.IsLetterHeard);
+    }
+
     [Fact]
     public void WhoDoesNotSayTheSideIsOnTheLeft()
     {

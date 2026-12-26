@@ -23,27 +23,30 @@ public partial class InputCheck
     /// <summary>Copies the extracted files, but one, or none at all if there is no name.</summary>
     private string DataWithout(string? missing)
     {
-        DeleteBrokenData();
-        var folder = ProjectSettings.GlobalizePath(BrokenDataFolder);
         if (missing is null)
         {
-            return folder;
+            DeleteBrokenData();
+            return ProjectSettings.GlobalizePath(BrokenDataFolder);
         }
 
-        foreach (var file in Directory.EnumerateFiles(DataFolder, "*", SearchOption.AllDirectories))
-        {
-            var name = Path.GetRelativePath(DataFolder, file);
-            // The sounds are large, and nothing plays them yet.
-            if (!name.StartsWith("audio", StringComparison.Ordinal))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, name))!);
-                File.Copy(file, Path.Combine(folder, name));
-            }
-        }
-
+        var folder = CopyOfData();
         // If it is called otherwise, this proves nothing.
         Check(File.Exists(Path.Combine(folder, missing)));
         File.Delete(Path.Combine(folder, missing));
+        return folder;
+    }
+
+    private string CopyOfData()
+    {
+        DeleteBrokenData();
+        var folder = ProjectSettings.GlobalizePath(BrokenDataFolder);
+        foreach (var file in Directory.EnumerateFiles(DataFolder, "*", SearchOption.AllDirectories))
+        {
+            var name = Path.GetRelativePath(DataFolder, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, name))!);
+            File.Copy(file, Path.Combine(folder, name));
+        }
+
         return folder;
     }
 
@@ -58,6 +61,8 @@ public partial class InputCheck
             CheckThatItFails(NewMap(), map => map.Open(folder, "prologue"));
         }
 
+        CheckThatItFails(new GameScreens(), screens => screens.Open(DataWithout("audio/prologue.wav")));
+
         // The title does not need this one, so it stays.
         var screens = new GameScreens();
         AddChild(screens);
@@ -67,6 +72,7 @@ public partial class InputCheck
         Check(screens is { Map: null, Title: not null } && screens.Title.Message.Contains("cursor.png") && LooseNodes == 0);
         screens.Free();
         Check(LooseNodes == 0);
+        await CheckFailedReturn();
         DeleteBrokenData();
 
         static MapScreen NewMap() => GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
@@ -88,5 +94,38 @@ public partial class InputCheck
             screen.Free();
             Check(LooseNodes == 0);
         }
+    }
+
+    /// <summary>The files of the title go missing during a battle.</summary>
+    private async Task CheckFailedReturn()
+    {
+        var keyboard = new Keyboard(this);
+        await OpenTitle();
+        var main = GetChildren().OfType<Main>().Single();
+        // The same screens, but with files that can be deleted.
+        var folder = CopyOfData();
+        Screens.Title!.Free();
+        Screens.Open(folder);
+        await keyboard.ChooseInTitle("New game");
+        await GoToBattle();
+        File.Delete(Path.Combine(folder, "maps/prologue/tiles.png"));
+        await keyboard.OpenMapMenu();
+        // It reports an error, as it should, but tools/check.sh would take it for one of its own.
+        Engine.PrintErrorMessages = false;
+        try
+        {
+            await keyboard.ChooseOption("Return to title");
+            await Frames(2);
+        }
+        finally
+        {
+            Engine.PrintErrorMessages = true;
+        }
+
+        Check(!main.GetChildren().OfType<GameScreens>().Any() && LooseNodes == 0);
+        var text = main.GetNode<Label>("Status").Text;
+        Check(text.Contains("tiles.png") && text.Contains("Run the extractor"));
+        // Nothing is left to answer to it.
+        await keyboard.Accept();
     }
 }

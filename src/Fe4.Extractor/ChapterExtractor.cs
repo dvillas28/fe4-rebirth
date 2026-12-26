@@ -29,6 +29,12 @@ public sealed class ChapterExtractor(Rom rom)
     private const int OpeningPlacementCount = 3;
     private const int BytesPerPlacement = 7;
 
+    // By the number of the castle's name. The other songs are of other chapters.
+    private const int TownSongs = 0x8A9D79;
+    private const int TownSongCount = 46;
+    private const int GrannvaleTownSong = 0x6D;
+    private const int VerdaneTownSong = 0x88;
+
     private readonly DamageExtractor _damage = new(rom);
     private readonly BannerExtractor _banners = new(rom);
     private readonly OffsetTable _armyNames = new(rom, 0x83D8E8, 55);
@@ -198,7 +204,8 @@ public sealed class ChapterExtractor(Rom rom)
                     GoldOf(CastleType),
                     _damage.OfCastle(x, y),
                     Services: ReadServices(location),
-                    Banner: _banners.Extract(map, x, y)),
+                    Banner: _banners.Extract(map, x, y),
+                    TownSong: ReadTownSong(rom.Byte(location + 1))),
                 VillageType => new LocationData(
                     rom.Byte(location),
                     LocationKind.Village,
@@ -212,6 +219,17 @@ public sealed class ChapterExtractor(Rom rom)
             };
         }),
     ];
+
+    /// <param name="castleName">The number of the castle's name. A castle keeps its song in every chapter.</param>
+    private int ReadTownSong(int castleName)
+    {
+        var song = castleName < TownSongCount
+            ? rom.Word(TownSongs + castleName * 2)
+            : throw new RomException($"The name of castle {castleName} has no song for its town.");
+        return song is GrannvaleTownSong or VerdaneTownSong
+            ? song
+            : throw new RomException($"The town of the castle with the name {castleName} has the song ${song:X2}, which is not extracted yet.");
+    }
 
     private TownService[] ReadServices(int castle)
     {

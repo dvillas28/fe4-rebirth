@@ -7,7 +7,7 @@
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
 Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
 
-Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad, dar oro, conversar y ver la ficha de cada unidad. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones y los eventos se ven, en inglés o en japonés, y se pueden saltar. La partida se guarda en cuatro espacios, y desde el título se retoma o se borra. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
+Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad, dar oro, conversar y ver la ficha de cada unidad. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones y los eventos se ven, en inglés o en japonés, y se pueden saltar. La partida se guarda en cuatro espacios, y desde el título se retoma o se borra. Al ganar, el juego dice dónde enviar opiniones. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
 
 El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
 
@@ -123,6 +123,7 @@ Una exportación de prueba incluye rutas de la máquina donde se compiló, así 
 | Cambiar de enemigo o de arma en el pronóstico | Clic en otro enemigo, o en las flechas del arma | Flechas | Cruceta o palanca izquierda |
 | Ir a la siguiente unidad que puede actuar, o a la anterior | — | Tab y Shift+Tab, o E y Q | RB y LB |
 | Saltar a otra unidad en el castillo, o a otra pestaña en la ciudad | Clic en ella | Q y E | LB y RB |
+| Cambiar una opción | Clic en ‹ o › | Izquierda y derecha | Cruceta o palanca izquierda |
 | Ver la ficha de una unidad | Clic derecho en ella, o *Status* en el castillo | R | Y |
 | Pasar a otra unidad en la ficha | Clic en < o > | Q y E | LB y RB |
 | Mover el cursor | Apuntar | Flechas (Shift: más rápido) | Cruceta o palanca izquierda (X: más rápido) |
@@ -136,7 +137,7 @@ Hay dos formas de atacar, siempre disponibles:
 - **Clásica:** elegir la unidad y la casilla, y después atacar, el arma y el enemigo en los menús.
 - **Moderna:** elegir la unidad y directamente al enemigo. Va a la casilla que gasta menos movimiento, con el arma que lo permita.
 
-En *Options*, del título o del menú del mapa, se cambia dónde aparece el pronóstico si dice también el daño y la vida que queda, cómo se ve el castillo y la velocidad del texto.
+En *Options*, del título o del menú del mapa, se cambia dónde aparece el pronóstico si dice también el daño y la vida que queda, cómo se ve el castillo, la velocidad del texto, el volumen de la música y de los efectos, y si el juego usa la pantalla completa. Cada cambio se guarda al momento.
 
 ### Partidas guardadas
 

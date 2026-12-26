@@ -84,6 +84,9 @@ public partial class BattleControl : Node
     // The last unit chosen in this turn, or the last place to which the cursor jumped. See ReadyStops.
     private int? _lastStop;
 
+    // Whether the player has been told that the game has no more chapters.
+    private bool _isEndTold;
+
     // The battle as it was when it started or was last saved.
     private BattleState? _kept;
 
@@ -114,6 +117,7 @@ public partial class BattleControl : Node
         _map.Camera.Clicked += Click;
         if (session.IsResumed)
         {
+            this.Audio()?.Phase(State, State.ActiveArmy);
             _kept = State;
             Release();
             _map.Cursor.PlaceAt(VectorOf(PlaceOfLord()));
@@ -199,6 +203,10 @@ public partial class BattleControl : Node
         {
             _menu!.Move(y);
         }
+        else if (Step == BattleStep.Menu && x != 0)
+        {
+            _menu!.Change(x);
+        }
         else if (Step == BattleStep.Castle)
         {
             if (x != 0 || y != 0)
@@ -260,6 +268,7 @@ public partial class BattleControl : Node
                 Choose(CursorTile);
                 break;
             case BattleStep.Looking:
+                this.Sound("cancel");
                 Release();
                 break;
             case BattleStep.Moving:
@@ -299,7 +308,20 @@ public partial class BattleControl : Node
                 OpenEndMenu();
                 break;
             default:
+                var isCanceling = Step == BattleStep.Looking || (Step == BattleStep.Menu && _clickMenu is null)
+                    || (Step == BattleStep.Moving && !IsInCanto);
+                if (Step == BattleStep.Forecast)
+                {
+                    this.Sound("map-cursor");
+                }
+
                 _goBack();
+                // After going back, because a menu that opens again would take its place.
+                if (isCanceling)
+                {
+                    this.Sound("cancel");
+                }
+
                 break;
         }
     }
@@ -316,7 +338,7 @@ public partial class BattleControl : Node
             case BattleStep.Town:
             case BattleStep.Sheet:
             case BattleStep.Saves:
-                _goBack();
+                Cancel();
                 break;
             case BattleStep.Forecast:
                 ClickInForecast(TileOf(tile));
@@ -337,6 +359,17 @@ public partial class BattleControl : Node
         CloseWindows();
         _choices = null;
         _map.Range.Clear();
+        if (State.Outcome == BattleOutcome.Won && !_isEndTold)
+        {
+            _isEndTold = true;
+            Run(async () =>
+            {
+                await Playback.LetRead();
+                OpenEndMenu();
+            });
+            return;
+        }
+
         Enter(State.Outcome == BattleOutcome.Undecided ? BattleStep.Free : BattleStep.Over, () => { });
     }
 
@@ -346,6 +379,7 @@ public partial class BattleControl : Node
         {
             if (Castles.IsAtHome(State, tile, ChapterData.PlayerArmy))
             {
+                this.Sound("menu-open");
                 OpenCastle(null);
             }
             else
@@ -355,10 +389,12 @@ public partial class BattleControl : Node
         }
         else if (UnitChoices.CanAct(State, unit))
         {
+            this.Sound("confirm");
             StartMoving(unit.Id);
         }
         else if (unit.Army != State.ActiveArmy && unit.Status != UnitStatus.Sleep)
         {
+            this.Sound("confirm");
             LookAt(unit.Id);
         }
     }
@@ -375,6 +411,7 @@ public partial class BattleControl : Node
         // Otherwise the mouse would take the cursor back.
         _map.Camera.ReleaseMouse();
         _map.Cursor.PlaceAt(VectorOf(stop.Tile));
+        this.Sound("map-cursor");
     }
 
     /// <summary>Shows the range of a unit that is not the player's to move.</summary>
@@ -394,6 +431,8 @@ public partial class BattleControl : Node
     private void StartMoving(int unitId, bool goesOut, Action leave)
     {
         CloseWindows();
+        // Here too, because a unit that cannot move goes straight to its menu.
+        this.Audio()?.LeaveCastle();
         (_unitId, _goesOut, _leaveUnit) = (unitId, goesOut, leave);
         _lastStop = unitId;
         _choices = _session.ChoicesOf(unitId, goesOut);
@@ -467,6 +506,7 @@ public partial class BattleControl : Node
     {
         if (_choices!.CanEndAt(tile))
         {
+            this.Sound("accept");
             _destination = tile;
             _map.Range.Clear();
             Run(async () =>
@@ -477,16 +517,23 @@ public partial class BattleControl : Node
         }
         else if (AttacksOn(tile) is { Count: > 0 } attacks)
         {
+            this.Sound("accept");
             OpenForecast(attacks, 0, isDirect: true, StartAgain);
         }
         else if (HealsOn(tile) is { Count: > 0 } heals)
         {
+            this.Sound("accept");
             ConfirmHeal(heals);
+        }
+        else
+        {
+            this.Sound("invalid");
         }
     }
 
     private void OpenUnitMenu()
     {
+        this.Sound("menu-open");
         var attacks = _choices!.AttacksFrom(_destination);
         List<Choice> choices = [];
         var talks = _session.TalkTargetsFrom(_choices, _destination);
@@ -571,6 +618,7 @@ public partial class BattleControl : Node
     private void OpenTargets(ChoiceMenu menu, IReadOnlyList<Vector2I> tiles, Action goBack)
     {
         OpenMenu(menu, VectorOf(_destination), GoBack, uncovered: tiles);
+        menu.CursorSound = "map-cursor";
         menu.Changed += ShowTarget;
         ShowTarget();
         _clickMenu = tile =>
@@ -594,6 +642,7 @@ public partial class BattleControl : Node
 
         void GoBack()
         {
+            this.Sound("map-cursor");
             _map.Cursor.PlaceAt(VectorOf(_destination));
             goBack();
         }
@@ -737,6 +786,7 @@ public partial class BattleControl : Node
             0,
             Array.FindIndex(inside, guest => selected is { } id ? guest.Unit.Id == id : Castles.CanActInside(State, guest.Unit)));
         _choices = null;
+        this.Audio()?.Courtyard();
         if (_settings.CastleView == CastleView.Window)
         {
             OpenCastleWindow([.. inside.Select(guest => guest.Unit)], first);
@@ -795,6 +845,7 @@ public partial class BattleControl : Node
         _unitId = unit.Id;
         _lastStop = unit.Id;
         _leaveUnit = () => OpenCastle(unit.Id);
+        this.Audio()?.LeaveCastle();
         _map.Units.Add(unit with { InsideCastle = null }, Allegiance.Own);
         ConfirmGuard(
             new GuardCastleOrder(unit.Id, unit.Position with { Y = unit.Position.Y - BattleState.GateDistance }), unit.Position, LeaveUnit);
@@ -891,6 +942,8 @@ public partial class BattleControl : Node
     private void OpenTown(int unitId, Action leave)
     {
         CloseWindows();
+        var unit = State.Unit(unitId);
+        this.Audio()?.Town(State.Locations.Single(place => place.Id == (unit.InsideCastle ?? unit.VisitedCastle)).TownSong!.Value);
         _town = new TownScreen(_session, unitId, Trade, leave);
         _map.Interface.AddChild(_town);
         Enter(BattleStep.Town, _town.GoBack);
@@ -934,11 +987,18 @@ public partial class BattleControl : Node
     /// <param name="goBack">Shows what was there before.</param>
     private void OpenSheet(int unitId, Action goBack)
     {
+        this.Sound("confirm");
         CloseWindows();
         _map.Range.Clear();
-        _sheet = new UnitSheetScreen(_session, _map.Units, unitId, goBack);
+        void CloseSheet()
+        {
+            this.Sound("cancel");
+            goBack();
+        }
+
+        _sheet = new UnitSheetScreen(_session, _map.Units, unitId, CloseSheet);
         _map.Interface.AddChild(_sheet);
-        Enter(BattleStep.Sheet, goBack);
+        Enter(BattleStep.Sheet, CloseSheet);
     }
 
     private void UndoMove()
@@ -999,6 +1059,7 @@ public partial class BattleControl : Node
     {
         if (_attacks.Count > 1)
         {
+            this.Sound("map-cursor");
             ShowAttack(Mathf.PosMod(_attack + step, _attacks.Count));
         }
     }
@@ -1035,20 +1096,24 @@ public partial class BattleControl : Node
         }
         else if (_attacks.ToList().FindIndex(attack => attack.TargetId == target) is >= 0 and var other)
         {
+            this.Sound("map-cursor");
             ShowAttack(other);
         }
         else if (_isDirect && AttacksOn(tile) is { Count: > 0 } attacks)
         {
+            this.Sound("map-cursor");
             OpenForecast(attacks, 0, isDirect: true, _goBack);
         }
         else
         {
+            this.Sound("map-cursor");
             _goBack();
         }
     }
 
     private void Attack()
     {
+        this.Sound("accept");
         var attack = _attacks[_attack];
         Send(new AttackOrder(_unitId, attack.Destination, attack.Slot, attack.TargetId, attack.IsAssault));
     }
@@ -1081,6 +1146,7 @@ public partial class BattleControl : Node
     /// <param name="goBack">What to do if nothing is chosen.</param>
     private void OpenMapMenu(Action goBack)
     {
+        this.Sound("menu-open");
         var tile = _map.Cursor.Tile;
         // In the original's order, which has nothing to go back to the title. It also has the units, the items, the data and the
         // skills, and it does not show saving when it cannot be done.
@@ -1097,8 +1163,18 @@ public partial class BattleControl : Node
     }
 
     /// <summary>There is nothing else to do once the battle has ended.</summary>
-    private void OpenEndMenu() =>
-        OpenMenu(new ChoiceMenu([new Choice("Return to title", _map.Leave)]), _map.Cursor.Tile, Release);
+    private void OpenEndMenu()
+    {
+        if (State.Outcome != BattleOutcome.Won)
+        {
+            OpenMenu(new ChoiceMenu([new Choice("Return to title", _map.Leave)]), _map.Cursor.Tile, Release);
+            return;
+        }
+
+        var menu = EndingMenu.Create(_map.Leave);
+        OpenMenu(menu, _map.Cursor.Tile, Release);
+        menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) / 2);
+    }
 
     /// <summary>Goes back to the title, and asks first if something would be lost.</summary>
     /// <param name="goBack">What to do if the player stays.</param>
@@ -1151,11 +1227,21 @@ public partial class BattleControl : Node
         }
     }
 
-    private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
-        OpenMenu(OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
+    private void OpenOptions(Vector2I tile, int selected, Action goBack)
+    {
+        var menu = OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack));
+        OpenMenu(menu, tile, goBack);
+        // The window gets its new size some time after the option changes. The map, which heard of it first, has already moved.
+        var viewport = GetViewport();
+        viewport.SizeChanged += PlaceAgain;
+        menu.TreeExiting += () => viewport.SizeChanged -= PlaceAgain;
+
+        void PlaceAgain() => menu.PlaceBeside(_map.PlaceOf(tile));
+    }
 
     private void EndTurn() => Run(async () =>
     {
+        this.Audio()?.EndTurn();
         Order order = new EndPhaseOrder();
         while (true)
         {
@@ -1269,6 +1355,11 @@ public partial class BattleControl : Node
         _map.Cursor.Visible = step != BattleStep.Busy;
         _map.Cursor.IsSelecting = step is BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast && _choices is not null;
         _map.Panel.IsHeld = !isOnMap;
+        if (isOnMap)
+        {
+            // Not while something is shown, because whoever acted inside the castle is still there.
+            this.Audio()?.LeaveCastle();
+        }
     }
 
     private static Tile TileOf(Vector2I tile) => new(tile.X, tile.Y);

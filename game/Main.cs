@@ -42,6 +42,7 @@ public partial class Main : Control
     private void Open(string folder)
     {
         var screens = new GameScreens();
+        screens.TitleFailed += error => Fail(screens, error);
         AddChild(screens);
         try
         {
@@ -49,18 +50,24 @@ public partial class Main : Control
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            screens.Free();
-            if (OS.HasFeature("editor"))
-            {
-                GD.PushError(error.Message);
-                GetNode<Label>("Status").Text =
-                    $"Game data could not be opened. Run the extractor as described in the README.\n{error.Message}";
-                return;
-            }
+            Fail(screens, error);
+        }
+    }
 
+    private void Fail(GameScreens screens, Exception error)
+    {
+        // The battle in it may be what is asking to leave, so it cannot go yet.
+        screens.QueueFree();
+        if (!OS.HasFeature("editor"))
+        {
             GD.PrintErr(error.Message);
             Setup("Game data could not be opened. Choose your ROMs to extract it again.");
+            return;
         }
+
+        GetNode<Label>("Status").Text =
+            $"The game's data is missing or damaged.\n{error.Message}\n\nRun the extractor, as the README explains.";
+        GD.PushError(error.Message);
     }
 
     /// <summary>

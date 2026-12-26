@@ -91,6 +91,9 @@ public sealed class DialogueScript
     private const int TicksToOpen = 8;
     private const int ScrollSpeed = 2;
 
+    // When a letter comes in each frame, the original only makes some of them sound.
+    private const int TicksPerSound = 4;
+
     private readonly IReadOnlyList<DialogueCue> _cues;
     private readonly int _ticksPerCharacter;
     private readonly Queue<(DialogueBox Box, int Lines)> _scrolls = [];
@@ -100,6 +103,8 @@ public sealed class DialogueScript
     private int _scrolledLines;
     private bool _clearsAfterScroll;
     private int _pause;
+    private int _ticks;
+    private bool _hasWritten;
 
     /// <param name="ticksPerCharacter">How long each letter takes.</param>
     /// <param name="present">Whose faces are there from the start, on each side, with their boxes open. Null if nobody's.</param>
@@ -124,6 +129,9 @@ public sealed class DialogueScript
     public bool IsWaiting { get; private set; }
 
     public bool IsOver { get; private set; }
+
+    /// <summary>Whether a letter that is heard came in the last frame. As in the original, the spaces are heard too.</summary>
+    public bool IsLetterHeard { get; private set; }
 
     /// <summary>Whose turn it is.</summary>
     public DialogueBox Active => _active;
@@ -150,6 +158,7 @@ public sealed class DialogueScript
     {
         Left.Tick();
         Right.Tick();
+        (_ticks, _hasWritten, IsLetterHeard) = (_ticks + 1, false, false);
         if (IsWaiting || IsOver)
         {
             return;
@@ -168,6 +177,7 @@ public sealed class DialogueScript
 
         // This frame is the first one.
         _pause = Math.Max(0, _pause - 1);
+        IsLetterHeard = _hasWritten && (_ticksPerCharacter > 1 || _ticks % TicksPerSound == 0);
     }
 
     /// <summary>Does the next thing, and sets how long it takes.</summary>
@@ -200,6 +210,7 @@ public sealed class DialogueScript
         {
             case DialogueText text:
                 _active.Write(text.Text[_character++]);
+                _hasWritten = true;
                 _pause = _ticksPerCharacter;
                 if (_character < text.Text.Length)
                 {

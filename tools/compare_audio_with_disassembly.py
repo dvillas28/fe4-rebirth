@@ -17,12 +17,15 @@ PATTERN_RETURNS = {
     "victory": (315454, 1010133, 1704853, 2399493),
     "verdane": (126730, 1636708, 3146592, 4656603),
     "world-map": (4454, 2203560, 4402680, 6601838),
+    "precombat": (48190, 638019, 1227843, 1817667),
     "talk": (8407, 734294, 1460246, 2186198),
     "death": (1422733, 2820813, 4218893, 5617037),
     "chapter-intro": (7383, 1685335, 3363351, 5041303),
     "abduction": (51710, 559007, 1066399, 1573743),
     "reinforcements": (158997, 749272, 1339548, 1929752),
     "arvis": (10031, 1209198, 2408302, 3607470),
+    "town-grannvale": (1982, 1440067, 2878083, 4316179),
+    "town-verdane": (1833, 700846, 1399918, 2098990),
     "ending": (250363, 1339264, 2428176, 3517056),
 }
 
@@ -97,16 +100,20 @@ def compare(root, output, reference=None):
         ("allied", 0x7C, 0x174, [0xDC, 0xED, 0xE9, 0xEA, 0xF1]),
         ("victory", 0x71, 0x15E, [0xF9, 0xF0, 0x100, 0xDA, 0xE7, 0xE2, 0xE4]),
         ("world-map", 0xB4, 0x1F0, [0xDC, 0x12E, 0xDE, 0x13C, 0x13E]),
+        ("precombat", 0xC9, 0x218, [0xDC, 0xF9, 0x12E, 0xDE, 0xDA]),
         ("talk", 0xC5, 0x210, [0xF9, 0xDD, 0x100, 0xDA, 0x142]),
         ("death", 0xC7, 0x214, [0x13F, 0x103]),
         ("chapter-intro", 0xC8, 0x216, [0xF9, 0xDC, 0x12E, 0x100, 0xE7, 0x104]),
         ("abduction", 0x7E, 0x178, [0xDC, 0xDD, 0xD8, 0xDA, 0xE4, 0xE5]),
         ("reinforcements", 0x9A, 0x1BA, [0xF9, 0xEF, 0x100, 0x137, 0x117, 0x104, 0xE4]),
         ("arvis", 0xCC, 0x21A, [0x103, 0x108, 0xDC, 0xDA]),
+        ("town-grannvale", 0xCA, 0x19C, [0x126, 0xEF, 0x127]),
+        ("town-verdane", 0x8F, 0x19A, [0x126, 0x10E, 0xF0, 0xF6, 0xE1]),
         ("game-over", 0xAC, 0x1E0, [0x106, 0xF9, 0x101]),
         ("ending", 0xCE, 0x21E, [0xF9, 0xDC, 0x12E, 0xE0, 0xDE, 0xEA, 0xE3]),
     ]
     effects = {
+        "text": 1,
         "map-cursor": 5, "menu-cursor": 6, "confirm": 8, "cancel": 33,
         "menu-switch": 0x07, "menu-open": 0x09, "accept": 0x0A, "save-write": 0x0E,
         "status-down": 0x11, "status-up": 0x12, "invalid": 0x22,
@@ -117,7 +124,7 @@ def compare(root, output, reference=None):
         "hit": 0x1091, "ranged": 0x1093, "fatal": 0x1094, "no-damage": 0x1095, "dodge": 0x1097,
         "critical": 0x104E, "skill": 0x103D, "cry-1": 0x1021, "cry-2": 0x1022, "cry-3": 0x1023,
         "raid": 0x1048, "destroyed": 0x1049, "fire-launch": 0x1051, "fire-impact": 0x104B,
-        "village-fire": 0x104C, "heal": 0x1071, "valflame-orb": 0x104D, "valflame-impact": 0x1064,
+        "village-fire": 0x104C, "heal": 0x1071, "recover": 0x1073, "valflame-orb": 0x104D, "valflame-impact": 0x1064,
         "level-up": 0x91, "obtained": 0x92, "loss": 0x93, "village-gold": 0x94, "castle-taken": 0x95,
         "lovers": 0x1029, "sortie": 0x1001A,
         "siblings": 0x102D, "crit-arrival": 0x102C, "stat-gain": 35,
@@ -153,7 +160,7 @@ def compare(root, output, reference=None):
             raise ValueError(f"{name}: effect was truncated")
         print(f"{name}: {len(pcm) // 2} matching samples")
 
-    scripts = (0x11, 0x21, 0x1D, 0x20, 0x5E, 0x68, 0x6A, 0x6B, 0x6C, 0x73, 0x74, 0x72, 0x76)
+    scripts = (0x11, 0x21, 0x1D, 0x20, 0x5E, 0x43, 0x68, 0x6A, 0x6B, 0x6C, 0x73, 0x74, 0x6D, 0x88, 0x72, 0x76)
     for script, (name, sequence, instruments, samples) in zip(scripts, songs, strict=True):
         blocks = bytearray(startup)
         upload(0xC500, "sequences", sequence)
@@ -168,7 +175,7 @@ def compare(root, output, reference=None):
         upload(0xFD98, "directories", 0x32C)
         upload(0x4BA7, "samples", 0x32D)
         blocks.extend(bytes(4))
-        check(name, 203 if phase else 201 if script == 0x72 else 200, script != 0x72, script)
+        check(name, 203 if phase or name.startswith("town-") else 201 if script == 0x72 else 200, script != 0x72, script)
         if name == "prologue":
             for effect, command in effects.items():
                 check(effect, command, command == 0x1B or 0x1001 <= command <= 0x1005)

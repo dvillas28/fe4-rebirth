@@ -89,7 +89,24 @@ public partial class InputCheck : Node
             await CheckCanceling();
             await CheckCanto();
             await CheckOptions();
+            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
+            {
+                await OpenGame();
+                await device.OpenMapMenu();
+                await device.ChooseOption("Options");
+                await CheckGeneralOptions(device, device.ChooseOption, () => OpenedMenu);
+                await device.Back();
+                Check(MenuText == MapMenu);
+            }
+
+            await CheckOptionsInAnotherSize();
+            await CheckDamagedSettings();
             await CheckLooking();
+            await CheckMusic();
+            await CheckCastleMusic();
+            await CheckFightSounds();
+            await CheckMenuSounds();
+            await CheckStepsAfterAccepting();
             await CheckEveryEvent();
             await CheckDefeat();
             await CheckVictory();
@@ -662,12 +679,12 @@ public partial class InputCheck : Node
         var keyboard = new Keyboard(this);
         await Tap(PhysicalKey(Key.M));
         await keyboard.ChooseOption("Options");
-        Check(MenuText == "Forecast|At the side|Damage and HP left|Off|Castle|Full screen|Text speed|Normal");
+        Check(MenuText == OptionsText());
         await keyboard.ChooseOption("Forecast");
         await keyboard.ChooseOption("Damage and HP left");
         await keyboard.ChooseOption("Castle");
         await keyboard.ChooseOption("Text speed");
-        Check(MenuText == "Forecast|At the bottom|Damage and HP left|On|Castle|Over the map|Text speed|Fast");
+        Check(MenuText == OptionsText("At the bottom", "On", "Over the map", "Fast"));
         await keyboard.Back();
         Check(MenuText == MapMenu);
 
@@ -755,7 +772,7 @@ public partial class InputCheck : Node
         await UntilReady();
         Check(_map.Battle.State.CastleOwners[evans.Id] == ChapterData.PlayerArmy);
         Check(banners.Select(BannerTile).SequenceEqual([banners[0].Own, banners[1].Allied, banners[2].Own]));
-        Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Chapter complete");
+        Check(_map.Battle.State.Outcome == BattleOutcome.Won && TextOf<MessageWindow>() == "Chapter complete");
     }
 
     /// <summary>Returns the number of the tile that is drawn where a castle has its banner. None of them moves.</summary>
@@ -1335,8 +1352,14 @@ public partial class InputCheck : Node
             await device.Back();
             await ChooseInside(ethlyn, "Staff");
             await device.ChooseOption("Heal");
-            await device.ChooseOption("Noish");
-            await UntilReady();
+            await Seconds(0.6);
+            Check(IsVolume(0.2));
+            var music = await ListenToMusic(async () =>
+            {
+                await device.ChooseOption("Noish");
+                await UntilReady();
+            });
+            Check(music.All(heard => heard is { Song: "prologue", Level: < 0.21f }), "The music is not low while someone heals inside");
             Check(Noish is { Hp: 23, HasActed: false, InsideCastle: 0 } && _map.Battle.Step == inside);
             Check(_map.Battle.State.Unit(2) is { Experience: 15, HasActed: true, InsideCastle: 0, Inventory: [{ UsesLeft: 49 }] });
 
@@ -1856,6 +1879,7 @@ public partial class InputCheck : Node
 
         var after = state.WithUnits(state.Units.Where(unit => unit.Id != barbarian.Id && unit.Id != 1))
             .WithArrival(guest with { Position = new Tile(56, 14) });
+        var sounds = Listen();
         var show = _map.Battle.Playback.Show(events, state, after);
         for (var i = 0; !show.IsCompleted && !_map.Battle.Playback.IsWaitingForPlayer && i < 400; i++)
         {
@@ -1871,6 +1895,10 @@ public partial class InputCheck : Node
         await Frames(2);
         Check(_map.Units.At(Barbarian) is null && _map.Units.Of(0).Tile == Sigurd);
         Check(_map.Units.At(new Vector2I(56, 14))?.Unit.Id == guest.Id && _map.Units.At(new Vector2I(59, 12)) is null);
+        CheckSounds(
+            sounds,
+            "skill critical hit obtained loss cry-1 exp-start level-up stat-gain stat-gain obtained destroyed recover exp-tick exp-tick"
+            + " village-gold heal exp-tick cry-1");
         // Nothing is left on the screen but the last message.
         Check(TextOf<MessageWindow>() == "Chapter complete");
         Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child is MessageWindow));
@@ -1896,8 +1924,70 @@ public partial class InputCheck : Node
 
         Check(_map.Battle.State.Units.All(unit => unit.Character.Id != 1));
         Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Game over");
+        await Seconds(1);
+        Check(Screens.Sound.Song == "game-over" && !Screens.Sound.IsWalking && !Screens.Sound.IsQuiet);
         await CheckEndMenu(keyboard);
     }
+
+    /// <summary>What comes after winning, with each device.</summary>
+    private async Task CheckEnding()
+    {
+        var won = _map.Battle.State;
+        List<string> opened = [];
+        var result = Error.Ok;
+        var open = About.OpenPage;
+        About.OpenPage = page =>
+        {
+            opened.Add(page);
+            return result;
+        };
+        try
+        {
+            foreach (var device in new Device[] { new Keyboard(this), new Mouse(this), new Gamepad(this) })
+            {
+                // Whoever was hurrying the last event has not closed it.
+                Check(_map.Battle.Step == BattleStep.Menu && OpenedMenu.SelectedText == "Return to title");
+                Check(MenuText.Contains("The prologue is as far as this version goes")
+                    && MenuText.Contains("|github.com/dvillas28/fe4-rebirth/issues|")
+                    && MenuText.Contains($"|FE4 Rebirth v{ProjectSettings.GetSetting("application/config/version")}|"));
+                Check(GetViewport().GetVisibleRect().Encloses(OpenedMenu.GetGlobalRect()));
+                var place = OpenedMenu.GetGlobalRect();
+                (result, _) = (Error.Ok, opened.RemoveAll(_ => true));
+                await device.ChooseOption("Send feedback");
+                Check(opened.SequenceEqual(["https://github.com/dvillas28/fe4-rebirth/issues"]) && MenuText.Contains("|The page opens in your browser.|"));
+                result = Error.Failed;
+                await device.ChooseOption("Send feedback");
+                Check(MenuText.Contains("|The browser could not be opened.") && OpenedMenu.GetGlobalRect() == place);
+
+                // The map can be looked at, and then the menu is there again.
+                await device.Back();
+                Check(_map.Battle.Step == BattleStep.Over && MenuText == "");
+                await device.OpenMapMenu();
+                await device.ChooseOption("Return to title");
+                await Frames(2);
+                Check(Screens is { Map: null, Title: not null });
+                Check(LabelsIn(Screens.Title!).Any(label => label.Text == About.Version));
+
+                await device.ChooseInTitle("New game");
+                await GoToBattle();
+                Check(_map.Battle.State is { Turn: 1, Outcome: BattleOutcome.Undecided } && _map.Battle.Step == BattleStep.Free);
+                if (device is not Gamepad)
+                {
+                    _map.Battle.Restart(won);
+                    for (var i = 0; _map.Battle.Step == BattleStep.Busy && i < 100; i++)
+                    {
+                        await device.Hurry();
+                    }
+                }
+            }
+        }
+        finally
+        {
+            About.OpenPage = open;
+        }
+    }
+
+    private ChoiceMenu OpenedMenu => _map.Interface.GetChildren().OfType<ChoiceMenu>().Single(menu => menu.Visible);
 
     /// <summary>
     /// Wins the prologue only with the keyboard. Everybody but Arden visits the villages in reach, attacks whom they hurt the
@@ -1913,7 +2003,7 @@ public partial class InputCheck : Node
         var forecaster = new BattleForecaster(combat, terrain, holyBlood, GameData.Load(DataFolder).Items);
         var seats = CastleSeatData.Load(Path.Combine(DataFolder, "castle-seats.json")).FirstGeneration;
         var (visited, healed) = (0, 0);
-        while (_map.Battle.Step != BattleStep.Over && _map.Battle.State.Turn < 100)
+        while (_map.Battle.State.Outcome == BattleOutcome.Undecided && _map.Battle.State.Turn < 100)
         {
             foreach (var id in _map.Battle.State.AllUnits.Where(unit => unit.Army == 0 && unit.Id != ArdenId).Select(unit => unit.Id).ToArray())
             {
@@ -1927,7 +2017,7 @@ public partial class InputCheck : Node
                 }
             }
 
-            if (_map.Battle.Step is not (BattleStep.Free or BattleStep.Over))
+            if (_map.Battle.Step != BattleStep.Free && _map.Battle.State.Outcome == BattleOutcome.Undecided)
             {
                 throw new InvalidOperationException($"The game still waits for something: {_map.Battle.Step}, {MenuText}.");
             }
@@ -1942,7 +2032,9 @@ public partial class InputCheck : Node
 
         GD.Print($"The prologue ended in turn {_map.Battle.State.Turn}: {_map.Battle.State.Outcome}, {visited} villages visited, {healed} went home to heal.");
         Check(_map.Battle.State.Outcome == BattleOutcome.Won && visited > 0);
-        Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Chapter complete");
+        Check(TextOf<MessageWindow>() == "Chapter complete");
+        Check(Screens.Sound.Song == "ending" && !Screens.Sound.IsWalking && !Screens.Sound.IsQuiet);
+        await CheckEnding();
 
         async Task Play(BattleUnit unit, UnitChoices choices)
         {
@@ -2249,6 +2341,13 @@ public partial class InputCheck : Node
 
         public abstract Task LeaveSaves();
 
+        /// <summary>In a menu, changes the option marked to the value before, or to the one after.</summary>
+        /// <param name="menu">Where it is, for the mouse.</param>
+        public abstract Task Change(ChoiceMenu menu, bool isNext);
+
+        /// <summary>What the player does to make what is shown go faster.</summary>
+        public abstract Task Hurry();
+
         /// <summary>On an empty tile.</summary>
         public Task OpenMapMenu() => Choose(new Vector2I(56, 15));
     }
@@ -2332,6 +2431,12 @@ public partial class InputCheck : Node
         public override Task AnswerInSaves(bool isYes) => ClickText(!isYes ? "Cancel" : Game.Screens.Title is null ? "Replace" : "Delete", Game.Saves);
 
         public override Task LeaveSaves() => ClickText("Back", Game.Saves);
+
+        public override Task Change(ChoiceMenu menu, bool isNext) => Click(
+            LabelsIn(menu).Where(label => label.Text == (isNext ? "›" : "‹")).ElementAt(menu.Selected).GetGlobalRect().GetCenter(),
+            MouseButton.Left);
+
+        public override Task Hurry() => Click(new Vector2(640, 400), MouseButton.Left);
 
         private Task ClickText(string text) => ClickText(text, Game.Castle);
 
@@ -2528,6 +2633,10 @@ public partial class InputCheck : Node
         }
 
         public override Task LeaveSaves() => Back();
+
+        public override Task Change(ChoiceMenu menu, bool isNext) => Game.Tap(isNext ? right : left);
+
+        public override Task Hurry() => Accept();
 
         public override Task Confirm(Vector2I target) => Accept();
 

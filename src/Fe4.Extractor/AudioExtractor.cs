@@ -26,7 +26,8 @@ public sealed class AudioExtractor(Rom rom)
             (0x6A, "death", 1398096), (0x6B, "chapter-intro", 1677984),
             (0x6C, "abduction", 507373), (0x73, "reinforcements", 590241),
             (0x74, "arvis", 1199147), (0x76, "ending", 1088899),
-            (0x72, "game-over", 0)
+            (0x43, "precombat", 589824), (0x6D, "town-grannvale", 1438045),
+            (0x88, "town-verdane", 699051), (0x72, "game-over", 0)
         })
         {
             _uploads.Clear();
@@ -55,7 +56,7 @@ public sealed class AudioExtractor(Rom rom)
 
                 foreach (var (effect, command) in new[]
                 {
-                    ("map-cursor", 5), ("menu-cursor", 6), ("menu-switch", 7), ("confirm", 8),
+                    ("text", 1), ("map-cursor", 5), ("menu-cursor", 6), ("menu-switch", 7), ("confirm", 8),
                     ("menu-open", 9), ("accept", 10), ("save-write", 0x0E),
                     ("status-down", 0x11), ("status-up", 0x12),
                     ("minimap-open", 0x19), ("minimap-close", 0x1D),
@@ -70,7 +71,7 @@ public sealed class AudioExtractor(Rom rom)
                     ("no-damage", 0x1095), ("dodge", 0x1097), ("critical", 0x104E),
                     ("skill", 0x103D), ("cry-1", 0x1021), ("cry-2", 0x1022), ("cry-3", 0x1023),
                     ("raid", 0x1048), ("destroyed", 0x1049), ("fire-launch", 0x1051),
-                    ("fire-impact", 0x104B), ("village-fire", 0x104C), ("heal", 0x1071),
+                    ("fire-impact", 0x104B), ("village-fire", 0x104C), ("heal", 0x1071), ("recover", 0x1073),
                     ("valflame-orb", 0x104D), ("valflame-impact", 0x1064),
                     // Event commands select port 2 with a zero high byte.
                     ("edain-event", 0x1006A), ("evans-event", 0x1006B),
@@ -154,7 +155,7 @@ public sealed class AudioExtractor(Rom rom)
         int script = Local(Local(Header + 4) + (id - 1) * 2);
         int play = id switch
         {
-            <= 0x21 => 0xCB,
+            <= 0x21 or 0x6D or 0x88 => 0xCB,
             0x72 => 0xC9,
             _ => 0xC8
         };

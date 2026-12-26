@@ -22,6 +22,78 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Cambio de formato.** Tras integrar los estandartes de DAN-83 en la rama, la exportación Linux se abrió con una copia de los datos de la versión 1. Volvió a pedir las ROMs, instaló la versión 2 y abrió el prólogo también al reiniciar. La comparación recursiva con la extracción por terminal no encontró diferencias. La misma prueba con la versión 2 y los cambios de DAN-123 generó la versión 3 con 40 conversaciones, también idéntica a la salida de terminal.
 
+## 2026-12-26: música del pueblo y sonido de las letras (DAN-131)
+
+**Caso:** la música baja dentro del castillo, el pueblo tiene su canción y el mapa recupera la de la fase. Las letras de las conversaciones suenan.
+
+**Pasos**
+
+1. `InputCheck`, que corre `tools/check.sh`: con el castillo a pantalla completa y sobre el mapa, entrar al pueblo, volver, salir, elegir *Sortie* y *Guard* y arrepentirse. Visitar otro pueblo sin que quede movimiento. Curar dentro del castillo. Terminar el turno desde el castillo después de visitar el pueblo, y seguir la música hasta la fase enemiga. Ver una conversación.
+2. `python3 tools/compare_audio_with_disassembly.py <desensamblado> --mesen` y `python3 tools/compare_chapters_with_disassembly.py <desensamblado>`.
+3. El autor abre el juego en Linux y lo escucha: `XDG_DATA_HOME=/tmp/fe4-prueba tools/heavy.py godot --path game`.
+
+**Esperado:** en cada paso suena la canción que toca, con su volumen. Los archivos son iguales a los que arma el desensamblado, y los registros de sonido, a los de Mesen.
+
+**Obtenido:** los pasos 1 y 2, lo esperado: coinciden los 74 archivos, las 16 canciones y los 934 valores del capítulo. La primera comparación falló porque los períodos de las dos canciones estaban intercambiados.
+
+El autor aprobó cómo suena.
+
+**Límites:** Windows no se probó. La canción de Verdane no se oye en el prólogo, porque Evans no tiene pueblo.
+
+## 2026-12-26: ajustes generales y cierre del prólogo (DAN-116)
+
+**Caso:** el volumen y la pantalla completa se cambian desde el título y desde el mapa y se conservan. Al ganar, el juego dice que llega hasta ahí y dónde enviar opiniones, y se puede empezar otra partida.
+
+**Pasos**
+
+1. `InputCheck`, que corre `tools/check.sh`, con mouse, teclado y control: cambiar cada ajuste en el título y en el mapa, volver a leer el archivo y aplicarlo. Abrir el juego con nueve archivos de ajustes dañados. Achicar la vista con las opciones abiertas sobre el mapa. Ganar el prólogo jugando, abrir la página de opiniones (con un navegador simulado), mirar el mapa, volver al título y empezar de nuevo.
+2. Con un script temporal y otra carpeta del usuario, en Linux con X11: pasar una ventana de 1280 × 720 a pantalla completa y de vuelta, y cerrar y abrir el juego en pantalla completa.
+3. Con el mismo script, capturar el título, las opciones y el cierre a 1280 × 720, 1680 × 720 y 1024 × 768.
+4. Con otro script y una ventana de 1024 × 768, cambiar *Display* desde el mapa, ida y vuelta. Luego poner pantalla completa por código, sin tocar los ajustes, y cambiar *Music*.
+
+**Esperado:** cada cambio se aplica al momento y sigue ahí al abrir de nuevo. Un archivo dañado deja los valores de siempre. Nada se corta.
+
+**Obtenido:** lo esperado. La pantalla completa ocupó 1920 × 1080 y siguió así al volver a abrir. El menú quedó siempre dentro de la pantalla, y cambiar *Music* no tocó la ventana. La primera revisión encontró que un ajuste de pantalla dañado contaba como activado y que el menú podía quedar fuera de la vista; las pruebas nuevas fallan sin esos arreglos.
+
+El autor aprobó las capturas y el texto del cierre.
+
+**Límites:** Windows no se probó. Si la ventana estaba maximizada, al salir de la pantalla completa queda en 1280 × 720. El enlace no funciona hasta que el repositorio cambie de nombre (DAN-126) y sea público (DAN-127).
+
+## 2026-12-26: música y efectos (DAN-115)
+
+**Caso:** la música sigue a las fases y a los eventos, y cada acción suena según el [spec](specs/2026-12-26-reproduccion.md). Nada queda sonando ni con la música baja.
+
+**Pasos**
+
+1. `InputCheck`, que corre `tools/check.sh`: jugar el prólogo hasta ganar y hasta perder; ver y saltar todos los eventos; guardar, cargar, borrar y volver al título con mouse, teclado y control. En cada paso se revisa qué suena y si paró.
+2. `python3 tools/compare_audio_with_disassembly.py <desensamblado> --mesen`, con el tema nuevo de Midir y Gerrard.
+3. El autor abre el juego en Linux y lo escucha: `XDG_DATA_HOME=/tmp/fe4-prueba tools/heavy.py godot --path game`.
+
+**Esperado:** después de cada evento queda la misma música al verlo que al saltarlo. Los archivos son iguales a los que arma el desensamblado, y los registros de sonido, a los de Mesen.
+
+**Obtenido:** lo esperado. Los 71 archivos y las 14 canciones coinciden. La primera comparación del tema de Midir y Gerrard falló en el eco: esa canción conserva el de la anterior, y la captura la pedía después de la derrota. Ahora la pide después de la música del jugador.
+
+El autor aprobó cómo suena, y decidió dejar el sonido de las letras de las conversaciones para DAN-131.
+
+**Límites:** Windows no se probó. Qué suena en cada momento sale del desensamblado, no de una grabación del original. Lo que falta está en el spec.
+
+## 2026-12-26: volver al título sin sus archivos (DAN-130)
+
+**Caso:** si faltan los datos del título al volver de una batalla, el juego lo dice y no queda un título a medio abrir.
+
+**Pasos**
+
+1. `InputCheck`, que corre `tools/check.sh`: empezar una batalla con una copia de los datos, borrar `maps/prologue/tiles.png` de la copia, elegir *Return to title* y pulsar Enter, con teclado.
+2. Con un cambio temporal y otra carpeta del usuario, capturar el aviso a 1280 × 720, 1680 × 720 y 1024 × 768.
+3. Abrir el juego sin la carpeta `extracted/`, sin ventana.
+4. Sin ventana, abrir el juego con `extracted/maps/prologue/tiles.png` sin permiso de lectura (`chmod 000`), y devolverle el permiso.
+
+**Esperado:** en todos los casos se ve el mismo aviso, con el archivo que falta o que no se puede leer y cómo seguir. Enter no hace nada.
+
+**Obtenido:** lo esperado. Sin el arreglo, la prueba del paso 1 falla con el error del ticket.
+
+**Límites:** Windows no se probó.
+
 ## 2026-12-26: borrar una partida guardada (DAN-128)
 
 **Caso:** desde el título se borra una partida, también una dañada, sin perder otra por error.
