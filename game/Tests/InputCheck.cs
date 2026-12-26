@@ -56,9 +56,13 @@ public partial class InputCheck : Node
                 await CheckVisit(device);
                 await CheckGifts(device);
                 await CheckTalks(device);
-                await CheckMeetingAtHome(device);
                 await CheckHealing(device);
                 await CheckSheet(device);
+            }
+
+            foreach (var (device, input) in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) }.Zip(SceneInputs()))
+            {
+                await CheckMeetingAtHome(device, input);
             }
 
             await CheckCastleKeys();

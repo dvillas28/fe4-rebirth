@@ -331,7 +331,7 @@ public partial class InputCheck
     }
 
     /// <summary>Who arrives home talks with who it loves, once. Skipping it leaves the same.</summary>
-    private async Task CheckMeetingAtHome(Device device)
+    private async Task CheckMeetingAtHome(Device device, SceneInput input)
     {
         const int Meeting = 5;
         var games = new List<string>();
@@ -350,15 +350,24 @@ public partial class InputCheck
             Check((script.Left.IsOpen, script.Left.Portrait) == (true, 6) && (script.Right.IsOpen, script.Right.Portrait) == (true, 17));
             if (isSkipping)
             {
-                Scene.SkipEvent();
+                await input.SkipEvent();
+                Check(script.IsOver);
             }
             else
             {
                 await UntilWaiting(script, isWaiting: true);
                 Check(script.Active == script.Right && script.Left.Lines[0].Length > 0 && script.Right.Lines[0].Length > 0);
+                await input.Accept();
+                Check(script.IsOver && !Scene.IsSkipping);
             }
 
-            await UntilReady();
+            // It has to end by itself, so nothing here may skip it.
+            for (var i = 0; i < 1000 && _map.Battle.Step == BattleStep.Busy; i++)
+            {
+                await Frames(1);
+            }
+
+            Check(_map.Battle.Step == BattleStep.Free, "the meeting at home does not end");
             CheckThatNothingIsLeft();
             CheckThatTheMapIsRight();
             Check(_map.Battle.State.LastingEvents.Contains(Meeting) && _map.Battle.State.UnitsInside.Length == 2);
