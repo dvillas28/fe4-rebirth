@@ -89,6 +89,9 @@ tools/heavy.py <comando>    # correr algo pesado cuando no haya otra tarea pesad
 # Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
 python3 tools/check_map_view.py
 
+# Comparar dos turnos del prólogo y comprobar el diagnóstico de diferencias (necesita Mesen)
+python3 tools/compare_battle_with_game.py --check-diagnostic [rom japonesa]
+
 # Comparar el mapa, los retratos y los fondos de las conversaciones con el juego original (necesitan Mesen y Pillow)
 python3 tools/compare_map_with_game.py [rom japonesa]
 python3 tools/compare_portraits_with_game.py
@@ -126,6 +129,22 @@ Algunas comparaciones abren la ROM japonesa en el emulador Mesen 2.1.1, sin vent
 2. Indicar dónde quedó con `export MESEN=/ruta/a/Mesen`, o dejarlo en el `PATH`.
 
 La ROM se busca en la raíz del repositorio si no se indica otra. Mesen usa una carpeta de configuración temporal, así que no cambia la del usuario. Las capturas también son temporales.
+
+La comparación de turnos empieza una partida y elige «Fin de turno» dos veces sin mover a nadie.
+Compara el inicio y cada vuelta al jugador, después de las fases de los demás ejércitos y los eventos.
+Solo se pasa a Core la tabla inicial del azar y su índice. Los dos lados registran turno, ejército,
+posición, HP, experiencia, usos por ranura (−1 si no se desgasta) y azar completo.
+Para los enemigos de tipo 3, el registro usa dos constantes porque carecen de experiencia propia
+y sus objetos no se desgastan. El 0 de experiencia y el −1 de usos cuentan como campos comparados,
+aunque no se lean de memoria.
+Cada unidad se identifica por personaje y primera casilla observada, para distinguir enemigos repetidos.
+El primer desacuerdo termina el comando con error. Si todo coincide, `--check-diagnostic` resta
+un HP en una copia del último registro de Core y verifica el mensaje. Los registros se eliminan al salir.
+
+La secuencia está en `ORDERS` de `tools/compare_battle_with_game.py`. Por ahora solo admite
+`end`. Para añadir otra orden hay que traducirla a botones y reconocer su final en
+`tools/mesen/capture_battle.lua`, y construir la orden correspondiente en
+`tools/BattleReplay/Program.cs`.
 
 Para otra comparación, agregar un script Lua en `tools/mesen/` y correrlo con `run` de `tools/mesen/emulator.py`. `start_game.lua` ya empieza la partida y llega al primer turno del prólogo; ahí mismo se explica qué puede usar el script.
 

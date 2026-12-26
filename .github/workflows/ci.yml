@@ -23,6 +23,9 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Test battle state comparison
+        run: python3 tools/test_state.py
+
       - name: Test release inspection
         run: python3 tools/test_release.py
 
