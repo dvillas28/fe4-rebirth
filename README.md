@@ -51,7 +51,7 @@ To add Project Naga later, or if *New game* or *Continue* say that a file is mis
 
 ### Problems and feedback
 
-Tell us in the [issues](https://github.com/dvillas28/fe4-rebirth/issues), in English or Spanish. When you create one, a form asks for the version, which is on the title screen, your system and the steps. Do not attach ROMs, extracted data or saved games with private information.
+Tell us in the [issues](https://github.com/dvillas28/fe4-rebirth/issues), in English or Spanish. When you create one, a form asks for the version, your system and the steps. The version is on the title screen; if you cannot get there, use the one of the release you downloaded. Do not attach ROMs, extracted data or saved games with private information.
 
 ### Controls
 
@@ -185,7 +185,7 @@ A debug export includes paths of the computer where it was built, so it is not m
 
 ### Release packages
 
-On Linux, with the build dependencies, Python 3, tar and zstd, use the .NET 4.8 templates of the [official package](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz). In the same folder, install `version.txt`, `linux_release.x86_64`, `windows_release_x86_64.exe` and `windows_release_x86_64_console.exe`.
+On Linux, with the build dependencies, Python 3, tar and zstd, use the Godot 4.8 .NET templates of the [official package](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz). In the same folder, install `version.txt`, `linux_release.x86_64`, `windows_release_x86_64.exe` and `windows_release_x86_64_console.exe`.
 
 From the commit to be distributed, run `tools/heavy.py python3 tools/release.py`. It exports HEAD in a clean folder, without local changes or ROMs. The command checks both ZIP files and leaves them in `dist/<commit>/`. If that folder already exists, move it before running it again. Keep the ZIP files complete, with their licenses. The build paths of AccessKit and GodotSharp, from the servers of Godot, can appear in the official templates.
 

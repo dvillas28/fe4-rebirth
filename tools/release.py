@@ -38,7 +38,7 @@ def inspect_bytes(name, data):
 
 
 def inspect_name(name):
-    private = (r"(^|/)(extracted|data|data-respaldo|saves|current-v[0-9]+|\.\.)/|(^|/)(settings\.cfg|slot-?[0-9]+\.json)$|"
+    private = (r"(^|/)(extracted|data|data-respaldo|data-backup|saves|current-v[0-9]+|\.\.)/|(^|/)(settings\.cfg|slot-?[0-9]+\.json)$|"
                r"\.(smc|sfc|fig|swc|srm|sav|state|ips|bps|ups|zip|7z|rar|pdb)$")
     normalized = name.replace("\\", "/").lower()
     normalized = re.sub(r"(?:\.bak|\.old|~)+(?=/|$)", "", normalized)

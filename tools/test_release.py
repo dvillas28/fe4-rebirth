@@ -20,7 +20,7 @@ class InspectionTests(unittest.TestCase):
     def test_private_names(self):
         inspect_name(".godot/uid_cache.bin")
         for name in ("saves/slot1.json", "settings.cfg", "a.state", "rom.bin", "current-v3/map.json",
-                     "rom.smc.bak", "settings.cfg.bak", "data-respaldo/map.json", "slot1.json",
+                     "rom.smc.bak", "settings.cfg.bak", "data-respaldo/map.json", "data-backup/map.json", "slot1.json",
                      "slot-1.json", "game/slot-1.json.bak", "data.bak/map.json", "extracted.bak/map.json",
                      "rom.smc.old", "rom.smc~", "GAME.SMC", "extracted/map.json", "folder\\extracted\\sprite.png"):
             with self.subTest(name=name), self.assertRaises(ValueError):
