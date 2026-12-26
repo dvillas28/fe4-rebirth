@@ -110,6 +110,16 @@ Si el título abre pero *New game* o *Continue* indica que falta un archivo de l
 
 Una exportación de prueba incluye rutas de la máquina donde se compiló, así que no es para distribuir.
 
+### Paquetes de distribución
+
+En Linux, con las dependencias de compilación, Python 3, tar y zstd, usa las plantillas .NET 4.8 del [paquete oficial](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz). En la misma carpeta instala `version.txt`, `linux_release.x86_64`, `windows_release_x86_64.exe` y `windows_release_x86_64_console.exe`.
+
+Desde el commit que se va a distribuir, ejecuta `tools/heavy.py python3 tools/release.py`. Se exporta HEAD en una carpeta limpia, sin cambios locales ni ROMs. El comando comprueba ambos ZIP y los deja en `dist/<commit>/`. Si ya existe esa carpeta, muévela antes de repetir. Conserva los ZIP completos con sus licencias. Las rutas de compilación de AccessKit y GodotSharp de los servidores de Godot pueden aparecer en las plantillas oficiales.
+
+Descomprime cada ZIP completo en una carpeta nueva de un equipo x86-64 sin Godot ni .NET. En Linux ejecuta `./FE4.x86_64`. En Windows abre `FE4.exe`. Con un perfil nuevo debe aparecer la pantalla para elegir las ROMs sin pedir instalar nada. Cierra el juego sin cargar datos. Si falla, guarda el mensaje de error y no publiques los adjuntos.
+
+El ZIP de Linux usa el modo de globalización invariante de .NET para arrancar sin ICU. Las fechas de las partidas ya usan ese formato. Para repetir las pruebas de rechazo sin ROMs, ejecuta `python3 tools/test_release.py`.
+
 ### Controles
 
 | Acción | Mouse | Teclado | Control |
