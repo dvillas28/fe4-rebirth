@@ -26,6 +26,7 @@ public sealed class GameDataTests : IDisposable
 
         var error = Assert.Throws<InvalidDataException>(() => GameData.Load(_folder));
         Assert.Contains(path, error.Message);
+        Assert.Contains("Run the extractor again", error.Message);
     }
 
     [Theory]
@@ -34,7 +35,53 @@ public sealed class GameDataTests : IDisposable
     [InlineData("items.json", "cost")]
     public void MissingNumberIsNamed(string file, string field)
     {
-        new GameData([TestData.Character()], [TestData.Class()], [TestData.Ring(1)]).Save(_folder);
+        new GameData([TestData.Character(kind: CharacterKind.Enemy) with { LeadershipStars = 0 }], [TestData.Class()], [TestData.Ring(1)]).Save(_folder);
         MissingField.Check(Path.Combine(_folder, file), json => json[0], field, () => GameData.Load(_folder));
+    }
+
+    [Fact]
+    public void EvenAnUnusableWeaponNeedsARank()
+    {
+        new GameData([], [TestData.Class()], []).Save(_folder);
+        MissingField.Check(Path.Combine(_folder, "classes.json"), json => json[0]!["weaponRanks"], "sword",
+            () => GameData.Load(_folder));
+    }
+
+    [Theory]
+    [InlineData(WeaponType.Sword, "weapon")]
+    [InlineData(WeaponType.Staff, "weapon")]
+    [InlineData(WeaponType.Staff, "brokenItemId")]
+    public void NonRingsNeedWeaponData(WeaponType type, string field)
+    {
+        var item = TestData.Weapon(type: type) with { BrokenItemId = 0 };
+        new GameData([], [], [item]).Save(_folder);
+        MissingField.Check(Path.Combine(_folder, "items.json"), json => json[0], field, () => GameData.Load(_folder));
+    }
+
+    [Theory]
+    [InlineData("personalStats")]
+    [InlineData("personalGrowths")]
+    [InlineData("itemNumbers")]
+    [InlineData("fatherId")]
+    [InlineData("rawMoney")]
+    [InlineData("generationId")]
+    [InlineData("leadershipStars")]
+    [InlineData("dropId")]
+    [InlineData("dropItemId")]
+    public void StaticCharacterNeedsItsOwnData(string field)
+    {
+        var character = TestData.Character() with
+        {
+            PersonalGrowths = TestData.Class().Growths,
+            ItemNumbers = [],
+            FatherId = 0,
+            RawMoney = 0,
+            GenerationId = 0,
+            LeadershipStars = 0,
+            DropId = 1,
+            DropItemId = 0,
+        };
+        new GameData([character], [], []).Save(_folder);
+        MissingField.Check(Path.Combine(_folder, "characters.json"), json => json[0], field, () => GameData.Load(_folder));
     }
 }

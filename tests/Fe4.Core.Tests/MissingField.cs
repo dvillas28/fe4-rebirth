@@ -4,7 +4,7 @@ namespace Fe4.Core.Tests;
 
 internal static class MissingField
 {
-    public static void Check(string path, Func<JsonNode, JsonNode?> parent, string field, Action load)
+    public static string Check(string path, Func<JsonNode, JsonNode?> parent, string field, Action load)
     {
         load();
         var json = JsonNode.Parse(File.ReadAllText(path))!;
@@ -15,5 +15,6 @@ internal static class MissingField
         Assert.Contains(path, error.Message);
         Assert.Contains($"'{field}'", error.Message);
         Assert.Contains("Run the extractor again", error.Message);
+        return error.Message;
     }
 }

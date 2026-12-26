@@ -168,8 +168,8 @@ public sealed class ChapterEventsTests : IDisposable
     [Fact]
     public void MissingFieldIsNamed()
     {
-        new ChapterEvents([new Pause(1)], [], [], []).Save(FilePath);
-        MissingField.Check(FilePath, json => json["opening"]![0], "frames",
+        With(new Pause(1)).Save(FilePath);
+        MissingField.Check(FilePath, json => json["rules"]![0], "then",
             () => ChapterEvents.Load(FilePath, Chapter));
     }
 
@@ -177,7 +177,17 @@ public sealed class ChapterEventsTests : IDisposable
     public void MissingStepDiscriminatorIdentifiesTheFileAndRecovery()
     {
         new ChapterEvents([new Pause(1)], [], [], []).Save(FilePath);
-        MissingField.Check(FilePath, json => json["opening"]![0], "step",
+        var message = MissingField.Check(FilePath, json => json["opening"]![0], "step",
             () => ChapterEvents.Load(FilePath, Chapter));
+        Assert.Contains("$.opening[0]", message);
+    }
+
+    [Fact]
+    public void MissingOccurrenceDiscriminatorIdentifiesTheRule()
+    {
+        With(new Pause(1)).Save(FilePath);
+        var message = MissingField.Check(FilePath, json => json["rules"]![0]!["when"], "what",
+            () => ChapterEvents.Load(FilePath, Chapter));
+        Assert.Contains("$.rules[0].when", message);
     }
 }
