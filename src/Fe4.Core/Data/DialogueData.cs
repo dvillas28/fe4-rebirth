@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Fe4.Core.Data;
 
-/// <summary>Keys are the addresses already used by Speak, StageFight and ShowCastleName.</summary>
+/// <summary>Keys are the addresses already used by Speak, StageFight, ShowCastleName and HomeLines.</summary>
 public sealed record DialogueData(Dictionary<int, Conversation> Conversations)
 {
     public void Save(string path)

@@ -50,6 +50,8 @@ public partial class DialogueSide : Control
     public DialogueSide(DialogueScript script, DialogueBox box, Font font, string folder, bool isLeft, bool isOverMap)
     {
         (_script, _box, _folder, _isLeft, _isOverMap) = (script, box, folder, isLeft, isOverMap);
+        // One that is there from the start does not have to open.
+        _opened = box.IsOpen ? TicksToOpen : 0;
         MouseFilter = MouseFilterEnum.Ignore;
         _paper.SetCornerRadiusAll(isOverMap ? 6 : 0);
         _text = new TextLines(box, font)

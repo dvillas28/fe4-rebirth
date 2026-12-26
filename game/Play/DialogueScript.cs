@@ -102,12 +102,18 @@ public sealed class DialogueScript
     private int _pause;
 
     /// <param name="ticksPerCharacter">How long each letter takes.</param>
-    public DialogueScript(IReadOnlyList<DialogueCue> cues, int ticksPerCharacter)
+    /// <param name="present">Whose faces are there from the start, on each side, with their boxes open. Null if nobody's.</param>
+    public DialogueScript(IReadOnlyList<DialogueCue> cues, int ticksPerCharacter, (int Left, int Right)? present = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(ticksPerCharacter, 1);
         (_cues, _ticksPerCharacter) = (cues, ticksPerCharacter);
         // Some scripts do not say who starts, and it is always who is on the left.
         _active = Left;
+        if (present is { } faces)
+        {
+            (Left.IsOpen, Left.Portrait) = (true, faces.Left);
+            (Right.IsOpen, Right.Portrait) = (true, faces.Right);
+        }
     }
 
     public DialogueBox Left { get; } = new();

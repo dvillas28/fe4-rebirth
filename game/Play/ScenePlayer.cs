@@ -167,7 +167,13 @@ public partial class ScenePlayer : Node
         switch (step)
         {
             case Speak speak:
-                Launch(Talk(speak.Dialogue, speak.Backdrop));
+                Launch(Talk(_session.ConversationOf(speak.Dialogue), speak.Backdrop));
+                break;
+            case SpeakAtHome speak:
+                Launch(Talk(
+                    [.. _session.ConversationOf(speak.Greeting), .. _session.ConversationOf(speak.Reply)],
+                    speak.Backdrop,
+                    (speak.ArrivingId, speak.WaitingId)));
                 break;
             case ShowCastleName name:
                 Launch(NameCastle(name));
@@ -259,7 +265,7 @@ public partial class ScenePlayer : Node
     /// <summary>Shows a conversation of a fight, and waits until it is over.</summary>
     public async Task Say(int dialogue)
     {
-        Launch(Talk(dialogue, backdrop: null));
+        Launch(Talk(_session.ConversationOf(dialogue), backdrop: null));
         await Settle();
     }
 
@@ -413,7 +419,8 @@ public partial class ScenePlayer : Node
         window.QueueFree();
     }
 
-    private IEnumerable<bool> Talk(int dialogue, Backdrop? backdrop)
+    /// <param name="present">See <see cref="DialogueScript"/>.</param>
+    private IEnumerable<bool> Talk(IReadOnlyList<DialogueCue> cues, Backdrop? backdrop, (int Left, int Right)? present = null)
     {
         if (IsSkipping && backdrop is null)
         {
@@ -444,7 +451,7 @@ public partial class ScenePlayer : Node
 
         if (!IsSkipping)
         {
-            foreach (var step in Talk(dialogue, backdrop?.Picture, backdrop?.Fade ?? 0))
+            foreach (var step in Talk(cues, backdrop?.Picture, backdrop?.Fade ?? 0, present))
             {
                 yield return step;
             }
@@ -467,11 +474,10 @@ public partial class ScenePlayer : Node
         }
     }
 
-    private IEnumerable<bool> Talk(int dialogue, int? picture, int fade)
+    private IEnumerable<bool> Talk(IReadOnlyList<DialogueCue> cues, int? picture, int fade, (int Left, int Right)? present)
     {
-        var cues = _session.ConversationOf(dialogue);
         var font = LabelText.FontFor(string.Concat(cues.OfType<DialogueText>().Select(text => text.Text)));
-        var script = new DialogueScript(cues, _settings.TicksPerCharacter);
+        var script = new DialogueScript(cues, _settings.TicksPerCharacter, present);
         var view = new DialogueView(script, font, _dataFolder, _session.Backdrops, picture);
         (_script, _view) = (script, view);
         // The buttons stay in front.

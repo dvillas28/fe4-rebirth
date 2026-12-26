@@ -92,7 +92,7 @@ def main(folder):
     import dialogue_md
 
     source = Source(folder)
-    addresses = set(map(int, re.findall(r'"(?:dialogue|deathDialogue|text)": (\d+)', json.dumps(read_expected(source)))))
+    addresses = set(map(int, re.findall(r'"(?:dialogue|deathDialogue|text|greeting|reply)": (\d+)', json.dumps(read_expected(source)))))
     paths = {source.names[label]: path for label, path in re.findall(
         r'(dialogue\w+) .include "text/dialogue/compiled/(.*?).dialogue.txt"', source.text("build.asm"))
         if label in source.names}
@@ -114,7 +114,8 @@ def main(folder):
         # Search the whole original cartridge for references, independently of the extractor's list.
         targets = {int.from_bytes(translated[m.start():m.end()], "little")
                    for m in re.finditer(re.escape(address.to_bytes(3, "little")), original)}
-        target, = [p for p in targets if 0x600000 <= p < 0x610000 or 0x504A00 <= p < 0x504C60]
+        target, = [p for p in targets if 0x600000 <= p < 0x610000 or 0x504A00 <= p < 0x504C60
+                   or 0x680000 <= p < 0x690000]
         size += english(entry["english"], translated, target)
         for cues in (entry["english"], entry["japanese"]):
             ids.update(c["id"] for c in cues if c["cue"] == "loadPortrait")

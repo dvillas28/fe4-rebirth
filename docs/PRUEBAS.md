@@ -10,7 +10,27 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Recuperación en Linux.** En copias temporales sin ventana se abrió el proyecto sin `extracted/` y la exportación con `current-v1` apuntando a una carpeta vacía. Como se esperaba, el editor registró un error con la ruta de `map.json` y la exportación mostró en el panel que se debían elegir las ROMs otra vez. Al salir, ambos casos avisaron de un Canvas, un CanvasItem y cinco instancias de ObjectDB sin liberar (DAN-124).
 
-**Cambio de formato.** Tras integrar los estandartes de DAN-83 en la rama, la exportación Linux se abrió con una copia de los datos de la versión 1. Volvió a pedir las ROMs, instaló la versión 2 y abrió el prólogo también al reiniciar. La comparación recursiva con la extracción por terminal no encontró diferencias.
+**Cambio de formato.** Tras integrar los estandartes de DAN-83 en la rama, la exportación Linux se abrió con una copia de los datos de la versión 1. Volvió a pedir las ROMs, instaló la versión 2 y abrió el prólogo también al reiniciar. La comparación recursiva con la extracción por terminal no encontró diferencias. La misma prueba con la versión 2 y los cambios de DAN-123 generó la versión 3 con 40 conversaciones, también idéntica a la salida de terminal.
+
+## 2026-12-26: Quan y Ethlyn conversan al encontrarse en el castillo (DAN-123)
+
+**Caso:** cuando uno de los dos entra al castillo propio y el otro está adentro, conversan una vez frente a la fuente, y el agua se mueve como en el original.
+
+**Pasos**
+
+1. `python3 tools/compare_backdrops_with_game.py`: poner cada fondo detrás de la primera conversación en Mesen y comparar 30 pantallas seguidas de cada uno, ahora también con el agua.
+2. En el juego, a 1280 × 720 y con un script temporal: pasar al turno 3, entrar con Ethlyn y después con Quan. Revisar 6 capturas de la conversación.
+3. `InputCheck`, que corre `tools/check.sh`: repetirlo con mouse, teclado y control, una vez viendo la conversación y otra saltándola. Comparar el mapa y la partida del turno siguiente.
+
+**Esperado:** Quan a la izquierda y Ethlyn a la derecha desde el comienzo, cada uno con su línea. Con solo Ethlyn adentro no pasa nada. Saltar deja lo mismo que ver.
+
+**Obtenido**
+
+- Los seis fondos son iguales al original en 2.903.040 píxeles. El agua mueve 96 píxeles, con sus tres imágenes y el ritmo extraído.
+- La conversación se ve completa, con los dos retratos y el agua en movimiento.
+- Verla y saltarla dejan la misma partida con los tres controles.
+
+**Límites:** cuándo ocurre y qué cambia sale del desensamblado. No se miró en el emulador: esa comparación es de DAN-66. El orden inverso, con Quan esperando, está en las pruebas automáticas y no en las capturas.
 
 ## 2026-12-26: cada castillo tiene el estandarte de su dueño (DAN-83)
 

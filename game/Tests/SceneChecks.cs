@@ -25,8 +25,18 @@ public partial class InputCheck
             Path.Combine(DataFolder, "chapters", "prologue-events.json"),
             ChapterData.Load(Path.Combine(DataFolder, "chapters", "prologue.json")));
         var names = events.Opening.OfType<ShowCastleName>().Select(name => name.Text).ToHashSet();
-        Check(conversations.Count == 36 && names.Count == 2);
-        foreach (var (number, conversation) in conversations.Where(entry => !names.Contains(entry.Key)))
+        Check(conversations.Count == 40 && names.Count == 2 && events.HomeLines.Length == 2);
+        // What a couple says at home is seen together.
+        var atHome = events.HomeLines.SelectMany(lines => new[] { lines.Greeting, lines.Reply }).ToHashSet();
+        var meetings = events.HomeLines.Zip(events.HomeLines.Reverse()).Select(pair =>
+        {
+            var (greeting, reply) = (conversations[pair.First.Greeting], conversations[pair.Second.Reply]);
+            return KeyValuePair.Create(
+                pair.First.Greeting,
+                new Conversation([.. greeting.Japanese, .. reply.Japanese], [.. greeting.English!, .. reply.English!]));
+        });
+        foreach (var (number, conversation) in conversations
+            .Where(entry => !names.Contains(entry.Key) && !atHome.Contains(entry.Key)).Concat(meetings))
         {
             foreach (var cues in new[] { conversation.Japanese, conversation.English! })
             {
@@ -318,6 +328,66 @@ public partial class InputCheck
         await UntilReady();
         Check(_map.Battle.State.AllUnits.All(unit => unit.Character.Id != 260));
         Check(_map.Battle.State.Unit(sigurd.Id).Inventory.Length == sigurd.Inventory.Length + 1);
+    }
+
+    /// <summary>Who arrives home talks with who it loves, once. Skipping it leaves the same.</summary>
+    private async Task CheckMeetingAtHome(Device device, SceneInput input)
+    {
+        const int Meeting = 5;
+        var games = new List<string>();
+        foreach (var isSkipping in new[] { false, true })
+        {
+            await OpenGame();
+            await EndTurn(device);
+            await EndTurn(device);
+            var (quan, ethlyn) = (UnitOf(6), UnitOf(17));
+            await GoHome(ethlyn);
+            await UntilReady();
+            Check(!_map.Battle.State.LastingEvents.Contains(Meeting));
+
+            await GoHome(quan);
+            var script = await UntilTalking(null);
+            Check((script.Left.IsOpen, script.Left.Portrait) == (true, 6) && (script.Right.IsOpen, script.Right.Portrait) == (true, 17));
+            if (isSkipping)
+            {
+                await input.SkipEvent();
+                Check(script.IsOver);
+            }
+            else
+            {
+                await UntilWaiting(script, isWaiting: true);
+                Check(script.IsWaiting && !script.IsOver);
+                Check(script.Active == script.Right && script.Left.Lines[0].Length > 0 && script.Right.Lines[0].Length > 0);
+                await input.Accept();
+                Check(script.IsOver && !Scene.IsSkipping);
+            }
+
+            // It has to end by itself, so nothing here may skip it.
+            for (var i = 0; i < 1000 && _map.Battle.Step == BattleStep.Busy; i++)
+            {
+                await Frames(1);
+            }
+
+            Check(_map.Battle.Step == BattleStep.Free, "the meeting at home does not end");
+            CheckThatNothingIsLeft();
+            CheckThatTheMapIsRight();
+            Check(_map.Battle.State.LastingEvents.Contains(Meeting) && _map.Battle.State.UnitsInside.Length == 2);
+            // It cannot be saved until the next turn.
+            await EndTurn(device);
+            games.Add($"{DescribeMap()}\n{JsonSerializer.Serialize(_map.Battle.Save())}");
+        }
+
+        Check(games[0] == games[1], "skipping the meeting at home does not leave the same");
+
+        BattleUnit UnitOf(int character) => _map.Battle.State.Units.Single(unit => unit.Character.Id == character);
+
+        async Task GoHome(BattleUnit unit)
+        {
+            await device.Choose(VectorOf(unit.Position));
+            await device.Choose(HomeGate);
+            await UntilReady();
+            await device.ChooseOption("Enter");
+        }
     }
 
     /// <summary>The scenes leave no windows, sprites or darkness.</summary>

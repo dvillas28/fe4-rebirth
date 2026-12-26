@@ -39,14 +39,16 @@ public sealed class EventExtractor(Rom rom, ChapterExtractor chapters)
     {
         var scripts = new EventScriptReader(rom, chapter);
         var description = chapters.PrologueDescription();
+        var rules = ReadRules(chapters.PrologueMapEvents(), scripts);
         var events = new ChapterEvents(
             [
                 .. chapters.PrologueLastingEvents().Select(number => new RememberForever(number)),
                 .. scripts.Read(ScriptAddress(chapters.PrologueOpeningEvent()), isOpening: true),
             ],
-            ReadRules(chapters.PrologueMapEvents(), scripts),
+            rules,
             ReadMapChanges(EventBank | rom.Word(description + MapChangesField)),
-            ReadTalks(EventBank | rom.Word(description + TalksField)));
+            ReadTalks(EventBank | rom.Word(description + TalksField)),
+            new HomeLinesExtractor(rom).Extract(chapter, rules.SelectMany(rule => rule.Then), data.Characters));
         events.Validate(chapter);
 
         var unknown = scripts.Characters.Except(data.Characters.Select(character => character.Id)).ToList();
