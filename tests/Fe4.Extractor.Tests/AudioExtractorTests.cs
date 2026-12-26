@@ -21,37 +21,76 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
     }
 
     [Fact]
-    public void PrologueAndMenuEffectsRoundTripAsStereoPcm()
+    public void PrologueAudioRoundTripsAsStereoPcm()
     {
         var rom = fixture.Original;
         Assert.Equal(0x962C, rom.Word(0xF7945E));
         Assert.Equal(0xCB, rom.Word(0xF79632));
+        Assert.Equal(0x96CC, rom.Word(0xF7947E));
+        Assert.Equal(0xC8, rom.Word(0xF79A20));
+        Assert.Equal(4, rom.Byte(0x88C1AA));
+        Assert.Equal(0x21, rom.Word(0x9EB0EC));
         var folder = Directory.CreateTempSubdirectory();
         try
         {
             new AudioExtractor(rom).Save(folder.FullName);
-            foreach (string name in new[] { "map-cursor", "menu-cursor", "confirm", "cancel", "prologue" })
+            var periods = new Dictionary<string, int>
+            {
+                ["prologue"] = 1797552,
+                ["verdane"] = 1509941,
+                ["allied"] = 990330,
+                ["victory"] = 694684,
+                ["world-map"] = 2199128,
+                ["talk"] = 725933,
+                ["death"] = 1398096,
+                ["chapter-intro"] = 1677984,
+                ["abduction"] = 507373,
+                ["reinforcements"] = 590241,
+                ["arvis"] = 1199147,
+                ["ending"] = 1088899,
+                ["walk"] = 8704,
+                ["march"] = 9728,
+                ["ride"] = 10752,
+                ["gallop"] = 10752,
+                ["flight"] = 8704
+            };
+            string[] effects =
+            [
+                "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
+                "hit", "ranged", "fatal", "no-damage", "dodge", "critical", "skill",
+                "cry-1", "cry-2", "cry-3", "raid", "destroyed", "fire-launch", "fire-impact",
+                "village-fire", "heal", "valflame-orb", "valflame-impact", "siblings", "crit-arrival",
+                "level-up", "obtained", "loss", "village-gold", "castle-taken",
+                "sortie", "lovers", "game-over", "exp-start", "edain-event", "evans-event"
+            ];
+            Assert.Equal(periods.Count + effects.Length, folder.GetFiles("*.wav").Length);
+            foreach (string name in periods.Keys.Concat(effects))
             {
                 byte[] wav = File.ReadAllBytes(Path.Combine(folder.FullName, name + ".wav"));
                 Assert.Equal(wav.Length - 8, BitConverter.ToInt32(wav, 4));
                 Assert.Equal(2, BitConverter.ToInt16(wav, 22));
                 Assert.Equal(32000, BitConverter.ToInt32(wav, 24));
-                int offset = name == "prologue" ? 112 : 44;
+                bool loop = periods.TryGetValue(name, out int period);
+                int offset = loop ? 112 : 44;
                 Assert.True(wav.AsSpan(offset - 8, 4).SequenceEqual("data"u8));
                 Assert.Equal(wav.Length - offset, BitConverter.ToInt32(wav, offset - 4));
                 var samples = MemoryMarshal.Cast<byte, short>(wav.AsSpan(offset));
                 Assert.True(samples.ContainsAnyExcept((short)0));
-                if (name == "prologue")
+                if (loop)
                 {
                     Assert.True(wav.AsSpan(36, 4).SequenceEqual("smpl"u8));
                     int start = BitConverter.ToInt32(wav, 88);
                     int end = BitConverter.ToInt32(wav, 92);
                     Assert.Equal(samples.Length / 2 - 1, end);
-                    Assert.InRange(end + 1 - start, 1797520, 1797584);
-                    Assert.InRange(start, 5 * 32000, 7 * 32000);
+                    Assert.Equal(period, end + 1 - start);
+                    Assert.InRange(start, 1, end - 1);
+                    if (name == "prologue")
+                    {
+                        Assert.InRange(start, 5 * 32000, 7 * 32000);
+                    }
                     for (int c = 0; c < 2; c++)
                     {
-                        Assert.InRange(Math.Abs(samples[start * 2 + c] - samples[end * 2 + c]), 0, 128);
+                        Assert.InRange(Math.Abs(samples[start * 2 + c] - samples[end * 2 + c]), 0, name == "prologue" ? 128 : 512);
                     }
                 }
             }
