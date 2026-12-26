@@ -1,30 +1,91 @@
 # DAN-115 · Reproducción del prólogo
 
-La [selección del original](2026-12-26-audio-prologo.md) distingue los
-comandos de interfaz, los de mapa y los temas de fase y evento. El título
-combinado solo usa efectos por decisión del autor. Los dos buses parten a
-0 dB. El audio de escenas de batalla corresponde a DAN-72.
+Qué archivo corresponde a cada momento está en la
+[selección del original](2026-12-26-audio-prologo.md). Este documento dice cómo
+se reproduce. El sonido de las escenas de batalla es de DAN-72.
 
-Un reproductor por ventana cortaría la confirmación al cerrarla. Un autoload
-mezclaría partidas de pruebas y necesitaría conocer la ruta antes de abrir.
-Se elige un nodo por GameScreens, que recibe la carpeta de datos. Sus hijos
-comparten buses Music y Effects. Las órdenes de escena cambian la música
-sin esperar al reloj de audio. Al saltar se descartan los efectos y se aplica
-el estado musical final. Cada movimiento mantiene su voz mientras camina.
-Al cargar se elige el tema desde la fase guardada. Al volver al título se
-detienen las voces del mapa. Los WAV quedan fuera del proyecto de Godot.
+## Qué hace el original
 
-## Diálogo de Midir y Gerrard
+Las rutas son de `engine/`, en 2bf7b75.
 
-El inventario anterior recorría PLAY_SONG. En events/ChapterPrologue.asm
-hay otra vía. SET_PRECOMBAT_DIALOGUE lleva $43 y el motor prepara el guion
-en engine/dialogue/death_quotes.asm. Con escenas de combate desactivadas,
-la plantilla baja la música durante 35 cuadros, cambia al tema del diálogo,
-espera, vuelve a bajar el volumen y restaura la fase. El autor aprobó
-incluirlo en DAN-115. Se requiere una nueva extracción.
+- **Fases.** Baja la música con $E0, espera 32 cuadros y empieza la de la fase.
+- **Victoria.** `rlCheckVictoryTheme` (sound/music.asm) solo actúa en la fase del
+  jugador, cuando no queda un enemigo en el mapa. Fuera de un evento funde con
+  $E1 y cambia. Dentro de un evento solo cambia el tema de la fase, que se oye
+  cuando el evento la retoma.
+- **Avisos.** Subir de nivel, obtener algo, perder oro o un arma y el oro de una
+  aldea bajan la música con $F7 y la suben con $E8 al cerrar la ventana. La de
+  experiencia y la de castillo tomado no la bajan.
+- **Volumen.** El controlador de sonido cambia el volumen en pasos iguales. Medido
+  en él, con la canción de la fase:
+
+| Orden | Llega a | Demora |
+| --- | --- | --- |
+| $E0 | 0 | unos 32 cuadros |
+| $E1 | 0 | unos 64 cuadros |
+| $F7 | 0,20 | unos 26 cuadros |
+| $7FF7 | 0,48 | unos 17 cuadros |
+| $E8 | 1 | al mismo ritmo, 1/32 por cuadro |
+
+- **Golpes.** Uno puede tener varios sonidos a la vez. El crítico solo suma el
+  suyo si hace daño. La magia suena al lanzarse y al llegar, aunque falle, y suma
+  el del golpe si hace daño.
+- **Robo.** Suena como premio si roba quien empezó la pelea, y como pérdida si no.
+- **Pasos.** En los eventos se oyen dos de los que caminan, en dos canales.
+- **Experiencia.** El contador suena un cuadro por punto.
+
+### Conversación de Midir y Gerrard
+
+El inventario de DAN-122 recorría PLAY_SONG. Hay otra vía:
+SET_PRECOMBAT_DIALOGUE lleva $43 y prepara el guion en
+engine/dialogue/death_quotes.asm. Baja la música, espera 35 cuadros, pone el
+tema, y al terminar hace lo mismo para volver al de la fase. El autor aprobó
+incluirlo, y exige volver a extraer los datos.
 
 El guion de $F798EE referencia $F7A81E. En 240 segundos de observación del
-puntero $24 del SPC, los primeros pasos por $C506 fueron 48190, 638019,
-1227843 y 1817667. Se conserva la introducción y un período de 589824
-cuadros estéreo en audio/precombat.wav. La carga independiente usa la
-secuencia $C9 y los instrumentos $218 de audio/sound_data.asm en 2bf7b75.
+puntero $24 del SPC, los primeros pasos por $C506 fueron 48190, 638019, 1227843 y
+1817667. `audio/precombat.wav` guarda la introducción y un período de 589824
+cuadros estéreo. Esta canción no fija el eco: conserva el de la anterior. El
+archivo lleva el que dejan las canciones de fase y la del secuestro, que son las
+que suenan antes en el prólogo.
+
+## Qué se eligió
+
+Se compararon tres lugares para los reproductores:
+
+- **Uno por ventana.** Cerrar la ventana cortaría su propio sonido.
+- **Un autoload.** Mezclaría las partidas de las pruebas y necesitaría la carpeta
+  de datos antes de abrir.
+- **Un nodo en `GameScreens`** (elegido). Recibe la carpeta de datos y dura lo que
+  duran las pantallas.
+
+`GameAudio` tiene una voz para la música, en el bus `Music`, y en el bus `Effects`
+las de menús, avisos, contador, tres para efectos y dos para pasos. Los fundidos
+cambian el volumen de la voz de la música, nunca el de los buses, que quedan libres
+para los controles de DAN-116.
+
+Si falta un sonido o está dañado, el juego lo dice al abrir, como con los demás
+datos.
+
+### Al saltar o apurar
+
+- Al saltar un evento se cortan los efectos. Los cambios de música que se saltan no
+  se oyen: al final se aplica solo el último, así que queda la misma música que
+  mirándolo entero.
+- Al apurar lo que se muestra se cortan los efectos y los avisos, y la música
+  recupera su volumen.
+- Al volver al título se detiene todo. El título solo tiene efectos de menú, por
+  decisión del autor.
+- Al cargar una partida suena el tema de la fase guardada.
+
+## Diferencias con el original
+
+- La música recupera su volumen cuando termina el aviso, no cuando se cierra la
+  ventana: aquí los mensajes se cierran solos y duran menos que su sonido.
+- Los efectos no cambian de lado según la posición de la unidad.
+- Cuando el cursor sigue al mouse, suena al cambiar de casilla o de opción. El
+  original no tiene mouse.
+- Un ejército que pierde su castillo suena una vez y sus unidades desaparecen de a
+  una. En el original desaparecen juntas.
+- Pavise, los críticos entre hermanos o enamorados y la música del pueblo no están
+  en este ticket.

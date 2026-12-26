@@ -36,7 +36,8 @@ public static class OptionsMenu
                         _ => TextSpeed.Slow,
                     }),
             ],
-            selected) { SelectionSound = "menu-switch" };
+            selected)
+        { SelectionSound = "menu-switch" };
 
         Choice Option(int place, string name, string value, Action change) => new(
             name,

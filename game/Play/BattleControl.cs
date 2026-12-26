@@ -390,6 +390,7 @@ public partial class BattleControl : Node
         // Otherwise the mouse would take the cursor back.
         _map.Camera.ReleaseMouse();
         _map.Cursor.PlaceAt(VectorOf(stop.Tile));
+        this.Sound("map-cursor");
     }
 
     /// <summary>Shows the range of a unit that is not the player's to move.</summary>
@@ -493,10 +494,12 @@ public partial class BattleControl : Node
         }
         else if (AttacksOn(tile) is { Count: > 0 } attacks)
         {
+            this.Sound("accept");
             OpenForecast(attacks, 0, isDirect: true, StartAgain);
         }
         else if (HealsOn(tile) is { Count: > 0 } heals)
         {
+            this.Sound("accept");
             ConfirmHeal(heals);
         }
         else
@@ -1066,14 +1069,17 @@ public partial class BattleControl : Node
         }
         else if (_attacks.ToList().FindIndex(attack => attack.TargetId == target) is >= 0 and var other)
         {
+            this.Sound("map-cursor");
             ShowAttack(other);
         }
         else if (_isDirect && AttacksOn(tile) is { Count: > 0 } attacks)
         {
+            this.Sound("map-cursor");
             OpenForecast(attacks, 0, isDirect: true, _goBack);
         }
         else
         {
+            this.Sound("map-cursor");
             _goBack();
         }
     }

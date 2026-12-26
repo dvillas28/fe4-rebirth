@@ -12,37 +12,63 @@ public partial class GameAudio : Node
     private const string Required = """
         precombat chapter-intro cry-1 cry-2 cry-3 prologue allied victory verdane talk death abduction game-over reinforcements arvis ending
         map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
-        exp-start exp-tick level-up obtained loss village-gold castle-taken transaction walk march ride gallop flight
+        exp-start exp-tick level-up obtained loss village-gold castle-taken transaction sortie walk march ride gallop flight
         hit ranged fatal no-damage dodge critical skill raid destroyed fire-launch fire-impact valflame-orb valflame-impact
         heal edain-event evans-event
         """;
 
+    // In seconds. Measured in the original's sound driver, whose volume changes in even steps, one in each of 60 frames.
+    private const double FullFade = 32.0 / 60;
+    private const double SlowFade = 64.0 / 60;
+
+    // What is left of the music under a jingle, and under the scene that asks for it.
+    private const float UnderJingle = 0.2f;
+    private const float UnderScene = 0.48f;
+
+    // In a fight, a strike has up to three sounds at once.
+    private const int EffectVoices = 3;
+
     private readonly Dictionary<string, AudioStreamWav> _clips = [];
     private readonly AudioStreamPlayer _music = new() { Bus = "Music" };
-    private readonly AudioStreamPlayer _ui = new() { Bus = "Effects" };
-    private readonly AudioStreamPlayer _impact = new() { Bus = "Effects" };
-    private readonly AudioStreamPlayer _accent = new() { Bus = "Effects" };
-    private readonly AudioStreamPlayer _steps = new() { Bus = "Effects" };
+    private readonly AudioStreamPlayer _interface = new() { Bus = "Effects" };
+    private readonly AudioStreamPlayer _jingle = new() { Bus = "Effects" };
+    private readonly AudioStreamPlayer _counter = new() { Bus = "Effects" };
+    private readonly AudioStreamPlayer[] _effects = [.. Enumerable.Range(0, EffectVoices).Select(_ => new AudioStreamPlayer { Bus = "Effects" })];
+    // As in the original, two of those who walk are heard at once.
+    private readonly AudioStreamPlayer[] _steps = [new() { Bus = "Effects" }, new() { Bus = "Effects" }];
     private Tween? _fade;
+    private Tween? _count;
+    private int _nextEffect;
     private string _folder = "";
     private string _phase = "prologue";
 
     public GameAudio()
     {
-        AddChild(_music);
-        AddChild(_ui);
-        AddChild(_impact);
-        AddChild(_accent);
-        AddChild(_steps);
+        foreach (var voice in (AudioStreamPlayer[])[_music, _interface, _jingle, _counter, .. _effects, .. _steps])
+        {
+            AddChild(voice);
+        }
+
+        _jingle.Finished += Raise;
     }
 
-    internal bool IsWalking => _steps.Playing;
+    internal bool IsWalking => _steps.Any(voice => voice.Playing);
+
+    internal bool IsQuiet { get; private set; }
+
+    /// <summary>Whether an effect that belongs to the map or to a jingle is heard.</summary>
+    internal bool IsBusy => _jingle.Playing || _counter.Playing || IsWalking || _effects.Any(voice => voice.Playing);
 
     internal AudioStreamPlayer Music => _music;
 
-    internal AudioStreamPlayer Effects => _ui;
+    /// <summary>The voice of the menus.</summary>
+    internal AudioStreamPlayer Menus => _interface;
 
+    /// <summary>What plays, or null if there is nothing or it is fading.</summary>
     internal string? Song { get; private set; }
+
+    /// <summary>Tells the name of each sound that begins, but for the music and the steps.</summary>
+    internal event Action<string>? Began;
 
     internal void Open(string folder)
     {
@@ -101,6 +127,13 @@ public partial class GameAudio : Node
     public override void _ExitTree()
     {
         _fade?.Kill();
+        _count?.Kill();
+        foreach (var voice in GetChildren().OfType<AudioStreamPlayer>())
+        {
+            voice.Stop();
+            voice.Stream = null;
+        }
+
         foreach (var clip in _clips.Values)
         {
             clip.Dispose();
@@ -109,6 +142,7 @@ public partial class GameAudio : Node
         _clips.Clear();
     }
 
+    /// <summary>The title has no music.</summary>
     internal void Title()
     {
         StopEffects();
@@ -118,19 +152,48 @@ public partial class GameAudio : Node
         Song = null;
     }
 
+    /// <summary>Cuts short all but the menus, and the music goes back to how it was before any jingle.</summary>
     internal void StopEffects()
     {
-        _ui.Stop();
-        _impact.Stop();
-        _accent.Stop();
-        _steps.Stop();
+        _count?.Kill();
+        foreach (var voice in (AudioStreamPlayer[])[_jingle, _counter, .. _effects, .. _steps])
+        {
+            voice.Stop();
+        }
+
+        Raise();
     }
 
-    internal void Play(string name, bool accent = false) => Start(accent ? _accent : _impact, name);
+    internal void Interface(string name) => Begin(_interface, name);
 
-    internal void StopCounter() => _ui.Stop();
+    internal void Play(string name)
+    {
+        Begin(_effects[_nextEffect], name);
+        _nextEffect = (_nextEffect + 1) % _effects.Length;
+    }
 
-    internal void Interface(string name) => Start(_ui, name);
+    /// <summary>Plays a jingle over the music, which is lower until it ends.</summary>
+    internal void Jingle(string name)
+    {
+        Lower(UnderJingle);
+        Begin(_jingle, name);
+    }
+
+    /// <summary>Plays the counter of the experience for some time.</summary>
+    internal void Count(double seconds)
+    {
+        _count?.Kill();
+        Begin(_counter, "exp-start");
+        _count = CreateTween();
+        _count.TweenInterval(seconds);
+        _count.TweenCallback(Callable.From(_counter.Stop));
+    }
+
+    private void Begin(AudioStreamPlayer voice, string name)
+    {
+        Start(voice, name);
+        Began?.Invoke(name);
+    }
 
     private void Start(AudioStreamPlayer voice, string name)
     {
@@ -138,64 +201,115 @@ public partial class GameAudio : Node
         voice.Play();
     }
 
-    internal void Walk(string? name)
+    /// <summary>Makes heard only the steps of these, or of nobody.</summary>
+    /// <param name="names">Two at most.</param>
+    internal void Walk(params ReadOnlySpan<string> names)
     {
-        if (name is null)
+        for (var i = 0; i < _steps.Length; i++)
         {
-            _steps.Stop();
-        }
-        else if (!_steps.Playing || _steps.Stream != Clip(name))
-        {
-            Start(_steps, name);
+            var voice = _steps[i];
+            if (i >= names.Length)
+            {
+                voice.Stop();
+            }
+            else if (!voice.Playing || voice.Stream != Clip(names[i]))
+            {
+                Start(voice, names[i]);
+            }
         }
     }
 
+    /// <summary>Returns whether no enemy is left on the map, which changes the music of the player's phase.</summary>
+    internal static bool IsWon(BattleState state) =>
+        !state.Units.Any(unit => state.Armies[ChapterData.PlayerArmy].Relations[unit.Army] == Allegiance.Enemy);
+
     internal void Phase(BattleState state, int army)
     {
-        var relations = state.Armies[ChapterData.PlayerArmy].Relations;
-        _phase = relations[army] switch
+        _phase = state.Armies[ChapterData.PlayerArmy].Relations[army] switch
         {
             Allegiance.Enemy => "verdane",
             Allegiance.Allied => "allied",
-            _ => state.Units.Any(unit => relations[unit.Army] == Allegiance.Enemy) ? "prologue" : "victory",
+            _ => IsWon(state) ? "victory" : "prologue",
         };
         Resume();
     }
 
     internal void Resume() => Theme(_phase);
 
-    internal void Victory()
+    /// <summary>No enemy is left in the player's phase.</summary>
+    /// <param name="isInEvent">The event has its own music, so it is heard only when the event goes back to that of the phase.</param>
+    internal void Victory(bool isInEvent)
     {
         _phase = "victory";
-        Resume();
-    }
-
-    internal void Theme(string name)
-    {
-        _fade?.Kill();
-        _music.VolumeDb = 0;
-        if (Song != name)
+        if (!isInEvent && Song != _phase)
         {
-            Start(_music, name);
-            Song = name;
+            FadeTo(_phase, SlowFade);
         }
     }
 
-    internal void Fade(double seconds)
+    /// <summary>Changes the song. If it is the same one, it goes on.</summary>
+    internal void Theme(string name)
     {
+        if (Song == name)
+        {
+            return;
+        }
+
         _fade?.Kill();
-        Song = null;
-        _fade = CreateTween();
-        _fade.TweenProperty(_music, "volume_linear", 0f, seconds);
-        _fade.TweenCallback(Callable.From(_music.Stop));
+        IsQuiet = false;
+        _music.VolumeLinear = 1;
+        Start(_music, name);
+        Song = name;
     }
 
-    internal void Quiet(bool quiet)
+    /// <summary>Takes the music away. Returns how many seconds it takes.</summary>
+    internal double Fade(bool isSlow = false)
+    {
+        var seconds = isSlow ? SlowFade : FullFade;
+        FadeOut(seconds).TweenCallback(Callable.From(_music.Stop));
+        return seconds;
+    }
+
+    /// <summary>The music goes away, and then another song begins.</summary>
+    internal void FadeTo(string name, double seconds = FullFade) =>
+        FadeOut(seconds).TweenCallback(Callable.From(() => Theme(name)));
+
+    private Tween FadeOut(double seconds)
+    {
+        _fade?.Kill();
+        (Song, IsQuiet) = (null, false);
+        _fade = CreateTween();
+        _fade.TweenProperty(_music, "volume_linear", 0f, seconds);
+        return _fade;
+    }
+
+    /// <summary>Lowers the music for a scene.</summary>
+    internal void Lower() => Lower(UnderScene);
+
+    private void Lower(float level)
     {
         if (Song is not null)
         {
-            _music.VolumeLinear = quiet ? 0.5f : 1;
+            IsQuiet = true;
+            Level(level);
         }
+    }
+
+    /// <summary>The music has all its volume again.</summary>
+    internal void Raise()
+    {
+        if (IsQuiet)
+        {
+            IsQuiet = false;
+            Level(1);
+        }
+    }
+
+    private void Level(float level)
+    {
+        _fade?.Kill();
+        _fade = CreateTween();
+        _fade.TweenProperty(_music, "volume_linear", level, Math.Abs(level - _music.VolumeLinear) * FullFade);
     }
 }
 

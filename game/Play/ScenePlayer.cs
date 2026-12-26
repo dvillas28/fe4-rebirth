@@ -15,6 +15,9 @@ public partial class ScenePlayer : Node
     private const double TicksPerSecond = 60;
     private const int FadeSteps = 15;
 
+    // What the original waits after it takes the music away.
+    private const int FramesToFade = 35;
+
     // The original does not walk more at the same time.
     private const int MostWalkers = 4;
 
@@ -38,8 +41,9 @@ public partial class ScenePlayer : Node
     private string _dataFolder = "";
     private BattleState _shown = null!;
     private Dictionary<int, BattleUnit> _units = [];
-    private string? _skippedTheme;
-    private bool _restorePhase;
+    // What the last step skipped would have done to the music.
+    private Action<GameAudio>? _skippedMusic;
+    private string[] _footsteps = [];
     private DialogueScript? _script;
     private DialogueView? _view;
     private Vector2 _camera;
@@ -114,7 +118,7 @@ public partial class ScenePlayer : Node
     /// <param name="units">As they are now. Whoever shows the event keeps it up to date.</param>
     public void Begin(IReadOnlyList<StageStep> steps, BattleState shown, Dictionary<int, BattleUnit> units)
     {
-        (_skippedTheme, _restorePhase) = (null, false);
+        (_skippedMusic, _footsteps) = (null, []);
         (IsInEvent, IsSkipping, _shown, _units) = (true, false, shown, units);
         var (x, y) = _map.Camera.Frame.Center;
         _camera = new Vector2((float)x, (float)y) - OriginalScreen / 2;
@@ -150,17 +154,13 @@ public partial class ScenePlayer : Node
             Reveal(id);
         }
 
-        this.Audio()?.Walk(null);
-        if (IsSkipping)
+        if (this.Audio() is { } audio)
         {
-            this.Audio()?.Quiet(false);
-            if (_restorePhase)
+            audio.Walk();
+            if (IsSkipping)
             {
-                this.Audio()?.Resume();
-            }
-            else if (_skippedTheme is not null)
-            {
-                this.Audio()?.Theme(_skippedTheme);
+                audio.Raise();
+                _skippedMusic?.Invoke(audio);
             }
         }
 
@@ -194,15 +194,11 @@ public partial class ScenePlayer : Node
             case Speak { Music: 0x43 } speak:
                 await Settle();
                 await FadeBeforeDialogue();
-                if (!IsSkipping)
-                {
-                    this.Audio()?.Theme("precombat");
-                }
-
+                ChangeMusic(audio => audio.Theme("precombat"));
                 Launch(Talk(_session.ConversationOf(speak.Dialogue), speak.Backdrop));
                 await Settle();
                 await FadeBeforeDialogue();
-                this.Audio()?.Resume();
+                ChangeMusic(audio => audio.Resume());
                 break;
             case Speak { Music: not null } speak:
                 throw new InvalidDataException($"Unknown dialogue song {speak.Music}. Check the extracted events.");
@@ -291,8 +287,6 @@ public partial class ScenePlayer : Node
                 }
 
                 break;
-            case PlaySound when IsSkipping:
-                break;
             case PlayMusic music:
                 var theme = music.Song switch
                 {
@@ -304,26 +298,10 @@ public partial class ScenePlayer : Node
                     0x76 => "ending",
                     _ => throw new InvalidDataException($"Unknown song {music.Song}. Check the extracted events."),
                 };
-                if (IsSkipping)
-                {
-                    (_skippedTheme, _restorePhase) = (theme, false);
-                }
-                else
-                {
-                    this.Audio()?.Theme(theme);
-                }
-
+                ChangeMusic(audio => audio.Theme(theme));
                 break;
             case ResumeMusic:
-                if (IsSkipping)
-                {
-                    _restorePhase = true;
-                }
-                else
-                {
-                    this.Audio()?.Resume();
-                }
-
+                ChangeMusic(audio => audio.Resume());
                 break;
             case PlaySound effect:
                 PlayEffect(effect.Sound);
@@ -357,15 +335,28 @@ public partial class ScenePlayer : Node
     {
         if (!IsSkipping)
         {
-            PlayEffect(0xE0);
-            Launch(Rest(35));
+            this.Audio()?.Fade();
+            Launch(Rest(FramesToFade));
             await Settle();
+        }
+    }
+
+    /// <summary>Changes the music now, or at the end of the event if it is being skipped, where only the last change counts.</summary>
+    private void ChangeMusic(Action<GameAudio> change)
+    {
+        if (IsSkipping)
+        {
+            _skippedMusic = change;
+        }
+        else if (this.Audio() is { } audio)
+        {
+            change(audio);
         }
     }
 
     private void PlayEffect(int command)
     {
-        var audio = this.Audio();
+        var audio = IsSkipping ? null : this.Audio();
         switch (command)
         {
             case 0x6A:
@@ -374,12 +365,13 @@ public partial class ScenePlayer : Node
                 break;
             case 0xE0:
             case 0xE1:
-                // The event scripts allow 35 and 55 frames respectively.
-                audio?.Fade((command == 0xE0 ? 35 : 55) / TicksPerSecond);
+                ChangeMusic(music => music.Fade(isSlow: command == 0xE1));
                 break;
             case 0x7FF7:
+                audio?.Lower();
+                break;
             case 0xE8:
-                audio?.Quiet(command == 0x7FF7);
+                audio?.Raise();
                 break;
             default:
                 throw new InvalidDataException($"Unknown sound {command}. Check the extracted events.");
@@ -404,9 +396,13 @@ public partial class ScenePlayer : Node
                 new Vector2((float)walker.Walk.X, (float)walker.Walk.Y), walker.Walk.Facing, _map.Units.WalkFrameAt(walker.Ticks));
         }
 
-        if (!IsSkipping)
+        // Only when it changes, because a unit of the battle may walk too in a fight of the event.
+        string[] footsteps =
+            [.. _walkers.Where(walker => !walker.Walk.IsStill).Select(walker => walker.Footsteps).OfType<string>().TakeLast(2)];
+        if (!IsSkipping && !footsteps.SequenceEqual(_footsteps))
         {
-            this.Audio()?.Walk(_walkers.LastOrDefault(walker => !walker.Walk.IsStill)?.Footsteps);
+            _footsteps = footsteps;
+            this.Audio()?.Walk(footsteps);
         }
 
         _view?.Refresh();

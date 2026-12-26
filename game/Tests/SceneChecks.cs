@@ -167,7 +167,7 @@ public partial class InputCheck
         await OpenGameToWatch();
         var moments = new List<(string, string)>();
         var save = "";
-        var heardPrecombat = false;
+        var (heardPrecombat, heardWalkers) = (false, false);
         var seen = new HashSet<DialogueScript>();
         await Watch(() => _map.Battle.Step != BattleStep.Busy);
         Keep("opening");
@@ -238,7 +238,7 @@ public partial class InputCheck
 
         if (isWatching)
         {
-            Check(heardPrecombat);
+            Check(heardPrecombat && heardWalkers);
         }
 
         return (moments, seen.Count);
@@ -252,6 +252,7 @@ public partial class InputCheck
                     throw new InvalidOperationException("An event does not end.");
                 }
 
+                heardWalkers |= Scene.WalkerCount > 0 && Screens.Sound.IsWalking;
                 if (Scene.Conversation is { } script)
                 {
                     heardPrecombat |= Screens.Sound.Song == "precombat" && Screens.Sound.Music.Playing;
@@ -286,7 +287,7 @@ public partial class InputCheck
             // A battle that is over cannot be saved.
             save = now.CanSave ? JsonSerializer.Serialize(_map.Battle.Save()) : now.Outcome.ToString();
             Check(!Screens.Sound.IsWalking);
-            moments.Add((name, $"{Screens.Sound.Song}\n{DescribeMap()}\n{save}"));
+            moments.Add((name, $"{Screens.Sound.Song} {Screens.Sound.IsQuiet}\n{DescribeMap()}\n{save}"));
         }
     }
 

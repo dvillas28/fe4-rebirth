@@ -1,16 +1,14 @@
 # DAN-115 · Plan
 
-1. Crear GameAudio y conectarlo en GameScreens. Probar archivo ausente,
-   buses, inicio y fin de bucle con los WAV de la carpeta recibida.
-2. Conectar ScenePlayer y BattlePlayback a fase, escenas, movimiento y
-   combate. Verificar saltos, restauración de fase y fin de movimiento.
-3. Conectar las acciones de BattleControl, MapCursor y las ventanas.
-   Probar guardar, cargar, borrar y volver al título con datos aislados.
-4. Ejecutar tools/check.sh y pedir al autor que escuche las transiciones
-   y los efectos antes de integrar.
+| Tarea | Archivos | Cómo se verifica |
+| --- | --- | --- |
+| Extraer el tema de Midir y Gerrard | `AudioExtractor.cs` | `AudioExtractorTests`; `tools/compare_audio_with_disassembly.py`, con y sin `--mesen` |
+| Voces, buses, fundidos y avisos | `GameAudio.cs`, `default_bus_layout.tres` | `AudioChecks`: `CheckMusic` |
+| Fases, combate y avisos del mapa | `BattlePlayback.cs`, `MapUnits.cs` | `AudioChecks`: `CheckFightSounds`; `CheckEveryEvent`, `CheckDefeat` y `CheckVictory` |
+| Música y pasos de los eventos | `ScenePlayer.cs` | `SceneChecks`: después de cada evento queda la misma música mirándolo que saltándolo |
+| Menús, cursor y ventanas | `BattleControl.cs`, `MapCursor.cs`, `ChoiceMenu.cs` y las pantallas | `AudioChecks`: `CheckMenuSounds` |
+| Título, guardar, cargar y borrar | `GameScreens.cs`, `SaveScreen.cs`, `TitleScreen.cs` | `SaveChecks`, con mouse, teclado y control |
+| Sonido que falta | `GameAudio.cs` | `OpeningChecks` |
 
-5. Incorporar el tema de antes del combate en AudioExtractor y comprobar
-   los punteros y el período en AudioExtractorTests. Comparar todas las
-   muestras y los registros con tools/compare_audio_with_disassembly.py
-   y la opción --mesen. Comprobar en SceneChecks la conversación previa
-   a luchar y la vuelta a la fase.
+Al final, `tools/check.sh` completo y la prueba de oído del autor, en
+`docs/PRUEBAS.md`.

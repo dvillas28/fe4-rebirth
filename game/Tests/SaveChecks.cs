@@ -58,7 +58,7 @@ public partial class InputCheck
         var audio = Screens.Sound;
         Check(audio.Song is null && !audio.Music.Playing);
         Check(AudioServer.GetBusIndex("Music") > 0 && AudioServer.GetBusIndex("Effects") > 0);
-        Check(audio.Music.Bus == "Music" && audio.Effects.Bus == "Effects");
+        Check(audio.Music.Bus == "Music" && audio.Menus.Bus == "Effects");
         Check(TitleText.StartsWith(TitleMenu));
         // Without saved games there is nothing to go on with.
         await device.ChooseInTitle("Continue");
@@ -101,7 +101,9 @@ public partial class InputCheck
         var saved = Everything();
         await device.OpenMapMenu();
         await device.ChooseOption("Save");
+        var sounds = Listen();
         await device.ChooseSlot(2);
+        Check(sounds.Count(name => name == "save-write") == 1 && audio.Song == "prologue");
         Check(TextOf<MessageWindow>() == "Saved in slot 2");
         await UntilReady();
         Check(_map.Battle.Step == BattleStep.Free && File.ReadAllText(FileOf(2)) == saved);
@@ -196,7 +198,9 @@ public partial class InputCheck
 
         await device.ChooseSlot(3);
         Check(Saves is { IsAsking: true, IsYes: false });
+        var sounds = Listen();
         await device.AnswerInSaves(true);
+        Check(sounds.Count(name => name == "save-write") == 1 && Screens.Sound.Song is null);
         Check(!Saves.IsAsking && Saves.Selected == 2 && !File.Exists(FileOf(3)));
         Check(TextIn(Saves).EndsWith("Slot 3|Empty|Slot 4|Empty| ") && await File.ReadAllTextAsync(FileOf(2)) == game);
 

@@ -135,6 +135,12 @@ public partial class SaveScreen : GameWindow
         }
     }
 
+    private void Leave()
+    {
+        this.Sound("cancel");
+        _close();
+    }
+
     public void GoBack()
     {
         this.Sound("cancel");
@@ -171,7 +177,7 @@ public partial class SaveScreen : GameWindow
         var title = Text($"{_purpose} game", TitleSize);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(title);
-        line.AddChild(TallButton("Back", _close, ButtonColor, out _));
+        line.AddChild(TallButton("Back", Leave, ButtonColor, out _));
         Lines.AddChild(line);
     }
 
