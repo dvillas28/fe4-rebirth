@@ -2,6 +2,12 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26 · Primera ejecución en Linux (DAN-94)
+
+**Caso y pasos.** En una copia de la exportación con carpeta de usuario vacía, un script temporal de Godot rellenó los campos y activó el botón de extracción. Primero usó Project Naga como japonesa, después el ZIP japonés y Project Naga en sus campos. Se volvió a abrir la exportación original con esa carpeta.
+
+**Esperado y obtenido.** Indicó que esperaba la japonesa 1.0, permitió reintentar y abrió el mapa de 64 × 32 con 37 unidades en ambos arranques. Prueba automatizada sin ventana, sin inspección visual ni interacción con el diálogo de archivos. Windows se exportó con la DLL x64, sin ejecutar.
+
 ## 2026-12-25: las conversaciones y los eventos se ven (DAN-74)
 
 **Caso:** los eventos del prólogo se ven completos, en los dos idiomas, y saltarlos deja lo mismo que verlos.

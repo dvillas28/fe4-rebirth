@@ -1,3 +1,4 @@
+using Fe4.Extractor;
 using Fe4.Game.Map;
 using Godot;
 
@@ -6,23 +7,50 @@ namespace Fe4.Game;
 /// <summary>Opens the prologue's map, or says why it cannot.</summary>
 public partial class Main : Control
 {
-    // Only valid when run from the repository. Exported builds will need a user folder.
-    private const string DataFolder = "res://../extracted";
+    private DataInstallation _data = null!;
 
     public override void _Ready()
+    {
+        _data = new DataInstallation(ProjectSettings.GlobalizePath("user://data"));
+        try
+        {
+            var folder = OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://../extracted") : _data.Current();
+            if (folder is null)
+            {
+                Setup("");
+                return;
+            }
+
+            Open(folder);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Setup($"Check access to the user folder and retry. {error.Message}");
+        }
+    }
+
+    private void Setup(string message)
+    {
+        var center = new CenterContainer();
+        AddChild(center);
+        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var setup = new RomSetup();
+        center.AddChild(setup);
+        setup.Configure(_data, message, Open);
+    }
+
+    private void Open(string folder)
     {
         var map = GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
         AddChild(map);
         try
         {
-            map.Open(ProjectSettings.GlobalizePath(DataFolder), "prologue");
+            map.Open(folder, "prologue");
         }
-        catch (Exception error) when (error is IOException or InvalidDataException)
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             map.Free();
-            GetNode<Label>("Status").Text =
-                $"The game's data is missing or damaged.\n{error.Message}\n\nRun the extractor, as the README explains.";
-            GD.PushError(error.Message);
+            Setup($"Game data could not be opened. Extract again. {error.Message}");
         }
     }
 

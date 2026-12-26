@@ -100,7 +100,7 @@ godot --headless --path game --export-debug "Windows x86_64" "$PWD/build/windows
 
 Godot puede terminar con código 0 aunque la exportación falle: hay que revisar que no imprima `ERROR` y que cada carpeta tenga su `data_Fe4.Game_*`. Para mover el juego se copia la carpeta completa.
 
-El juego exportado todavía no extrae los datos de la ROM: sin ellos solo muestra un aviso. Una exportación de prueba incluye rutas de la máquina donde se compiló, así que no es para distribuir.
+Al abrir la exportación por primera vez, elige la ROM japonesa 1.0 y, si quieres texto en inglés, Project Naga. Pulsa `Extract data`. Los datos quedan en `user://data`. Si cambia la versión del formato, el juego vuelve a pedir las ROMs. Una exportación de prueba incluye rutas de la máquina donde se compiló, así que no es para distribuir.
 
 ### Controles
 

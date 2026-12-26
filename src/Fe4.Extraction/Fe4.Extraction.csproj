@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Fe4.Extractor</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Fe4.Extractor/*.cs" Exclude="../Fe4.Extractor/Program.cs" />
+    <None Include="../../native/spc/libfe4spc.so;../../native/spc/fe4spc.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../Fe4.Core/Fe4.Core.csproj" />
+  </ItemGroup>
+
+</Project>
