@@ -64,9 +64,12 @@ public static class SaveFile
     /// Reads a saved game. Throws <see cref="InvalidDataException"/> if it is damaged or of another version, and
     /// <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if it cannot be read.
     /// </summary>
-    public static SavedGame Read(string path)
+    public static SavedGame Read(string path) => Parse(File.ReadAllBytes(path), path);
+
+    /// <summary>Reads a saved game that is already in memory. Throws <see cref="InvalidDataException"/> as <see cref="Read"/> does.</summary>
+    /// <param name="path">Where it comes from, for the errors.</param>
+    public static SavedGame Parse(byte[] bytes, string path)
     {
-        var bytes = File.ReadAllBytes(path);
         try
         {
             return Deserialize(bytes, path);

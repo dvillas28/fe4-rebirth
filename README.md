@@ -1,13 +1,13 @@
 <p align="center">
-  <img src="docs/assets/fe4.png" alt="FE4 en dorado sobre un estandarte azul con una espada" width="128" height="128">
+  <img src="docs/assets/fe4-rebirth.png" alt="FE4 Rebirth en dorado sobre un estandarte azul con una espada" width="200" height="200">
 </p>
 
-# FE4
+# FE4 Rebirth
 
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
 Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
 
-Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad, dar oro, conversar y ver la ficha de cada unidad. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones y los eventos se ven, en inglés o en japonés, y se pueden saltar. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
+Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad, dar oro, conversar y ver la ficha de cada unidad. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones y los eventos se ven, en inglés o en japonés, y se pueden saltar. La partida se guarda en cuatro espacios y se retoma desde el título. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
 
 El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
 
@@ -128,7 +128,16 @@ Hay dos formas de atacar, siempre disponibles:
 - **Clásica:** elegir la unidad y la casilla, y después atacar, el arma y el enemigo en los menús.
 - **Moderna:** elegir la unidad y directamente al enemigo. Va a la casilla que gasta menos movimiento, con el arma que lo permita.
 
-En *Options*, del menú del mapa, se cambia dónde aparece el pronóstico si dice también el daño y la vida que queda, cómo se ve el castillo y la velocidad del texto.
+En *Options*, del título o del menú del mapa, se cambia dónde aparece el pronóstico si dice también el daño y la vida que queda, cómo se ve el castillo y la velocidad del texto.
+
+### Partidas guardadas
+
+*Save*, en el menú del mapa, guarda en uno de los cuatro espacios. Como en el original, solo se puede antes de que alguna unidad actúe en el turno. En el título, *Continue* retoma la última y *Load game* deja elegir.
+
+Las partidas (`saves/`) y las opciones (`settings.cfg`) quedan en la carpeta del usuario:
+
+- Linux: `~/.local/share/godot/app_userdata/FE4`
+- Windows: `%APPDATA%\Godot\app_userdata\FE4`
 
 ### Carpetas
 

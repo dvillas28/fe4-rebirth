@@ -119,6 +119,7 @@ public sealed class BattleState
     public bool CanSave => Turn is > 0 and <= LastTurn
         && Outcome == BattleOutcome.Undecided
         && ActiveArmy == ChapterData.PlayerArmy
+        && AllUnits.Any(unit => unit.Army == ChapterData.PlayerArmy)
         && AllUnits.All(unit => !(unit.HasActed && unit.Army == ChapterData.PlayerArmy)
             && unit is { CantoMovement: null, VisitedCastle: null, MustLeaveGate: false });
 

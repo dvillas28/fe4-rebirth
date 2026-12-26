@@ -1,9 +1,9 @@
-using Fe4.Game.Map;
+using Fe4.Game.Menus;
 using Godot;
 
 namespace Fe4.Game;
 
-/// <summary>Opens the prologue's map, or says why it cannot.</summary>
+/// <summary>Opens the title, or says why it cannot.</summary>
 public partial class Main : Control
 {
     // Only valid when run from the repository. Exported builds will need a user folder.
@@ -11,15 +11,15 @@ public partial class Main : Control
 
     public override void _Ready()
     {
-        var map = GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
-        AddChild(map);
+        var screens = new GameScreens();
+        AddChild(screens);
         try
         {
-            map.Open(ProjectSettings.GlobalizePath(DataFolder), "prologue");
+            screens.Open(ProjectSettings.GlobalizePath(DataFolder));
         }
         catch (Exception error) when (error is IOException or InvalidDataException)
         {
-            map.Free();
+            screens.Free();
             GetNode<Label>("Status").Text =
                 $"The game's data is missing or damaged.\n{error.Message}\n\nRun the extractor, as the README explains.";
             GD.PushError(error.Message);

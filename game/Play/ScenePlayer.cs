@@ -66,6 +66,8 @@ public partial class ScenePlayer : Node
     public void Start(MapScreen map, BattleSession session, GameSettings settings, string dataFolder)
     {
         (_map, _session, _settings, _dataFolder) = (map, session, settings, dataFolder);
+        // A saved game goes on without the event that begins the chapter.
+        _shown = session.State;
         AddChild(_layer);
         _dark.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _layer.AddChild(_dark);
