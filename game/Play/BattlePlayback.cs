@@ -57,9 +57,15 @@ public partial class BattlePlayback : Node
         var units = before.AllUnits.ToDictionary(unit => unit.Id);
         // The scenes need the tiles as they are seen.
         var shown = before;
+        CastleTaken? withOldBanner = null;
         for (var i = 0; i < events.Count; i++)
         {
             var happened = events[i];
+            if (happened is not UnitLeft)
+            {
+                ChangeBanner();
+            }
+
             switch (happened)
             {
                 case ChapterEventStarted:
@@ -154,8 +160,13 @@ public partial class BattlePlayback : Node
                 case CastleTaken taken:
                     var castle = after.Locations.Single(place => place.Id == taken.Castle);
                     _map.Cursor.PlaceAt(new Vector2I(castle.X, castle.Y));
-                    // It may change hands again later on.
-                    _map.View.ShowBanner(castle, after.WithCastleOwner(castle.Id, taken.Army));
+                    // As in the original, it changes once the units of the army that lost its home are gone.
+                    withOldBanner = taken;
+                    if (events.ElementAtOrDefault(i + 1) is not UnitLeft)
+                    {
+                        ChangeBanner();
+                    }
+
                     var takenBy = taken.UnitId is { } taker ? $"{Names.Of(units[taker])} took a castle" : "A castle was taken";
                     await ShowMessage(takenBy, SideOf(after, taken.Army));
                     break;
@@ -215,8 +226,20 @@ public partial class BattlePlayback : Node
             }
         }
 
+        ChangeBanner();
         EndFight();
         _map.Units.Update(after);
+
+        void ChangeBanner()
+        {
+            if (withOldBanner is { } taken)
+            {
+                // The castle may change hands again later on.
+                var state = after.WithCastleOwner(taken.Castle, taken.Army);
+                _map.View.ShowBanner(state.Locations.Single(place => place.Id == taken.Castle), state);
+                withOldBanner = null;
+            }
+        }
     }
 
     /// <summary>Makes a unit walk from where it is drawn.</summary>

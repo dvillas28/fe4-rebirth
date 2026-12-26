@@ -18,7 +18,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 - 495 pantallas del original, sin diferencias.
 - 169 capturas del juego, sin diferencias.
-- Evans cambia al del jugador y los otros dos quedan igual.
+- Evans cambia al del jugador cuando ya se fue el ejército que lo tenía, y los otros dos quedan igual.
 
 **Límites:** el cambio al tomar un castillo sale del desensamblado; no se miró en el emulador. El estandarte neutral tampoco: ningún castillo del prólogo empieza así.
 
