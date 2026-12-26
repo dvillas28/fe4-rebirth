@@ -70,7 +70,7 @@ public sealed class AudioExtractor(Rom rom)
                     ("no-damage", 0x1095), ("dodge", 0x1097), ("critical", 0x104E),
                     ("skill", 0x103D), ("cry-1", 0x1021), ("cry-2", 0x1022), ("cry-3", 0x1023),
                     ("raid", 0x1048), ("destroyed", 0x1049), ("fire-launch", 0x1051),
-                    ("fire-impact", 0x104B), ("village-fire", 0x104C), ("heal", 0x1071),
+                    ("fire-impact", 0x104B), ("village-fire", 0x104C), ("heal", 0x1071), ("recover", 0x1073),
                     ("valflame-orb", 0x104D), ("valflame-impact", 0x1064),
                     // Event commands select port 2 with a zero high byte.
                     ("edain-event", 0x1006A), ("evans-event", 0x1006B),

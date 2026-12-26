@@ -158,8 +158,22 @@ public partial class InputCheck
             "loss",
             new FightStarted(new BattleForecast(1, FighterWith(0, sword), FighterWith(foe.Id, null))),
             new GoldStolen(foe.Id, 0, 100));
-        // At the beginning of a turn, the HP tick for as long as it takes to go up.
-        await Show("exp-tick exp-tick", new UnitHealed(0, 25, 28, HealingSource.Church, 0));
+        // The HP tick once in seven frames, and go up slower at the beginning of a turn, which has the sound of a staff.
+        foreach (var (source, amount, effect, ticks) in new[]
+            {
+                (HealingSource.Church, 3, "recover ", 1),
+                (HealingSource.Church, 20, "recover ", 9),
+                (HealingSource.GuardedCastle, 7, "heal ", 3),
+                (HealingSource.Renewal, 5, "heal ", 2),
+                (HealingSource.Recover, 10, "heal ", 4),
+                (HealingSource.Strike, 10, "", 2),
+                (HealingSource.Strike, 1, "", 1),
+            })
+        {
+            await Show(effect + string.Join(" ", Enumerable.Repeat("exp-tick", ticks)), new UnitHealed(0, 10, 10 + amount, source, 0));
+        }
+
+        await Show("", new UnitHealed(0, 10, 20, HealingSource.Cured, 0));
 
         // The player's castle is told after the event that follows, the enemy's makes no sound, and neither does the last one.
         ChapterEventStarted started = new();

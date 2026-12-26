@@ -21,11 +21,11 @@ public partial class BattlePlayback : Node
     private const double ExperienceTime = 0.9;
     private const double FadeTime = 0.35;
 
-    // How long the original takes, in 60 frames per second: for a point of experience, for a point of HP at the beginning of a
-    // turn, between ticks of the HP, until the first stat of a new level, and for each stat.
+    // How long the original takes, in 60 frames per second: for a point of experience, between ticks of the HP, until the
+    // first stat of a new level, and for each stat.
     private const double ExperiencePointTime = 1.0 / 60;
-    private const double HpPointTime = 3.0 / 60;
-    private const double HealTickTime = 7.0 / 60;
+    private const int FramesPerTick = 7;
+    private const double HealTickTime = FramesPerTick / 60.0;
     private const double FirstGainTime = 123.0 / 60;
     private const double GainTime = 40.0 / 60;
 
@@ -165,7 +165,22 @@ public partial class BattlePlayback : Node
                     _hpWindows.GetValueOrDefault(healed.UnitId)?.Set(healed.HpAfter);
                     LookAt(healed.UnitId);
                     var recovered = healed.HpAfter - healed.HpBefore;
-                    await ShowOver(healed.UnitId, $"+{recovered}", Healed, TickFor(recovered * HpPointTime));
+                    if (healed.Source == HealingSource.Cured)
+                    {
+                        // The original does not show it.
+                        await ShowOver(healed.UnitId, $"+{recovered}", Healed);
+                        break;
+                    }
+
+                    if (healed.Source != HealingSource.Strike)
+                    {
+                        Audio?.Play(healed.Source == HealingSource.Church ? "recover" : "heal");
+                    }
+
+                    // In the original, the HP go up in every frame in a fight, and in one of three at the beginning of a turn.
+                    var ticks = TicksIn(healed.Source == HealingSource.Strike ? recovered : (recovered - 1) * 3 + 1);
+                    var seconds = Math.Max(StrikeTime, ticks * HealTickTime);
+                    await ShowOver(healed.UnitId, $"+{recovered}", Healed, Tick(ticks, seconds), seconds);
                     break;
                 case GoldStolen stolen:
                     // As in the original, it tells who began the fight, not who is the player's.
@@ -505,7 +520,9 @@ public partial class BattlePlayback : Node
             return;
         }
 
-        var tick = TickFor(StrikeTime);
+        var ticks = TicksIn(amount);
+        var seconds = Math.Max(StrikeTime, ticks * HealTickTime);
+        var tick = Tick(ticks, seconds);
         var window = _hpWindows[healed.UnitId];
         var glow = new HealGlow();
         _map.Units.Of(healed.UnitId).AddChild(glow);
@@ -515,22 +532,24 @@ public partial class BattlePlayback : Node
             tick(progress);
             window.Set(hp);
             glow.ShowAt((float)progress);
-        });
+        }, seconds);
         glow.QueueFree();
         await Wait(HealedTime);
     }
 
-    /// <summary>Returns what makes the HP tick while it goes up, for <see cref="ShowOver"/>.</summary>
-    private Action<double> TickFor(double seconds)
+    private static int TicksIn(int frames) => (frames + FramesPerTick - 1) / FramesPerTick;
+
+    /// <summary>Returns what makes the HP tick while they go up, for <see cref="ShowOver"/>.</summary>
+    /// <param name="seconds">What the whole takes.</param>
+    private Action<double> Tick(int times, double seconds)
     {
-        var next = 0.0;
+        var played = 0;
         return progress =>
         {
-            var passed = progress * StrikeTime;
-            if (progress < 1 && passed < seconds && passed >= next && !IsCut)
+            if (played < times && progress * seconds >= played * HealTickTime && !IsCut)
             {
                 Audio?.Play("exp-tick");
-                next += HealTickTime;
+                played++;
             }
         };
     }
@@ -697,7 +716,7 @@ public partial class BattlePlayback : Node
 
     /// <summary>Shows a word that rises next to a unit, where it does not cover who it fights with.</summary>
     /// <param name="showProgress">Takes how much of the time has passed, from 0 to 1, which is always the last one.</param>
-    private async Task ShowOver(int unitId, string text, Color color, Action<double>? showProgress = null)
+    private async Task ShowOver(int unitId, string text, Color color, Action<double>? showProgress = null, double seconds = StrikeTime)
     {
         var label = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 1 };
         label.AddThemeFontSizeOverride("font_size", 34);
@@ -713,10 +732,10 @@ public partial class BattlePlayback : Node
         var goesRight = isFree && right + width < label.GetViewportRect().Size.X;
         var start = new Vector2(goesRight ? right : place.Position.X - 8 - width, place.Position.Y + 8);
         _isHurried = false;
-        for (var passed = 0.0; passed < StrikeTime && !IsCut; passed += await NextFrame())
+        for (var passed = 0.0; passed < seconds && !IsCut; passed += await NextFrame())
         {
             label.Position = start - new Vector2(0, (float)(Math.Min(passed * 4, 1) * 16));
-            showProgress?.Invoke(passed / StrikeTime);
+            showProgress?.Invoke(passed / seconds);
         }
 
         showProgress?.Invoke(1);

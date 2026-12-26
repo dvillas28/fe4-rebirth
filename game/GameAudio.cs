@@ -14,7 +14,7 @@ public partial class GameAudio : Node
         map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
         exp-start exp-tick stat-gain level-up obtained loss village-gold castle-taken transaction sortie walk march ride gallop flight
         hit ranged fatal no-damage dodge critical skill raid destroyed fire-launch fire-impact valflame-orb valflame-impact
-        heal edain-event evans-event
+        heal recover edain-event evans-event
         """;
 
     // In seconds. Measured in the original's sound driver, whose volume changes in even steps, one in each of 60 frames.

@@ -13,7 +13,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Esperado:** después de cada evento queda la misma música al verlo que al saltarlo. Los archivos son iguales a los que arma el desensamblado, y los registros de sonido, a los de Mesen.
 
-**Obtenido:** lo esperado. Los 70 archivos y las 14 canciones coinciden. La primera comparación del tema de Midir y Gerrard falló en el eco: esa canción conserva el de la anterior, y la captura la pedía después de la derrota. Ahora la pide después de la música del jugador.
+**Obtenido:** lo esperado. Los 71 archivos y las 14 canciones coinciden. La primera comparación del tema de Midir y Gerrard falló en el eco: esa canción conserva el de la anterior, y la captura la pedía después de la derrota. Ahora la pide después de la música del jugador.
 
 **Límites:** Windows no se probó. Qué suena en cada momento sale del desensamblado, no de una grabación del original. Lo que falta está en el spec.
 

@@ -66,7 +66,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                 "unit-previous", "unit-next", "transaction",
                 "hit", "ranged", "fatal", "no-damage", "dodge", "critical", "skill",
                 "cry-1", "cry-2", "cry-3", "raid", "destroyed", "fire-launch", "fire-impact",
-                "village-fire", "heal", "valflame-orb", "valflame-impact", "siblings", "crit-arrival",
+                "village-fire", "heal", "recover", "valflame-orb", "valflame-impact", "siblings", "crit-arrival",
                 "level-up", "obtained", "loss", "village-gold", "castle-taken",
                 "sortie", "lovers", "game-over", "exp-start", "edain-event", "evans-event"
             ];

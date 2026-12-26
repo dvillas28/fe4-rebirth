@@ -19,8 +19,11 @@ Las rutas son de `engine/`, en 2bf7b75.
 - **Castillos.** La ventana de castillo tomado, con su sonido, es solo para el
   jugador (`rlQueueSeizePopupRelocation`, map/map_sprites.asm) y espera a que
   termine el evento de esa toma (`rlMapStep`, map/map_step.asm).
-- **HP y atributos.** Mientras suben los HP suena $0D cada 7 cuadros, también al
-  curarse al empezar el turno. Cada atributo que sube al ganar un nivel tiene $23,
+- **HP y atributos.** Mientras suben los HP suena $0D cada 7 cuadros. Suben uno por
+  cuadro en combate y uno cada tres al empezar el turno. En ese caso suena antes el
+  efecto de un bastón: $73 en la iglesia y $71 en el castillo defendido o por una
+  habilidad (`aMapExperienceWindowEffectItems`, battle/map_battle_hud.asm, y
+  units/turn_start.asm). Cada atributo que sube al ganar un nivel tiene $23,
   con 40 cuadros entre uno y otro.
 - **Volumen.** El controlador de sonido cambia el volumen en pasos iguales. Se midió
   con el controlador de la ROM en la biblioteca SPC (`native/spc`): se envió cada
@@ -94,6 +97,10 @@ datos.
   tiempo cambia la canción, la nueva empieza baja.
 - La ventana de nivel muestra todos los atributos desde el principio, pero cada uno
   suena a su tiempo. Si se cierra antes, no suenan los que faltan.
+- Al curarse al empezar el turno, el efecto y la cuenta de los HP suenan a la vez, no
+  uno tras otro, para no alargar el comienzo del turno.
+- Cuando otro ejército toma un castillo, el juego lo dice con un mensaje sin sonido.
+  El original no muestra esa ventana.
 - Si la toma de un castillo termina el capítulo, el mensaje sale antes del evento y
   sin sonido.
 - Los efectos no cambian de lado según la posición de la unidad.
