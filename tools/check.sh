@@ -29,6 +29,8 @@ echo "== Game"
 [[ -f extracted/chapters/prologue.json ]] || fail "no extracted chapter. Run the extractor again, as the README says."
 [[ -f extracted/chapters/prologue-plans.json ]] || fail "no extracted plans of the armies. Run the extractor again, as the README says."
 [[ -f extracted/chapters/prologue-events.json ]] || fail "no extracted events. Run the extractor again, as the README says."
+[[ -f extracted/chapters/prologue-dialogue.json ]] || fail "no extracted conversations. Run the extractor again, as the README says."
+[[ -f extracted/backdrops/backdrops.json ]] || fail "no extracted backdrops. Run the extractor again, as the README says."
 [[ -f extracted/castle-seats.json ]] || fail "no extracted seats of the castle. Run the extractor again, as the README says."
 
 # Godot exits with 0 even when a script fails, so its output decides.

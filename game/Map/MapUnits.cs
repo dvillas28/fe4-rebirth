@@ -154,11 +154,14 @@ public partial class MapUnits : Node2D
     /// <param name="seconds">How long it has been walking.</param>
     public void Walk(int id, Vector2 position, Vector2I step, double seconds)
     {
-        var walking = _sprites.Walking;
-        var frame = walking.Frames[(int)(seconds * TicksPerSecond / walking.TicksPerFrame) % walking.Frames.Length];
         var facing = step.X < 0 ? 0 : step.X > 0 ? 1 : step.Y < 0 ? 2 : 3;
-        Of(id).WalkAt(position, facing, frame);
+        Of(id).WalkAt(position, facing, WalkFrameAt(seconds * TicksPerSecond));
     }
+
+    /// <summary>Returns which of the walking frames goes after a while.</summary>
+    /// <param name="ticks">In the original's frames.</param>
+    public int WalkFrameAt(double ticks) =>
+        _sprites.Walking.Frames[(int)(ticks / _sprites.Walking.TicksPerFrame) % _sprites.Walking.Frames.Length];
 
     public override void _Process(double delta)
     {

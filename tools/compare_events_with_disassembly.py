@@ -21,7 +21,7 @@ GUARD, FIGHT = 0x06, 0x0B
 
 # They make the original wait, load graphics or draw again, and the extractor leaves them out.
 LEFT_OUT = {
-    "YIELD", "RUN_EVENT_CONDITION", "RUN_EVENT_CONDITION_AND_WAIT", "WAIT_UNIT_SPRITE_DECOMPRESSED",
+    "RUN_EVENT_CONDITION", "RUN_EVENT_CONDITION_AND_WAIT", "WAIT_UNIT_SPRITE_DECOMPRESSED",
     "RELOAD_MAP_SCREEN", "REGISTER_UNITGROUP_MAP_SPRITES", "REGISTER_CHARACTER_MAP_SPRITE", "SAVE_CHAPTER_TURNCOUNT",
 }
 # A command that becomes one step, and the fields that its arguments become.
@@ -31,6 +31,7 @@ SIMPLE = {
     "PLAY_SFX_WORD": ("playSound", "sound"),
     "RESTORE_PHASE_MUSIC": ("resumeMusic",),
     "PAUSE": ("pause", "frames"),
+    "YIELD": ("waitForScene",),
     "FADE_IN_BY_TIMER": ("fadeIn", "speed"),
     "FADE_OUT_BY_TIMER": ("fadeOut", "speed"),
     "SET_CAMERA_POSITION": ("placeCamera", "x", "y"),
@@ -204,6 +205,7 @@ def read_steps(source, lines, start, is_opening):
             case "macroMapDialogue":
                 step("playSound", sound=0x7FF7)
                 step("speak", dialogue=source.value(words[0]))
+                step("waitForScene")
                 step("playSound", sound=0xE8)
             case "DIALOGUE_WITH_BG":
                 dialogue, picture, exit_, fade = numbers()

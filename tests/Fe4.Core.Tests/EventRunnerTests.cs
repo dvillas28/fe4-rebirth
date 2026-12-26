@@ -73,7 +73,10 @@ public sealed class EventRunnerTests
         var result = Runner(script).Begin(Battle(Units()));
 
         Assert.Equal(
-            [new SceneShown(new PlaceCamera(1, 2)), new SceneShown(new Speak(3)), new TurnStarted(1), new PhaseStarted(Player, true)],
+            [
+                .. Event(new SceneShown(new PlaceCamera(1, 2)), new SceneShown(new Speak(3))),
+                new TurnStarted(1), new PhaseStarted(Player, true),
+            ],
             result.Events);
         Assert.Equal([9], result.State.LastingEvents);
     }
@@ -87,7 +90,10 @@ public sealed class EventRunnerTests
         var result = EndPhase(Runner(script), Started([.. Units(), hurt]));
 
         Assert.Equal(
-            [typeof(PhaseStarted), typeof(SceneShown), typeof(UnitLeft), typeof(UnitHealed)],
+            [
+                typeof(PhaseStarted), typeof(ChapterEventStarted), typeof(SceneShown), typeof(UnitLeft), typeof(ChapterEventEnded),
+                typeof(UnitHealed),
+            ],
             result.Events.Select(happened => happened.GetType()));
         Assert.Null(result.State.UnitAt(FoeTile));
     }
@@ -177,8 +183,12 @@ public sealed class EventRunnerTests
 
         Assert.Equal(
             [
-                new SceneShown(new Speak(1, FightMoment.Start)), null, new SceneShown(new Speak(2, FightMoment.Death)),
-                new UnitDefeated(Brigand, Hero, Defeat.Died), new SceneShown(new Speak(3)), new ActionEnded(Hero),
+                .. Event(new SceneShown(new Speak(1, FightMoment.Start))),
+                null,
+                .. Event(new SceneShown(new Speak(2, FightMoment.Death))),
+                new UnitDefeated(Brigand, Hero, Defeat.Died),
+                .. Event(new SceneShown(new Speak(3))),
+                new ActionEnded(Hero),
             ],
             events.Where(happened => happened is not (ExperienceGained or LevelGained or Struck))
                 .Select(happened => happened is FightStarted ? null : happened));
@@ -224,7 +234,7 @@ public sealed class EventRunnerTests
         var result = Attack(script, Units(), Hit, foeHp: 1);
 
         Assert.Empty(result.State.Units);
-        Assert.Equal(new UnitLeft(Hero), result.Events[^1]);
+        Assert.Equal(new UnitLeft(Hero), result.Events[^2]);
     }
 
     [Fact]
@@ -250,7 +260,7 @@ public sealed class EventRunnerTests
         var guest = result.State.Unit(Brigand + 1);
         Assert.Equal((Guest, Player, new Tile(5, 5), true, 3), (guest.Character.Id, guest.Army, guest.Position, guest.IsLeader, guest.Ai));
         Assert.Equal((UnitStats.MaxHp(guest), 0), (guest.Hp, guest.EquippedSlot));
-        Assert.Contains(new UnitArrived(guest, new Tile(1, 6)), result.Events);
+        Assert.Contains(new UnitArrived(guest, new ArrivalWalk(1, 6, Speed: 4, Color: 2)), result.Events);
     }
 
     [Fact]
@@ -313,8 +323,9 @@ public sealed class EventRunnerTests
             [(5, new Tile(7, 5)), (6, new Tile(8, 5)), (7, new Tile(9, 5))],
             result.State.Units.Skip(2).Select(unit => (unit.Id, unit.Position)));
         Assert.Equal(
-            [(7, new Tile(1, 1)), (5, null), (6, null)],
-            result.Events.OfType<UnitArrived>().Select(arrival => (arrival.Unit.Id, arrival.From)));
+            [(7, (1, 1)), (5, null), (6, null)],
+            result.Events.OfType<UnitArrived>().Select(
+                arrival => (arrival.Unit.Id, arrival.Walk is { } walk ? (walk.FromX, walk.FromY) : ((int, int)?)null)));
         Assert.Equal(8, result.State.NextUnitId);
     }
 
@@ -376,7 +387,7 @@ public sealed class EventRunnerTests
         Assert.Equal(Foes, result.State.CastleOwners[Outpost]);
         Assert.Equal((new Tile(10, 1), true), (result.State.Unit(Brigand).Position, result.State.Unit(Brigand).HasActed));
         Assert.Equal(
-            [new CastleTaken(null, Outpost, Foes), new UnitPlaced(Brigand, new Tile(10, 1))], result.Events.Skip(1));
+            Event(new CastleTaken(null, Outpost, Foes), new UnitPlaced(Brigand, new Tile(10, 1))), result.Events.Skip(1));
     }
 
     [Fact]
@@ -400,7 +411,10 @@ public sealed class EventRunnerTests
         var result = Runner(script).Execute(state, new SeizeOrder(Guest, new Tile(6, 3)));
 
         Assert.Equal(
-            [new CastleTaken(Guest, FoesCastle, Friends), new UnitLeft(Brigand), new ActionEnded(Guest), new SceneShown(new Speak(1))],
+            [
+                new CastleTaken(Guest, FoesCastle, Friends), new UnitLeft(Brigand), new ActionEnded(Guest),
+                .. Event(new SceneShown(new Speak(1))),
+            ],
             result.Events.Skip(1));
         Assert.Equal([0], result.State.PastEvents);
     }
@@ -413,7 +427,7 @@ public sealed class EventRunnerTests
         var result = EndPhase(Runner(script), Started(Units()));
 
         Assert.Equal(BattleOutcome.Won, result.State.Outcome);
-        Assert.Equal([new SceneShown(new Speak(1)), new BattleEnded(BattleOutcome.Won)], result.Events.TakeLast(2));
+        Assert.Equal([.. Event(new SceneShown(new Speak(1))), new BattleEnded(BattleOutcome.Won)], result.Events.TakeLast(4));
         var error = Assert.Throws<InvalidOrderException>(() => EndPhase(Runner(script), result.State));
         Assert.Contains("already ended", error.Message);
     }
@@ -476,7 +490,7 @@ public sealed class EventRunnerTests
 
         var result = Runner(script).Execute(talkers, new TalkOrder(Hero, HeroTile, Guest));
 
-        Assert.Equal([new ActionEnded(Hero), new ItemObtained(Hero, RingItem)], result.Events);
+        Assert.Equal([new ActionEnded(Hero), .. Event(new ItemObtained(Hero, RingItem))], result.Events);
     }
 
     [Fact]
@@ -497,7 +511,7 @@ public sealed class EventRunnerTests
         Assert.Throws<InvalidOrderException>(() => runner.Execute(willing, new TalkOrder(Hero, HeroTile, Guest)));
 
         var result = runner.Execute(willing, talk);
-        Assert.Equal([new ActionEnded(Guest), new SceneShown(new Speak(5))], result.Events);
+        Assert.Equal([new ActionEnded(Guest), .. Event(new SceneShown(new Speak(5)))], result.Events);
         Assert.Equal((true, null), (result.State.Unit(Guest).HasActed, result.State.Unit(Guest).TalkTargetId));
     }
 
@@ -523,7 +537,7 @@ public sealed class EventRunnerTests
 
         var result = Runner(script).Execute(Battle(Units()).WithPhase(1, Foes), new TalkOrder(Brigand, FoeTile, Hero));
 
-        Assert.Equal([new ActionEnded(Brigand), new UnitLeft(Brigand)], result.Events);
+        Assert.Equal([new ActionEnded(Brigand), .. Event(new UnitLeft(Brigand))], result.Events);
     }
 
     [Fact]
@@ -546,6 +560,66 @@ public sealed class EventRunnerTests
         Assert.NotNull(runner.Execute(Battle([guard, ally]).WithPhase(1, Friends), new TalkOrder(Guest, new Tile(2, 3), Hero)));
     }
 
+    [Fact]
+    public void AnEventThatShowsNothingIsNotTold()
+    {
+        var script = Script(On(new PhaseBegan(1, Foes), new Remember(4)));
+
+        var result = EndPhase(Runner(script), Started(Units()));
+
+        Assert.Equal([4], result.State.PastEvents);
+        Assert.DoesNotContain(result.Events, happened => happened is ChapterEventStarted or ChapterEventEnded);
+    }
+
+    [Fact]
+    public void AnEventInsideAnotherIsPartOfIt()
+    {
+        var script = Script(
+            On(new PhaseBegan(1, Foes), new StageFight(Brigand, Hero, 3, 5, 1, 2)),
+            On(new CharacterFell(Hero, Brigand), new Speak(2), new Leave(Hero)));
+
+        var events = EndPhase(Runner(script), Started([.. Units(), Unit(Knight, Player, new Tile(8, 8))])).Events;
+
+        // The staged fight already has the words.
+        Assert.Equal(
+            Event(new SceneShown(new StageFight(Brigand, Hero, 3, 5, 1, 2)), new UnitLeft(Hero)),
+            events.SkipWhile(happened => happened is not ChapterEventStarted).Take(4));
+        Assert.Single(events.OfType<ChapterEventStarted>());
+    }
+
+    [Fact]
+    public void WhoCanTalkIsWhomTheRulesLetTalk()
+    {
+        var script = new ChapterEvents([], [], [], [new TalkPair(19, Hero, Brigand)]);
+        var guest = Unit(Guest, Player, new Tile(2, 7)) with { TalkTargetId = Hero };
+        var state = Started([.. Units(), guest]);
+        var runner = Runner(script);
+        var forecaster = new BattleForecaster(TestData.Combat, TestData.Terrain, TestData.HolyBlood, Data.Items);
+        var offered = 0;
+        foreach (var unit in state.Units.Where(unit => unit.Army == Player))
+        {
+            var choices = new UnitChoices(state, unit.Id, TestData.Terrain, TestData.HolyBlood, forecaster);
+            for (var y = 0; y < state.Map.Height; y++)
+            {
+                for (var x = 0; x < state.Map.Width; x++)
+                {
+                    var targets = choices.TalkTargetsFrom(new Tile(x, y), EventsOf(script)).Select(target => target.Id).ToArray();
+                    foreach (var other in state.Units.Where(other => other.Id != unit.Id))
+                    {
+                        var error = Record.Exception(() => runner.Execute(state, new TalkOrder(unit.Id, new Tile(x, y), other.Id)));
+                        Assert.Equal(targets.Contains(other.Id), error is null);
+                        offered += error is null ? 1 : 0;
+                    }
+                }
+            }
+        }
+
+        Assert.True(offered > 2);
+    }
+
+    /// <summary>What an event of the chapter shows, with where it starts and ends.</summary>
+    private static BattleEvent[] Event(params BattleEvent[] shown) => [new ChapterEventStarted(), .. shown, new ChapterEventEnded()];
+
     private static BattleUnit Foe => Unit(Brigand, Foes, FoeTile);
 
     private static BattleUnit[] Units() => [Unit(Hero, Player, HeroTile), Foe];
@@ -557,7 +631,10 @@ public sealed class EventRunnerTests
 
     private static ChapterEvents Script(params EventRule[] rules) => new([], rules, [], []);
 
-    private static BattleRunner Runner(ChapterEvents script, params int[] luck)
+    private static BattleRunner Runner(ChapterEvents script, params int[] luck) => new(
+        TestData.Combat, TestData.Terrain, TestData.HolyBlood, Data.Items, new FixedNumbers(luck), EventsOf(script));
+
+    private static EventRunner EventsOf(ChapterEvents script)
     {
         var chapter = new ChapterData(
             15,
@@ -567,13 +644,7 @@ public sealed class EventRunnerTests
             [new(Hero, HeroTile.X, HeroTile.Y, Player, false, null, null)],
             [.. Enumerable.Range(7, 3).Select(x => new UnitPlacement(Brigand, x, 5, Foes, false, 1, null))]);
         script.Validate(chapter);
-        return new BattleRunner(
-            TestData.Combat,
-            TestData.Terrain,
-            TestData.HolyBlood,
-            Data.Items,
-            new FixedNumbers(luck),
-            new EventRunner(script, chapter, Setup, TestData.Terrain, TestData.HolyBlood, Data.Items));
+        return new EventRunner(script, chapter, Setup, TestData.Terrain, TestData.HolyBlood, Data.Items);
     }
 
     private static OrderResult EndPhase(BattleRunner runner, BattleState state) => runner.Execute(state, new EndPhaseOrder());

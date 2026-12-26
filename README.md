@@ -7,7 +7,7 @@
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
 Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
 
-Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad, dar oro y ver la ficha de cada unidad. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones todavía no se ven. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
+Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad, dar oro, conversar y ver la ficha de cada unidad. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones y los eventos se ven, en inglés o en japonés, y se pueden saltar. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
 
 El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
 
@@ -44,14 +44,15 @@ tools/heavy.py <comando>    # correr algo pesado cuando no haya otra tarea pesad
 # Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
 python3 tools/check_map_view.py
 
-# Comparar el mapa y los retratos de la apertura con el juego original (necesitan Mesen y Pillow)
+# Comparar el mapa, los retratos y los fondos de las conversaciones con el juego original (necesitan Mesen y Pillow)
 python3 tools/compare_map_with_game.py [rom japonesa]
 python3 tools/compare_portraits_with_game.py
+python3 tools/compare_backdrops_with_game.py
 
 # Comparar los nombres en inglés con los rótulos y textos de la ROM inglesa
 python3 tools/compare_english_names.py <rom inglesa>
 
-# Comparar lo extraído con el desensamblado (los de mapas y sprites necesitan Pillow)
+# Comparar lo extraído con el desensamblado (los de mapas, sprites y fondos necesitan Pillow)
 python3 tools/compare_audio_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_maps_with_disassembly.py <carpeta del desensamblado>
@@ -61,6 +62,7 @@ python3 tools/compare_plans_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_events_with_disassembly.py <carpeta del desensamblado>
 # Diálogos y retratos necesitan Pillow y fe4_english.smc en la raíz
 python3 tools/compare_dialogue_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_backdrops_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_terrain_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_holy_blood_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_combat_with_disassembly.py <carpeta del desensamblado>
@@ -105,6 +107,9 @@ El juego exportado todavía no extrae los datos de la ROM: sin ellos solo muestr
 | Acción | Mouse | Teclado | Control |
 | --- | --- | --- | --- |
 | Elegir, aceptar o acortar lo que se muestra | Clic izquierdo | Enter, Espacio o Z | A |
+| Seguir con una conversación, o mostrar de una vez lo que falta del texto | Clic izquierdo | Enter, Espacio o Z | A |
+| Saltar la conversación | *Skip* | M | Start |
+| Saltar el evento completo | *Skip event* | F | Back |
 | Volver un paso | Clic derecho, o clic fuera del menú | Esc, Retroceso o X | B |
 | Abrir el menú del mapa | Clic en una casilla vacía | M, o aceptar en una casilla vacía | Start, o aceptar en una casilla vacía |
 | Cambiar de enemigo o de arma en el pronóstico | Clic en otro enemigo, o en las flechas del arma | Flechas | Cruceta o palanca izquierda |
@@ -123,7 +128,7 @@ Hay dos formas de atacar, siempre disponibles:
 - **Clásica:** elegir la unidad y la casilla, y después atacar, el arma y el enemigo en los menús.
 - **Moderna:** elegir la unidad y directamente al enemigo. Va a la casilla que gasta menos movimiento, con el arma que lo permita.
 
-En *Options*, del menú del mapa, se cambia dónde aparece el pronóstico y si dice también el daño y la vida que queda.
+En *Options*, del menú del mapa, se cambia dónde aparece el pronóstico si dice también el daño y la vida que queda, cómo se ve el castillo y la velocidad del texto.
 
 ### Carpetas
 

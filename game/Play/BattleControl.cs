@@ -91,11 +91,12 @@ public partial class BattleControl : Node
 
     private Tile CursorTile => TileOf(_map.Cursor.Tile);
 
-    public void Start(MapScreen map, BattleSession session, GameSettings settings)
+    /// <param name="dataFolder">Where the extractor left its files.</param>
+    public void Start(MapScreen map, BattleSession session, GameSettings settings, string dataFolder)
     {
         (_map, _session, _settings) = (map, session, settings);
         AddChild(Playback);
-        Playback.Start(map, session);
+        Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
         var before = State;
         Run(() => ShowEvents(_session.Begin(), before, Release));
@@ -130,7 +131,8 @@ public partial class BattleControl : Node
         Action? action = @event.IsActionPressed("unit_sheet") ? OpenOrCloseSheet
             : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
-            : @event.IsActionPressed("open_menu") ? OpenMapMenuIfFree
+            : @event.IsActionPressed("open_menu") ? OpenMapMenuOrSkip
+            : @event.IsActionPressed("skip_event") ? Playback.Scene.SkipEvent
             : @event.IsActionPressed("cycle_units") ? () => JumpToUnit(@event is InputEventKey { ShiftPressed: true } ? -1 : 1)
             : null;
         if (action is not null)
@@ -439,6 +441,15 @@ public partial class BattleControl : Node
     {
         var attacks = _choices!.AttacksFrom(_destination);
         List<Choice> choices = [];
+        var talks = _session.TalkTargetsFrom(_choices, _destination);
+        var talk = new Choice("Talk", () => OpenTalks(talks));
+        // As in the original, a conversation of the chapter goes first, and one that only the unit wants goes further down.
+        var isOfChapter = talks.Any(target => target.Character.Id != Unit.TalkTargetId);
+        if (isOfChapter)
+        {
+            choices.Add(talk);
+        }
+
         foreach (var (name, isAssault) in new[] { ("Assault", true), ("Attack", false) })
         {
             var some = attacks.Where(attack => attack.IsAssault == isAssault).ToArray();
@@ -467,6 +478,11 @@ public partial class BattleControl : Node
             choices.Add(new Choice("Sortie", () => StartMoving(_unitId, goesOut: true, () => StartMoving(_unitId))));
         }
 
+        if (!isOfChapter && talks.Count > 0)
+        {
+            choices.Add(talk);
+        }
+
         if (_choices.CanWaitAt(_destination))
         {
             choices.Add(new Choice("Wait", () => Send(new WaitOrder(_unitId, _destination))));
@@ -483,6 +499,14 @@ public partial class BattleControl : Node
         }
 
         OpenMenu(new ChoiceMenu(choices), VectorOf(_destination), UndoMove, attacks, TargetsOf(heals));
+    }
+
+    /// <summary>Asks with whom the unit talks, with the cursor on each one.</summary>
+    private void OpenTalks(IReadOnlyList<BattleUnit> targets)
+    {
+        var menu = new ChoiceMenu(
+            [.. targets.Select(target => new Choice(Names.Of(target), () => Send(new TalkOrder(_unitId, _destination, target.Id))))]);
+        OpenTargets(menu, [.. targets.Select(target => VectorOf(target.Position))], OpenUnitMenu);
     }
 
     /// <summary>Asks to whom the unit gives its gold, with the cursor on each one.</summary>
@@ -981,9 +1005,14 @@ public partial class BattleControl : Node
         Send(new AttackOrder(_unitId, attack.Destination, attack.Slot, attack.TargetId, attack.IsAssault));
     }
 
-    private void OpenMapMenuIfFree()
+    /// <summary>As in the original, the same button leaves a conversation.</summary>
+    private void OpenMapMenuOrSkip()
     {
-        if (Step == BattleStep.Free)
+        if (Step == BattleStep.Busy)
+        {
+            Playback.Scene.SkipConversation();
+        }
+        else if (Step == BattleStep.Free)
         {
             OpenMapMenu();
         }
@@ -1026,6 +1055,15 @@ public partial class BattleControl : Node
                     () => Change(() => _settings.CastleView =
                         _settings.CastleView == CastleView.Full ? CastleView.Window : CastleView.Full),
                     _settings.CastleView == CastleView.Full ? "Full screen" : "Over the map"),
+                new Choice(
+                    "Text speed",
+                    () => Change(() => _settings.TextSpeed = _settings.TextSpeed switch
+                    {
+                        TextSpeed.Slow => TextSpeed.Normal,
+                        TextSpeed.Normal => TextSpeed.Fast,
+                        _ => TextSpeed.Slow,
+                    }),
+                    _settings.TextSpeed.ToString()),
             ],
             selected);
         OpenMenu(menu, tile, goBack);

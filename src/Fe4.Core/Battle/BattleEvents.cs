@@ -158,14 +158,19 @@ public enum HealingSource
 }
 
 /// <summary>An event of the chapter brought a unit.</summary>
-/// <param name="From">Where it is first seen, before it walks to its tile. Null if it just appears.</param>
-public sealed record UnitArrived(BattleUnit Unit, Tile? From) : BattleEvent;
+/// <param name="Walk">How it goes to its tile. Null if it just appears.</param>
+public sealed record UnitArrived(BattleUnit Unit, ArrivalWalk? Walk) : BattleEvent;
 
 /// <summary>The unit is no longer on the battlefield, but nobody defeated it.</summary>
 public sealed record UnitLeft(int UnitId) : BattleEvent;
 
 /// <summary>A unit is on another tile without walking: it goes to guard a castle, or an event of the chapter put it there.</summary>
 public sealed record UnitPlaced(int UnitId, Tile Tile) : BattleEvent;
+
+/// <summary>What follows, until <see cref="ChapterEventEnded"/>, is one event of the chapter. None is inside another.</summary>
+public sealed record ChapterEventStarted : BattleEvent;
+
+public sealed record ChapterEventEnded : BattleEvent;
 
 /// <summary>An event of the chapter shows something, which does not change the battle.</summary>
 public sealed record SceneShown(StageStep Step) : BattleEvent;

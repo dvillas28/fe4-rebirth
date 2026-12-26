@@ -31,7 +31,7 @@ public sealed class EventRunner(
 
     /// <summary>Returns the battle after what goes before the first turn.</summary>
     internal BattleState Open(BattleState state, ICollection<BattleEvent> events) =>
-        new Run(this, actorId: null, events).Follow(state, _script.Opening);
+        Run(state, actorId: null, _script.Opening, events);
 
     /// <summary>Returns the battle after the events that something sets off.</summary>
     public BattleState Tell(BattleState state, Occurrence happened, ICollection<BattleEvent> events)
@@ -49,11 +49,15 @@ public sealed class EventRunner(
 
             isDone = isDone || rule.When is not (null or PhaseBegan);
             state = rule.Once is { } once ? state.WithPastEvent(once) : state;
-            state = new Run(this, happened.Actor(), events).Follow(state, rule.Then);
+            state = Run(state, happened.Actor(), rule.Then, events);
         }
 
         return state;
     }
+
+    /// <summary>Whether two units are near enough to talk: side by side, or one at the gate of the castle that the other guards.</summary>
+    public static bool CanHear(BattleState state, BattleUnit unit, BattleUnit target) =>
+        unit.Position.DistanceTo(target.Position) == 1 || state.IsAcrossGate(unit, target) || state.IsAcrossGate(target, unit);
 
     /// <summary>Whether a unit has something to say to another, wherever they are.</summary>
     public bool CanTalk(BattleState state, BattleUnit unit, BattleUnit target) =>
@@ -62,9 +66,29 @@ public sealed class EventRunner(
             && talk.TargetId == target.Character.Id
             && !state.PastEvents.Contains(talk.Event));
 
+    /// <summary>Runs an event. The game knows where it starts and ends, unless there is nothing to see.</summary>
+    private BattleState Run(BattleState state, int? actorId, EventStep[] steps, ICollection<BattleEvent> events)
+    {
+        var shown = new List<BattleEvent>();
+        state = new Script(this, actorId, shown).Follow(state, steps);
+        if (shown.Count == 0)
+        {
+            return state;
+        }
+
+        events.Add(new ChapterEventStarted());
+        foreach (var happened in shown)
+        {
+            events.Add(happened);
+        }
+
+        events.Add(new ChapterEventEnded());
+        return state;
+    }
+
     /// <summary>What an event remembers while it goes on.</summary>
     /// <param name="actorId">The character that set it off, if any.</param>
-    private sealed class Run(EventRunner runner, int? actorId, ICollection<BattleEvent> events)
+    private sealed class Script(EventRunner runner, int? actorId, ICollection<BattleEvent> events)
     {
         // Those of a group get their numbers in its order, although they arrive in another.
         private int? _firstOfGroup;
@@ -80,7 +104,7 @@ public sealed class EventRunner(
                     // For the original someone falls here too. The scene already has the words that go with it.
                     var others = new List<BattleEvent>();
                     state = runner.Tell(state, new CharacterFell(fight.TargetId, fight.AttackerId), others);
-                    foreach (var other in others.Where(other => other is not SceneShown))
+                    foreach (var other in others.Where(other => other is not (SceneShown or ChapterEventStarted or ChapterEventEnded)))
                     {
                         events.Add(other);
                     }
@@ -102,13 +126,13 @@ public sealed class EventRunner(
                 case Arrive arrive:
                     var placement = new UnitPlacement(
                         arrive.CharacterId, arrive.X, arrive.Y, arrive.Army, arrive.IsLeader, arrive.Ai, Formation: null);
-                    return BringIn(state, state.NextUnitId, placement, new Tile(arrive.FromX, arrive.FromY));
-                case ArriveFromGroup arrive:
                     return BringIn(
                         state,
-                        FirstOfGroup(state) + arrive.Unit,
-                        runner._group[arrive.Unit],
-                        arrive.Walk is { } walk ? new Tile(walk.FromX, walk.FromY) : null);
+                        state.NextUnitId,
+                        placement,
+                        new ArrivalWalk(arrive.FromX, arrive.FromY, arrive.Speed, arrive.Color));
+                case ArriveFromGroup arrive:
+                    return BringIn(state, FirstOfGroup(state) + arrive.Unit, runner._group[arrive.Unit], arrive.Walk);
                 case ArriveRestOfGroup:
                     return BringRestOfGroup(state);
                 case Leave leave:
@@ -152,17 +176,17 @@ public sealed class EventRunner(
             {
                 if (state.AllUnits.All(unit => unit.Id != first + i))
                 {
-                    state = BringIn(state, first + i, runner._group[i], from: null);
+                    state = BringIn(state, first + i, runner._group[i], walk: null);
                 }
             }
 
             return state;
         }
 
-        private BattleState BringIn(BattleState state, int id, UnitPlacement placement, Tile? from)
+        private BattleState BringIn(BattleState state, int id, UnitPlacement placement, ArrivalWalk? walk)
         {
             var unit = runner._setup.Create(id, placement);
-            if (from is not null)
+            if (walk is not null)
             {
                 // In the original, who just appears does not look for another tile, and two units can share one. A battle does
                 // not allow it, so then it fails.
@@ -178,7 +202,7 @@ public sealed class EventRunner(
                 state = state.With(lover with { LoverId = unit.Character.Id });
             }
 
-            events.Add(new UnitArrived(unit, from));
+            events.Add(new UnitArrived(unit, walk));
             return state.WithArrival(unit);
         }
 

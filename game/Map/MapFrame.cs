@@ -48,14 +48,19 @@ public sealed class MapFrame
     /// <summary>The map's position at the top of the screen, on a whole screen pixel.</summary>
     public double Top => Math.Round(_top * Zoom) / Zoom;
 
+    /// <summary>What is in the middle of the screen, in pixels of the map.</summary>
+    public (double X, double Y) Center => (_left + Width / 2, _top + Height / 2);
+
+    /// <summary>Puts a point of the map in the middle of the screen, or as near as the edges of the map let it.</summary>
+    public void CenterOn(double x, double y) => MoveTo(x - Width / 2, y - Height / 2);
+
     /// <summary>Keeps the same center after the window changes.</summary>
     public void Resize(int screenWidth, int screenHeight)
     {
-        var centerX = _left + Width / 2;
-        var centerY = _top + Height / 2;
+        var (x, y) = Center;
         SetScreen(screenWidth, screenHeight);
         Zoom = Math.Clamp(Zoom, MinZoom, MaxZoom);
-        MoveTo(centerX - Width / 2, centerY - Height / 2);
+        CenterOn(x, y);
     }
 
     /// <summary>Moves by a distance on the map.</summary>

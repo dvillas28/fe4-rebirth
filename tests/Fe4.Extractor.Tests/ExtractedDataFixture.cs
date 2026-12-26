@@ -178,6 +178,8 @@ public sealed class ExtractedDataFixture
         }
     }
 
+    public ExtractedBackdrops Backdrops => new BackdropExtractor(Original).Extract();
+
     public CastleSeatData CastleSeats
     {
         get

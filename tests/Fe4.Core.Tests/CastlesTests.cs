@@ -477,10 +477,10 @@ public sealed class CastlesTests
         var fromOutside = Execute(Started(Unit(0, Player, NearHome)), new EnterCastleOrder(0, HomeGate), script);
         var guard = Started(Unit(0, Player, HomeCastle));
 
-        Assert.Equal(new SceneShown(new Speak(1)), fromOutside.Events[^1]);
+        Assert.Equal(new SceneShown(new Speak(1)), fromOutside.Events[^2]);
         Assert.Equal([new WentIntoCastle(0, Home), new ActionEnded(0)], Execute(guard, new EnterCastleOrder(0, HomeCastle), script).Events);
         // By going around, it comes from outside.
-        Assert.Equal(new SceneShown(new Speak(1)), Execute(guard, new EnterCastleOrder(0, HomeGate), script).Events[^1]);
+        Assert.Equal(new SceneShown(new Speak(1)), Execute(guard, new EnterCastleOrder(0, HomeGate), script).Events[^2]);
     }
 
     [Fact]

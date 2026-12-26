@@ -74,7 +74,7 @@ public sealed class ChapterEventsTests : IDisposable
             new PlaySound(16), new Pause(17), new FadeOut(2), new FadeIn(3), new PlaceCamera(1, 2), new ScrollCamera(3, 4, 5),
             new ScrollCameraAlong(moves, 1), new WalkAlong(18, 1, 2, 3, 4, moves), new WalkAway(19, 1, 2, 3, 4),
             new WaitForWalkers(), new ResumeWalkers(), new StageFight(20, 21, 1, 2, 22, 23), new GoIntoCastle(24, 0),
-            new PointAt(25), new ShowUnit(1, null), new ShowOtherUnits(),
+            new PointAt(25), new ShowUnit(1, null), new ShowOtherUnits(), new WaitForScene(),
         ];
         Occurrence[] occurrences =
         [

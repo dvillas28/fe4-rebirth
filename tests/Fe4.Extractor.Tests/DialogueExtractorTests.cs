@@ -15,7 +15,7 @@ public sealed class DialogueExtractorTests(ExtractedDataFixture fixture) : IClas
         {
             extracted.Save(folder.FullName);
             var loaded = DialogueData.Load(Path.Combine(folder.FullName, "chapters", "prologue-dialogue.json"));
-            Assert.Equal(34, loaded.Conversations.Count);
+            Assert.Equal(36, loaded.Conversations.Count);
             Assert.Equal(22, Directory.GetFiles(Path.Combine(folder.FullName, "portraits"), "*.png").Length);
             var midir = extracted.Portraits[7];
             Assert.Equal(default(Rgba), midir[0, 0]);
@@ -28,6 +28,11 @@ public sealed class DialogueExtractorTests(ExtractedDataFixture fixture) : IClas
                 Assert.Equal(original.English, loaded.Conversations[id].English);
                 Assert.Equal(translated, loaded.Conversations[id].English is not null);
             }
+
+            // The names of the castles, that of Yngvi first. The translation has blanks before them.
+            string?[] castles = [.. new[] { 0x8D9118, 0x8D9110 }.Select(name => loaded.Conversations[name])
+                .Select(name => string.Concat((name.English ?? name.Japanese).OfType<DialogueText>().Select(text => text.Text)))];
+            Assert.Equal(translated ? ["Jungby", "Chalphy"] : ["ユングヴィ", "シアルフィ"], castles);
 
             var first = loaded.Conversations[0xB18771];
             Assert.Equal([7, 23], first.Japanese.OfType<LoadPortrait>().Select(p => p.Id));

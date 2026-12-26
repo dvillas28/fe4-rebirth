@@ -17,7 +17,7 @@ public sealed record ExtractedDialogue(DialogueData Data, Dictionary<int, Image>
 
 public sealed class DialogueExtractor(Rom japanese, Rom? english = null)
 {
-    // Corresponding pointer operands in both ROMs: battle quotes, chapter scripts and talk scripts.
+    // Corresponding pointer operands in both ROMs: battle quotes, chapter scripts, talk scripts and names of castles.
     // Naga moves the staged death quote, so use its duplicate in the battle table ($908143).
     private static readonly int[] References =
     [
@@ -26,6 +26,7 @@ public sealed class DialogueExtractor(Rom japanese, Rom? english = null)
         0xB182BE, 0xB1832D, 0xB18377, 0xB183AD, 0xB183E2, 0xB184C7, 0xB18511, 0xB1854A,
         0xB18592, 0xB185C3, 0xB185CB, 0xB185F3, 0xB18601, 0xB1860F, 0xB1861D, 0xB18630,
         0xB18654, 0xB186C5, 0xB2F7D9, 0xB2F7F3, 0xB2F80D, 0xB2F841,
+        0xB1803F, 0xB180E7,
     ];
 
     public ExtractedDialogue ExtractPrologue(ChapterEvents events)
@@ -66,6 +67,7 @@ public sealed class DialogueExtractor(Rom japanese, Rom? english = null)
     private static IEnumerable<int> Addresses(IEnumerable<EventStep> steps) => steps.SelectMany<EventStep, int>(step => step switch
     {
         Speak speak => [speak.Dialogue],
+        ShowCastleName name => [name.Text],
         StageFight fight => [fight.Dialogue, fight.DeathDialogue],
         IfHappened branch => Addresses(branch.Then.Concat(branch.Otherwise)),
         _ => [],

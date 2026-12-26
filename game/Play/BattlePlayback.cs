@@ -20,7 +20,6 @@ public partial class BattlePlayback : Node
     private const double HealedTime = 0.35;
     private const double ExperienceTime = 0.9;
     private const double FadeTime = 0.35;
-    private const double ArrivalTime = 0.25;
 
     private static readonly Color Healed = new(0.48f, 0.88f, 0.54f);
 
@@ -32,10 +31,21 @@ public partial class BattlePlayback : Node
     private bool _isHurried;
     private int _turn;
 
-    public void Start(MapScreen map, BattleSession session) => (_map, _session) = (map, session);
+    public ScenePlayer Scene { get; } = new();
 
-    /// <summary>Cuts short what is being shown, or closes what waits for the player.</summary>
-    public void Hurry() => _isHurried = true;
+    // An event that the player skips does not wait for anything.
+    private bool IsCut => _isHurried || Scene.IsSkipping;
+
+    /// <param name="dataFolder">Where the extractor left its files.</param>
+    public void Start(MapScreen map, BattleSession session, GameSettings settings, string dataFolder)
+    {
+        (_map, _session) = (map, session);
+        AddChild(Scene);
+        Scene.Start(map, session, settings, dataFolder);
+    }
+
+    /// <summary>Goes on with the conversation. If there is none, it cuts short what is shown, or closes what waits for the player.</summary>
+    public void Hurry() => _isHurried = !Scene.Accept();
 
     /// <summary>Whether a window stays until the player closes it.</summary>
     public bool IsWaitingForPlayer { get; private set; }
@@ -45,10 +55,26 @@ public partial class BattlePlayback : Node
     public async Task Show(IReadOnlyList<BattleEvent> events, BattleState before, BattleState after)
     {
         var units = before.AllUnits.ToDictionary(unit => unit.Id);
-        foreach (var happened in events)
+        // The scenes need the tiles as they are seen.
+        var shown = before;
+        for (var i = 0; i < events.Count; i++)
         {
+            var happened = events[i];
             switch (happened)
             {
+                case ChapterEventStarted:
+                    var steps = events.Skip(i).TakeWhile(other => other is not ChapterEventEnded).OfType<SceneShown>();
+                    Scene.Begin([.. steps.Select(other => other.Step)], shown, units);
+                    break;
+                case ChapterEventEnded:
+                    await Scene.End();
+                    break;
+                case SceneShown { Step: StageFight fight }:
+                    await ShowStagedFight(fight, units);
+                    break;
+                case SceneShown scene:
+                    await Scene.Show(scene.Step);
+                    break;
                 case TurnStarted turn:
                     // The phase that follows gives time to read it.
                     _turn = turn.Turn;
@@ -133,6 +159,8 @@ public partial class BattlePlayback : Node
                     break;
                 case MapChanged changed:
                     _map.View.Change(changed.Change);
+                    shown = shown.WithTiles(changed.Change);
+                    Scene.Change(changed.Change);
                     break;
                 case LocationDestroyed destroyed:
                     var kind = after.Locations.Single(place => place.Id == destroyed.Location).Kind;
@@ -141,8 +169,7 @@ public partial class BattlePlayback : Node
                 case UnitArrived arrived:
                     units.Add(arrived.Unit.Id, arrived.Unit);
                     _map.Units.Add(arrived.Unit, SideOf(after, arrived.Unit.Army));
-                    LookAt(arrived.Unit.Id);
-                    await Wait(ArrivalTime);
+                    await Scene.Arrive(arrived.Unit, arrived.Walk);
                     break;
                 case WentIntoCastle entered:
                     _map.Units.Remove(entered.UnitId);
@@ -160,6 +187,12 @@ public partial class BattlePlayback : Node
                     break;
                 case UnitLeft left when units[left.UnitId].InsideCastle is not null:
                     break;
+                case UnitLeft left when Scene.IsInEvent:
+                    // As in the original, it is gone at once. If it is seen going away, that is a step of its own.
+                    Scene.Forget(left.UnitId);
+                    _map.Units.Remove(left.UnitId);
+                    units.Remove(left.UnitId);
+                    break;
                 case UnitLeft left:
                     LookAt(left.UnitId);
                     await FadeAway(left.UnitId);
@@ -170,8 +203,7 @@ public partial class BattlePlayback : Node
                 case BattleEnded ended:
                     ShowEnd(ended.Outcome);
                     break;
-                // The scenes of the events are not seen yet. It is part of DAN-74.
-                case ActionEnded or CantoStarted or StoppedAtHomeGate or SceneShown:
+                case ActionEnded or CantoStarted or StoppedAtHomeGate:
                     break;
                 // The town shows them.
                 case CastleVisited or ItemBought or ItemSold or ItemRepaired or ItemStored or StoredItemTaken:
@@ -200,7 +232,7 @@ public partial class BattlePlayback : Node
         var length = (stops.Length - 1) * MapFrame.TileSize;
         var (seconds, walked) = (0.0, 0.0);
         _isHurried = false;
-        while (walked < length && !_isHurried)
+        while (walked < length && !IsCut)
         {
             var step = (int)(walked / MapFrame.TileSize);
             var direction = stops[step + 1] - stops[step];
@@ -236,9 +268,11 @@ public partial class BattlePlayback : Node
         await ShowMessage(text, side);
     }
 
-    private async Task StartFight(BattleForecast forecast, Dictionary<int, BattleUnit> units)
+    private Task StartFight(BattleForecast forecast, Dictionary<int, BattleUnit> units) =>
+        StartFight(units[forecast.Attacker.UnitId], units[forecast.Defender.UnitId]);
+
+    private async Task StartFight(BattleUnit attacker, BattleUnit defender)
     {
-        var (attacker, defender) = (units[forecast.Attacker.UnitId], units[forecast.Defender.UnitId]);
         LookAt(defender.Id);
         LookAt(attacker.Id);
         // One window goes above and the other below, so that neither covers a fighter.
@@ -248,6 +282,26 @@ public partial class BattlePlayback : Node
         AddHpWindow(attacker, isAttackerAbove);
         AddHpWindow(defender, !isAttackerAbove);
         await Wait(StrikeTime);
+    }
+
+    /// <summary>A fight whose end is already written. The target stays out of sight, and the event takes it away.</summary>
+    private async Task ShowStagedFight(StageFight fight, Dictionary<int, BattleUnit> units)
+    {
+        await Scene.Settle();
+        var attacker = units.Values.First(unit => unit.Character.Id == fight.AttackerId);
+        var target = units.Values.First(unit => unit.Character.Id == fight.TargetId);
+        if (!Scene.IsSkipping)
+        {
+            await Walk(attacker, _session.SceneRouteOf(attacker, _session.State.Map, attacker.Position, new Tile(fight.X, fight.Y)));
+            await StartFight(attacker, target);
+            await Scene.Say(fight.Dialogue);
+            await ShowStrike(new Struck(attacker.Id, target.Id, StrikeResult.Critical, target.Hp), units);
+            await Scene.Say(fight.DeathDialogue);
+            EndFight();
+        }
+
+        _map.Units.Of(attacker.Id).PlaceAt(new Vector2I(fight.X, fight.Y));
+        Scene.Hide(target.Id);
     }
 
     private void AddHpWindow(BattleUnit unit, bool isAbove)
@@ -378,7 +432,7 @@ public partial class BattlePlayback : Node
         window.PlaceAt((window.GetViewportRect().Size - window.GetCombinedMinimumSize()) / 2);
         _isHurried = false;
         IsWaitingForPlayer = true;
-        while (!_isHurried)
+        while (!IsCut)
         {
             await NextFrame();
         }
@@ -431,7 +485,7 @@ public partial class BattlePlayback : Node
         var goesRight = isFree && right + width < label.GetViewportRect().Size.X;
         var start = new Vector2(goesRight ? right : place.Position.X - 8 - width, place.Position.Y + 8);
         _isHurried = false;
-        for (var passed = 0.0; passed < StrikeTime && !_isHurried; passed += await NextFrame())
+        for (var passed = 0.0; passed < StrikeTime && !IsCut; passed += await NextFrame())
         {
             label.Position = start - new Vector2(0, (float)(Math.Min(passed * 4, 1) * 16));
             showProgress?.Invoke(passed / StrikeTime);
@@ -449,7 +503,7 @@ public partial class BattlePlayback : Node
     private async Task Wait(double seconds)
     {
         _isHurried = false;
-        for (var passed = 0.0; passed < seconds && !_isHurried;)
+        for (var passed = 0.0; passed < seconds && !IsCut;)
         {
             passed += await NextFrame();
         }

@@ -9,7 +9,16 @@ namespace Fe4.Extractor;
 public static class Decompressor
 {
     /// <summary>Reads the stream at an address, which must unpack to exactly the given size.</summary>
-    public static byte[] Decompress(Rom rom, int address, int size) => new PackedStream(rom, address, size).Unpack();
+    public static byte[] Decompress(Rom rom, int address, int size)
+    {
+        var data = DecompressUpTo(rom, address, size);
+        return data.Length == size
+            ? data
+            : throw new RomException($"The compressed data at ${address:X6} unpacks to {data.Length} bytes instead of {size}.");
+    }
+
+    /// <summary>Reads the stream at an address, which can unpack to fewer bytes than the given size, but not to more.</summary>
+    public static byte[] DecompressUpTo(Rom rom, int address, int size) => new PackedStream(rom, address, size).Unpack();
 
     private sealed class PackedStream(Rom rom, int address, int size)
     {
@@ -68,9 +77,7 @@ public static class Decompressor
                         Reread(command);
                         break;
                     default:
-                        return _written == size
-                            ? _output
-                            : throw Damaged($"unpacks to {_written} bytes instead of {size}");
+                        return _output[.._written];
                 }
             }
         }

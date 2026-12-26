@@ -14,6 +14,9 @@ public sealed class BattleSession
     private readonly HolyBloodData _holyBlood;
     private readonly BattleRunner _runner;
     private readonly ArmyAi _ai;
+    private readonly BattleSetup _setup;
+    private readonly EventRunner _events;
+    private readonly DialogueData _dialogues;
 
     private BattleSession(
         GameData data,
@@ -22,12 +25,16 @@ public sealed class BattleSession
         HolyBloodData holyBlood,
         PlanData plans,
         CastleSeatData castleSeats,
+        BattleSetup setup,
         EventRunner events,
+        DialogueData dialogues,
+        BackdropData backdrops,
         BattleState start)
     {
         // The fights and the decisions of the enemies take their luck from the same place, as in the original.
         var random = RandomNumbers.AtPowerOn();
         (_characters, _terrain, _holyBlood, State) = (data.Characters, terrain, holyBlood, start);
+        (_setup, _events, _dialogues, Backdrops) = (setup, events, dialogues, backdrops);
         // The prologue is of the first generation.
         CastleSeats = castleSeats.FirstGeneration;
         Forecaster = new BattleForecaster(combat, terrain, holyBlood, data.Items);
@@ -38,6 +45,9 @@ public sealed class BattleSession
     public BattleState State { get; private set; }
 
     public BattleForecaster Forecaster { get; }
+
+    /// <summary>The pictures behind the conversations.</summary>
+    public BackdropData Backdrops { get; }
 
     /// <summary>Those of this generation. See <see cref="CastleSeatData.SeatOf"/>.</summary>
     public int[] CastleSeats { get; }
@@ -58,7 +68,10 @@ public sealed class BattleSession
             holyBlood,
             PlanData.Load(Path.Combine(dataFolder, "chapters", $"{name}-plans.json"), chapter),
             CastleSeatData.Load(Path.Combine(dataFolder, "castle-seats.json")),
+            setup,
             new EventRunner(events, chapter, setup, terrain, holyBlood, data.Items),
+            DialogueData.Load(Path.Combine(dataFolder, "chapters", $"{name}-dialogue.json")),
+            BackdropData.Load(Path.Combine(dataFolder, "backdrops")),
             setup.Start(chapter, BattleMap.From(map)));
     }
 
@@ -70,6 +83,25 @@ public sealed class BattleSession
 
     /// <summary>See <see cref="Healing.ChoicesInside"/>.</summary>
     public IReadOnlyList<HealChoice> HealsInside(BattleUnit unit) => Healing.ChoicesInside(State, unit, _holyBlood);
+
+    /// <summary>Returns a conversation in English, or in Japanese if the extractor did not have the English ROM.</summary>
+    /// <param name="dialogue">Where the ROM has it.</param>
+    public IReadOnlyList<DialogueCue> ConversationOf(int dialogue) =>
+        _dialogues.Conversations.TryGetValue(dialogue, out var conversation)
+            ? conversation.English ?? conversation.Japanese
+            : throw new InvalidDataException(
+                $"The conversation {dialogue} is missing. Run the extractor again, as the README says.");
+
+    /// <summary>Returns a character as if it had just come to the battle, to draw it in a scene.</summary>
+    public BattleUnit ActorOf(int characterId) => _setup.Create(
+        State.NextUnitId, new UnitPlacement(characterId, 0, 0, ChapterData.PlayerArmy, IsLeader: false, Ai: null, Formation: null));
+
+    /// <summary>Returns the way that a unit takes in a scene. See <see cref="SceneRoute"/>.</summary>
+    public IReadOnlyList<Tile> SceneRouteOf(BattleUnit unit, BattleMap map, Tile from, Tile to) =>
+        SceneRoute.Between(map, _terrain, unit.Class.MovementType, from, to);
+
+    /// <summary>Returns with whom a unit can talk from a tile.</summary>
+    public IReadOnlyList<BattleUnit> TalkTargetsFrom(UnitChoices choices, Tile tile) => choices.TalkTargetsFrom(tile, _events);
 
     public IReadOnlyList<BattleEvent> Begin() => Keep(_runner.Begin(State));
 

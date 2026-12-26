@@ -1,4 +1,6 @@
+using Fe4.Core.Battle;
 using Fe4.Core.Data;
+using Fe4.Core.Rules;
 
 namespace Fe4.Extractor.Tests;
 
@@ -123,10 +125,29 @@ public sealed class EventExtractorTests(ExtractedDataFixture fixture) : IClassFi
         Assert.All(Events.Opening[1..], step => Assert.IsAssignableFrom<StageStep>(step));
         // Sigurd comes out of the castle.
         Assert.Contains(new ShowUnit(0, new ArrivalWalk(60, 12, 4, 2)), Events.Opening);
-        Assert.Equal(new ShowOtherUnits(), Events.Opening[^3]);
+        Assert.Equal(
+            [new ShowOtherUnits(), new PlaySound(224), new Pause(35), new WaitForScene()], Events.Opening[^4..]);
         // The first one of the group is the fourth of the chapter, because three are not in it.
         Assert.Equal(new ShowUnit(26, new ArrivalWalk(25, 22, 4, 4)), Events.Opening.OfType<ShowUnit>().First());
         Assert.Equal(37, start.Length);
+    }
+
+    /// <summary>Otherwise they would cross walls and water, because then they go straight.</summary>
+    [Fact]
+    public void WhoWalksInFindsAWay()
+    {
+        var battle = fixture.PrologueStart;
+        var opening = Events.Opening.OfType<ShowUnit>().Where(show => show.Walk is not null)
+            .Select(show => (battle.Unit(show.Unit).Class, Walk: show.Walk!, To: battle.Unit(show.Unit).Position)).ToArray();
+        Assert.Equal(22, opening.Length);
+        foreach (var (unitClass, walk, to) in opening)
+        {
+            var from = new Tile(walk.FromX, walk.FromY);
+            var route = SceneRoute.Between(battle.Map, fixture.Terrain, unitClass.MovementType, from, to);
+            Assert.All(route.SkipLast(1), tile => Assert.NotNull(
+                fixture.Terrain.MoveCostOf(battle.Map.TerrainAt(tile), unitClass.MovementType)));
+            Assert.Equal(to, route.Append(from).ElementAt(Math.Max(0, route.Length - 1)));
+        }
     }
 
     [Fact]
