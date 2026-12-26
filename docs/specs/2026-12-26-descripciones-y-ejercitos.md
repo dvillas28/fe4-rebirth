@@ -10,7 +10,7 @@ Que la ficha diga qué hace cada habilidad y cada objeto, y a qué ejército per
 
 - Con X, la ficha muestra los datos de un objeto y su descripción, o el nombre de una habilidad, su descripción y si es personal o de la clase.
 - Describe 18 habilidades. *Holy* y *Darkness* tienen ícono, pero no descripción.
-- 76 de los 138 objetos tienen descripción. Las armas comunes y las rotas no, salvo los arcos, que sirven contra unidades que vuelan.
+- 76 de los 138 objetos tienen descripción. Las armas comunes y las rotas no, salvo los arcos, que sirven contra unidades que vuelan. El arco sagrado roto tampoco.
 - Si la unidad no es del jugador, muestra el nombre de su ejército en vez de su pareja. Si el ejército no tiene nombre, muestra "ーーーー".
 
 ## Dónde está cada texto
@@ -29,6 +29,10 @@ Las direcciones de Project Naga son posiciones del archivo sin header.
 - **I y l son idénticas.** Se lee I al comienzo de una oración y l en el resto. Se revisaron a mano los 94 textos.
 - **Línea repetida.** La imagen de *Berserk* dice dos veces "spaces into a".
 - **Espacios.** El original rellena con espacios para cortar las líneas.
+
+## Decisión del autor
+
+- Aprobó las capturas de la ficha: *Evans, enemy*; solo la relación si el ejército no tiene nombre, y la línea de *Berserk* una sola vez.
 
 ## Alternativas
 
@@ -66,7 +70,7 @@ Las direcciones de Project Naga son posiciones del archivo sin header.
 
 - Las líneas se unen en una sola, y de varios espacios seguidos queda uno.
 - La línea repetida de *Berserk* se muestra una vez.
-- El original no dice la relación con el jugador. La ficha ya la mostraba, y se mantiene junto al nombre.
+- El original no escribe la relación con el jugador, solo la muestra con el color de la unidad. La ficha ya la mostraba, y se mantiene junto al nombre.
 
 ## Cómo se comprueba
 

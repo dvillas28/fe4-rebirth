@@ -15,7 +15,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Esperado:** los textos se leen completos y son los de las ROMs. La exportación pide las ROMs una sola vez.
 
-**Obtenido:** lo esperado. Los datos que extrajo la exportación son idénticos a los de la terminal. Las comparaciones no tienen diferencias, y encontraron los nueve cambios.
+**Obtenido:** lo esperado, y el autor aprobó las capturas. Los datos que extrajo la exportación son idénticos a los de la terminal. Las comparaciones no tienen diferencias, y encontraron los nueve cambios.
 
 **Límites:** el teléfono se probó solo con su proporción. La exportación de Windows no se probó.
 
