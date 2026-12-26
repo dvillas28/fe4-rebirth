@@ -55,19 +55,19 @@ public partial class RomSetup : GameWindow
 
     public void Configure(DataInstallation data, string message, Action<string> open)
     {
-        _status.Text = message;
+        _status.SetGameText(message);
         _start.Pressed += async () =>
         {
             var japanese = _japanese.Text;
             var english = _english.Text;
             if (string.IsNullOrWhiteSpace(japanese))
             {
-                _status.Text = "Choose the Japanese 1.0 ROM to continue.";
+                _status.SetGameText("Choose the Japanese 1.0 ROM to continue.");
                 return;
             }
 
             _start.Disabled = true;
-            _status.Text = "Extracting game data…";
+            _status.SetGameText("Extracting game data…");
             var progress = new Progress<int>(value =>
             {
                 if (IsInstanceValid(this))
@@ -92,7 +92,7 @@ public partial class RomSetup : GameWindow
                 {
                     _start.Disabled = false;
                     _progress.Value = 0;
-                    _status.Text = $"Expected Japanese 1.0 and optional Project Naga. Check files and write access, then retry.\n{error.Message}";
+                    _status.SetGameText($"Expected Japanese 1.0 and optional Project Naga. Check files and write access, then retry.\n{error.Message}");
                 }
             }
         };

@@ -50,7 +50,16 @@ public partial class Main : Control
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             map.Free();
-            Setup($"Game data could not be opened. Extract again. {error.Message}");
+            if (OS.HasFeature("editor"))
+            {
+                GD.PushError(error.Message);
+                GetNode<Label>("Status").Text =
+                    $"Game data could not be opened. Run the extractor as described in the README.\n{error.Message}";
+                return;
+            }
+
+            GD.PrintErr(error.Message);
+            Setup("Game data could not be opened. Choose your ROMs to extract it again.");
         }
     }
 

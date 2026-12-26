@@ -14,6 +14,10 @@ public sealed class DataInstallationTests
             var old = Directory.CreateDirectory(Path.Combine(root.FullName, Guid.NewGuid().ToString("N")));
             File.WriteAllText(Path.Combine(root.FullName, "current-v0"), old.Name);
             Assert.Null(data.Current());
+            Assert.Throws<IOException>(() => data.Install(_ => throw new IOException()));
+            Assert.Null(new DataInstallation(root.FullName).Current());
+            Assert.Single(root.GetDirectories());
+
             var first = data.Install(path => File.WriteAllText(Path.Combine(path, "file"), "complete"));
             Assert.Throws<IOException>(() => data.Install(path =>
             {
@@ -22,6 +26,7 @@ public sealed class DataInstallationTests
                 throw new IOException();
             }));
             Assert.Equal(first, new DataInstallation(root.FullName).Current());
+            Assert.Equal(2, root.GetDirectories().Length);
             var next = data.Install(_ => { });
             Assert.NotEqual(first, next);
             Assert.Equal(next, data.Current());

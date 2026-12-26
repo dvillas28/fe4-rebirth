@@ -6,7 +6,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Caso y pasos.** En una copia de la exportación con carpeta de usuario vacía, un script temporal de Godot rellenó los campos y activó el botón de extracción. Primero usó Project Naga como japonesa, después el ZIP japonés y Project Naga en sus campos. Se volvió a abrir la exportación original con esa carpeta.
 
-**Esperado y obtenido.** Indicó que esperaba la japonesa 1.0, permitió reintentar y abrió el mapa de 64 × 32 con 37 unidades en ambos arranques. Prueba automatizada sin ventana, sin inspección visual ni interacción con el diálogo de archivos. Windows se exportó con la DLL x64, sin ejecutar.
+**Esperado y obtenido.** Indicó que esperaba la japonesa 1.0, permitió reintentar y abrió el mapa de 64 × 32 con 37 unidades en ambos arranques. Se repitió con ventana de 1280 × 720. El script activó Browse en ambos campos, indicó el nombre en los diálogos y confirmó con Open. Se inspeccionaron el panel, el filtro con ambos archivos visibles, el error completo con los hashes y el progreso al 20 %. Windows se exportó con la DLL x64, sin ejecutar.
 
 ## 2026-12-25: las conversaciones y los eventos se ven (DAN-74)
 

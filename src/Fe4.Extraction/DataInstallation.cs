@@ -32,8 +32,16 @@ public sealed class DataInstallation(string root)
         }
         catch
         {
-            File.Delete(temporary);
-            Directory.Delete(folder, recursive: true);
+            try
+            {
+                File.Delete(temporary);
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                // A locked file must not hide the extraction error. Unpublished folders are ignored.
+            }
+
             throw;
         }
     }
