@@ -104,11 +104,18 @@ public sealed class GameSettings
             settings.TextSpeed = speed;
         }
 
-        settings.ShowsOutcome = file.GetValue(Section, OutcomeKey, false).AsBool();
+        settings.ShowsOutcome = IsOn(file, Section, OutcomeKey);
         settings.MusicVolume = VolumeIn(file, MusicKey);
         settings.EffectsVolume = VolumeIn(file, EffectsKey);
-        settings.IsFullScreen = file.GetValue(DisplaySection, FullScreenKey, false).AsBool();
+        settings.IsFullScreen = IsOn(file, DisplaySection, FullScreenKey);
         return settings;
+    }
+
+    private static bool IsOn(ConfigFile file, string section, string key)
+    {
+        // Almost anything else would count as true, even the text "false".
+        var value = file.GetValue(section, key, false);
+        return value.VariantType == Variant.Type.Bool && value.AsBool();
     }
 
     private static int VolumeIn(ConfigFile file, string key)
@@ -121,8 +128,18 @@ public sealed class GameSettings
     /// <summary>Makes heard and seen what does not depend on a screen: the volumes and the size of the window.</summary>
     public void Apply()
     {
+        ApplyVolumes();
+        ApplyDisplay();
+    }
+
+    public void ApplyVolumes()
+    {
         AudioServer.SetBusVolumeLinear(AudioServer.GetBusIndex("Music"), MusicVolume / (float)FullVolume);
         AudioServer.SetBusVolumeLinear(AudioServer.GetBusIndex("Effects"), EffectsVolume / (float)FullVolume);
+    }
+
+    public void ApplyDisplay()
+    {
         var window = ((SceneTree)Engine.GetMainLoop()).Root;
         // A window that is only maximized stays so.
         if ((window.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen) != IsFullScreen)

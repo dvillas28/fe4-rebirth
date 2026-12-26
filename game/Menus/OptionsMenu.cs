@@ -24,7 +24,12 @@ public static class OptionsMenu
         Add("Text speed", settings.TextSpeed.ToString(), step => settings.TextSpeed = Next(settings.TextSpeed, step));
         AddVolume("Music", settings.MusicVolume, volume => settings.MusicVolume = volume);
         AddVolume("Sound effects", settings.EffectsVolume, volume => settings.EffectsVolume = volume);
-        Add("Display", settings.IsFullScreen ? "Full screen" : "Window", _ => settings.IsFullScreen = !settings.IsFullScreen);
+        Add("Display", settings.IsFullScreen ? "Full screen" : "Window", _ =>
+        {
+            settings.IsFullScreen = !settings.IsFullScreen;
+            // Only here: the player may have changed the window in another way.
+            settings.ApplyDisplay();
+        });
         return new ChoiceMenu(choices, selected) { SelectionSound = "menu-switch" };
 
         void AddVolume(string name, int volume, Action<int> change) => Add(
@@ -41,7 +46,7 @@ public static class OptionsMenu
             void Do(Action action)
             {
                 action();
-                settings.Apply();
+                settings.ApplyVolumes();
                 settings.Save();
                 reopen(place);
             }

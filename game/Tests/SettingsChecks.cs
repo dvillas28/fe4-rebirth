@@ -71,6 +71,26 @@ public partial class InputCheck
         Check(TextIn(menu()) == OptionsText() && VolumeOf("Music") == 1 && VolumeOf("Effects") == 1);
     }
 
+    /// <summary>Changing the display from the map leaves the menu where it can be seen, even if the screen has another shape.</summary>
+    private async Task CheckOptionsInAnotherSize()
+    {
+        GetWindow().Size = new Vector2I(1024, 768);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        _map.Cursor.PlaceAt(new Vector2I(56, 15));
+        await Frames(60);
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("Options");
+        var before = OpenedMenu.GetGlobalRect();
+        GetWindow().Size = new Vector2I(1280, 720);
+        await Frames(2);
+        var screen = GetViewport().GetVisibleRect();
+        Check(!screen.Encloses(before), "The menu was in a place that this size does not have");
+        Check(screen.Encloses(OpenedMenu.GetGlobalRect()), $"The options at {OpenedMenu.GetGlobalRect()} in {screen}");
+        await keyboard.Back();
+        Check(MenuText == MapMenu);
+    }
+
     /// <summary>The game opens with whatever the file of the options has.</summary>
     private async Task CheckDamagedSettings()
     {
@@ -81,6 +101,7 @@ public partial class InputCheck
             foreach (var text in new[]
                 {
                     "", "[sound", "music=", "\0\u0001\uffff", "[sound]\nmusic=\"loud\"\neffects=[]\n[display]\nfull_screen=\"?\"\n",
+                    "[display]\nfull_screen=\"false\"\n[forecast]\noutcome=\"false\"\n", "[display]\nfull_screen=7\n[forecast]\noutcome=[1]\n",
                     "[sound]\nmusic=-1\neffects=101\n[forecast]\nplace=7\noutcome={}\n[text]\nspeed=null\n",
                     "[sound]\nmusic=nan\neffects=1e99\n",
                 })
@@ -89,7 +110,11 @@ public partial class InputCheck
                 await OpenTitle();
                 Check(VolumeOf("Music") == 1 && VolumeOf("Effects") == 1, $"The volumes with the options {text}");
                 Check(
-                    GameSettings.Load() is { MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, ForecastPlace: ForecastPlace.Side },
+                    GameSettings.Load() is
+                    {
+                        MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, ForecastPlace: ForecastPlace.Side,
+                        ShowsOutcome: false, IsFullScreen: false,
+                    },
                     $"The options {text}");
                 var keyboard = new Keyboard(this);
                 await keyboard.ChooseInTitle("Options");

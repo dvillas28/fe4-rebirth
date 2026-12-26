@@ -8,7 +8,7 @@ Que quien prueba el juego ajuste el volumen y la pantalla a su equipo y, al term
 
 ## Cómo es el original
 
-Después del prólogo sigue el capítulo 1, así que este cierre no existe. Tampoco hay volumen ni pantalla completa: dependían del televisor. Nada de esto cambia las reglas.
+Después del prólogo sigue el capítulo 1, así que este cierre no existe. Tampoco hay niveles de volumen ni pantalla completa: dependían del televisor. Su menú de opciones sí permite elegir estéreo, mono o apagar la música sin apagar los efectos (`rlApplySoundOption`, en `engine/core/options.asm`). *Music* en 0 % equivale a apagarla; mono no está. Nada de esto cambia las reglas.
 
 ## Decisiones del autor
 
@@ -26,10 +26,10 @@ Para el cierre se eligió un menú sobre el mapa, y no una pantalla aparte: *Cha
 
 ## Diseño
 
-- **`GameSettings`** guarda volumen de música y de efectos (0 a 100, de 10 en 10) y pantalla completa. `Apply` los pone en los buses *Music* y *Effects* y en la ventana. Los fundidos no tocan los buses. Parte como hasta ahora: 100 % y en ventana.
-- **Archivo dañado.** Un valor que no es un número entero de 0 a 100 cuenta como 100. Tomado como 0, el juego quedaría mudo sin explicación.
+- **`GameSettings`** guarda volumen de música y de efectos (0 a 100, de 10 en 10) y pantalla completa. `Apply` los pone en los buses *Music* y *Effects* y en la ventana. La ventana solo cambia al abrir el juego y con *Display*, para no deshacer lo que se haga con ella por otra vía. Los fundidos no tocan los buses. Parte como hasta ahora: 100 % y en ventana.
+- **Archivo dañado.** Un valor que no es un número entero de 0 a 100 cuenta como 100. Tomado como 0, el juego quedaría mudo sin explicación. *Damage and HP left* y *Display* solo aceptan verdadero o falso; con otro valor quedan apagados.
 - **`GameScreens.Open`** aplica los ajustes al abrir el juego. `Main` no cambia.
-- **`OptionsMenu`**: izquierda y derecha van al valor anterior y al siguiente, y con el mouse, las flechas ‹ y ›. Aceptar avanza y da la vuelta, como antes. El volumen solo da la vuelta al aceptar.
+- **`OptionsMenu`**: izquierda y derecha van al valor anterior y al siguiente, y con el mouse, las flechas ‹ y ›. Aceptar avanza y da la vuelta, como antes. El volumen solo da la vuelta al aceptar. En el mapa, el menú se ubica de nuevo cuando la ventana cambia de tamaño.
 - **`EndingMenu`**: aparece solo, dos segundos después de *Chapter complete*. Esa espera no se puede acortar, porque quien viene apurando el último evento lo cerraría sin leerlo. Parte en *Return to title*. Volver un paso deja mirar el mapa.
 - **`About`**: la dirección de las opiniones y la versión, que sale de `project.godot`. La versión se ve en el título y en el cierre.
 

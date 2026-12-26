@@ -8,13 +8,14 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Pasos**
 
-1. `InputCheck`, que corre `tools/check.sh`, con mouse, teclado y control: cambiar cada ajuste en el título y en el mapa, volver a leer el archivo y aplicarlo. Abrir el juego con siete archivos de ajustes dañados. Ganar el prólogo jugando, abrir la página de opiniones (con un navegador simulado), mirar el mapa, volver al título y empezar de nuevo.
+1. `InputCheck`, que corre `tools/check.sh`, con mouse, teclado y control: cambiar cada ajuste en el título y en el mapa, volver a leer el archivo y aplicarlo. Abrir el juego con nueve archivos de ajustes dañados. Achicar la vista con las opciones abiertas sobre el mapa. Ganar el prólogo jugando, abrir la página de opiniones (con un navegador simulado), mirar el mapa, volver al título y empezar de nuevo.
 2. Con un script temporal y otra carpeta del usuario, en Linux con X11: pasar una ventana de 1280 × 720 a pantalla completa y de vuelta, y cerrar y abrir el juego en pantalla completa.
 3. Con el mismo script, capturar el título, las opciones y el cierre a 1280 × 720, 1680 × 720 y 1024 × 768.
+4. Con otro script y una ventana de 1024 × 768, cambiar *Display* desde el mapa, ida y vuelta. Luego poner pantalla completa por código, sin tocar los ajustes, y cambiar *Music*.
 
 **Esperado:** cada cambio se aplica al momento y sigue ahí al abrir de nuevo. Un archivo dañado deja los valores de siempre. Nada se corta.
 
-**Obtenido:** lo esperado. La pantalla completa ocupó 1920 × 1080 y siguió así al volver a abrir.
+**Obtenido:** lo esperado. La pantalla completa ocupó 1920 × 1080 y siguió así al volver a abrir. El menú quedó siempre dentro de la pantalla, y cambiar *Music* no tocó la ventana. La primera revisión encontró que un ajuste de pantalla dañado contaba como activado y que el menú podía quedar fuera de la vista; las pruebas nuevas fallan sin esos arreglos.
 
 El autor aprobó las capturas y el texto del cierre.
 

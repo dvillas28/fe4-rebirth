@@ -1221,8 +1221,17 @@ public partial class BattleControl : Node
         }
     }
 
-    private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
-        OpenMenu(OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
+    private void OpenOptions(Vector2I tile, int selected, Action goBack)
+    {
+        var menu = OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack));
+        OpenMenu(menu, tile, goBack);
+        // The window gets its new size some time after the option changes. The map, which heard of it first, has already moved.
+        var viewport = GetViewport();
+        viewport.SizeChanged += PlaceAgain;
+        menu.TreeExiting += () => viewport.SizeChanged -= PlaceAgain;
+
+        void PlaceAgain() => menu.PlaceBeside(_map.PlaceOf(tile));
+    }
 
     private void EndTurn() => Run(async () =>
     {

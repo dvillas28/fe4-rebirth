@@ -99,6 +99,7 @@ public partial class InputCheck : Node
                 Check(MenuText == MapMenu);
             }
 
+            await CheckOptionsInAnotherSize();
             await CheckDamagedSettings();
             await CheckLooking();
             await CheckMusic();
