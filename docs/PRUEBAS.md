@@ -2,6 +2,14 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26 · Extracción v5, audio y vuelta al título en Linux (DAN-94)
+
+**Caso y pasos.** En copias de la exportación con un script temporal, abrir con una carpeta de usuario nueva, con datos v4 y con una referencia v5 a una carpeta vacía. Elegir las ROMs con ventana, extraer, empezar una partida y guardar en el espacio 1. Cerrar y abrir sin ventana para continuar.
+
+**Esperado y obtenido.** En los tres casos se solicitó la extracción, se generaron archivos idénticos a los de terminal (74 WAV) y se retomó el turno 1 sin volver al selector. Durante el juego con ventana se midieron picos entre −12 y −11 dB en Music y entre −13 y −10 dB en Effects. Se comprobó la señal en Godot, sin escucha humana. Al salir inmediatamente tras continuar sin ventana hubo avisos intermitentes de objetos de audio sin liberar (DAN-135).
+
+**Vuelta al título.** En una copia temporal se retiró `maps/prologue/tiles.png` con la batalla abierta. Al elegir *Return to title* se mostró el selector con el aviso para volver a extraer, como se esperaba.
+
 ## 2026-12-26 · Extracción v4 y título en Linux (DAN-94)
 
 **Caso y pasos.** Con la exportación de Linux, un script temporal y carpetas de usuario aisladas, probar una primera apertura, una instalación v3 y una referencia v4 a una carpeta sin mapa. En cada una elegir las ROMs en el selector con ventana, extraer, abrir *New game*, saltar el evento y guardar en el espacio 1. Cerrar y volver a abrir sin ventana para elegir *Continue*.
