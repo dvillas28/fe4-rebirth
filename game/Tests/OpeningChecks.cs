@@ -114,9 +114,16 @@ public partial class InputCheck
         await keyboard.OpenMapMenu();
         // It reports an error, as it should, but tools/check.sh would take it for one of its own.
         Engine.PrintErrorMessages = false;
-        await keyboard.ChooseOption("Return to title");
-        await Frames(2);
-        Engine.PrintErrorMessages = true;
+        try
+        {
+            await keyboard.ChooseOption("Return to title");
+            await Frames(2);
+        }
+        finally
+        {
+            Engine.PrintErrorMessages = true;
+        }
+
         Check(!main.GetChildren().OfType<GameScreens>().Any() && LooseNodes == 0);
         var text = main.GetNode<Label>("Status").Text;
         Check(text.Contains("tiles.png") && text.Contains("Run the extractor"));

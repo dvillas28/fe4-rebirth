@@ -22,8 +22,8 @@ public partial class GameScreens : Node
     public MapScreen? Map { get; private set; }
 
     /// <summary>
-    /// Needs to be in the tree. Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the files are not
-    /// usable.
+    /// Needs to be in the tree. Throws an <see cref="IOException"/>, <see cref="InvalidDataException"/> or
+    /// <see cref="UnauthorizedAccessException"/> if the files are not usable.
     /// </summary>
     /// <param name="dataFolder">Where the extractor left its files.</param>
     public void Open(string dataFolder)

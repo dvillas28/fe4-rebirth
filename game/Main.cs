@@ -18,7 +18,7 @@ public partial class Main : Control
         {
             screens.Open(ProjectSettings.GlobalizePath(DataFolder));
         }
-        catch (Exception error) when (error is IOException or InvalidDataException)
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             Fail(screens, error);
         }
