@@ -11,7 +11,7 @@ namespace Fe4.Game.Tests;
 /// <summary>The title, and the screens to save and to load.</summary>
 public partial class InputCheck
 {
-    private static readonly string TitleMenu = "New game|Continue|Load game|Delete game|Options|Quit";
+    private static readonly string TitleMenu = "New game|Continue|Load game|Delete game|Options|Controls|Quit";
 
     private GameScreens Screens => GetChildren().OfType<Main>().Single().GetChildren().OfType<GameScreens>().Single();
 

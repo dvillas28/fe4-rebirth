@@ -2,6 +2,21 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: la pantalla de controles (DAN-133)
+
+**Caso:** *Controls* dice lo que hace el juego, se abre y se cierra con mouse, teclado y control, y se lee completa.
+
+**Pasos**
+
+1. Capturas en 1280 × 720, 1680 × 720 (21:9) y 1600 × 720 (20:9, como un teléfono) del título, del menú del mapa y de las tres pestañas, con un script temporal y una carpeta de usuario aislada.
+2. `InputCheck`, que corre `tools/check.sh`: compara cada botón de la pantalla con los del proyecto, la abre y la cierra desde el título, el mapa y el castillo con los tres controles, y revisa que quepa en 4:3, 16:9, 20:9 y 21:9.
+
+**Esperado:** ningún texto se corta ni se junta con el de al lado. Al cerrarla queda el menú de antes, con *Controls* marcado.
+
+**Obtenido:** lo esperado. En la primera captura tres textos chocaban con la columna siguiente. Se acortaron, y ahora la prueba falla si vuelve a pasar.
+
+**Límites:** el control se probó con eventos simulados y el teléfono, solo con su proporción.
+
 ## 2026-12-26: alejarse más en pantalla completa (DAN-136)
 
 **Caso:** en 1920 × 1080 a pantalla completa se llega a 2×, igual que con la ventana maximizada, con franjas negras de 28 píxeles arriba y abajo.

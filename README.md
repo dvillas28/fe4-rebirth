@@ -11,6 +11,51 @@ Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, 
 
 El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
 
+## Cómo jugar
+
+### Controles
+
+El juego los muestra en *Controls*, en el título y en el menú del mapa.
+
+| Acción | Mouse | Teclado | Control |
+| --- | --- | --- | --- |
+| Elegir, aceptar o apurar lo que se muestra | Clic izquierdo | Enter, Espacio o Z | A |
+| Seguir con una conversación, o mostrar de una vez lo que falta del texto | Clic izquierdo | Enter, Espacio o Z | A |
+| Saltar la conversación | *Skip* | M | Start |
+| Saltar el evento completo | *Skip event* | F | Back |
+| Volver un paso | Clic derecho, o clic fuera del menú si está sobre el mapa | Esc, Retroceso o X | B |
+| Abrir el menú del mapa | Clic en una casilla vacía | M, o aceptar en una casilla vacía | Start, o aceptar en una casilla vacía |
+| Abrir el castillo propio | Clic en sus muros | Aceptar en sus muros | Aceptar en sus muros |
+| Cambiar de enemigo o de arma en el pronóstico | Clic en otro enemigo, o en las flechas del arma | Flechas | Cruceta o palanca izquierda |
+| Ir a la siguiente unidad que puede actuar, o a la anterior | — | Tab y Shift+Tab, o E y Q | RB y LB |
+| Saltar a otra unidad en el castillo, o a otra pestaña en la ciudad y en *Controls* | Clic en ella | Q y E | LB y RB |
+| Cambiar una opción | Clic en ‹ o › | Izquierda y derecha | Cruceta o palanca izquierda |
+| Ver la ficha de una unidad | Clic derecho en ella, o *Status* en el castillo | R | Y |
+| Pasar a otra unidad en la ficha | Clic en < o > | Q y E | LB y RB |
+| Mover el cursor | Apuntar | Flechas (Shift: más rápido) | Cruceta o palanca izquierda (X: más rápido) |
+| Mover la cámara | Arrastrar, o llevar el mouse al borde | WASD | Palanca derecha |
+| Acercar y alejar | Rueda | + y - | RT y LT |
+
+Los botones del control son los de uno de Xbox.
+
+Hay dos formas de atacar, siempre disponibles:
+
+- **Clásica:** elegir la unidad y la casilla, y después atacar, el arma y el enemigo en los menús.
+- **Moderna:** elegir la unidad y directamente al enemigo. Va a la casilla que gasta menos movimiento, con el arma que lo permita.
+
+Curar con un bastón se hace de las mismas dos formas.
+
+En *Options*, del título o del menú del mapa, se cambia dónde aparece el pronóstico, si dice también el daño y la vida que queda, cómo se ve el castillo, la velocidad del texto, el volumen de la música y de los efectos, y si el juego usa la pantalla completa. Cada cambio se guarda al momento.
+
+### Partidas guardadas
+
+*Save*, en el menú del mapa, guarda en uno de los cuatro espacios. Como en el original, solo se puede antes de que alguna unidad actúe en el turno. En el título, *Continue* retoma la última y *Load game* deja elegir.
+
+Las partidas (`saves/`) y las opciones (`settings.cfg`) quedan en la carpeta del usuario:
+
+- Linux: `~/.local/share/godot/app_userdata/FE4`
+- Windows: `%APPDATA%\Godot\app_userdata\FE4`
+
 ## ROMs
 
 El repositorio no incluye ROMs ni assets del juego: cada persona usa los suyos.
@@ -109,44 +154,6 @@ Si el título abre pero *New game* o *Continue* indica que falta un archivo de l
 3. Abre el juego, elige las ROMs y pulsa *Extract data*. Conserva el respaldo hasta comprobar que puedes jugar.
 
 Una exportación de prueba incluye rutas de la máquina donde se compiló, así que no es para distribuir.
-
-### Controles
-
-| Acción | Mouse | Teclado | Control |
-| --- | --- | --- | --- |
-| Elegir, aceptar o acortar lo que se muestra | Clic izquierdo | Enter, Espacio o Z | A |
-| Seguir con una conversación, o mostrar de una vez lo que falta del texto | Clic izquierdo | Enter, Espacio o Z | A |
-| Saltar la conversación | *Skip* | M | Start |
-| Saltar el evento completo | *Skip event* | F | Back |
-| Volver un paso | Clic derecho, o clic fuera del menú | Esc, Retroceso o X | B |
-| Abrir el menú del mapa | Clic en una casilla vacía | M, o aceptar en una casilla vacía | Start, o aceptar en una casilla vacía |
-| Cambiar de enemigo o de arma en el pronóstico | Clic en otro enemigo, o en las flechas del arma | Flechas | Cruceta o palanca izquierda |
-| Ir a la siguiente unidad que puede actuar, o a la anterior | — | Tab y Shift+Tab, o E y Q | RB y LB |
-| Saltar a otra unidad en el castillo, o a otra pestaña en la ciudad | Clic en ella | Q y E | LB y RB |
-| Cambiar una opción | Clic en ‹ o › | Izquierda y derecha | Cruceta o palanca izquierda |
-| Ver la ficha de una unidad | Clic derecho en ella, o *Status* en el castillo | R | Y |
-| Pasar a otra unidad en la ficha | Clic en < o > | Q y E | LB y RB |
-| Mover el cursor | Apuntar | Flechas (Shift: más rápido) | Cruceta o palanca izquierda (X: más rápido) |
-| Mover la cámara | Arrastrar, o llevar el mouse al borde | WASD | Palanca derecha |
-| Acercar y alejar | Rueda | + y - | Gatillos |
-
-Los botones del control son los de uno de Xbox.
-
-Hay dos formas de atacar, siempre disponibles:
-
-- **Clásica:** elegir la unidad y la casilla, y después atacar, el arma y el enemigo en los menús.
-- **Moderna:** elegir la unidad y directamente al enemigo. Va a la casilla que gasta menos movimiento, con el arma que lo permita.
-
-En *Options*, del título o del menú del mapa, se cambia dónde aparece el pronóstico si dice también el daño y la vida que queda, cómo se ve el castillo, la velocidad del texto, el volumen de la música y de los efectos, y si el juego usa la pantalla completa. Cada cambio se guarda al momento.
-
-### Partidas guardadas
-
-*Save*, en el menú del mapa, guarda en uno de los cuatro espacios. Como en el original, solo se puede antes de que alguna unidad actúe en el turno. En el título, *Continue* retoma la última y *Load game* deja elegir.
-
-Las partidas (`saves/`) y las opciones (`settings.cfg`) quedan en la carpeta del usuario:
-
-- Linux: `~/.local/share/godot/app_userdata/FE4`
-- Windows: `%APPDATA%\Godot\app_userdata\FE4`
 
 ### Carpetas
 

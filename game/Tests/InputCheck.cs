@@ -99,6 +99,14 @@ public partial class InputCheck : Node
                 Check(MenuText == MapMenu);
             }
 
+            CheckControlNames();
+            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
+            {
+                await CheckControls(device);
+            }
+
+            await CheckControlsFit();
+
             await CheckOptionsInAnotherSize();
             await CheckDamagedSettings();
             await CheckLooking();
@@ -156,6 +164,27 @@ public partial class InputCheck : Node
         await Hold(PhysicalKey(Key.Down), 6);
         Check(_map.Cursor.Tile == new Vector2I(0, 31));
         Check(Math.Abs(Frame.Top + Frame.Height - 512) < 0.01);
+
+        // In the same time it goes farther with the fast button.
+        var steps = new List<int>();
+        foreach (var fast in new InputEvent?[] { null, PhysicalKey(Key.Shift), new InputEventJoypadButton { ButtonIndex = JoyButton.X } })
+        {
+            _map.Cursor.PlaceAt(new Vector2I(0, 31));
+            if (fast is not null)
+            {
+                await Send(fast, true);
+            }
+
+            await Hold(PhysicalKey(Key.Right), 1);
+            steps.Add(_map.Cursor.Tile.X);
+            if (fast is not null)
+            {
+                await Send(fast, false);
+            }
+        }
+
+        Check(steps[1] > steps[0] * 3 / 2 && steps[2] == steps[1], $"In one second the cursor moves {string.Join(", ", steps)} tiles");
+        _map.Cursor.PlaceAt(new Vector2I(0, 31));
     }
 
     private async Task CheckCameraKeys()
@@ -207,6 +236,27 @@ public partial class InputCheck : Node
         await Press(MouseButton.WheelUp, point, false);
         Check(Frame.Zoom == zoom + 1);
         Check(_map.Cursor.Tile == tile);
+
+        // At the edge of the window the camera goes on. Without a screen, the window may not have the focus.
+        if (GetWindow().HasFocus())
+        {
+            left = Frame.Left;
+            await MoveMouse(new Vector2(GetViewport().GetVisibleRect().Size.X - 2, center.Y), Vector2.One);
+            await Seconds(0.2);
+            Check(Frame.Left > left + 20);
+            await MoveMouse(new Vector2(2, center.Y), Vector2.One);
+            while (Frame.Left > left)
+            {
+                await Frames(1);
+            }
+
+            await MoveMouse(point, Vector2.One);
+            tile = _map.Cursor.Tile;
+        }
+        else
+        {
+            GD.Print("The edge of the window was not checked: it has no focus.");
+        }
 
         // An arrow takes the cursor from the mouse, and the mouse takes it back.
         await Tap(PhysicalKey(Key.Right));
@@ -2267,7 +2317,7 @@ public partial class InputCheck : Node
 
     private const string SettingsFile = "user://input-check.cfg";
     private const string SavesFolder = "user://input-check-saves";
-    private const string MapMenu = "Options|Save|End turn|Return to title";
+    private const string MapMenu = "Options|Controls|Save|End turn|Return to title";
 
     private static readonly Vector2I Sigurd = new(60, 13);
     private static readonly Vector2I Barbarian = new(51, 14);
@@ -2409,6 +2459,9 @@ public partial class InputCheck : Node
 
         public abstract Task LeaveSaves();
 
+        /// <summary>In the controls: another page, by its place.</summary>
+        public abstract Task ChoosePage(ControlsScreen screen, int page);
+
         /// <summary>In a menu, changes the option marked to the value before, or to the one after.</summary>
         /// <param name="menu">Where it is, for the mouse.</param>
         public abstract Task Change(ChoiceMenu menu, bool isNext);
@@ -2499,6 +2552,8 @@ public partial class InputCheck : Node
         public override Task AnswerInSaves(bool isYes) => ClickText(!isYes ? "Cancel" : Game.Screens.Title is null ? "Replace" : "Delete", Game.Saves);
 
         public override Task LeaveSaves() => ClickText("Back", Game.Saves);
+
+        public override Task ChoosePage(ControlsScreen screen, int page) => ClickText(ControlsScreen.Pages[page].Name, screen);
 
         public override Task Change(ChoiceMenu menu, bool isNext) => Click(
             LabelsIn(menu).Where(label => label.Text == (isNext ? "›" : "‹")).ElementAt(menu.Selected).GetGlobalRect().GetCenter(),
@@ -2701,6 +2756,18 @@ public partial class InputCheck : Node
         }
 
         public override Task LeaveSaves() => Back();
+
+        public override async Task ChoosePage(ControlsScreen screen, int page)
+        {
+            // The two ways to change it.
+            await Game.Tap(right);
+            await Game.Tap(right);
+            await Game.Tap(left);
+            while (screen.Page != page)
+            {
+                await Game.Tap(next);
+            }
+        }
 
         public override Task Change(ChoiceMenu menu, bool isNext) => Game.Tap(isNext ? right : left);
 

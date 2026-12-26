@@ -15,13 +15,14 @@ public partial class TitleScreen : Control
     private readonly MapCamera _camera = new() { IsHeld = true };
     private readonly MapView _view = new();
     private readonly VBoxContainer _content = new() { Alignment = BoxContainer.AlignmentMode.Center };
-    // As tall as the options, so that the emblem stays where it is.
-    private readonly VBoxContainer _menuPlace = new() { CustomMinimumSize = new Vector2(0, 262) };
+    // As tall as the main menu with a reason below, so that the emblem stays where it is.
+    private readonly VBoxContainer _menuPlace = new() { CustomMinimumSize = new Vector2(0, 287) };
     private readonly Label _message = new();
     private readonly Func<SaveSlot?, string?> _play = _ => null;
     private GameSettings _settings = null!;
     private ChoiceMenu _menu = null!;
     private SaveScreen? _saves;
+    private ControlsScreen? _controls;
     private Action _goBack = () => { };
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
@@ -45,6 +46,9 @@ public partial class TitleScreen : Control
 
     /// <summary>The window to load or to delete a game, if it is open.</summary>
     public SaveScreen? Saves => _saves;
+
+    /// <summary>How to play, if it is open.</summary>
+    public ControlsScreen? Controls => _controls;
 
     public ChoiceMenu Menu => _menu;
 
@@ -78,7 +82,15 @@ public partial class TitleScreen : Control
     {
         var x = Pressed("cursor_left", "cursor_right");
         var y = Pressed("cursor_up", "cursor_down");
-        if (_saves is not null && (x != 0 || y != 0))
+        var jump = x != 0 ? x : Pressed("previous_unit", "next_unit");
+        if (_controls is not null)
+        {
+            if (jump != 0)
+            {
+                _controls.Jump(jump);
+            }
+        }
+        else if (_saves is not null && (x != 0 || y != 0))
         {
             _saves.Move(x, y);
         }
@@ -101,7 +113,7 @@ public partial class TitleScreen : Control
         {
             _saves.Accept();
         }
-        else
+        else if (_controls is null)
         {
             _menu.Choose();
         }
@@ -178,6 +190,7 @@ public partial class TitleScreen : Control
                     new Choice("Load game", () => OpenSaves(SavePurpose.Load), Problem: isEmpty ? "There are no saved games" : null),
                     new Choice("Delete game", () => OpenSaves(SavePurpose.Delete), Problem: isEmpty ? "There are no saved games" : null),
                     new Choice("Options", () => OpenOptions(0)),
+                    new Choice("Controls", OpenControls),
                     new Choice("Quit", () => GetTree().Quit()),
                 ],
                 selected ?? (latest is null ? 0 : 1)),
@@ -192,6 +205,25 @@ public partial class TitleScreen : Control
             this.Sound("cancel");
             OpenMainMenu(4);
         });
+
+    private void OpenControls()
+    {
+        _content.Hide();
+        ControlsScreen controls = null!;
+        controls = new ControlsScreen(Close);
+        (_controls, _goBack) = (controls, Close);
+        AddChild(controls);
+
+        void Close()
+        {
+            this.Sound("cancel");
+            controls.QueueFree();
+            controls.Hide();
+            _controls = null;
+            _content.Show();
+            OpenMainMenu(5);
+        }
+    }
 
     private void Open(ChoiceMenu menu, Action goBack)
     {

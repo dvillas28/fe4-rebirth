@@ -38,6 +38,9 @@ public enum BattleStep
     /// <summary>To choose where to save.</summary>
     Saves,
 
+    /// <summary>To stop looking at how the game is played.</summary>
+    Controls,
+
     /// <summary>To confirm the attack.</summary>
     Forecast,
 
@@ -77,6 +80,7 @@ public partial class BattleControl : Node
     private TownScreen? _town;
     private UnitSheetScreen? _sheet;
     private SaveScreen? _saves;
+    private ControlsScreen? _controls;
     private WeaponWindow? _weaponWindow;
     private ForecastWindow? _forecast;
     private Action _goBack = () => { };
@@ -251,6 +255,10 @@ public partial class BattleControl : Node
         {
             _saves!.Move(x, y);
         }
+        else if (Step == BattleStep.Controls && (x != 0 || jump != 0))
+        {
+            _controls!.Jump(x != 0 ? x : jump);
+        }
         else if (Step == BattleStep.Forecast && (x != 0 || y != 0))
         {
             // As in the original, right and down go to the next one.
@@ -353,6 +361,7 @@ public partial class BattleControl : Node
             case BattleStep.Town:
             case BattleStep.Sheet:
             case BattleStep.Saves:
+            case BattleStep.Controls:
                 Cancel();
                 break;
             case BattleStep.Forecast:
@@ -1159,20 +1168,23 @@ public partial class BattleControl : Node
     private void OpenMapMenu() => OpenMapMenu(Release);
 
     /// <param name="goBack">What to do if nothing is chosen.</param>
-    private void OpenMapMenu(Action goBack)
+    /// <param name="selected">The place of the one marked at first.</param>
+    private void OpenMapMenu(Action goBack, int selected = 0)
     {
         this.Sound("menu-open");
         var tile = _map.Cursor.Tile;
-        // In the original's order, which has nothing to go back to the title. It also has the units, the items, the data and the
+        // In the original's order, which has nothing about the controls or to go back to the title. It also has the units, the items, the data and the
         // skills, and it does not show saving when it cannot be done.
         OpenMenu(
             new ChoiceMenu(
             [
                 new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack))),
+                new Choice("Controls", () => OpenControls(() => OpenMapMenu(goBack, 1))),
                 new Choice("Save", () => OpenSaves(goBack), Problem: State.CanSave ? null : "Saving is only possible before anyone acts"),
                 new Choice("End turn", EndTurn),
                 new Choice("Return to title", () => LeaveBattle(tile, () => OpenMapMenu(goBack))),
-            ]),
+            ],
+            selected),
             tile,
             goBack);
     }
@@ -1239,6 +1251,22 @@ public partial class BattleControl : Node
                 next();
             });
             return null;
+        }
+    }
+
+    /// <param name="goBack">Shows what was there before.</param>
+    private void OpenControls(Action goBack)
+    {
+        CloseWindows();
+        _controls = new ControlsScreen(Close);
+        _map.Interface.AddChild(_controls);
+        Enter(BattleStep.Controls, Close);
+
+        void Close()
+        {
+            goBack();
+            // After going back, because the menu that opens again would take its place.
+            this.Sound("cancel");
         }
     }
 
@@ -1344,13 +1372,13 @@ public partial class BattleControl : Node
 
     private void CloseWindows()
     {
-        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet, _saves })
+        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet, _saves, _controls })
         {
             Close(window);
         }
 
         (_menu, _menuBehind, _weaponWindow, _forecast) = (null, null, null, null);
-        (_castle, _town, _sheet, _saves) = (null, null, null, null);
+        (_castle, _town, _sheet, _saves, _controls) = (null, null, null, null, null);
         _clickMenu = null;
         _map.Units.HideGhost();
     }
