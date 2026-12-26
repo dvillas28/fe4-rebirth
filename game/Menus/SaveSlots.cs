@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Fe4.Core.Saves;
 
 namespace Fe4.Game.Menus;
@@ -7,7 +8,8 @@ namespace Fe4.Game.Menus;
 /// <param name="Game">What it has, or null if it is empty or cannot be read.</param>
 /// <param name="SavedAt">When it was saved, in universal time, which never goes back. Null if it is empty.</param>
 /// <param name="Problem">Why it cannot be read, or null if it can or if it is empty.</param>
-public sealed record SaveSlot(int Number, SavedGame? Game = null, DateTime? SavedAt = null, string? Problem = null)
+/// <param name="Fingerprint">Of what the file has, to know if it is still the same. Null if there is none or it cannot be opened.</param>
+public sealed record SaveSlot(int Number, SavedGame? Game = null, DateTime? SavedAt = null, string? Problem = null, string? Fingerprint = null)
 {
     public bool IsEmpty => Game is null && Problem is null;
 }
@@ -32,7 +34,9 @@ public sealed class SaveSlots(string folder)
     {
         Directory.CreateDirectory(folder);
         using var turn = WaitForTurn();
-        if (Read(seen.Number).SavedAt != seen.SavedAt)
+        var now = Read(seen.Number);
+        // The date is not enough: some disks only keep it to two seconds.
+        if ((now.IsEmpty, now.Fingerprint) != (seen.IsEmpty, seen.Fingerprint))
         {
             return false;
         }
@@ -67,6 +71,7 @@ public sealed class SaveSlots(string folder)
     {
         var file = FileOf(number);
         DateTime? savedAt = null;
+        string? fingerprint = null;
         try
         {
             if (!Path.Exists(file))
@@ -75,12 +80,14 @@ public sealed class SaveSlots(string folder)
             }
 
             savedAt = File.GetLastWriteTimeUtc(file);
-            return new SaveSlot(number, SaveFile.Read(file), savedAt);
+            // Before the game: if another is saved in between, it does not pass for the one that is shown.
+            fingerprint = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
+            return new SaveSlot(number, SaveFile.Read(file), savedAt, Fingerprint: fingerprint);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             // The player knows the slots, and not where their files are.
-            return new SaveSlot(number, null, savedAt, error.Message.Replace(file, $"Slot {number}", StringComparison.Ordinal));
+            return new SaveSlot(number, null, savedAt, error.Message.Replace(file, $"Slot {number}", StringComparison.Ordinal), fingerprint);
         }
     }
 }

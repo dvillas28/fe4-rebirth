@@ -71,6 +71,21 @@ public sealed class SaveSlotsTests : IDisposable
     }
 
     [Fact]
+    public void AnotherGameWithTheSameDateIsNotReplaced()
+    {
+        var date = new DateTime(2026, 12, 26, 10, 0, 0, DateTimeKind.Utc);
+        Save(1, GameAt(turn: 7));
+        File.SetLastWriteTimeUtc(FileOf(1), date);
+        var seen = Slots.Read()[0];
+        Save(1, GameAt(turn: 8));
+        File.SetLastWriteTimeUtc(FileOf(1), date);
+
+        Assert.Equal(seen.SavedAt, Slots.Read()[0].SavedAt);
+        Assert.False(Slots.TryWrite(seen, GameAt(turn: 9)));
+        Assert.Equal(8, Slots.Read()[0].Game!.Turn);
+    }
+
+    [Fact]
     public async Task OnlyOneOfThoseWhoSaveAtOnceInTheSameSlotDoes()
     {
         const int Writers = 4;
