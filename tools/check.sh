@@ -18,6 +18,7 @@ echo "== Build"
 dotnet build FE4.slnx
 
 echo "== Tests"
+python3 tools/test_state.py
 results=$(dotnet test 2>&1) || { echo "$results"; fail "tests."; }
 echo "$results" | tail -n 6
 grep -qE '^ +skipped: 0$' <<<"$results" \

@@ -14,4 +14,7 @@
     <Project Path="tests/Fe4.Extractor.Tests/Fe4.Extractor.Tests.csproj" />
     <Project Path="tests/Fe4.Game.Tests/Fe4.Game.Tests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/BattleReplay/BattleReplay.csproj" />
+  </Folder>
 </Solution>
