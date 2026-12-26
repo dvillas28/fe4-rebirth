@@ -41,6 +41,12 @@ namespace Fe4.Core.Data;
 [JsonDerivedType(typeof(PointAt), "pointAt")]
 [JsonDerivedType(typeof(ShowUnit), "showUnit")]
 [JsonDerivedType(typeof(ShowOtherUnits), "showOtherUnits")]
+[JsonDerivedType(typeof(FadeInWorldMap), "fadeInWorldMap")]
+[JsonDerivedType(typeof(FadeOutWorldMap), "fadeOutWorldMap")]
+[JsonDerivedType(typeof(ScrollWorldMap), "scrollWorldMap")]
+[JsonDerivedType(typeof(HighlightRegion), "highlightRegion")]
+[JsonDerivedType(typeof(Narrate), "narrate")]
+[JsonDerivedType(typeof(ClearNarration), "clearNarration")]
 public abstract record EventStep;
 
 /// <summary>

@@ -7,7 +7,16 @@ public sealed class PortraitExtractor(Rom rom)
     private const int Graphics = 0x8AB4F9;
     private const int Palettes = 0x8AB7E1;
 
-    public Image Extract(int id)
+    // Part of the instruction that replaces one color of the palette, and which one it is.
+    private const int ColorOnWorldMap = 0x8B8372;
+    private const int ReplacedOnWorldMap = 14;
+
+    public Image Extract(int id) => Extract(id, onWorldMap: false);
+
+    /// <summary>The same portrait as the narration shows it, with one color changed.</summary>
+    public Image ExtractForWorldMap(int id) => Extract(id, onWorldMap: true);
+
+    private Image Extract(int id, bool onWorldMap)
     {
         if (id is < 1 or > 696)
         {
@@ -20,7 +29,13 @@ public sealed class PortraitExtractor(Rom rom)
             throw new RomException($"Unknown portrait data {index} for {id}. Check the portrait table.");
         }
 
-        var palette = TileGraphics.ReadPalette(rom.Bytes(rom.Pointer(Palettes + index * 3), TileGraphics.BytesPerPalette));
+        var colors = rom.Bytes(rom.Pointer(Palettes + index * 3), TileGraphics.BytesPerPalette).ToArray();
+        if (onWorldMap)
+        {
+            rom.Bytes(ColorOnWorldMap, 2).CopyTo(colors.AsSpan(ReplacedOnWorldMap * 2));
+        }
+
+        var palette = TileGraphics.ReadPalette(colors);
         var tiles = TileGraphics.ReadTiles(Decompressor.Decompress(rom, rom.Pointer(Graphics + index * 3), 64 * TileGraphics.BytesPerTile));
         var image = new Image(80, 64);
         for (var t = 0; t < tiles.Length; t++)

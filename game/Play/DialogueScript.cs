@@ -277,7 +277,7 @@ public sealed class DialogueScript
             case DialogueAction.WaitForInput:
                 IsWaiting = true;
                 break;
-            case DialogueAction.SpaceOnePixel:
+            case DialogueAction.SpaceOnePixel or DialogueAction.SpaceFourPixels:
                 // It adjusts the original's letters. The game has others.
                 break;
             default:

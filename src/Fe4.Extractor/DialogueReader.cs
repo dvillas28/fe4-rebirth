@@ -4,7 +4,8 @@ using Fe4.Core.Data;
 namespace Fe4.Extractor;
 
 /// <summary>Reads one script. Font pages change the encoding, not the current speaker.</summary>
-public sealed class DialogueReader(Rom rom, bool english)
+/// <param name="onWorldMap">Whether the narrator says it, who can also change the map of the continent.</param>
+public sealed class DialogueReader(Rom rom, bool english, bool onWorldMap = false)
 {
     private static readonly Dictionary<int, char> English = Names.EnglishLetters.ToDictionary(pair => pair.Code, pair => pair.Letter);
 
@@ -53,10 +54,10 @@ public sealed class DialogueReader(Rom rom, bool english)
 
             if (code >= 0x10)
             {
-                if (!english && page == 1 && code == 0x18)
+                if (!english && page == 1 && code is (0x17 or 0x18))
                 {
                     Flush();
-                    cues.Add(new DialogueCommand(DialogueAction.SpaceOnePixel));
+                    cues.Add(new DialogueCommand(code == 0x17 ? DialogueAction.SpaceFourPixels : DialogueAction.SpaceOnePixel));
                     continue;
                 }
 
@@ -83,6 +84,7 @@ public sealed class DialogueReader(Rom rom, bool english)
                     0x3E => new DialogueCommand(DialogueAction.CloseBox),
                     0x3F => new LoadPortrait(Next() | Next() << 8),
                     0x40 => new DialogueCommand(DialogueAction.UnloadPortrait),
+                    var other when onWorldMap && MapCueReader.Reads(other) => MapCueReader.Read(other, Next, Unknown),
                     var other => throw Unknown("command", other),
                 },
                 2 => new DialogueCommand(DialogueAction.NewLine),

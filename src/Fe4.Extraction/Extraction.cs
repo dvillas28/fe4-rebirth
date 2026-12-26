@@ -27,6 +27,8 @@ public static class Extraction
         progress?.Report(50);
         var dialogue = new DialogueExtractor(japanese, english).ExtractPrologue(events);
         dialogue.Save(folder);
+        var narration = new NarrationExtractor(japanese, english).ExtractPrologue();
+        narration.Save(folder);
         progress?.Report(60);
         var backdrops = new BackdropExtractor(japanese).Extract();
         backdrops.Save(Path.Combine(folder, "backdrops"));
@@ -47,7 +49,7 @@ public static class Extraction
         return
             $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, {skills.Skills.Length} skill descriptions, "
             + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, {plans.Armies.Sum(army => army.Count)} plans and {events.Rules.Length} events, "
-            + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, {backdrops.Pictures.Length} backdrops, "
+            + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, a narration of {narration.Data.Steps.Length} steps and {narration.Portraits.Count} portraits, {backdrops.Pictures.Length} backdrops, "
             + $"{sprites.Data.Sprites.Length} map sprites, {terrain.Terrains.Length} terrains, "
             + $"{holyBlood.Bloodlines.Length} holy bloodlines, the weaknesses of {combat.ClassWeaknesses.Length} classes "
             + $"and {castleSeats.FirstGeneration.Length + castleSeats.SecondGeneration.Length} castle seats in {folder}";

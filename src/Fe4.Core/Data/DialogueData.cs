@@ -57,6 +57,13 @@ public sealed record Conversation(DialogueCue[] Japanese, DialogueCue[]? English
 [JsonDerivedType(typeof(DialoguePause), "pause")]
 [JsonDerivedType(typeof(LoadPortrait), "loadPortrait")]
 [JsonDerivedType(typeof(DialogueCommand), "command")]
+[JsonDerivedType(typeof(ShowMarker), "showMarker")]
+[JsonDerivedType(typeof(HideMarker), "hideMarker")]
+[JsonDerivedType(typeof(LoadMapPortrait), "loadMapPortrait")]
+[JsonDerivedType(typeof(FadeInMapPortrait), "fadeInMapPortrait")]
+[JsonDerivedType(typeof(FadeOutMapPortrait), "fadeOutMapPortrait")]
+[JsonDerivedType(typeof(HighlightCue), "highlight")]
+[JsonDerivedType(typeof(EndHighlightCue), "endHighlight")]
 public abstract record DialogueCue;
 
 public sealed record DialogueText(string Text) : DialogueCue;
@@ -72,5 +79,5 @@ public enum DialogueAction
     Scroll,
     /// <summary>Scroll three lines out of each box and restore the active side.</summary>
     ScrollAll,
-    WaitForInput, SpaceOnePixel,
+    WaitForInput, SpaceOnePixel, SpaceFourPixels,
 }
