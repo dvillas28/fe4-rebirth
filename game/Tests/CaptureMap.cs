@@ -11,12 +11,15 @@ namespace Fe4.Game.Tests;
 public partial class CaptureMap : Node
 {
     // 16:9 and 21:9, with sizes that Godot must scale by a fraction and some with odd sides.
-    private static readonly Vector2I[] Windows = [new(1280, 720), new(1600, 900), new(1366, 768), new(1680, 720), new(1511, 647)];
+    // The last one leaves bars when the map is as far as it goes.
+    private static readonly Vector2I FullScreen = new(1920, 1080);
+    private static readonly Vector2I[] Windows = [new(1280, 720), new(1600, 900), new(1366, 768), new(1680, 720), new(1511, 647), FullScreen];
 
     private const int CrowdPictures = 8;
     private const int CrowdSide = 8;
     private const int CrowdLeft = 20;
-    private const int CrowdTop = 10;
+    // In the first row, where the heads of the tall ones are past the edge of the map.
+    private const int CrowdTop = 0;
 
     private readonly List<object> _pictures = [];
     private string _folder = "";
@@ -50,12 +53,17 @@ public partial class CaptureMap : Node
             }
 
             ShowCrowd(data);
-            GetWindow().Size = Windows[0];
-            for (var i = 0; i < CrowdPictures; i++)
+            foreach (var (window, zoom) in new[] { (Windows[0], _map.Camera.Frame.MaxZoom), (FullScreen, 0) })
             {
-                await ToSignal(GetTree().CreateTimer(0.27), SceneTreeTimer.SignalName.Timeout);
-                _map.Camera.Follow(CrowdLeft * MapFrame.TileSize, CrowdTop * MapFrame.TileSize);
-                await Capture();
+                Resize(window);
+                await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
+                _map.Camera.Frame.ZoomBy(zoom - _map.Camera.Frame.Zoom, 0, 0);
+                for (var i = 0; i < CrowdPictures; i++)
+                {
+                    await ToSignal(GetTree().CreateTimer(0.27), SceneTreeTimer.SignalName.Timeout);
+                    _map.Camera.Follow(CrowdLeft * MapFrame.TileSize, CrowdTop * MapFrame.TileSize);
+                    await Capture();
+                }
             }
 
             await File.WriteAllTextAsync(Path.Combine(_folder, "pictures.json"), JsonSerializer.Serialize(_pictures));
@@ -99,9 +107,19 @@ public partial class CaptureMap : Node
             sprites);
     }
 
+    private void Resize(Vector2I size)
+    {
+        // The system does not let a window take the whole screen, so the largest size needs the real full screen.
+        GetWindow().Mode = size == FullScreen ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed;
+        if (size != FullScreen)
+        {
+            GetWindow().Size = size;
+        }
+    }
+
     private async Task CaptureWindow(Vector2I size)
     {
-        GetWindow().Size = size;
+        Resize(size);
         await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout);
         var frame = _map.Camera.Frame;
         for (var zoom = frame.MinZoom; zoom <= frame.MaxZoom; zoom++)

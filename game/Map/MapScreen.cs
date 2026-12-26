@@ -58,6 +58,7 @@ public partial class MapScreen : Node
         }
 
         Camera.Start(View, map.Width, map.Height);
+        GetNode<MapBars>("View/Bars").Start(map.Width, map.Height);
         Units.Show(session.State, sprites, spriteFolder);
         Cursor.LoadLook(sprites.Cursor, spriteFolder);
         Cursor.Start(Camera, map.Width, map.Height);

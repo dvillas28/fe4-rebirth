@@ -161,8 +161,12 @@ public partial class BattleControl : Node
         if (Step == BattleStep.Free && @event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } click)
         {
             GetViewport().SetInputAsHandled();
-            _map.Cursor.PlaceAt(_map.Camera.TileAt(click.Position));
-            OpenOrCloseSheet();
+            if (_map.Camera.TileUnder(click.Position) is { } tile)
+            {
+                _map.Cursor.PlaceAt(tile);
+                OpenOrCloseSheet();
+            }
+
             return;
         }
 
@@ -326,9 +330,20 @@ public partial class BattleControl : Node
         }
     }
 
-    /// <summary>The windows take the clicks that fall on them, so this is on the map.</summary>
-    private void Click(Vector2I tile)
+    /// <summary>The windows take the clicks that fall on them, so this is on the map or on one of its bars.</summary>
+    private void Click(Vector2I? place)
     {
+        if (place is not { } tile)
+        {
+            // A bar has nothing to choose, but a click away from a window goes back.
+            if (Step is not (BattleStep.Free or BattleStep.Moving))
+            {
+                Cancel();
+            }
+
+            return;
+        }
+
         switch (Step)
         {
             case BattleStep.Menu when _clickMenu is not null:

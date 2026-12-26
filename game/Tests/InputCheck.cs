@@ -102,6 +102,7 @@ public partial class InputCheck : Node
             await CheckOptionsInAnotherSize();
             await CheckDamagedSettings();
             await CheckLooking();
+            await CheckBars();
             await CheckMusic();
             await CheckCastleMusic();
             await CheckFightSounds();
@@ -721,6 +722,73 @@ public partial class InputCheck : Node
         await UntilReady();
         await mouse.Choose(new Vector2I(60, 10));
         Check(_map.Battle.Step == BattleStep.Free);
+    }
+
+    /// <summary>In full screen, the farthest zoom leaves a bar above the map and another below. Nothing can be chosen there.</summary>
+    private async Task CheckBars()
+    {
+        GetWindow().Size = new Vector2I(1920, 1020);
+        await OpenGame();
+        var mouse = new Mouse(this);
+        var minus = new InputEventKey { Keycode = Key.Minus };
+        while (Frame.Zoom > Frame.MinZoom)
+        {
+            await Tap(minus);
+        }
+
+        Check(Frame.Zoom == 2 && Frame.Top >= 0);
+        GetWindow().Size = new Vector2I(1920, 1080);
+        await Frames(2);
+        Check(Frame.Zoom == 2 && Frame.Top == -14);
+        await Tap(minus);
+        Check(Frame.Zoom == 2);
+
+        // Someone in the first row, right below the bar.
+        var top = new Vector2I(30, 0);
+        var state = _map.Battle.State;
+        Restart(state.With(state.Unit(0) with { Position = new Tile(top.X, top.Y) }));
+        await mouse.Point(top);
+        var scale = GetViewport().GetFinalTransform().Scale;
+        var place = _map.PlaceOf(top);
+        Check(Math.Abs(place.Position.Y * scale.Y - 28) < 0.01 && Math.Abs(place.Size.Y * scale.Y - 32) < 0.01);
+        var bar = new Vector2(place.GetCenter().X, place.Position.Y / 2);
+        await ClickAt(bar, MouseButton.Left);
+        // The cursor goes to the nearest tile, but the click does not choose who is there.
+        Check(_map.Cursor.Tile == top && _map.Battle.Step == BattleStep.Free);
+        await ClickAt(bar, MouseButton.Right);
+        Check(_map.Battle.Step == BattleStep.Free);
+
+        await mouse.Choose(top);
+        Check(_map.Battle.Step == BattleStep.Moving);
+        await ClickAt(bar, MouseButton.Left);
+        Check(_map.Battle.Step == BattleStep.Moving);
+        await mouse.Back();
+
+        // A click away from a menu closes it, and so does one while looking at someone.
+        await mouse.OpenMapMenu();
+        Check(_map.Battle.Step == BattleStep.Menu);
+        await ClickAt(bar, MouseButton.Left);
+        Check(_map.Battle.Step == BattleStep.Free);
+        await mouse.Choose(Barbarian);
+        Check(_map.Battle.Step == BattleStep.Looking);
+        await ClickAt(bar, MouseButton.Left);
+        Check(_map.Battle.Step == BattleStep.Free && !_map.Range.HasRange);
+
+        // The keys reach both ends of the map.
+        await Hold(PhysicalKey(Key.Up), 4);
+        await Hold(PhysicalKey(Key.Left), 6);
+        Check(_map.Cursor.Tile == Vector2I.Zero && Frame.Left == 0 && Frame.Top == -14);
+        await Hold(PhysicalKey(Key.Down), 4);
+        await Hold(PhysicalKey(Key.Right), 6);
+        Check(_map.Cursor.Tile == new Vector2I(63, 31) && Frame.Left == 64 && Frame.Top == -14);
+        GetWindow().Size = new Vector2I(1280, 720);
+
+        async Task ClickAt(Vector2 point, MouseButton button)
+        {
+            await MoveMouse(point, Vector2.One);
+            await Press(button, point, true);
+            await Press(button, point, false);
+        }
     }
 
     /// <summary>Visits a village and takes a castle. The way there is long, so whoever goes starts next to them.</summary>

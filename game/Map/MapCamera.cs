@@ -18,8 +18,8 @@ public partial class MapCamera : Node
     private bool _isPressed;
     private bool _isMouseInside;
 
-    /// <summary>A click or a tap that did not drag the map, on this tile.</summary>
-    public event Action<Vector2I>? Clicked;
+    /// <summary>A click or a tap that did not drag the map, on this tile, or on none if it was on a bar.</summary>
+    public event Action<Vector2I?>? Clicked;
 
     /// <summary>While held, the player cannot move or zoom the map. Clicks still count.</summary>
     public bool IsHeld { get; set; }
@@ -38,11 +38,12 @@ public partial class MapCamera : Node
     /// <summary>How many screen pixels Godot draws for each unit of the window. The axes may differ slightly.</summary>
     private Vector2 WindowScale => GetViewport().GetFinalTransform().Scale;
 
-    public void Start(Node2D map, int width, int height)
+    /// <param name="alwaysFills">See <see cref="MapFrame"/>.</param>
+    public void Start(Node2D map, int width, int height, bool alwaysFills = false)
     {
         _map = map;
         var screen = GetWindow().Size;
-        Frame = new MapFrame(width, height, screen.X, screen.Y);
+        Frame = new MapFrame(width, height, screen.X, screen.Y, alwaysFills);
         Apply();
     }
 
@@ -82,7 +83,7 @@ public partial class MapCamera : Node
             IsDragging = false;
             if (isClick)
             {
-                Clicked?.Invoke(TileAt(button.Position));
+                Clicked?.Invoke(TileUnder(button.Position));
             }
         }
         else if (IsHeld)
@@ -141,6 +142,11 @@ public partial class MapCamera : Node
         Apply();
     }
 
+    /// <summary>The tile under a point of the window, or null on a bar.</summary>
+    public Vector2I? TileUnder(Vector2 position) =>
+        Frame.IsOnMap(position.X * WindowScale.X, position.Y * WindowScale.Y) ? TileAt(position) : null;
+
+    /// <summary>The tile under a point of the window, or the nearest one.</summary>
     public Vector2I TileAt(Vector2 position)
     {
         var (x, y) = Frame.TileAt(position.X * WindowScale.X, position.Y * WindowScale.Y);
