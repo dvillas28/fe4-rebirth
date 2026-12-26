@@ -64,10 +64,20 @@ public sealed record ChapterData(
             {
                 Require(location.JapaneseName is not null, $"Castle {location.Id} is missing 'japaneseName'.");
                 Require(location.Services is not null, $"Castle {location.Id} is missing 'services'.");
+                Require(location.Banner is not null, $"Castle {location.Id} is missing 'banner'.");
             }
             else
             {
                 Require(location.Closed is not null, $"Village {location.Id} is missing 'closed'.");
+            }
+
+            if (location.Banner is { } banner)
+            {
+                Require(location.Kind == LocationKind.Castle, $"Location {location.Id} has a banner, but it is not a castle.");
+                RequireOnMap(banner.X, banner.Y, $"The banner of location {location.Id}");
+                Require(
+                    Enum.GetValues<Allegiance>().Select(banner.Of).All(tile => tile is >= 0 and < MapData.TileCount),
+                    $"The banner of location {location.Id} has a tile that does not exist.");
             }
 
             if (location.Closed is { } closed)
@@ -189,6 +199,7 @@ public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[
 /// </param>
 /// <param name="Closed">How the map changes when someone visits a village. Null for castles.</param>
 /// <param name="Services">What the town of a castle offers. Null for villages.</param>
+/// <param name="Banner">Null for villages. Required for castles in extracted chapters.</param>
 public sealed record LocationData(
     int Id,
     LocationKind Kind,
@@ -198,7 +209,8 @@ public sealed record LocationData(
     int Gold = 0,
     TileChange[]? Damage = null,
     TileChange? Closed = null,
-    TownService[]? Services = null)
+    TownService[]? Services = null,
+    CastleBanner? Banner = null)
 {
     /// <summary>What a raid takes from a village.</summary>
     public const int GoldPerRaid = 500;

@@ -234,6 +234,16 @@ public sealed class BattleState
     public BattleUnit? GuardOf(LocationData castle) =>
         UnitAt(new Tile(castle.X, castle.Y)) is { } unit && IsGuarding(unit) ? unit : null;
 
+    /// <summary>
+    /// Returns the number of the tile that shows who has a castle, or null if the map keeps its own: when nobody has the
+    /// castle, when it is destroyed, or when it has no banner.
+    /// </summary>
+    public int? BannerOf(LocationData castle) => castle.Banner is { } banner
+        && !DestroyedLocations.Contains(castle.Id)
+        && CastleOwners.TryGetValue(castle.Id, out var owner)
+            ? banner.Of(Armies[ChapterData.PlayerArmy].Relations[owner])
+            : null;
+
     /// <summary>Returns the tile by which an army's units enter its home castle, or null if it has none.</summary>
     public Tile? HomeGateOf(int army) => Armies[army].HomeCastle is { } home
         && Locations.FirstOrDefault(location => location.Id == home) is { } castle

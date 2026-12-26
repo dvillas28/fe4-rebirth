@@ -46,6 +46,14 @@ def draw_map(folder, changes=None):
     return frames
 
 
+def first_banners():
+    """The tile of the banner of each castle in the first turn of the prologue."""
+    chapter = json.loads((ROOT / "extracted/chapters/prologue.json").read_text(encoding="utf-8"))
+    sides = {army["homeCastle"]: side for army, side in zip(chapter["armies"], chapter["armies"][0]["relations"]) if "homeCastle" in army}
+    castles = [place for place in chapter["locations"] if place["kind"] == "castle"]
+    return {(castle["banner"]["x"], castle["banner"]["y"]): castle["banner"][sides[castle["id"]]] for castle in castles}
+
+
 def view(picture, shot):
     """The part of the map that a picture of the game should show."""
     zoom, left, top = shot["zoom"], shot["left"], shot["top"]
@@ -126,7 +134,7 @@ def check(folder):
     if run.returncode != 0 or not (folder / "pictures.json").exists():
         sys.exit(f"The game could not save its pictures.\n{run.stdout}{run.stderr}")
 
-    maps = draw_map(ROOT / "extracted/maps/prologue")
+    maps = draw_map(ROOT / "extracted/maps/prologue", first_banners())
     sprites = ROOT / "extracted/map-sprites"
     shots = json.loads((folder / "pictures.json").read_text(encoding="utf-8"))
     failures, frames, sizes, last = 0, set(), set(), 0

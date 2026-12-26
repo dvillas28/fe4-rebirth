@@ -54,6 +54,26 @@ public class ChapterExtractorTests(ExtractedDataFixture fixture) : IClassFixture
     }
 
     [Fact]
+    public void EachCastleHasTheBannersOfItsLook() => Assert.Equal(
+        [new(61, 12, 114, 0, 1, 2), new(34, 25, 117, 32, 33, 34), new(6, 15, 114, 0, 1, 2)],
+        Prologue.Locations.Where(place => place.Kind == LocationKind.Castle).Select(castle => castle.Banner!));
+
+    [Theory]
+    [InlineData(59, 11, 79, "unknown look")]
+    [InlineData(59, 11, 81, "unknown look")]
+    [InlineData(59, 11, 89, "unknown look")]
+    [InlineData(61, 12, 0, "does not start with the player's banner")]
+    public void UnknownCastleStopsTheExtraction(int x, int y, int tile, string problem)
+    {
+        var map = fixture.Maps.Extract(chapter: 0).Data;
+        map.Tiles[y][x] = tile;
+
+        var error = Assert.Throws<RomException>(() => fixture.Chapters.ExtractPrologue(map, []));
+
+        Assert.Contains(problem, error.Message);
+    }
+
+    [Fact]
     public void EvansHasNoTownAndTheOthersHaveNoItemShop()
     {
         TownService[] services = [TownService.Augury, TownService.Depot, TownService.RepairShop, TownService.SecondhandShop];

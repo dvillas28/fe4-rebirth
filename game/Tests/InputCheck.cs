@@ -696,6 +696,9 @@ public partial class InputCheck : Node
         var village = state.Locations.First(place => place.Kind == LocationKind.Village);
         var door = BattleState.EntranceOf(village);
         var evans = state.Locations.Last(place => place.Kind == LocationKind.Castle);
+        // Chalphy is the player's; Yngvi, an ally's, and Evans, an enemy's.
+        var banners = state.Locations.Where(place => place.Kind == LocationKind.Castle).Select(castle => castle.Banner!).ToArray();
+        Check(banners.Select(BannerTile).SequenceEqual([banners[0].Own, banners[1].Allied, banners[2].Enemy]));
         var gate = BattleState.EntranceOf(evans);
         // Nobody else is near, not even the guard of the castle.
         var units = state.Units.Where(unit => unit.Army == ChapterData.PlayerArmy).Select(unit => unit.Id switch
@@ -723,7 +726,15 @@ public partial class InputCheck : Node
         await device.ChooseOption("Seize");
         await UntilReady();
         Check(_map.Battle.State.CastleOwners[evans.Id] == ChapterData.PlayerArmy);
+        Check(banners.Select(BannerTile).SequenceEqual([banners[0].Own, banners[1].Allied, banners[2].Own]));
         Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Chapter complete");
+    }
+
+    /// <summary>Returns the number of the tile that is drawn where a castle has its banner. None of them moves.</summary>
+    private int BannerTile(CastleBanner banner)
+    {
+        var place = _map.View.GetCellAtlasCoords(new Vector2I(banner.X, banner.Y));
+        return place.Y * 32 + place.X;
     }
 
     /// <summary>Goes in and out of the home castle, and guards it, with one device from beginning to end.</summary>

@@ -30,6 +30,7 @@ public sealed class ChapterExtractor(Rom rom)
     private const int BytesPerPlacement = 7;
 
     private readonly DamageExtractor _damage = new(rom);
+    private readonly BannerExtractor _banners = new(rom);
     private readonly OffsetTable _armyNames = new(rom, 0x83D8E8, 55);
     private readonly OffsetTable _castleNames = new(rom, 0x83F517, 46);
 
@@ -42,7 +43,7 @@ public sealed class ChapterExtractor(Rom rom)
             map.Width,
             map.Height,
             armies,
-            ReadLocations(EventBank | rom.Word(PrologueDescription())),
+            ReadLocations(map, EventBank | rom.Word(PrologueDescription())),
             [.. ReadOpeningPlacements(armyIds[ChapterData.PlayerArmy]), .. ReadGroup(StartingGroup)],
             ReadGroup(ArrivingGroup));
         chapter.Validate();
@@ -180,7 +181,7 @@ public sealed class ChapterExtractor(Rom rom)
         return [.. values];
     }
 
-    private LocationData[] ReadLocations(int address) =>
+    private LocationData[] ReadLocations(MapData map, int address) =>
     [
         .. Enumerable.Range(0, rom.Byte(address)).Select(i =>
         {
@@ -196,7 +197,8 @@ public sealed class ChapterExtractor(Rom rom)
                     y,
                     GoldOf(CastleType),
                     _damage.OfCastle(x, y),
-                    Services: ReadServices(location)),
+                    Services: ReadServices(location),
+                    Banner: _banners.Extract(map, x, y)),
                 VillageType => new LocationData(
                     rom.Byte(location),
                     LocationKind.Village,
