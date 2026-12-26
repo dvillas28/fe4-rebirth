@@ -104,6 +104,96 @@ public sealed class SaveSlotsTests : IDisposable
         Assert.Equal(7, Slots.Read()[0].Game!.Turn);
     }
 
+    [Fact]
+    public void AGameIsDeletedAndTheRestStay()
+    {
+        Save(1, GameAt(turn: 1));
+        Save(2, GameAt(turn: 2));
+
+        Assert.True(Slots.TryDelete(Slots.Read()[1]));
+
+        Assert.False(File.Exists(FileOf(2)));
+        Assert.Equal([1], Slots.Read().Where(slot => !slot.IsEmpty).Select(slot => slot.Number));
+        Save(2, GameAt(turn: 3));
+        Assert.Equal(3, Slots.Read()[1].Game!.Turn);
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("")]
+    public void ADamagedGameCanBeDeleted(string content)
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FileOf(1), content);
+        var damaged = Slots.Read()[0];
+        Assert.NotNull(damaged.Problem);
+
+        Assert.True(Slots.TryDelete(damaged));
+        Assert.True(Slots.Read()[0].IsEmpty);
+    }
+
+    [Fact]
+    public void ASlotThatSomethingElseWroteOrDeletedIsNotDeleted()
+    {
+        var date = new DateTime(2026, 12, 26, 10, 0, 0, DateTimeKind.Utc);
+        Save(1, GameAt(turn: 7));
+        File.SetLastWriteTimeUtc(FileOf(1), date);
+        var seen = Slots.Read()[0];
+        Save(1, GameAt(turn: 8));
+        File.SetLastWriteTimeUtc(FileOf(1), date);
+
+        Assert.False(Slots.TryDelete(seen));
+        Assert.Equal(8, Slots.Read()[0].Game!.Turn);
+
+        var last = Slots.Read()[0];
+        File.Delete(FileOf(1));
+        Assert.False(Slots.TryDelete(last));
+        // Whoever goes on with a deleted game does not bring it back without knowing.
+        Assert.False(Slots.TryWrite(last, GameAt(turn: 9)));
+        Assert.True(Slots.Read()[0].IsEmpty);
+    }
+
+    /// <summary>What it has now may not be what was shown.</summary>
+    [Fact]
+    public void WhatCannotBeOpenedIsNotDeleted()
+    {
+        Directory.CreateDirectory(FileOf(1));
+
+        var error = Assert.Throws<IOException>(() => Slots.TryDelete(Slots.Read()[0]));
+
+        Assert.Contains("was not deleted", error.Message);
+        Assert.True(Directory.Exists(FileOf(1)));
+    }
+
+    /// <summary>One window saves over a game while another deletes it: only one can, and what is left is what it did.</summary>
+    [Fact]
+    public async Task ADeletionAndASaveAtOnceDoNotMix()
+    {
+        for (var round = 1; round <= 40; round++)
+        {
+            Save(1, GameAt(turn: 1));
+            var seen = Slots.Read()[0];
+            using var start = new Barrier(2);
+            var deletion = InItsThread(() => Slots.TryDelete(seen));
+            var writing = InItsThread(() => Slots.TryWrite(seen, GameAt(turn: 2)));
+            var results = await Task.WhenAll(deletion, writing);
+
+            Assert.Single(results, true);
+            Assert.Equal(results[0] ? null : 2, Slots.Read()[0].Game?.Turn);
+            File.Delete(FileOf(1));
+
+            Task<bool> InItsThread(Func<bool> change) => Task.Factory.StartNew(
+                () =>
+                {
+                    start.SignalAndWait();
+                    return change();
+                },
+                TestContext.Current.CancellationToken,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
+        }
+    }
+
     /// <summary>While others save, what is shown and what is compared are of the same game.</summary>
     [Fact]
     public async Task TheFingerprintIsOfTheGameThatIsShown()

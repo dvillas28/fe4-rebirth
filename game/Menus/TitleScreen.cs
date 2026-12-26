@@ -37,7 +37,7 @@ public partial class TitleScreen : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
     }
 
-    /// <summary>The window to load a game, if it is open.</summary>
+    /// <summary>The window to load or to delete a game, if it is open.</summary>
     public SaveScreen? Saves => _saves;
 
     public ChoiceMenu Menu => _menu;
@@ -162,7 +162,8 @@ public partial class TitleScreen : Control
                         () => Play(latest),
                         latest is null ? null : SaveScreen.SummaryOf(latest),
                         latest is not null ? null : isEmpty ? "There are no saved games" : "No saved game can be loaded. Load game says why"),
-                    new Choice("Load game", OpenSaves, Problem: isEmpty ? "There are no saved games" : null),
+                    new Choice("Load game", () => OpenSaves(SavePurpose.Load), Problem: isEmpty ? "There are no saved games" : null),
+                    new Choice("Delete game", () => OpenSaves(SavePurpose.Delete), Problem: isEmpty ? "There are no saved games" : null),
                     new Choice("Options", () => OpenOptions(0)),
                     new Choice("Quit", () => GetTree().Quit()),
                 ],
@@ -173,7 +174,7 @@ public partial class TitleScreen : Control
     private void Play(SaveSlot? saved) => _message.SetGameText(_play(saved) ?? "");
 
     private void OpenOptions(int selected) =>
-        Open(OptionsMenu.Create(_settings, selected, OpenOptions), () => OpenMainMenu(3));
+        Open(OptionsMenu.Create(_settings, selected, OpenOptions), () => OpenMainMenu(4));
 
     private void Open(ChoiceMenu menu, Action goBack)
     {
@@ -190,13 +191,33 @@ public partial class TitleScreen : Control
         _menuPlace.AddChild(menu);
     }
 
-    private void OpenSaves()
+    /// <param name="purpose">To load or to delete.</param>
+    private void OpenSaves(SavePurpose purpose)
     {
         _content.Hide();
         SaveScreen saves = null!;
-        saves = new SaveScreen(SaveScreen.Slots.Read(), current: null, _play, Close);
+        saves = purpose == SavePurpose.Delete
+            ? new SaveScreen(SaveScreen.Slots.Read(), purpose, current: 1, Delete, Close)
+            : new SaveScreen(SaveScreen.Slots.Read(), purpose, current: null, _play, Close);
         (_saves, _goBack) = (saves, saves.GoBack);
         AddChild(saves);
+
+        string? Delete(SaveSlot slot)
+        {
+            bool isDeleted;
+            try
+            {
+                isDeleted = SaveScreen.Slots.TryDelete(slot);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return $"The game could not be deleted. Check that its folder can be written. {error.Message}";
+            }
+
+            saves.Refresh(SaveScreen.Slots.Read());
+            // Another window of the game changed it, and nobody has been asked about losing what it has now.
+            return isDeleted ? null : $"Slot {slot.Number} had changed, so nothing was deleted. Now you see what it has.";
+        }
 
         void Close()
         {
@@ -204,7 +225,8 @@ public partial class TitleScreen : Control
             saves.Hide();
             _saves = null;
             _content.Show();
-            OpenMainMenu(2);
+            // With nothing left to load or to delete, a new game is all there is.
+            OpenMainMenu(SaveScreen.Slots.Read().All(slot => slot.IsEmpty) ? null : purpose == SavePurpose.Load ? 2 : 3);
         }
     }
 }

@@ -7,7 +7,7 @@
 Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
 Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
 
-Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad, dar oro, conversar y ver la ficha de cada unidad. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones y los eventos se ven, en inglés o en japonés, y se pueden saltar. La partida se guarda en cuatro espacios y se retoma desde el título. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
+Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad, dar oro, conversar y ver la ficha de cada unidad. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones y los eventos se ven, en inglés o en japonés, y se pueden saltar. La partida se guarda en cuatro espacios, y desde el título se retoma o se borra. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0).
 
 El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
 

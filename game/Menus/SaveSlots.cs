@@ -30,7 +30,19 @@ public sealed class SaveSlots(string folder)
     /// windows of the game cannot do it at once. Throws an <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if it cannot be written, and then the
     /// game that was there stays.
     /// </summary>
-    public bool TryWrite(SaveSlot seen, SavedGame game)
+    public bool TryWrite(SaveSlot seen, SavedGame game) =>
+        TryChange(seen, "replaced. Use another slot", file => SaveFile.Write(file, game));
+
+    /// <summary>
+    /// Deletes what a slot has, even if it is damaged, with the same care as <see cref="TryWrite"/>: not if something else has
+    /// written or deleted it since it was read. Returns whether it did. Throws an <see cref="IOException"/> or
+    /// <see cref="UnauthorizedAccessException"/> if it cannot be deleted, and then it stays.
+    /// </summary>
+    public bool TryDelete(SaveSlot seen) =>
+        TryChange(seen, "deleted. Check its file in the folder of the saved games", File.Delete);
+
+    /// <param name="refusal">What was not done if nobody can know what it has, and how to go on.</param>
+    private bool TryChange(SaveSlot seen, string refusal, Action<string> change)
     {
         Directory.CreateDirectory(folder);
         using var turn = WaitForTurn();
@@ -43,10 +55,10 @@ public sealed class SaveSlots(string folder)
 
         if (now is { IsEmpty: false, Fingerprint: null })
         {
-            throw new IOException($"Slot {seen.Number} cannot be opened to know what it has, so it was not replaced. Use another slot.");
+            throw new IOException($"Slot {seen.Number} cannot be opened to know what it has, so it was not {refusal}.");
         }
 
-        SaveFile.Write(FileOf(seen.Number), game);
+        change(FileOf(seen.Number));
         return true;
     }
 
@@ -54,7 +66,7 @@ public sealed class SaveSlots(string folder)
     public static SaveSlot? LatestOf(IEnumerable<SaveSlot> slots) =>
         slots.Where(slot => slot.Game is not null).MaxBy(slot => slot.SavedAt);
 
-    /// <summary>Nobody else can save until it is disposed. The file stays: deleting it would let two have a turn.</summary>
+    /// <summary>Nobody else can save or delete until it is disposed. The file stays: deleting it would let two have a turn.</summary>
     private FileStream WaitForTurn()
     {
         for (var attempt = 1; ; attempt++)

@@ -1120,7 +1120,7 @@ public partial class BattleControl : Node
     private void OpenSaves(Action next)
     {
         CloseWindows();
-        _saves = new SaveScreen(SaveScreen.Slots.Read(), SlotInUse, SaveIn, next);
+        _saves = new SaveScreen(SaveScreen.Slots.Read(), SavePurpose.Save, SlotInUse, SaveIn, next);
         _map.Interface.AddChild(_saves);
         Enter(BattleStep.Saves, _saves.GoBack);
 

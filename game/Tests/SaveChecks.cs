@@ -11,7 +11,7 @@ namespace Fe4.Game.Tests;
 /// <summary>The title, and the screens to save and to load.</summary>
 public partial class InputCheck
 {
-    private static readonly string TitleMenu = "New game|Continue|Load game|Options|Quit";
+    private static readonly string TitleMenu = "New game|Continue|Load game|Delete game|Options|Quit";
 
     private GameScreens Screens => GetChildren().OfType<Main>().Single().GetChildren().OfType<GameScreens>().Single();
 
@@ -59,6 +59,7 @@ public partial class InputCheck
         // Without saved games there is nothing to go on with.
         await device.ChooseInTitle("Continue");
         await device.ChooseInTitle("Load game");
+        await device.ChooseInTitle("Delete game");
         Check(Screens.Title is { Saves: null } && TitleText == $"{TitleMenu}|There are no saved games");
         await device.ChooseInTitle("Options");
         Check(TitleText == "Forecast|At the side|Damage and HP left|Off|Castle|Full screen|Text speed|Normal");
@@ -129,10 +130,10 @@ public partial class InputCheck
         Check(TextIn(Saves).Contains("Slot 2|Prologue · Turn 2|Latest|") && Saves.Selected == 1);
         await device.ChooseSlot(2);
         Check(Saves is { IsAsking: true, IsYes: false });
-        await device.AnswerToReplace(false);
+        await device.AnswerInSaves(false);
         Check(_map.Battle.Step == BattleStep.Saves && !Saves.IsAsking && File.ReadAllText(FileOf(2)) == before);
         await device.ChooseSlot(2);
-        await device.AnswerToReplace(true);
+        await device.AnswerInSaves(true);
         await UntilReady();
         Check(File.ReadAllText(FileOf(2)) == next);
 
@@ -161,7 +162,44 @@ public partial class InputCheck
         await device.ChooseOption("Save");
         Check(_map.Battle.Step == BattleStep.Menu && MenuText == $"{MapMenu}|Saving is only possible before anyone acts");
         await device.Back();
+        await CheckDeleting(device);
         DeleteSaves();
+    }
+
+    /// <summary>Deletes a whole game and a damaged one. Slot 2 has a game.</summary>
+    private async Task CheckDeleting(Device device)
+    {
+        var game = await File.ReadAllTextAsync(FileOf(2));
+        await File.WriteAllTextAsync(FileOf(3), "{");
+        await OpenTitle();
+        await device.ChooseInTitle("Delete game");
+        // As in the original, it starts on the first one.
+        Check(TextIn(Saves).StartsWith("Delete game|Back|Slot 1|Empty|Slot 2|Prologue · Turn 3|Latest|") && Saves.Selected == 0);
+        await device.ChooseSlot(1);
+        Check(!Saves.IsAsking);
+        await device.ChooseSlot(2);
+        Check(Saves is { IsAsking: true, IsYes: false, Message: "Delete the game in slot 2? It cannot be undone." });
+        Check(TextIn(Saves).EndsWith("|Delete|Cancel"));
+        await device.AnswerInSaves(false);
+        Check(!Saves.IsAsking && await File.ReadAllTextAsync(FileOf(2)) == game);
+
+        await device.ChooseSlot(3);
+        Check(Saves is { IsAsking: true, IsYes: false });
+        await device.AnswerInSaves(true);
+        Check(!Saves.IsAsking && Saves.Selected == 2 && !File.Exists(FileOf(3)));
+        Check(TextIn(Saves).EndsWith("Slot 3|Empty|Slot 4|Empty| ") && await File.ReadAllTextAsync(FileOf(2)) == game);
+
+        await device.LeaveSaves();
+        Check(Screens.Title is { Saves: null } && Screens.Title.Menu.SelectedText == "Delete game");
+        await device.ChooseInTitle("Delete game");
+        await device.ChooseSlot(2);
+        await device.AnswerInSaves(true);
+        Check(!File.Exists(FileOf(2)) && TextIn(Saves).StartsWith("Delete game|Back|Slot 1|Empty|Slot 2|Empty|Slot 3|Empty|Slot 4|Empty"));
+        // The new rows answer like those that were there.
+        await device.ChooseSlot(4);
+        Check(Saves is { IsAsking: false, Selected: 3 });
+        await device.LeaveSaves();
+        Check(TitleText.StartsWith(TitleMenu) && Screens.Title!.Menu.SelectedText == "New game");
     }
 
     private async Task BackInTitle(Device device)
@@ -252,13 +290,36 @@ public partial class InputCheck
         Check(SaveFile.Read(FileOf(1)).Turn == 12);
         await keyboard.LeaveSaves();
 
+        // Something else saves over a game, or deletes it, while the player is asked about deleting it.
+        await OpenTitle();
+        await keyboard.ChooseInTitle("Delete game");
+        await keyboard.ChooseSlot(1);
+        SaveFile.Write(FileOf(1), game with { Turn = 13 });
+        await keyboard.AnswerInSaves(true);
+        Check(Saves is { IsAsking: false } && Saves.Message.StartsWith("Slot 1 had changed") && TextIn(Saves).Contains("Slot 1|Prologue · Turn 13|"));
+        Check(SaveFile.Read(FileOf(1)).Turn == 13);
+        await keyboard.ChooseSlot(1);
+        File.Delete(FileOf(1));
+        await keyboard.AnswerInSaves(true);
+        Check(Saves.Message.StartsWith("Slot 1 had changed") && TextIn(Saves).Contains("Slot 1|Empty|"));
+        Directory.CreateDirectory(FileOf(1));
+        await keyboard.LeaveSaves();
+        await keyboard.ChooseInTitle("Delete game");
+        await keyboard.ChooseSlot(1);
+        await keyboard.AnswerInSaves(true);
+        Check(Saves.Message.StartsWith("The game could not be deleted.") && Directory.Exists(FileOf(1)));
+        Check(Saves.GetGlobalRect().End.Y <= GetViewport().GetVisibleRect().Size.Y);
+        await keyboard.LeaveSaves();
+        await keyboard.ChooseInTitle("New game");
+        await GoToBattle();
+
         // A folder where the file goes cannot be replaced.
         DeleteSaves();
         Directory.CreateDirectory(FileOf(1));
         await Tap(PhysicalKey(Key.M));
         await keyboard.ChooseOption("Save");
         await keyboard.ChooseSlot(1);
-        await keyboard.AnswerToReplace(true);
+        await keyboard.AnswerInSaves(true);
         Check(_map.Battle.Step == BattleStep.Saves && Saves.Message.StartsWith("The game could not be saved."));
         await keyboard.ChooseSlot(2);
         await UntilReady();
