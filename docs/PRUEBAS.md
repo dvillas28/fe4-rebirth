@@ -8,6 +8,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Esperado y obtenido.** Indicó que esperaba la japonesa 1.0, permitió reintentar y abrió el mapa de 64 × 32 con 37 unidades en ambos arranques. Se repitió con ventana de 1280 × 720. El script activó Browse en ambos campos, indicó el nombre en los diálogos y confirmó con Open. Se inspeccionaron el panel, el filtro con ambos archivos visibles, el error completo con los hashes y el progreso al 20 %. Windows se exportó con la DLL x64, sin ejecutar.
 
+**Recuperación en Linux.** En copias temporales sin ventana se abrió el proyecto sin `extracted/` y la exportación con `current-v1` apuntando a una carpeta vacía. Como se esperaba, el editor registró un error con la ruta de `map.json` y la exportación mostró en el panel que se debían elegir las ROMs otra vez. Al salir, ambos casos avisaron de un Canvas, un CanvasItem y cinco instancias de ObjectDB sin liberar (DAN-124).
+
 ## 2026-12-25: las conversaciones y los eventos se ven (DAN-74)
 
 **Caso:** los eventos del prólogo se ven completos, en los dos idiomas, y saltarlos deja lo mismo que verlos.

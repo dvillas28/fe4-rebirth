@@ -5,6 +5,26 @@ namespace Fe4.Extractor.Tests;
 public sealed class DataInstallationTests
 {
     [Fact]
+    public void CleanupFailurePreservesTheExtractionError()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var data = new DataInstallation(root.FullName);
+            Assert.Throws<InvalidDataException>(() => data.Install(path =>
+            {
+                Directory.Delete(path);
+                throw new InvalidDataException();
+            }));
+            Assert.Null(data.Current());
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void OnlyCompletedInstallationsOfTheCurrentVersionAreVisible()
     {
         var root = Directory.CreateTempSubdirectory();
