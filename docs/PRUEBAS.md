@@ -9,7 +9,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Pasos**
 
 1. Con un script temporal y otra carpeta del usuario, capturar a 1280 × 720, 1680 × 720 y 1024 × 768 el título, la lista y la pregunta; a 1024 × 768, también la lista después de borrar y el título sin partidas. Hay una partida en el espacio 2 y una dañada en el 3.
-2. `InputCheck`, que corre `tools/check.sh`: cancelar, borrar una partida dañada y una sana con mouse, teclado y control. Con teclado, borrar una que otro cambió o borró mientras se preguntaba, y algo que no se puede abrir.
+2. `InputCheck`, que corre `tools/check.sh`: cancelar, borrar una partida dañada y una sana con mouse, teclado y control. Con teclado, borrar una que otro cambió o borró mientras se preguntaba, y algo que no se puede abrir. Al borrar y al reemplazar, pulsar una dirección junto con lo que abre la pregunta.
 
 **Esperado:** nada se corta ni se tapa. La pregunta parte en *Cancel*. Solo se borra el espacio elegido, y solo si tiene lo mismo que se mostró.
 

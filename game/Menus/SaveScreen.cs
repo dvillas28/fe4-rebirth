@@ -32,6 +32,7 @@ public partial class SaveScreen : GameWindow
     private readonly Label _message = Text(" ", MediumText);
     private readonly HBoxContainer _answers = new();
     private IReadOnlyList<SaveSlot> _slots = [];
+    private ulong _askedInFrame;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private SaveScreen()
@@ -88,7 +89,11 @@ public partial class SaveScreen : GameWindow
     {
         if (IsAsking)
         {
-            Ask(!IsYes);
+            // A direction pressed at the same time as what opened the question was for the slots, and must not mark what loses a game.
+            if (Engine.GetProcessFrames() != _askedInFrame)
+            {
+                Ask(!IsYes);
+            }
         }
         else if (y != 0)
         {
@@ -105,6 +110,7 @@ public partial class SaveScreen : GameWindow
         else if (!IsAsking && _purpose != SavePurpose.Load && !Slot.IsEmpty)
         {
             // It starts on the answer that loses nothing.
+            _askedInFrame = Engine.GetProcessFrames();
             Ask(false);
         }
         else if (CanChoose(Slot))

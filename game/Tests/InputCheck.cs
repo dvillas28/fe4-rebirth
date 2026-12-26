@@ -2572,6 +2572,14 @@ public partial class InputCheck : Node
         await Seconds(0.2);
     }
 
+    /// <summary>Presses several in the same frame.</summary>
+    private async Task Together(params InputEvent[] presses)
+    {
+        await Task.WhenAll(presses.Select(press => Send(press, true)));
+        await Task.WhenAll(presses.Select(press => Send(press, false)));
+        await Seconds(0.2);
+    }
+
     private async Task Hold(InputEvent press, double seconds)
     {
         await Send(press, true);

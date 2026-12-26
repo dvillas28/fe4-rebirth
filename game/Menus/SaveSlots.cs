@@ -26,7 +26,7 @@ public sealed class SaveSlots(string folder)
     public IReadOnlyList<SaveSlot> Read() => [.. Enumerable.Range(1, Count).Select(Read)];
 
     /// <summary>
-    /// Saves in a slot, unless something else has written or deleted it since it was read, and returns whether it did. Two
+    /// Saves in a slot, unless something else has changed what it has since it was read, and returns whether it did. Two
     /// windows of the game cannot do it at once. Throws an <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if it cannot be written, and then the
     /// game that was there stays.
     /// </summary>
@@ -35,7 +35,7 @@ public sealed class SaveSlots(string folder)
 
     /// <summary>
     /// Deletes what a slot has, even if it is damaged, with the same care as <see cref="TryWrite"/>: not if something else has
-    /// written or deleted it since it was read. Returns whether it did. Throws an <see cref="IOException"/> or
+    /// changed what it has since it was read. Returns whether it did. Throws an <see cref="IOException"/> or
     /// <see cref="UnauthorizedAccessException"/> if it cannot be deleted, and then it stays.
     /// </summary>
     public bool TryDelete(SaveSlot seen) =>

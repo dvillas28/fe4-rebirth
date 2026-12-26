@@ -290,6 +290,33 @@ public partial class InputCheck
         Check(SaveFile.Read(FileOf(1)).Turn == 12);
         await keyboard.LeaveSaves();
 
+        // A direction at the same time as what opens the question does not mark the answer that loses the game.
+        foreach (var isDeleting in new[] { false, true })
+        {
+            var before = await File.ReadAllTextAsync(FileOf(1));
+            if (isDeleting)
+            {
+                await OpenTitle();
+                await keyboard.ChooseInTitle("Delete game");
+            }
+            else
+            {
+                await Tap(PhysicalKey(Key.M));
+                await keyboard.ChooseOption("Save");
+            }
+
+            foreach (var direction in new[] { Key.Down, Key.Right })
+            {
+                Check(Saves.Selected == 0);
+                await Together(PhysicalKey(direction), PhysicalKey(Key.Enter));
+                Check(Saves is { IsAsking: true, IsYes: false, Selected: 0 });
+                await keyboard.Accept();
+                Check(!Saves.IsAsking && await File.ReadAllTextAsync(FileOf(1)) == before);
+            }
+
+            await keyboard.LeaveSaves();
+        }
+
         // Something else saves over a game, or deletes it, while the player is asked about deleting it.
         await OpenTitle();
         await keyboard.ChooseInTitle("Delete game");
