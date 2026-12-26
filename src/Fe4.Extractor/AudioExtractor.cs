@@ -51,12 +51,21 @@ public sealed class AudioExtractor(Rom rom)
                     SaveClip(folder, movement, 0x1000 | mode, blocks, frames, 0);
                 }
 
+                SaveClip(folder, "minimap-scroll", 0x1B, blocks, 16896, 0);
+
                 foreach (var (effect, command) in new[]
                 {
-                    ("map-cursor", 5), ("menu-cursor", 6), ("confirm", 8), ("cancel", 33),
+                    ("map-cursor", 5), ("menu-cursor", 6), ("menu-switch", 7), ("confirm", 8),
+                    ("menu-open", 9), ("accept", 10), ("save-write", 0x0E),
+                    ("status-down", 0x11), ("status-up", 0x12),
+                    ("minimap-open", 0x19), ("minimap-close", 0x1D),
+                    ("title-fade", 0x1E), ("title-flash", 0x84),
+                    ("cancel", 0x21), ("invalid", 0x22),
                     ("exp-start", 11), ("exp-tick", 13), ("stat-gain", 35),
                     ("level-up", 0x91), ("obtained", 0x92), ("loss", 0x93),
                     ("village-gold", 0x94), ("castle-taken", 0x95),
+                    // Interface effects use port 2 with a zero high byte.
+                    ("unit-previous", 0x10026), ("unit-next", 0x10027), ("transaction", 0x10070),
                     ("hit", 0x1091), ("ranged", 0x1093), ("fatal", 0x1094),
                     ("no-damage", 0x1095), ("dodge", 0x1097), ("critical", 0x104E),
                     ("skill", 0x103D), ("cry-1", 0x1021), ("cry-2", 0x1022), ("cry-3", 0x1023),
@@ -79,6 +88,7 @@ public sealed class AudioExtractor(Rom rom)
     {
         int frames = command switch
         {
+            0x1E => 5 * 32000,
             0xC9 => 20 * 32000,
             >= 0x91 and <= 0x95 => 8 * 32000,
             _ => period == 0 ? 96000 : period + (intro + 1) * 32000 + 2
@@ -99,8 +109,8 @@ public sealed class AudioExtractor(Rom rom)
             throw new RomException($"SPC command ${command:X2} failed ({status}). Check the ROM and fe4spc library.");
         }
 
-        // The echo on jingles and game over settles at +/-1 indefinitely.
-        if (command is 0xC9 or (>= 0x91 and <= 0x95))
+        // The echo on the title fade, jingles and game over settles at +/-1 indefinitely.
+        if (command is 0x1E or 0xC9 or (>= 0x91 and <= 0x95))
         {
             int last = Array.FindLastIndex(pcm, sample => sample is < -1 or > 1);
             if (last < 0 || last >= pcm.Length - 32000)

@@ -46,6 +46,11 @@ def check_loop(path, pcm, rendered, music):
     if music:
         check_music_period(path.stem, start, frames)
     width = 1600 if music else 64
+    if path.stem == "minimap-scroll":
+        # The noise varies within each pulse. Compare its 16 ms envelope.
+        width = 512
+        if frames != 16896:
+            raise ValueError(f"{path}: expected one 33-block scroll pulse")
 
     def envelope(first):
         return [sum(map(abs, samples[2*i:2*(i+width)]))
@@ -103,6 +108,11 @@ def compare(root, output, reference=None):
     ]
     effects = {
         "map-cursor": 5, "menu-cursor": 6, "confirm": 8, "cancel": 33,
+        "menu-switch": 0x07, "menu-open": 0x09, "accept": 0x0A, "save-write": 0x0E,
+        "status-down": 0x11, "status-up": 0x12, "invalid": 0x22,
+        "minimap-open": 0x19, "minimap-scroll": 0x1B, "minimap-close": 0x1D,
+        "title-fade": 0x1E, "title-flash": 0x84,
+        "unit-previous": 0x10026, "unit-next": 0x10027, "transaction": 0x10070,
         "walk": 0x1001, "march": 0x1002, "ride": 0x1003, "gallop": 0x1004, "flight": 0x1005,
         "hit": 0x1091, "ranged": 0x1093, "fatal": 0x1094, "no-damage": 0x1095, "dodge": 0x1097,
         "critical": 0x104E, "skill": 0x103D, "cry-1": 0x1021, "cry-2": 0x1022, "cry-3": 0x1023,
@@ -136,7 +146,7 @@ def compare(root, output, reference=None):
         elif command == 11:
             if len(pcm) < 128000 * 2:
                 raise ValueError("Experience counter needs at least two seconds before its stop command")
-        elif command == 201 or 0x91 <= command <= 0x95:
+        elif command in (0x1E, 201) or 0x91 <= command <= 0x95:
             if max(map(abs, memoryview(expected.raw)[len(pcm):].cast("h"))) > 1:
                 raise ValueError(f"{name}: signal above the echo floor after the WAV")
         elif any(expected.raw[len(pcm):]):
@@ -161,7 +171,7 @@ def compare(root, output, reference=None):
         check(name, 203 if phase else 201 if script == 0x72 else 200, script != 0x72, script)
         if name == "prologue":
             for effect, command in effects.items():
-                check(effect, command, 0x1001 <= command <= 0x1005)
+                check(effect, command, command == 0x1B or 0x1001 <= command <= 0x1005)
 
 
 if __name__ == "__main__":
