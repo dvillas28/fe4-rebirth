@@ -356,6 +356,7 @@ public partial class InputCheck
             else
             {
                 await UntilWaiting(script, isWaiting: true);
+                Check(script.IsWaiting && !script.IsOver);
                 Check(script.Active == script.Right && script.Left.Lines[0].Length > 0 && script.Right.Lines[0].Length > 0);
                 await input.Accept();
                 Check(script.IsOver && !Scene.IsSkipping);
