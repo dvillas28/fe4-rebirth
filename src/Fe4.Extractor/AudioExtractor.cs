@@ -53,7 +53,12 @@ public sealed class AudioExtractor(Rom rom)
 
                 foreach (var (effect, command) in new[]
                 {
-                    ("map-cursor", 5), ("menu-cursor", 6), ("confirm", 8), ("cancel", 33),
+                    ("map-cursor", 5), ("menu-cursor", 6), ("menu-switch", 7), ("confirm", 8),
+                    ("menu-open", 9), ("accept", 10), ("save-write", 0x0E),
+                    ("status-down", 0x11), ("status-up", 0x12),
+                    ("minimap-open", 0x19), ("minimap-scroll", 0x1B), ("minimap-close", 0x1D),
+                    ("title-fade", 0x1E), ("title-flash", 0x84),
+                    ("cancel", 0x21), ("invalid", 0x22),
                     ("exp-start", 11), ("exp-tick", 13), ("stat-gain", 35),
                     ("level-up", 0x91), ("obtained", 0x92), ("loss", 0x93),
                     ("village-gold", 0x94), ("castle-taken", 0x95),
@@ -79,6 +84,7 @@ public sealed class AudioExtractor(Rom rom)
     {
         int frames = command switch
         {
+            0x1E => 5 * 32000,
             0xC9 => 20 * 32000,
             >= 0x91 and <= 0x95 => 8 * 32000,
             _ => period == 0 ? 96000 : period + (intro + 1) * 32000 + 2
@@ -99,8 +105,8 @@ public sealed class AudioExtractor(Rom rom)
             throw new RomException($"SPC command ${command:X2} failed ({status}). Check the ROM and fe4spc library.");
         }
 
-        // The echo on jingles and game over settles at +/-1 indefinitely.
-        if (command is 0xC9 or (>= 0x91 and <= 0x95))
+        // The echo on the title fade, jingles and game over settles at +/-1 indefinitely.
+        if (command is 0x1E or 0xC9 or (>= 0x91 and <= 0x95))
         {
             int last = Array.FindLastIndex(pcm, sample => sample is < -1 or > 1);
             if (last < 0 || last >= pcm.Length - 32000)

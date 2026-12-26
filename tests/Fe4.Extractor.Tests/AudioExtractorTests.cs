@@ -57,6 +57,8 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
             string[] effects =
             [
                 "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
+                "menu-switch", "menu-open", "accept", "save-write", "invalid", "status-down", "status-up",
+                "minimap-open", "minimap-scroll", "minimap-close", "title-fade", "title-flash",
                 "hit", "ranged", "fatal", "no-damage", "dodge", "critical", "skill",
                 "cry-1", "cry-2", "cry-3", "raid", "destroyed", "fire-launch", "fire-impact",
                 "village-fire", "heal", "valflame-orb", "valflame-impact", "siblings", "crit-arrival",

@@ -47,8 +47,18 @@ horizontal cambia con la unidad. Las órdenes de parada no son archivos.
 
 | Puerto | Orden | Archivo | Momento |
 | --- | --- | --- | --- |
-| 0 | $05, $06 | map-cursor, menu-cursor | Mover el cursor del mapa o del menú |
-| 0 | $08, $21 | confirm, cancel | Tomar una unidad o cancelar |
+| 0 | $05 | map-cursor | Mover el cursor del mapa o de selección de objetivo |
+| 0 | $06 | menu-cursor | Recorrer filas de listas, opciones, objetos, unidades, comandos de partida o ranuras |
+| 0 | $07 | menu-switch | Cambiar valor en opciones, página de unidades, habilidad, animación o posición en la cuadrícula del castillo |
+| 0 | $08 | confirm | Tomar unidad, abrir estado con X, elegir unidad del patio, ejecutar el bastón de la cuadrícula, abrir detalle de datos u ordenación de objetos |
+| 0 | $09 | menu-open | Abrir menú del mapa, de unidad, de lista o de bastón del castillo, entrar al castillo, abrir menú del patio o pregunta de guardado del mapa |
+| 0 | $0A | accept | Fijar destino, confirmar ataque, ejecutar opción de lista, aceptar objeto, ordenación o comando, elegir partida o cargar ranura ocupada |
+| 0 | $0E | save-write | Escribir una partida o borrar una ocupada |
+| 0 | $11, $12 | status-down, status-up | Cada paso del desplazamiento a la página inferior o superior del estado |
+| 0 | $19, $1B, $1D | minimap-open, minimap-scroll, minimap-close | Dibujar unidades al abrir el minimapa, iniciar desplazamiento, comenzar cierre |
+| 0 | $1E, $84 | title-fade, title-flash | Iniciar salida del título con Start, destello de la secuencia original |
+| 0 | $21 | cancel | Soltar unidad, retroceder o cancelar en listas y ventanas |
+| 0 | $22 | invalid | Destino rechazado, unidad del patio dormida o ya usada, comando de castillo o compra rechazados |
 | 0 | $0B, $0C | exp-start | Iniciar y detener el contador de experiencia |
 | 0 | $0D, $23 | exp-tick, stat-gain | Actualizar la barra de experiencia o aumentar PV, subir un atributo |
 | 0 | $91 | level-up | Subir de nivel |
@@ -144,3 +154,74 @@ con amplitud mayor fue el sexto para $95 y el decimoséptimo para la
 derrota. Se guarda hasta la última muestra que supera ese residuo.
 El guion $72 usa $C9 y el puntero llega a $C518 en el cuadro 576362
 sin volver a $C516 en los 240 segundos observados.
+
+## DAN-129 · Cómo elegir el efecto de interfaz
+
+Las referencias siguientes son relativas a engine/ en 2bf7b75.
+sound/driver.asm encola los efectos por el puerto 0 si están habilitados
+y no hay una transferencia al SPC. Los números identifican llamadas del
+original. No se asigna un sonido por botón físico.
+
+### Mapa y ventanas
+
+- En map/input.asm, A sobre una unidad la toma ($08). Con una unidad del
+  ejército activo seleccionada, el resultado de fijar destino decide entre
+  $0A y $22. Soltar una unidad ajena con A da $21. Abrir el menú sobre
+  terreno libre da $09. En map/map_cursor.asm, al cerrar la previsión y
+  ejecutar el ataque se pide $0A. El bastón con blanco ya elegido en el
+  patio pide $08 al ejecutarse.
+- En menus/map_menu/options.asm la lista se abre con $09, se recorre
+  con $06, A elige con $0A y B vuelve con $21. En menus/unit_menu.asm
+  se abre con $09 el menú de acciones o bastones. La selección de animación
+  usa $07, $0A y $21 para cambiar, aceptar y cancelar.
+- En menus/unit_window/ se recorren filas con $06 y páginas con $07.
+  Abrir el estado usa $08. Volver a la unidad con A, iniciar intercambio
+  y confirmar ordenación usan $0A. En menus/item_window.asm abrir el panel
+  de ordenación usa $08 y confirmar o ir al propietario usa $0A.
+  En data_window.asm el detalle usa $08. En skill_window.asm y
+  status_screen/skills.asm se cambia de habilidad con $07. En
+  status_screen/steps.asm el desplazamiento pide $11 o $12 cada cuadro
+  de avance. Abrir detalles de objeto, sangre sagrada o habilidad pide $0A.
+  En item_list.asm e inventory_full.asm se acepta con $0A.
+- En menus/options_menu.asm solo se oye $06 al cambiar de fila y $07
+  al cambiar el valor. En los extremos sin cambio no se pide sonido.
+  Restaurar valores usa $21. Salir con A pide $0A y con B pide $21.
+  En castle/courtyard.asm se usa $07 en la
+  cuadrícula y los iconos de comandos. Las instalaciones distinguen
+  horizontal ($07) de vertical ($06) y entrar pide $0A. En castle/lists.asm
+  se distinguen cambios laterales ($07) y filas ($06). En shop.asm y
+  depot.asm hay confirmaciones $0A y retrocesos $21. Los rechazos $22
+  de la tienda corresponden a un artículo no disponible o coste de reparación cero.
+- En map/minimap.asm el inicio de movimiento pide $1A seguido de $1B.
+  Al soltar la dirección o quedar bloqueado se pide $1C. $1A y $1C
+  aislados dieron silencio durante cinco segundos. $1B siguió sonando
+  los cinco segundos. Se conservan tres segundos sin bucle como para
+  exp-start. Cortar al recibir $1C. No se midió un período para este ruido.
+
+### Título y partidas
+
+En title/title_screen.asm, Start para saltar la introducción pide $0A.
+En el título ya activo, Start inicia el fundido con $1E. El destello
+$84 pertenece a la animación original. DAN-114 combina título y comandos,
+sin esa animación. No sumar estos efectos a la elección de partida.
+
+En save/save_menu.asm se aplican las siguientes reglas.
+
+| Acción | Órdenes del puerto 0 |
+| --- | --- |
+| Mover cursor entre comandos o ranuras | $06 |
+| A sobre comando, incluido empezar de nuevo | $0A |
+| A para cargar | $0A y fundido musical $E0 si está ocupada. Silencio si está vacía |
+| A para guardar o borrar | $0A al abrir la confirmación |
+| Alternar sí y no en esa ventana | Sin efecto |
+| A en sí | $0E al guardar, también al sobrescribir, o al borrar una ocupada. Borrar una vacía no añade sonido |
+| A en no o B en la confirmación | $21 |
+| B en la lista de ranuras | $21 una vez, también al salir del guardado del mapa |
+
+La pregunta de menus/main_map_menu.asm es distinta. Al abrir pide $09,
+izquierda o derecha pide $07 y A pide $0A. Si escribe automáticamente
+añade $0E. El modo que abre la lista deja la escritura para esa lista.
+La copia de partidas no se ofrece. Volver al título desde el mapa y los
+errores propios del formato de DAN-114 carecen de equivalente. No se
+deduce $22 para ellos. Las escenas de batalla y los diálogos quedan fuera
+de este inventario de interfaz.

@@ -103,6 +103,10 @@ def compare(root, output, reference=None):
     ]
     effects = {
         "map-cursor": 5, "menu-cursor": 6, "confirm": 8, "cancel": 33,
+        "menu-switch": 0x07, "menu-open": 0x09, "accept": 0x0A, "save-write": 0x0E,
+        "status-down": 0x11, "status-up": 0x12, "invalid": 0x22,
+        "minimap-open": 0x19, "minimap-scroll": 0x1B, "minimap-close": 0x1D,
+        "title-fade": 0x1E, "title-flash": 0x84,
         "walk": 0x1001, "march": 0x1002, "ride": 0x1003, "gallop": 0x1004, "flight": 0x1005,
         "hit": 0x1091, "ranged": 0x1093, "fatal": 0x1094, "no-damage": 0x1095, "dodge": 0x1097,
         "critical": 0x104E, "skill": 0x103D, "cry-1": 0x1021, "cry-2": 0x1022, "cry-3": 0x1023,
@@ -133,10 +137,13 @@ def compare(root, output, reference=None):
             print(f"{name}: {len(addresses)} matching DSP registers")
         if loop:
             check_loop(output / (name + ".wav"), pcm, expected.raw, script is not None)
+        elif command == 0x1B:
+            if len(pcm) != 3 * 128000 or not any(expected.raw[len(pcm):]):
+                raise ValueError("Minimap scrolling must continue until the stop command")
         elif command == 11:
             if len(pcm) < 128000 * 2:
                 raise ValueError("Experience counter needs at least two seconds before its stop command")
-        elif command == 201 or 0x91 <= command <= 0x95:
+        elif command in (0x1E, 201) or 0x91 <= command <= 0x95:
             if max(map(abs, memoryview(expected.raw)[len(pcm):].cast("h"))) > 1:
                 raise ValueError(f"{name}: signal above the echo floor after the WAV")
         elif any(expected.raw[len(pcm):]):
