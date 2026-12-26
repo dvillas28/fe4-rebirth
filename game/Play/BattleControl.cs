@@ -431,6 +431,8 @@ public partial class BattleControl : Node
     private void StartMoving(int unitId, bool goesOut, Action leave)
     {
         CloseWindows();
+        // Here too, because a unit that cannot move goes straight to its menu.
+        this.Audio()?.LeaveCastle();
         (_unitId, _goesOut, _leaveUnit) = (unitId, goesOut, leave);
         _lastStop = unitId;
         _choices = _session.ChoicesOf(unitId, goesOut);
@@ -784,6 +786,7 @@ public partial class BattleControl : Node
             0,
             Array.FindIndex(inside, guest => selected is { } id ? guest.Unit.Id == id : Castles.CanActInside(State, guest.Unit)));
         _choices = null;
+        this.Audio()?.Courtyard();
         if (_settings.CastleView == CastleView.Window)
         {
             OpenCastleWindow([.. inside.Select(guest => guest.Unit)], first);
@@ -842,6 +845,7 @@ public partial class BattleControl : Node
         _unitId = unit.Id;
         _lastStop = unit.Id;
         _leaveUnit = () => OpenCastle(unit.Id);
+        this.Audio()?.LeaveCastle();
         _map.Units.Add(unit with { InsideCastle = null }, Allegiance.Own);
         ConfirmGuard(
             new GuardCastleOrder(unit.Id, unit.Position with { Y = unit.Position.Y - BattleState.GateDistance }), unit.Position, LeaveUnit);
@@ -938,6 +942,8 @@ public partial class BattleControl : Node
     private void OpenTown(int unitId, Action leave)
     {
         CloseWindows();
+        var unit = State.Unit(unitId);
+        this.Audio()?.Town(State.Locations.Single(place => place.Id == (unit.InsideCastle ?? unit.VisitedCastle)).TownSong!.Value);
         _town = new TownScreen(_session, unitId, Trade, leave);
         _map.Interface.AddChild(_town);
         Enter(BattleStep.Town, _town.GoBack);
@@ -1235,6 +1241,8 @@ public partial class BattleControl : Node
 
     private void EndTurn() => Run(async () =>
     {
+        // The menu can also be opened from the castle.
+        this.Audio()?.LeaveCastle();
         Order order = new EndPhaseOrder();
         while (true)
         {
@@ -1348,6 +1356,11 @@ public partial class BattleControl : Node
         _map.Cursor.Visible = step != BattleStep.Busy;
         _map.Cursor.IsSelecting = step is BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast && _choices is not null;
         _map.Panel.IsHeld = !isOnMap;
+        if (isOnMap)
+        {
+            // Not while something is shown, because whoever acted inside the castle is still there.
+            this.Audio()?.LeaveCastle();
+        }
     }
 
     private static Tile TileOf(Vector2I tile) => new(tile.X, tile.Y);

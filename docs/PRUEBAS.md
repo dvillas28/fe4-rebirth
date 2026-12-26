@@ -2,6 +2,22 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: música del pueblo y sonido de las letras (DAN-131)
+
+**Caso:** la música baja dentro del castillo, el pueblo tiene su canción y el mapa recupera la de la fase. Las letras de las conversaciones suenan.
+
+**Pasos**
+
+1. `InputCheck`, que corre `tools/check.sh`: con el castillo a pantalla completa y sobre el mapa, entrar al pueblo, volver, salir, elegir *Sortie* y *Guard* y arrepentirse. Visitar otro pueblo sin que quede movimiento. Terminar el turno desde el castillo. Ver una conversación y saltar el evento.
+2. `python3 tools/compare_audio_with_disassembly.py <desensamblado> --mesen` y `python3 tools/compare_chapters_with_disassembly.py <desensamblado>`.
+3. El autor abre el juego en Linux y lo escucha: `XDG_DATA_HOME=/tmp/fe4-prueba tools/heavy.py godot --path game`.
+
+**Esperado:** en cada paso suena la canción que toca, con su volumen. Los archivos son iguales a los que arma el desensamblado, y los registros de sonido, a los de Mesen.
+
+**Obtenido:** los pasos 1 y 2, lo esperado: coinciden los 74 archivos, las 16 canciones y los 934 valores del capítulo. La primera comparación falló porque los períodos de las dos canciones estaban intercambiados. El paso 3 está pendiente.
+
+**Límites:** Windows no se probó. La canción de Verdane no se oye en el prólogo, porque Evans no tiene pueblo.
+
 ## 2026-12-26: ajustes generales y cierre del prólogo (DAN-116)
 
 **Caso:** el volumen y la pantalla completa se cambian desde el título y desde el mapa y se conservan. Al ganar, el juego dice que llega hasta ahí y dónde enviar opiniones, y se puede empezar otra partida.

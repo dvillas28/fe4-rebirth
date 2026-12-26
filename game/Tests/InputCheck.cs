@@ -103,6 +103,7 @@ public partial class InputCheck : Node
             await CheckDamagedSettings();
             await CheckLooking();
             await CheckMusic();
+            await CheckCastleMusic();
             await CheckFightSounds();
             await CheckMenuSounds();
             await CheckStepsAfterAccepting();

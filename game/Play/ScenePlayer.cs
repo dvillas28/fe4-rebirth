@@ -596,14 +596,14 @@ public partial class ScenePlayer : Node
         for (var i = 1; i <= FadeSteps * fade && !script.IsOver; i++)
         {
             // As in the original, they start to talk while the picture appears.
-            view.Tick();
+            Tick(view, script);
             view.Modulate = new Color(1, 1, 1, (float)(i / fade) / FadeSteps);
             yield return true;
         }
 
         while (!script.IsOver)
         {
-            view.Tick();
+            Tick(view, script);
             yield return true;
         }
 
@@ -615,6 +615,15 @@ public partial class ScenePlayer : Node
 
         (_script, _view) = (null, null);
         view.QueueFree();
+    }
+
+    private void Tick(DialogueView view, DialogueScript script)
+    {
+        view.Tick();
+        if (script.IsLetterHeard && !IsSkipping)
+        {
+            this.Audio()?.Letter();
+        }
     }
 
     private Task Walk(BattleUnit unit, int unitId, ArrivalWalk walk, Tile to)
