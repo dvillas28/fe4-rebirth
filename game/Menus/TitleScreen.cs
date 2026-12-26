@@ -35,6 +35,11 @@ public partial class TitleScreen : Control
     {
         _play = play;
         SetAnchorsPreset(LayoutPreset.FullRect);
+        // Before opening, so that they go away with the title even if that fails.
+        AddChild(_view);
+        AddChild(_camera);
+        AddShade();
+        AddContent();
     }
 
     /// <summary>The window to load or to delete a game, if it is open.</summary>
@@ -51,12 +56,8 @@ public partial class TitleScreen : Control
     {
         _settings = GameSettings.Load();
         var map = MapData.Load(mapFolder);
-        AddChild(_view);
         _view.Show(map, mapFolder);
-        AddChild(_camera);
         _camera.Start(_view, map.Width, map.Height);
-        AddShade();
-        AddContent();
         OpenMainMenu();
     }
 

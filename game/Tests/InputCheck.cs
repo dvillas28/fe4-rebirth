@@ -74,6 +74,7 @@ public partial class InputCheck : Node
             }
 
             await CheckUnusableSaves();
+            await CheckFailedOpenings();
             await CheckChangedMap();
             await CheckCastleKeys();
             await CheckTownKeys();
@@ -100,6 +101,7 @@ public partial class InputCheck : Node
 
         DeleteSettings();
         DeleteSaves();
+        DeleteBrokenData();
         foreach (var failure in _failures)
         {
             GD.PrintErr($"FAILED: {failure}");

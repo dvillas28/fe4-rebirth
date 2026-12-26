@@ -90,6 +90,9 @@ public partial class BattleControl : Node
     // Where the player was when choosing the unit.
     private Action _leaveUnit = () => { };
 
+    // From the beginning, so that it goes away with the map even if that fails to open.
+    public BattleControl() => AddChild(Playback);
+
     public BattleStep Step { get; private set; } = BattleStep.Busy;
 
     public BattlePlayback Playback { get; } = new();
@@ -107,7 +110,6 @@ public partial class BattleControl : Node
     public void Start(MapScreen map, BattleSession session, GameSettings settings, string dataFolder)
     {
         (_map, _session, _settings) = (map, session, settings);
-        AddChild(Playback);
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
         if (session.IsResumed)

@@ -45,6 +45,14 @@ public partial class ScenePlayer : Node
     private bool _isBehindPicture;
     private double _ticks;
 
+    public ScenePlayer()
+    {
+        // From the beginning, so that they go away with this even if the map fails to open.
+        AddChild(_layer);
+        _dark.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _layer.AddChild(_dark);
+    }
+
     public bool IsInEvent { get; private set; }
 
     /// <summary>Whether the player does not want to see the rest of the event.</summary>
@@ -68,9 +76,6 @@ public partial class ScenePlayer : Node
         (_map, _session, _settings, _dataFolder) = (map, session, settings, dataFolder);
         // A saved game goes on without the event that begins the chapter.
         _shown = session.State;
-        AddChild(_layer);
-        _dark.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _layer.AddChild(_dark);
         _buttons = new SkipButtons(SkipConversation, SkipEvent) { Visible = false };
         _layer.AddChild(_buttons);
     }
