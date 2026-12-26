@@ -191,6 +191,16 @@ public partial class GameAudio : Node
         _count.TweenCallback(Callable.From(_counter.Stop));
     }
 
+    /// <summary>Plays one tick of the HP that go up. It has a voice of its own, so that many of them do not cut short what heals.</summary>
+    internal void Tick()
+    {
+        _count?.Kill();
+        Begin(_counter, "exp-tick");
+    }
+
+    /// <summary>Whether an effect of the map is still heard.</summary>
+    internal bool IsHeard(string name) => _effects.Any(voice => voice.Playing && voice.Stream == Clip(name));
+
     private void Begin(AudioStreamPlayer voice, string name)
     {
         Start(voice, name);

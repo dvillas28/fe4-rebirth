@@ -71,7 +71,7 @@ Se compararon tres lugares para los reproductores:
   duran las pantallas.
 
 `GameAudio` tiene una voz para la música, en el bus `Music`, y en el bus `Effects`
-las de menús, avisos, contador, tres para efectos y dos para pasos. Los fundidos
+las de menús, avisos, contador de experiencia y HP, tres para efectos y dos para pasos. Los fundidos
 cambian el volumen de la voz de la música, nunca el de los buses, que quedan libres
 para los controles de DAN-116.
 
@@ -98,7 +98,9 @@ datos.
 - La ventana de nivel muestra todos los atributos desde el principio, pero cada uno
   suena a su tiempo. Si se cierra antes, no suenan los que faltan.
 - Al curarse al empezar el turno, el efecto y la cuenta de los HP suenan a la vez, no
-  uno tras otro, para no alargar el comienzo del turno.
+  uno tras otro, para no alargar el comienzo del turno. El primer tick siempre suena
+  al empezar la cuenta; en el original, desde la segunda curación puede atrasarse
+  hasta 6 cuadros.
 - Cuando otro ejército toma un castillo, el juego lo dice con un mensaje sin sonido.
   El original no muestra esa ventana.
 - Si la toma de un castillo termina el capítulo, el mensaje sale antes del evento y

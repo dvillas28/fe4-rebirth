@@ -548,7 +548,7 @@ public partial class BattlePlayback : Node
         {
             if (played < times && progress * seconds >= played * HealTickTime && !IsCut)
             {
-                Audio?.Play("exp-tick");
+                Audio?.Tick();
                 played++;
             }
         };

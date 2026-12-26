@@ -210,6 +210,8 @@ public partial class InputCheck
             var sounds = Listen();
             await _map.Battle.Playback.Show(events, _map.Battle.State, after);
             CheckSounds(sounds, expected);
+            // However many ticks there are, they do not cut short what heals.
+            Check(sounds.Where(name => name is "heal" or "recover").All(Screens.Sound.IsHeard));
             Screens.Sound.StopEffects();
         }
     }
