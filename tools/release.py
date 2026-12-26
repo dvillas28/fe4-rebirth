@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Build both desktop packages from HEAD, then inspect the finished ZIPs."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGETS = {
+    "linux": ("Linux", "FE4.x86_64", "linuxbsd", "libcoreclr.so", "libhostfxr.so", "libfe4spc.so"),
+    "windows": ("Windows", "FE4.exe", "windows", "coreclr.dll", "hostfxr.dll", "fe4spc.dll"),
+}
+LICENSES = {
+    "LICENSE": "GPL-3.0.txt",
+    "native/spc/gme/license.txt": "LGPL-2.1.txt",
+    "native/spc/README.md": "Audio.md",
+    "game/Fonts/OFL.txt": "OFL.txt",
+}
+
+
+def inspect_bytes(name, data):
+    # Godot embeds AccessKit build paths and an OpenXR controller binding.
+    for encoding in ("utf-8", "utf-16le", "utf-16be"):
+        for prefix in ("/home/", "/Users/", "\\Users\\", str(ROOT), str(Path.home())):
+            marker = prefix.encode(encoding)
+            if marker not in data:
+                continue
+            if prefix == "/home/" and name in ("FE4.exe", "FE4.x86_64"):
+                remaining = data.replace(b"/home/runner/.cargo/registry/src/", b"").replace(b"/input/home/click", b"")
+                if marker not in remaining:
+                    continue
+            raise ValueError(f"Personal path in {name}. Rebuild without debug information.")
+
+
+def inspect_name(name):
+    if re.search(r"(?i)(^|/)(extracted|data|\.\.)/|\.(smc|sfc|fig|swc|srm|sav|ips|bps|ups|zip|7z|rar|pdb)$", name):
+        raise ValueError(f"Unexpected file {name}. Remove private inputs before exporting.")
+    inspect_bytes(name, name.encode())
+
+
+def inspect_pack(data):
+    magic, version, major, minor, patch, flags, base, index = struct.unpack_from("<4s5I2Q", data)
+    if (magic, version, major, minor, flags) != (b"GDPC", 4, 4, 8, 2):
+        raise ValueError("Unsupported pack. Use Godot 4.8 with an unencrypted external PCK.")
+    count, = struct.unpack_from("<I", data, index)
+    pos = index + 4
+    names = set()
+    for _ in range(count):
+        length, = struct.unpack_from("<I", data, pos)
+        pos += 4
+        name = data[pos:pos + length].rstrip(b"\0").decode()
+        inspect_name(name)
+        names.add(name)
+        pos += length
+        offset, size, digest, flags = struct.unpack_from("<QQ16sI", data, pos)
+        pos += 36
+        start = base + offset
+        content = data[start:start + size]
+        if flags or start + size > index or hashlib.md5(content).digest() != digest:
+            raise ValueError(f"Invalid PCK entry {name}. Re-export the project.")
+        if content.startswith(b"RSCC"):
+            mode, block, total = struct.unpack_from("<III", content, 4)
+            if mode != 2 or not block:
+                raise ValueError(f"Unsupported compression in {name}. Check the import settings.")
+            frames = content[16 + 4 * (total // block + 1):-4]
+            content = subprocess.run(["zstd", "-dc"], input=frames, stdout=subprocess.PIPE, check=True).stdout
+            if len(content) != total:
+                raise ValueError(f"Incomplete resource {name}. Re-export the project.")
+        inspect_bytes(name, content)
+    if pos != len(data) or len(names) != count or "project.binary" not in names:
+        raise ValueError("Invalid PCK index. Re-export the project.")
+
+
+def verify(path, target):
+    _, binary, platform, *native = TARGETS[target]
+    folder = f"data_Fe4.Game_{platform}_x86_64/"
+    with zipfile.ZipFile(path) as archive:
+        required = {binary, "FE4.pck", *("licenses/" + n for n in
+                    [*LICENSES.values(), "Godot.txt", "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"])}
+        required.update(folder + n for n in [*native, "Fe4.Game.dll", "Fe4.Core.dll",
+                        "Fe4.Extraction.dll", "GodotSharp.dll", "Fe4.Game.runtimeconfig.json"])
+        for entry in archive.infolist():
+            name = entry.filename
+            inspect_name(name)
+            data = archive.read(entry)
+            inspect_bytes(name, data)
+            if data:
+                required.discard(name)
+            if name == "FE4.pck":
+                inspect_pack(data)
+        if required:
+            raise ValueError(f"Missing files {sorted(required)}. Check export templates and runtime.")
+
+
+def build(work):
+    src = work / "src"
+    src.mkdir()
+    with tempfile.TemporaryFile(dir=work) as snapshot:
+        subprocess.run(["git", "archive", "HEAD"], cwd=ROOT, stdout=snapshot, check=True)
+        snapshot.seek(0)
+        subprocess.run(["tar", "-x"], cwd=src, stdin=snapshot, check=True)
+    env = os.environ.copy()
+    templates = Path(env.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "godot/export_templates"
+    for key in ("DATA", "CONFIG", "CACHE"):
+        env[f"XDG_{key}_HOME"] = str(work / key)
+    # Godot mirrors the absolute project path under user:// for profiler snapshots.
+    (work / "DATA/godot/app_userdata/FE4" / str(src / "game").lstrip("/")).mkdir(parents=True)
+    (work / "DATA/godot/export_templates").symlink_to(templates)
+    presets = src / "game/export_presets.cfg"
+    presets.write_text(presets.read_text().replace("include_debug_symbols=true", "include_debug_symbols=false"))
+
+    def godot(*args):
+        result = subprocess.run(["godot", "--headless", "--path", "game", *args], cwd=src,
+                                env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if result.returncode or "ERROR:" in result.stdout:
+            raise RuntimeError(result.stdout + "\nCheck Godot 4.8 .NET and the release templates.")
+
+    subprocess.run(["dotnet", "build", "game"], cwd=src, env=env, check=True)
+    godot("--import")
+    godot("--script", str(src / "tools/release_licenses.gd"), "--", str(work / "Godot.txt"))
+    for target, (preset, binary, platform, *_) in TARGETS.items():
+        out = work / target
+        out.mkdir()
+        godot("--export-release", preset + " x86_64", str(out / binary))
+        licenses = out / "licenses"
+        licenses.mkdir()
+        for source, name in LICENSES.items():
+            shutil.copyfile(src / source, licenses / name)
+        shutil.copyfile(work / "Godot.txt", licenses / "Godot.txt")
+        config = out / f"data_Fe4.Game_{platform}_x86_64/Fe4.Game.runtimeconfig.json"
+        framework = json.loads(config.read_text())["runtimeOptions"]["includedFrameworks"][0]
+        packages = Path(env.get("NUGET_PACKAGES", Path.home() / ".nuget/packages"))
+        rid = "win" if target == "windows" else "linux"
+        runtime = packages / f"microsoft.netcore.app.runtime.{rid}-x64" / framework["version"]
+        for name in ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"):
+            shutil.copyfile(runtime / name, licenses / name)
+        path = work / f"FE4-{target}-x86_64.zip"
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
+            for file in sorted(out.rglob("*")):
+                if file.is_file():
+                    archive.write(file, file.relative_to(out))
+        verify(path, target)
+        print(f"Verified {path.name}", flush=True)
+
+
+if __name__ == "__main__":
+    destination = ROOT / "dist" / subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    destination.parent.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        build(Path(temp))
+        destination.mkdir()
+        for package in Path(temp).glob("*.zip"):
+            package.rename(destination / package.name)
+        print(destination)

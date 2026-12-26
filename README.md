@@ -169,3 +169,11 @@ El código se distribuye con la [GPL-3.0](LICENSE). No cubre el juego original, 
   se consulta para saber qué hace el juego. No se copia su código.
 - [Super Metroid: Rebirth](https://github.com/MrJackSpade/SuperMetroidDecomp):
   inspiración del proyecto.
+
+### Paquetes de distribución
+
+En Linux, con las dependencias de compilación, Python 3, tar y zstd, usa las plantillas .NET 4.8 del paquete anterior. En la misma carpeta instala `version.txt`, `linux_release.x86_64`, `windows_release_x86_64.exe` y `windows_release_x86_64_console.exe`.
+
+Desde el commit que se va a distribuir, ejecuta `tools/heavy.py python3 tools/release.py`. Se exporta HEAD en una carpeta limpia, sin cambios locales ni ROMs. El comando comprueba ambos ZIP y los deja en `dist/<commit>/`. Si ya existe esa carpeta, muévela antes de repetir. Conserva los ZIP completos con sus licencias. Las rutas de compilación de AccessKit del servidor de Godot pueden aparecer en las plantillas oficiales.
+
+Descomprime cada ZIP completo en una carpeta nueva de un equipo x86-64 sin Godot ni .NET. En Linux ejecuta `./FE4.x86_64`. En Windows abre `FE4.exe`. Con un perfil nuevo debe aparecer la pantalla para elegir las ROMs sin pedir instalar nada. Cierra el juego sin cargar datos. Si falla, guarda el mensaje de error y no publiques los adjuntos.
