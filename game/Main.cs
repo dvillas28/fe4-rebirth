@@ -1,10 +1,10 @@
 using Fe4.Extractor;
-using Fe4.Game.Map;
+using Fe4.Game.Menus;
 using Godot;
 
 namespace Fe4.Game;
 
-/// <summary>Opens the prologue's map, or says why it cannot.</summary>
+/// <summary>Opens the title, or says why it cannot.</summary>
 public partial class Main : Control
 {
     private DataInstallation _data = null!;
@@ -41,15 +41,15 @@ public partial class Main : Control
 
     private void Open(string folder)
     {
-        var map = GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
-        AddChild(map);
+        var screens = new GameScreens();
+        AddChild(screens);
         try
         {
-            map.Open(folder, "prologue");
+            screens.Open(folder);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            map.Free();
+            screens.Free();
             if (OS.HasFeature("editor"))
             {
                 GD.PushError(error.Message);

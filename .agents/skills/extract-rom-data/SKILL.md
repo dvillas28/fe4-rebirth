@@ -36,6 +36,7 @@ It has no licence. Learn the format from it and write your own code, names and c
 
 ## 3. Write it
 
+- If existing installations need new or corrected output, increment `FormatVersion` in `src/Fe4.Extraction/DataInstallation.cs`. Test that the exported game requests the ROMs again with the previous version installed.
 - Records go in `src/Fe4.Core/Data`, and each extractor in its own class.
 - Name what is understood. Keep what is not as a raw number, and say so in its comment.
 - Throw `RomException` on any value outside the known set.

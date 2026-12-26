@@ -32,7 +32,7 @@ public sealed class DataInstallationTests
         {
             var data = new DataInstallation(root.FullName);
             var old = Directory.CreateDirectory(Path.Combine(root.FullName, Guid.NewGuid().ToString("N")));
-            File.WriteAllText(Path.Combine(root.FullName, "current-v2"), old.Name);
+            File.WriteAllText(Path.Combine(root.FullName, "current-v3"), old.Name);
             Assert.Null(data.Current());
             Assert.Throws<IOException>(() => data.Install(_ => throw new IOException()));
             Assert.Null(new DataInstallation(root.FullName).Current());

@@ -2,7 +2,15 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
-## 2026-12-26 · Primera ejecución en Linux (DAN-94)
+## 2026-12-26 · Extracción v4 y título en Linux (DAN-94)
+
+**Caso y pasos.** Con la exportación de Linux, un script temporal y carpetas de usuario aisladas, probar una primera apertura, una instalación v3 y una referencia v4 a una carpeta sin mapa. En cada una elegir las ROMs en el selector con ventana, extraer, abrir *New game*, saltar el evento y guardar en el espacio 1. Cerrar y volver a abrir sin ventana para elegir *Continue*.
+
+**Esperado y obtenido.** En los tres casos se llegó al título, se guardó y se retomó el turno 1 sin pedir las ROMs otra vez. La instalación coincidió archivo por archivo con la extracción de terminal, incluidos los 69 WAV. En otra recuperación con una partida y ajustes previos se retomó el turno 1 y los hashes de `saves/slot-1.json` y `settings.cfg` no cambiaron. Ambos están junto a `data/` en `godot/app_userdata/FE4`.
+
+**DAN-124.** Se repitieron sin ventana el arranque del proyecto sin `extracted/` y el de la exportación con una referencia a una carpeta vacía. El editor informó de la falta de `map.json` y la exportación ofreció extraer otra vez. Ya no aparecieron los avisos de recursos sin liberar.
+
+## 2026-12-26 · Primera ejecución en Linux (DAN-94, versiones 1 a 3)
 
 **Caso y pasos.** En una copia de la exportación con carpeta de usuario vacía, un script temporal de Godot rellenó los campos y activó el botón de extracción. Primero usó Project Naga como japonesa, después el ZIP japonés y Project Naga en sus campos. Se volvió a abrir la exportación original con esa carpeta.
 
@@ -11,6 +19,42 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Recuperación en Linux.** En copias temporales sin ventana se abrió el proyecto sin `extracted/` y la exportación con `current-v1` apuntando a una carpeta vacía. Como se esperaba, el editor registró un error con la ruta de `map.json` y la exportación mostró en el panel que se debían elegir las ROMs otra vez. Al salir, ambos casos avisaron de un Canvas, un CanvasItem y cinco instancias de ObjectDB sin liberar (DAN-124).
 
 **Cambio de formato.** Tras integrar los estandartes de DAN-83 en la rama, la exportación Linux se abrió con una copia de los datos de la versión 1. Volvió a pedir las ROMs, instaló la versión 2 y abrió el prólogo también al reiniciar. La comparación recursiva con la extracción por terminal no encontró diferencias. La misma prueba con la versión 2 y los cambios de DAN-123 generó la versión 3 con 40 conversaciones, también idéntica a la salida de terminal.
+
+## 2026-12-26: borrar una partida guardada (DAN-128)
+
+**Caso:** desde el título se borra una partida, también una dañada, sin perder otra por error.
+
+**Pasos**
+
+1. Con un script temporal y otra carpeta del usuario, capturar a 1280 × 720, 1680 × 720 y 1024 × 768 el título, la lista y la pregunta; a 1024 × 768, también la lista después de borrar y el título sin partidas. Hay una partida en el espacio 2 y una dañada en el 3.
+2. `InputCheck`, que corre `tools/check.sh`: cancelar, borrar una partida dañada y una sana con mouse, teclado y control. Con teclado, borrar una que otro cambió o borró mientras se preguntaba, y algo que no se puede abrir. Al borrar y al reemplazar, pulsar una dirección junto con lo que abre la pregunta.
+
+**Esperado:** nada se corta ni se tapa. La pregunta parte en *Cancel*. Solo se borra el espacio elegido, y solo si tiene lo mismo que se mostró.
+
+**Obtenido:** lo esperado.
+
+**Límites:** Windows no se probó. Cómo borra el original sale del desensamblado, no del emulador.
+
+## 2026-12-26: título, guardar y cargar (DAN-114)
+
+**Caso:** el juego empieza en el título, y una partida guardada en el mapa se retoma igual desde ahí.
+
+**Pasos**
+
+1. Con un script temporal, capturar a 1280 × 720 el título, guardar, reemplazar, cargar con un archivo dañado y volver al título. Repetir a 1680 × 720 y 1024 × 768.
+2. Mostrar las capturas al autor, con dos versiones del título.
+3. `InputCheck`, que corre `tools/check.sh`: guardar, reemplazar, cargar y volver con mouse, teclado y control. Cargar partidas dañadas, de otra versión, de otro capítulo, con un personaje que no existe y sin unidades del jugador.
+4. Abrir el proyecto con el nombre nuevo e imprimir la carpeta del usuario.
+
+**Esperado:** nada se corta ni se tapa. La partida cargada es la guardada. Una que no se puede usar dice por qué y no impide usar las demás. La carpeta del usuario no cambia.
+
+**Obtenido**
+
+- El autor aprobó las pantallas y eligió el título con el emblema que dice "Rebirth".
+- La partida cargada es igual a la guardada con los tres controles.
+- La carpeta sigue siendo `~/.local/share/godot/app_userdata/FE4`, con el `settings.cfg` que ya existía.
+
+**Límites:** el título elegido se capturó solo a 1280 × 720; las otras resoluciones son de la primera versión. La carpeta de Windows no se probó. Cómo guarda el original sale del desensamblado, no del emulador.
 
 ## 2026-12-26: Quan y Ethlyn conversan al encontrarse en el castillo (DAN-123)
 

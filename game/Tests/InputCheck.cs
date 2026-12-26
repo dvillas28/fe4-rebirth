@@ -3,6 +3,7 @@ using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Menus;
 using Fe4.Game.Play;
 using Godot;
 
@@ -27,6 +28,8 @@ public partial class InputCheck : Node
             // The player's own must stay as they are.
             GameSettings.DefaultFile = SettingsFile;
             DeleteSettings();
+            SaveScreen.Folder = SavesFolder;
+            DeleteSaves();
             await OpenGame();
             await CheckCursorLook();
             await CheckCursorKeys();
@@ -65,6 +68,14 @@ public partial class InputCheck : Node
                 await CheckMeetingAtHome(device, input);
             }
 
+            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
+            {
+                await CheckSaving(device);
+            }
+
+            await CheckUnusableSaves();
+            await CheckFailedOpenings();
+            await CheckChangedMap();
             await CheckCastleKeys();
             await CheckTownKeys();
             await CheckManyGifts();
@@ -89,6 +100,8 @@ public partial class InputCheck : Node
         }
 
         DeleteSettings();
+        DeleteSaves();
+        DeleteBrokenData();
         foreach (var failure in _failures)
         {
             GD.PrintErr($"FAILED: {failure}");
@@ -361,7 +374,7 @@ public partial class InputCheck : Node
         Check(_map.Battle.State.UnitAt(new Tile(58, 12)) is { HasActed: true });
 
         await device.OpenMapMenu();
-        Check(MenuText == "Options|End turn");
+        Check(MenuText == $"{MapMenu}| ");
         await device.ChooseOption("End turn");
         await UntilReady();
         Check(_map.Battle.State.Turn == 2 && _map.Battle.State.ActiveArmy == 0);
@@ -630,12 +643,12 @@ public partial class InputCheck : Node
         }
 
         await Tap(new InputEventJoypadButton { ButtonIndex = JoyButton.Start });
-        Check(MenuText == "Options|End turn");
+        Check(MenuText == $"{MapMenu}| ");
         await keyboard.Back();
         await Tap(PhysicalKey(Key.M));
-        Check(MenuText == "Options|End turn");
+        Check(MenuText == $"{MapMenu}| ");
         await Tap(tab);
-        Check(MenuText == "Options|End turn");
+        Check(MenuText == $"{MapMenu}| ");
         await keyboard.ChooseOption("End turn");
         await UntilReady();
         await keyboard.Point(new Vector2I(57, 14));
@@ -656,7 +669,7 @@ public partial class InputCheck : Node
         await keyboard.ChooseOption("Text speed");
         Check(MenuText == "Forecast|At the bottom|Damage and HP left|On|Castle|Over the map|Text speed|Fast");
         await keyboard.Back();
-        Check(MenuText == "Options|End turn");
+        Check(MenuText == MapMenu);
 
         // They are still there the next time.
         await OpenGame();
@@ -924,7 +937,7 @@ public partial class InputCheck : Node
         // The menu of the map opens here too, and goes back to the same seat.
         await Tap(PhysicalKey(Key.Right));
         await Tap(PhysicalKey(Key.M));
-        Check(MenuText == "Options|End turn");
+        Check(MenuText == MapMenu);
         await keyboard.ChooseOption("Options");
         await keyboard.Back();
         await keyboard.Back();
@@ -1883,9 +1896,7 @@ public partial class InputCheck : Node
 
         Check(_map.Battle.State.Units.All(unit => unit.Character.Id != 1));
         Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Game over");
-        await Tap(PhysicalKey(Key.M));
-        await keyboard.Accept();
-        Check(_map.Battle.Step == BattleStep.Over);
+        await CheckEndMenu(keyboard);
     }
 
     /// <summary>
@@ -2095,6 +2106,8 @@ public partial class InputCheck : Node
     }
 
     private const string SettingsFile = "user://input-check.cfg";
+    private const string SavesFolder = "user://input-check-saves";
+    private const string MapMenu = "Options|Save|End turn|Return to title";
 
     private static readonly Vector2I Sigurd = new(60, 13);
     private static readonly Vector2I Barbarian = new(51, 14);
@@ -2137,14 +2150,21 @@ public partial class InputCheck : Node
     /// <summary>The same, but the events of the beginning go on.</summary>
     private async Task OpenGameToWatch()
     {
+        await OpenTitle();
+        await new Keyboard(this).ChooseInTitle("New game");
+        Check(Screens.Title is null);
+        _map = Screens.Map!;
+        await Frames(2);
+    }
+
+    private async Task OpenTitle()
+    {
         foreach (var old in GetChildren())
         {
             old.Free();
         }
 
-        var main = GD.Load<PackedScene>("res://Main.tscn").Instantiate();
-        AddChild(main);
-        _map = main.GetChildren().OfType<MapScreen>().Single();
+        AddChild(GD.Load<PackedScene>("res://Main.tscn").Instantiate());
         await Frames(2);
     }
 
@@ -2218,6 +2238,17 @@ public partial class InputCheck : Node
 
         public abstract Task CloseSheet();
 
+        /// <summary>From the menu of the title.</summary>
+        public abstract Task ChooseInTitle(string text);
+
+        /// <summary>To save, to load or to delete, by its number.</summary>
+        public abstract Task ChooseSlot(int number);
+
+        /// <summary>Whether the game that was in the slot can go.</summary>
+        public abstract Task AnswerInSaves(bool isYes);
+
+        public abstract Task LeaveSaves();
+
         /// <summary>On an empty tile.</summary>
         public Task OpenMapMenu() => Choose(new Vector2I(56, 15));
     }
@@ -2288,6 +2319,19 @@ public partial class InputCheck : Node
         public override Task NextUnit() => ClickText(">", Game.Sheet);
 
         public override Task CloseSheet() => ClickText("Back", Game.Sheet);
+
+        public override async Task ChooseInTitle(string text)
+        {
+            var place = LabelsIn(Game.Screens.Title!.Menu).Single(label => label.Text == text).GetGlobalRect().GetCenter();
+            await Game.MoveMouse(place, Vector2.One);
+            await Click(place, MouseButton.Left);
+        }
+
+        public override Task ChooseSlot(int number) => ClickText($"Slot {number}", Game.Saves);
+
+        public override Task AnswerInSaves(bool isYes) => ClickText(!isYes ? "Cancel" : Game.Screens.Title is null ? "Replace" : "Delete", Game.Saves);
+
+        public override Task LeaveSaves() => ClickText("Back", Game.Saves);
 
         private Task ClickText(string text) => ClickText(text, Game.Castle);
 
@@ -2443,6 +2487,48 @@ public partial class InputCheck : Node
 
         public override Task CloseSheet() => Back();
 
+        public override async Task ChooseInTitle(string text)
+        {
+            for (var i = 0; Game.Screens.Title!.Menu.SelectedText != text; i++)
+            {
+                if (i == 10)
+                {
+                    throw new InvalidOperationException($"The title has no {text}.");
+                }
+
+                await Game.Tap(down);
+            }
+
+            await Accept();
+        }
+
+        public override async Task ChooseSlot(int number)
+        {
+            for (var i = 0; Game.Saves.Selected != number - 1; i++)
+            {
+                if (i == 10)
+                {
+                    throw new InvalidOperationException($"There is no slot {number}.");
+                }
+
+                await Game.Tap(down);
+            }
+
+            await Accept();
+        }
+
+        public override async Task AnswerInSaves(bool isYes)
+        {
+            if (Game.Saves.IsYes != isYes)
+            {
+                await Game.Tap(right);
+            }
+
+            await Accept();
+        }
+
+        public override Task LeaveSaves() => Back();
+
         public override Task Confirm(Vector2I target) => Accept();
 
         public override Task Back() => Game.Tap(back);
@@ -2485,6 +2571,14 @@ public partial class InputCheck : Node
     {
         await Send(press, true);
         await Send(press, false);
+        await Seconds(0.2);
+    }
+
+    /// <summary>Presses several in the same frame.</summary>
+    private async Task Together(params InputEvent[] presses)
+    {
+        await Task.WhenAll(presses.Select(press => Send(press, true)));
+        await Task.WhenAll(presses.Select(press => Send(press, false)));
         await Seconds(0.2);
     }
 
@@ -2552,7 +2646,7 @@ public partial class InputCheck : Node
         _checks++;
         if (!condition)
         {
-            _failures.Add($"line {line}: {text}. Cursor {_map.Cursor.Tile}, left {Frame.Left}, top {Frame.Top}, zoom {Frame.Zoom}.");
+            _failures.Add(!IsInstanceValid(_map) ? $"line {line}: {text}. In the title." : $"line {line}: {text}. Cursor {_map.Cursor.Tile}, left {Frame.Left}, top {Frame.Top}, zoom {Frame.Zoom}.");
         }
     }
 }

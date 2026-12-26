@@ -3,7 +3,8 @@ namespace Fe4.Extractor;
 /// <summary>Only a finished extraction can replace the current installation.</summary>
 public sealed class DataInstallation(string root)
 {
-    private const int FormatVersion = 3;
+    // Increment when existing installations need new or corrected extractor output.
+    private const int FormatVersion = 4;
     private string Pointer => Path.Combine(root, $"current-v{FormatVersion}");
 
     public string? Current()

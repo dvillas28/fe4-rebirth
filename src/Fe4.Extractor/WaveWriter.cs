@@ -4,17 +4,16 @@ namespace Fe4.Extractor;
 
 internal static class WaveWriter
 {
-    public static void Save(string path, short[] samples, bool music)
+    public static void Save(string path, short[] samples, int period, int intro)
     {
-        // In the prologue recording the intro ends before 5 s. Match two
-        // corresponding quiet crossings one measured period apart.
+        bool loop = period > 0;
+        // Match quiet crossings one measured period apart after the intro.
         int start = 0;
         int end = samples.Length / 2;
-        if (music)
+        if (loop)
         {
-            const int period = 1797552;
             int best = int.MaxValue;
-            for (int i = 6 * 32000; i < 7 * 32000; i++)
+            for (int i = Math.Max(1600, intro * 32000); i < (intro + 1) * 32000; i++)
             {
                 int score = 0;
                 for (int k = -4; k < 4; k++)
@@ -37,7 +36,7 @@ internal static class WaveWriter
 
         using var file = new BinaryWriter(File.Create(path));
         file.Write("RIFF"u8);
-        file.Write(36 + end * 4 + (music ? 68 : 0));
+        file.Write(36 + end * 4 + (loop ? 68 : 0));
         file.Write("WAVEfmt "u8);
         file.Write(16);
         file.Write((short)1);
@@ -46,7 +45,7 @@ internal static class WaveWriter
         file.Write(128000);
         file.Write((short)4);
         file.Write((short)16);
-        if (music)
+        if (loop)
         {
             file.Write("smpl"u8);
             file.Write(60);
