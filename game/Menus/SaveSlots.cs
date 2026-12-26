@@ -41,6 +41,11 @@ public sealed class SaveSlots(string folder)
             return false;
         }
 
+        if (now is { IsEmpty: false, Fingerprint: null })
+        {
+            throw new IOException($"Slot {seen.Number} cannot be opened to know what it has, so it was not replaced. Use another slot.");
+        }
+
         SaveFile.Write(FileOf(seen.Number), game);
         return true;
     }
@@ -80,9 +85,10 @@ public sealed class SaveSlots(string folder)
             }
 
             savedAt = File.GetLastWriteTimeUtc(file);
-            // Before the game: if another is saved in between, it does not pass for the one that is shown.
-            fingerprint = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
-            return new SaveSlot(number, SaveFile.Read(file), savedAt, Fingerprint: fingerprint);
+            // Both from the same bytes, because another game can be saved at any moment.
+            var bytes = File.ReadAllBytes(file);
+            fingerprint = Convert.ToHexString(SHA256.HashData(bytes));
+            return new SaveSlot(number, SaveFile.Parse(bytes, file), savedAt, Fingerprint: fingerprint);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {

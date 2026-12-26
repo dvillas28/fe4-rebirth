@@ -86,6 +86,57 @@ public sealed class SaveSlotsTests : IDisposable
     }
 
     [Fact]
+    public void AFileThatCannotBeReadIsNotReplaced()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Windows has no permissions of this kind.");
+            return;
+        }
+
+        Save(1, GameAt(turn: 7));
+        File.SetUnixFileMode(FileOf(1), UnixFileMode.None);
+        var seen = Slots.Read()[0];
+
+        Assert.NotNull(seen.Problem);
+        Assert.Throws<IOException>(() => Slots.TryWrite(seen, GameAt(turn: 9)));
+        File.SetUnixFileMode(FileOf(1), UnixFileMode.UserRead);
+        Assert.Equal(7, Slots.Read()[0].Game!.Turn);
+    }
+
+    /// <summary>While others save, what is shown and what is compared are of the same game.</summary>
+    [Fact]
+    public async Task TheFingerprintIsOfTheGameThatIsShown()
+    {
+        var prints = new Dictionary<int, string>();
+        foreach (var turn in new[] { 7, 8 })
+        {
+            Save(1, GameAt(turn));
+            prints[turn] = Slots.Read()[0].Fingerprint!;
+        }
+
+        var writer = Task.Run(
+            () =>
+            {
+                for (var i = 0; i < 200; i++)
+                {
+                    SaveFile.Write(FileOf(1), GameAt(7 + (i % 2)));
+                }
+            },
+            TestContext.Current.CancellationToken);
+        do
+        {
+            // On Windows it may not open while it is being replaced.
+            if (Slots.Read()[0] is { Game: { } game } slot)
+            {
+                Assert.Equal(prints[game.Turn], slot.Fingerprint);
+            }
+        }
+        while (!writer.IsCompleted);
+        await writer;
+    }
+
+    [Fact]
     public async Task OnlyOneOfThoseWhoSaveAtOnceInTheSameSlotDoes()
     {
         const int Writers = 4;
@@ -131,7 +182,11 @@ public sealed class SaveSlotsTests : IDisposable
     {
         Directory.CreateDirectory(FileOf(1));
 
-        Assert.NotNull(Slots.Read()[0].Problem);
+        var slot = Slots.Read()[0];
+
+        Assert.NotNull(slot.Problem);
+        Assert.Contains("was not replaced", Assert.Throws<IOException>(() => Slots.TryWrite(slot, GameAt(turn: 1))).Message);
+        Assert.True(Directory.Exists(FileOf(1)));
     }
 
     public void Dispose()
