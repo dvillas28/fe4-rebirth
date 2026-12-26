@@ -10,6 +10,10 @@ public partial class GameScreens : Node
 {
     private const string FirstChapter = "prologue";
 
+    internal GameAudio Sound { get; } = new();
+
+    public GameScreens() => AddChild(Sound, false, InternalMode.Back);
+
     private string _dataFolder = "";
 
     /// <summary>The title, or null during a battle.</summary>
@@ -29,6 +33,7 @@ public partial class GameScreens : Node
         // Nothing of the title needs most of the files, but whoever opens the game has to know now that they are damaged.
         var folder = MapFolderOf(FirstChapter);
         MapScreen.CheckFiles(dataFolder, FirstChapter);
+        Sound.Open(dataFolder);
         ShowTitle(folder);
     }
 
@@ -72,6 +77,7 @@ public partial class GameScreens : Node
 
         map.Left += () =>
         {
+            Sound.Title();
             Map = null;
             // It is what is asking to leave, so it cannot go yet.
             map.QueueFree();

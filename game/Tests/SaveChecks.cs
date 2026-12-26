@@ -55,6 +55,10 @@ public partial class InputCheck
     {
         DeleteSaves();
         await OpenTitle();
+        var audio = Screens.Sound;
+        Check(audio.Song is null && !audio.Music.Playing);
+        Check(AudioServer.GetBusIndex("Music") > 0 && AudioServer.GetBusIndex("Effects") > 0);
+        Check(audio.Music.Bus == "Music" && audio.Effects.Bus == "Effects");
         Check(TitleText.StartsWith(TitleMenu));
         // Without saved games there is nothing to go on with.
         await device.ChooseInTitle("Continue");
@@ -73,10 +77,16 @@ public partial class InputCheck
         await device.ChooseInTitle("New game");
         await GoToBattle();
 
+        Check(audio.Song == "prologue" && audio.Music.Playing);
+        Check(audio.Music.Stream is AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward, LoopBegin: > 0 } song
+            && song.LoopEnd - song.LoopBegin == 1797552);
+        Check(_map.Units.Footsteps(_map.Battle.State.Unit(0)) == "gallop");
+
         // Nothing would be lost yet.
         await device.OpenMapMenu();
         await device.ChooseOption("Return to title");
         await Frames(2);
+        Check(audio.Song is null && !audio.Music.Playing && !audio.IsWalking);
         Check(Screens is { Map: null, Title: not null } && Screens.GetChildCount() == 1);
         await device.ChooseInTitle("New game");
         await GoToBattle();
@@ -115,6 +125,7 @@ public partial class InputCheck
         await device.ChooseInTitle("Continue");
         await Frames(2);
         _map = Screens.Map!;
+        Check(Screens.Sound.Song == "prologue" && Screens.Sound.Music.Playing);
         Check(_map.Battle.Step == BattleStep.Free && Everything() == saved);
         Check(_map.Cursor.Tile == VectorOf(_map.Battle.State.Unit(0).Position));
         CheckThatTheMapIsRight();

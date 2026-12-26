@@ -26,7 +26,7 @@ public sealed class AudioExtractor(Rom rom)
             (0x6A, "death", 1398096), (0x6B, "chapter-intro", 1677984),
             (0x6C, "abduction", 507373), (0x73, "reinforcements", 590241),
             (0x74, "arvis", 1199147), (0x76, "ending", 1088899),
-            (0x72, "game-over", 0)
+            (0x43, "precombat", 589824), (0x72, "game-over", 0)
         })
         {
             _uploads.Clear();

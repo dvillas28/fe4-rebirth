@@ -33,12 +33,8 @@ public partial class InputCheck
         foreach (var file in Directory.EnumerateFiles(DataFolder, "*", SearchOption.AllDirectories))
         {
             var name = Path.GetRelativePath(DataFolder, file);
-            // The sounds are large, and nothing plays them yet.
-            if (!name.StartsWith("audio", StringComparison.Ordinal))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, name))!);
-                File.Copy(file, Path.Combine(folder, name));
-            }
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, name))!);
+            File.Copy(file, Path.Combine(folder, name));
         }
 
         // If it is called otherwise, this proves nothing.
@@ -57,6 +53,8 @@ public partial class InputCheck
             CheckThatItFails(new GameScreens(), screens => screens.Open(folder));
             CheckThatItFails(NewMap(), map => map.Open(folder, "prologue"));
         }
+
+        CheckThatItFails(new GameScreens(), screens => screens.Open(DataWithout("audio/prologue.wav")));
 
         // The title does not need this one, so it stays.
         var screens = new GameScreens();

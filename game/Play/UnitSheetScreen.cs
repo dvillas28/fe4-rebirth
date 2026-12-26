@@ -91,6 +91,12 @@ public partial class UnitSheetScreen : GameWindow
     {
         if (UnitSheet.NextTo(_session.State, UnitId, step) is { } next)
         {
+            if (next != UnitId)
+            {
+                this.Sound(step < 0 ? "unit-previous" : "unit-next");
+            }
+
+            Selected = 0;
             Show(next);
         }
     }
@@ -339,6 +345,11 @@ public partial class UnitSheetScreen : GameWindow
 
     private void Select(int index)
     {
+        if (index != Selected)
+        {
+            this.Sound(index >= _sheet.Items.Length ? "menu-switch" : "menu-cursor");
+        }
+
         Selected = index;
         for (var i = 0; i < _marks.Count; i++)
         {

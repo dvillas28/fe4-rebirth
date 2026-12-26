@@ -110,22 +110,34 @@ public partial class SaveScreen : GameWindow
         else if (!IsAsking && _purpose != SavePurpose.Load && !Slot.IsEmpty)
         {
             // It starts on the answer that loses nothing.
+            this.Sound("accept");
             _askedInFrame = Engine.GetProcessFrames();
             Ask(false);
         }
         else if (CanChoose(Slot))
         {
+            var audio = this.Audio();
+            if (_purpose == SavePurpose.Load)
+            {
+                audio?.Interface("accept");
+            }
+
             var problem = _choose(Slot);
             if (problem is not null)
             {
                 Select(Selected);
                 Say(problem, ProblemColor);
             }
+            else if (_purpose != SavePurpose.Load)
+            {
+                audio?.Interface("save-write");
+            }
         }
     }
 
     public void GoBack()
     {
+        this.Sound("cancel");
         if (IsAsking)
         {
             Select(Selected);
@@ -230,6 +242,11 @@ public partial class SaveScreen : GameWindow
 
     private void Select(int index)
     {
+        if (index != Selected)
+        {
+            this.Sound("menu-cursor");
+        }
+
         (Selected, IsAsking) = (index, false);
         for (var i = 0; i < _rows.Count; i++)
         {

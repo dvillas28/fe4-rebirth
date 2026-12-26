@@ -71,6 +71,7 @@ public partial class MapCursor : Node2D
             return;
         }
 
+        var previous = Tile;
         var x = Direction("cursor_left", "cursor_right");
         var y = Direction("cursor_up", "cursor_down");
         if (x != 0 || y != 0)
@@ -89,6 +90,10 @@ public partial class MapCursor : Node2D
         }
 
         Apply();
+        if (Tile != previous)
+        {
+            this.Sound("map-cursor");
+        }
     }
 
     public override void _Draw()

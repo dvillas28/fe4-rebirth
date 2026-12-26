@@ -101,6 +101,7 @@ public partial class CastleScreen : GameWindow
     {
         if (IsChoosingCommand)
         {
+            this.Sound("menu-switch");
             SelectCommand(Mathf.PosMod(_command + (x != 0 ? x : y), _buttons.Count));
             return;
         }
@@ -133,12 +134,18 @@ public partial class CastleScreen : GameWindow
 
         if (!IsChoosingCommand)
         {
+            this.Sound(guest.Problem is null ? "confirm" : "invalid");
             IsChoosingCommand = true;
             SelectCommand(Math.Max(0, guest.Commands.ToList().FindIndex(command => command.IsEnabled)));
         }
         else if (guest.Commands[_command].IsEnabled)
         {
+            this.Sound("accept");
             guest.Commands[_command].Choose();
+        }
+        else
+        {
+            this.Sound("invalid");
         }
     }
 
@@ -149,6 +156,7 @@ public partial class CastleScreen : GameWindow
     {
         if (IsChoosingCommand)
         {
+            this.Sound("cancel");
             SelectSeat(Seat);
         }
         else
@@ -245,6 +253,11 @@ public partial class CastleScreen : GameWindow
 
     private void SelectSeat(int seat)
     {
+        if (seat != Seat)
+        {
+            this.Sound("menu-switch");
+        }
+
         (Seat, IsChoosingCommand) = (seat, false);
         for (var i = 0; i < _seats.Count; i++)
         {

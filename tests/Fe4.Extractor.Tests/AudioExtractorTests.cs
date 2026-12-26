@@ -29,6 +29,8 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
         Assert.Equal(0x96CC, rom.Word(0xF7947E));
         Assert.Equal(0xC8, rom.Word(0xF79A20));
         Assert.Equal(4, rom.Byte(0x88C1AA));
+        Assert.Equal(0xA81E, rom.Word(0xF798F0));
+        Assert.Equal(0xC9, rom.Word(0xF7A81E));
         Assert.Equal(0x21, rom.Word(0x9EB0EC));
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -41,6 +43,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                 ["allied"] = 990330,
                 ["victory"] = 694684,
                 ["world-map"] = 2199128,
+                ["precombat"] = 589824,
                 ["talk"] = 725933,
                 ["death"] = 1398096,
                 ["chapter-intro"] = 1677984,

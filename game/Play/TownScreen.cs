@@ -103,7 +103,7 @@ public partial class TownScreen : GameWindow
         }
         else if (_offers.Count > 0)
         {
-            Select(Mathf.PosMod(Selected + y, _offers.Count));
+            Select(Mathf.PosMod(Selected + y, _offers.Count), moved: true);
         }
     }
 
@@ -114,6 +114,11 @@ public partial class TownScreen : GameWindow
     {
         if (Offer is not { Problem: null })
         {
+            if (Offer?.Problem is { } problem)
+            {
+                this.Sound(problem is TownProblem.CannotUse or TownProblem.NotWorn ? "invalid" : "cancel");
+            }
+
             return;
         }
 
@@ -127,6 +132,7 @@ public partial class TownScreen : GameWindow
         }
         else
         {
+            this.Sound("accept");
             Ask(true);
         }
     }
@@ -135,6 +141,7 @@ public partial class TownScreen : GameWindow
     {
         if (IsAsking)
         {
+            this.Sound("cancel");
             Select(Selected);
         }
         else
@@ -203,6 +210,11 @@ public partial class TownScreen : GameWindow
     /// <param name="done">What was just done, to say it.</param>
     private void ShowTab(TownTab tab, int selected = 0, string done = "")
     {
+        if (tab != Tab)
+        {
+            this.Sound("menu-switch");
+        }
+
         Tab = tab;
         for (var i = 0; i < _tabs.Length; i++)
         {
@@ -254,7 +266,7 @@ public partial class TownScreen : GameWindow
     {
         if (input is InputEventMouseMotion && index != Selected && !IsAsking)
         {
-            Select(index);
+            Select(index, moved: true);
         }
         else if (IsClick(input))
         {
@@ -264,8 +276,13 @@ public partial class TownScreen : GameWindow
         }
     }
 
-    private void Select(int index)
+    private void Select(int index, bool moved = false)
     {
+        if (moved && index != Selected)
+        {
+            this.Sound("menu-cursor");
+        }
+
         (Selected, IsAsking) = (index, false);
         for (var i = 0; i < _rows.Count; i++)
         {
@@ -389,6 +406,7 @@ public partial class TownScreen : GameWindow
         }
 
         _send(order);
+        this.Sound(Tab is TownTab.Store or TownTab.TakeOut ? "accept" : "transaction");
         ShowTab(Tab, Selected, done);
     }
 
