@@ -179,6 +179,7 @@ map/camera.asm y castle/shop.asm usan el puerto 2 con byte alto cero
   castillo dirigido al mapa. Si vuelve al menú de unidad, su apertura
   pide $09. B durante el movimiento de Canto vuelve a ese menú sin $21.
   En el patio, B desde la cuadrícula libre sale al mapa en silencio.
+  B desde las instalaciones también vuelve al patio o al mapa en silencio.
   Cancelar el blanco dentro de la cuadrícula o cerrar comandos pide $21.
 - En menus/map_menu/options.asm la lista se abre con $09, se recorre
   con $06, A elige con $0A y B vuelve con $21. En menus/unit_menu.asm
@@ -203,7 +204,9 @@ map/camera.asm y castle/shop.asm usan el puerto 2 con byte alto cero
   se distinguen cambios laterales ($07) y filas ($06). En shop.asm y
   depot.asm hay confirmaciones $0A y retrocesos $21. Los rechazos $22
   de la tienda corresponden a un artículo no disponible o coste de reparación cero.
-  Inventario lleno o falta de oro al comprar dan $21. La transacción
+  Inventario lleno o falta de oro al comprar dan $21. También se pide
+  $21 al rechazar la venta o si el oro no alcanza para reparar ni un uso.
+  La transacción
   completada usa $70 del puerto 2, distinta de aceptar la opción con $0A.
 - En map/minimap.asm el inicio de movimiento pide $1A seguido de $1B.
   Al soltar la dirección o quedar bloqueado se pide $1C. $1A y $1C
@@ -212,7 +215,9 @@ map/camera.asm y castle/shop.asm usan el puerto 2 con byte alto cero
   pulso. Al sumar amplitudes absolutas de ambos canales en bloques de
   512 cuadros estéreo, la envolvente se repite cada 33 bloques (16.896
   cuadros). Se guarda un pulso en bucle tras el inicio. Mantenerlo al
-  cambiar de dirección sin parar y cortarlo con $1C.
+  cambiar de dirección sin parar. Detenerlo tanto con $1C como al
+  iniciar minimap-close ($1D). B o Start con una dirección pulsada
+  pueden cerrar el minimapa antes de que se emita $1C.
 
 ### Título y partidas
 
