@@ -100,7 +100,15 @@ godot --headless --path game --export-debug "Windows x86_64" "$PWD/build/windows
 
 Godot puede terminar con código 0 aunque la exportación falle: hay que revisar que no imprima `ERROR` y que cada carpeta tenga su `data_Fe4.Game_*`. Para mover el juego se copia la carpeta completa.
 
-El juego exportado todavía no extrae los datos de la ROM: sin ellos solo muestra un aviso. Una exportación de prueba incluye rutas de la máquina donde se compiló, así que no es para distribuir.
+Al abrir la exportación por primera vez, elige la ROM japonesa 1.0 y, si quieres texto en inglés, Project Naga. Pulsa `Extract data`. Los datos quedan en `user://data`. Si cambia la versión del formato, el juego vuelve a pedir las ROMs.
+
+Si el título abre pero *New game* o *Continue* indica que falta un archivo de los datos extraídos (por ejemplo, `map-sprites/cursor.png`), puedes volver a extraer sin perder las partidas. El mismo procedimiento permite añadir Project Naga después.
+
+1. Cierra el juego y abre `~/.local/share/godot/app_userdata/FE4` en Linux o `%APPDATA%\Godot\app_userdata\FE4` en Windows.
+2. Cambia el nombre de `data` a uno libre, como `data-respaldo`. Deja `saves` y `settings.cfg` donde están.
+3. Abre el juego, elige las ROMs y pulsa *Extract data*. Conserva el respaldo hasta comprobar que puedes jugar.
+
+Una exportación de prueba incluye rutas de la máquina donde se compiló, así que no es para distribuir.
 
 ### Controles
 
@@ -145,7 +153,8 @@ Las partidas (`saves/`) y las opciones (`settings.cfg`) quedan en la carpeta del
 | Carpeta | Contenido |
 | --- | --- |
 | `src/Fe4.Core` | Datos y reglas del juego, sin dependencias de Godot |
-| `src/Fe4.Extractor` | Convierte la ROM en archivos JSON y PNG |
+| `src/Fe4.Extraction` | Biblioteca compartida que extrae e instala los datos |
+| `src/Fe4.Extractor` | Comando de terminal y fuentes del extractor que compila la biblioteca |
 | `game` | Proyecto de Godot |
 | `tests` | Pruebas |
 | `tools` | Chequeos |

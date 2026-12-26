@@ -1,0 +1,53 @@
+namespace Fe4.Extractor;
+
+public static class Extraction
+{
+    public static string Run(string japanesePath, string folder, string? englishPath, IProgress<int>? progress = null)
+    {
+        progress?.Report(0);
+        var japanese = SupportedRoms.OpenJapanese(japanesePath);
+        var english = englishPath is not null ? SupportedRoms.OpenEnglish(englishPath) : null;
+        progress?.Report(10);
+        var data = new TableExtractor(japanese, english).Extract();
+        data.Save(folder);
+        progress?.Report(20);
+        var prologue = new MapExtractor(japanese).Extract(chapter: 0);
+        prologue.Save(Path.Combine(folder, "maps", "prologue"));
+        progress?.Report(30);
+        var chapters = new ChapterExtractor(japanese);
+        var chapter = chapters.ExtractPrologue(prologue.Data, data.Characters);
+        chapter.Save(Path.Combine(folder, "chapters", "prologue.json"));
+        var plans = new PlanExtractor(japanese, chapters).ExtractPrologue(chapter);
+        plans.Save(Path.Combine(folder, "chapters", "prologue-plans.json"));
+        progress?.Report(40);
+        var events = new EventExtractor(japanese, chapters).ExtractPrologue(chapter, data);
+        events.Save(Path.Combine(folder, "chapters", "prologue-events.json"));
+        progress?.Report(50);
+        var dialogue = new DialogueExtractor(japanese, english).ExtractPrologue(events);
+        dialogue.Save(folder);
+        progress?.Report(60);
+        var backdrops = new BackdropExtractor(japanese).Extract();
+        backdrops.Save(Path.Combine(folder, "backdrops"));
+        progress?.Report(70);
+        var sprites = new MapSpriteExtractor(japanese).Extract();
+        sprites.Save(Path.Combine(folder, "map-sprites"));
+        progress?.Report(80);
+        var terrain = new TerrainExtractor(japanese).Extract();
+        terrain.Save(Path.Combine(folder, "terrain.json"));
+        var holyBlood = new HolyBloodExtractor(japanese, data.Items).Extract();
+        holyBlood.Save(Path.Combine(folder, "holy-blood.json"));
+        var combat = new CombatExtractor(japanese, data).Extract();
+        combat.Save(Path.Combine(folder, "combat.json"));
+        var castleSeats = new CastleSeatExtractor(japanese).Extract();
+        castleSeats.Save(Path.Combine(folder, "castle-seats.json"));
+        progress?.Report(90);
+        new AudioExtractor(japanese).Save(Path.Combine(folder, "audio"));
+        return
+            $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, "
+            + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, {plans.Armies.Sum(army => army.Count)} plans and {events.Rules.Length} events, "
+            + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, {backdrops.Pictures.Length} backdrops, "
+            + $"{sprites.Data.Sprites.Length} map sprites, {terrain.Terrains.Length} terrains, "
+            + $"{holyBlood.Bloodlines.Length} holy bloodlines, the weaknesses of {combat.ClassWeaknesses.Length} classes "
+            + $"and {castleSeats.FirstGeneration.Length + castleSeats.SecondGeneration.Length} castle seats in {folder}";
+    }
+}

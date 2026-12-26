@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../src/Fe4.Extractor/Fe4.Extractor.csproj" />
+    <ProjectReference Include="../../src/Fe4.Extraction/Fe4.Extraction.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,3 +1,4 @@
+using Fe4.Extractor;
 using Fe4.Game.Menus;
 using Godot;
 
@@ -6,17 +7,46 @@ namespace Fe4.Game;
 /// <summary>Opens the title, or says why it cannot.</summary>
 public partial class Main : Control
 {
-    // Only valid when run from the repository. Exported builds will need a user folder.
-    private const string DataFolder = "res://../extracted";
+    private DataInstallation _data = null!;
 
     public override void _Ready()
+    {
+        _data = new DataInstallation(ProjectSettings.GlobalizePath("user://data"));
+        try
+        {
+            var folder = OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://../extracted") : _data.Current();
+            if (folder is null)
+            {
+                Setup("");
+                return;
+            }
+
+            Open(folder);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Setup($"Check access to the user folder and retry. {error.Message}");
+        }
+    }
+
+    private void Setup(string message)
+    {
+        var center = new CenterContainer();
+        AddChild(center);
+        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var setup = new RomSetup();
+        center.AddChild(setup);
+        setup.Configure(_data, message, Open);
+    }
+
+    private void Open(string folder)
     {
         var screens = new GameScreens();
         screens.TitleFailed += error => Fail(screens, error);
         AddChild(screens);
         try
         {
-            screens.Open(ProjectSettings.GlobalizePath(DataFolder));
+            screens.Open(folder);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -28,6 +58,13 @@ public partial class Main : Control
     {
         // The battle in it may be what is asking to leave, so it cannot go yet.
         screens.QueueFree();
+        if (!OS.HasFeature("editor"))
+        {
+            GD.PrintErr(error.Message);
+            Setup("Game data could not be opened. Choose your ROMs to extract it again.");
+            return;
+        }
+
         GetNode<Label>("Status").Text =
             $"The game's data is missing or damaged.\n{error.Message}\n\nRun the extractor, as the README explains.";
         GD.PushError(error.Message);

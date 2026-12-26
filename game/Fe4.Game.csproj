@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../src/Fe4.Core/Fe4.Core.csproj" />
+    <ProjectReference Include="../src/Fe4.Extraction/Fe4.Extraction.csproj" />
     <Content Include="Fonts/OFL.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

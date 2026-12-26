@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Fe4.Core/Fe4.Core.csproj" />
+    <Project Path="src/Fe4.Extraction/Fe4.Extraction.csproj" />
     <Project Path="src/Fe4.Extractor/Fe4.Extractor.csproj" />
   </Folder>
   <Folder Name="/tests/">

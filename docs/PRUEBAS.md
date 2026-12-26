@@ -2,6 +2,42 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26 · Extracción v5 en Windows 10 y 11 (DAN-94)
+
+**Caso y pasos.** El autor probó `FE4-DAN-94-v5-Windows-x64.zip` en Windows 10 y Windows 11. Eligió las ROMs, extrajo los datos, comprobó el sonido, cambió el volumen y la pantalla completa, guardó una partida y usó *Continue*.
+
+**Esperado y obtenido.** El autor confirmó que todos esos pasos funcionaron en ambos sistemas y que pudo retomar la partida.
+
+## 2026-12-26 · Extracción v5, audio y vuelta al título en Linux (DAN-94)
+
+**Caso y pasos.** En copias de la exportación con un script temporal, abrir con una carpeta de usuario nueva, con datos v4 y con una referencia v5 a una carpeta vacía. Elegir las ROMs con ventana, extraer, empezar una partida y guardar en el espacio 1. Cerrar y abrir sin ventana para continuar.
+
+**Esperado y obtenido.** En los tres casos se solicitó la extracción, se generaron archivos idénticos a los de terminal (74 WAV) y se retomó el turno 1 sin volver al selector. Durante el juego con ventana se midieron picos entre −12 y −11 dB en Music y entre −13 y −10 dB en Effects. Se comprobó la señal en Godot, sin escucha humana. Al salir inmediatamente tras continuar sin ventana hubo avisos intermitentes de objetos de audio sin liberar (DAN-135).
+
+**Vuelta al título.** En una copia temporal se retiró `maps/prologue/tiles.png` con la batalla abierta. Al elegir *Return to title* se mostró el selector con el aviso para volver a extraer, como se esperaba.
+
+**Recuperación y compatibilidad.** Tras el fallo al volver al título se extrajo de nuevo sin reiniciar, se abrió otra partida y se midió señal de música y efectos en el mapa. En otra prueba se actualizó una instalación v4 con una partida del turno 1 y ajustes previos. *Continue* retomó ese turno y los hashes de la partida y de los ajustes no cambiaron.
+
+## 2026-12-26 · Extracción v4 y título en Linux (DAN-94)
+
+**Caso y pasos.** Con la exportación de Linux, un script temporal y carpetas de usuario aisladas, probar una primera apertura, una instalación v3 y una referencia v4 a una carpeta sin mapa. En cada una elegir las ROMs en el selector con ventana, extraer, abrir *New game*, saltar el evento y guardar en el espacio 1. Cerrar y volver a abrir sin ventana para elegir *Continue*.
+
+**Esperado y obtenido.** En los tres casos se llegó al título, se guardó y se retomó el turno 1 sin pedir las ROMs otra vez. La instalación coincidió archivo por archivo con la extracción de terminal, incluidos los 69 WAV. En otra recuperación con una partida y ajustes previos se retomó el turno 1 y los hashes de `saves/slot-1.json` y `settings.cfg` no cambiaron. Ambos están junto a `data/` en `godot/app_userdata/FE4`.
+
+**DAN-124.** Se repitieron sin ventana el arranque del proyecto sin `extracted/` y el de la exportación con una referencia a una carpeta vacía. El editor informó de la falta de `map.json` y la exportación ofreció extraer otra vez. Ya no aparecieron los avisos de recursos sin liberar.
+
+**Fallo al continuar.** En una copia sin `map-sprites/cursor.png`, el título abrió y *Continue* indicó qué archivo faltaba. Tras cerrar, renombrar `data` a `data-respaldo` y extraer de nuevo desde el selector, *Continue* retomó el turno 1. Los hashes de la partida y los ajustes se conservaron.
+
+## 2026-12-26 · Primera ejecución en Linux (DAN-94, versiones 1 a 3)
+
+**Caso y pasos.** En una copia de la exportación con carpeta de usuario vacía, un script temporal de Godot rellenó los campos y activó el botón de extracción. Primero usó Project Naga como japonesa, después el ZIP japonés y Project Naga en sus campos. Se volvió a abrir la exportación original con esa carpeta.
+
+**Esperado y obtenido.** Indicó que esperaba la japonesa 1.0, permitió reintentar y abrió el mapa de 64 × 32 con 37 unidades en ambos arranques. Se repitió con ventana de 1280 × 720. El script activó Browse en ambos campos, indicó el nombre en los diálogos y confirmó con Open. Se inspeccionaron el panel, el filtro con ambos archivos visibles, el error completo con los hashes y el progreso al 20 %. Windows se exportó con la DLL x64, sin ejecutar.
+
+**Recuperación en Linux.** En copias temporales sin ventana se abrió el proyecto sin `extracted/` y la exportación con `current-v1` apuntando a una carpeta vacía. Como se esperaba, el editor registró un error con la ruta de `map.json` y la exportación mostró en el panel que se debían elegir las ROMs otra vez. Al salir, ambos casos avisaron de un Canvas, un CanvasItem y cinco instancias de ObjectDB sin liberar (DAN-124).
+
+**Cambio de formato.** Tras integrar los estandartes de DAN-83 en la rama, la exportación Linux se abrió con una copia de los datos de la versión 1. Volvió a pedir las ROMs, instaló la versión 2 y abrió el prólogo también al reiniciar. La comparación recursiva con la extracción por terminal no encontró diferencias. La misma prueba con la versión 2 y los cambios de DAN-123 generó la versión 3 con 40 conversaciones, también idéntica a la salida de terminal.
+
 ## 2026-12-26: música del pueblo y sonido de las letras (DAN-131)
 
 **Caso:** la música baja dentro del castillo, el pueblo tiene su canción y el mapa recupera la de la fase. Las letras de las conversaciones suenan.
