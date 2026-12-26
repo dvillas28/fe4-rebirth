@@ -58,6 +58,15 @@ public class ChapterExtractorTests(ExtractedDataFixture fixture) : IClassFixture
         [new(61, 12, 114, 0, 1, 2), new(34, 25, 117, 32, 33, 34), new(6, 15, 114, 0, 1, 2)],
         Prologue.Locations.Where(place => place.Kind == LocationKind.Castle).Select(castle => castle.Banner!));
 
+    [Fact]
+    public void EachTownHasTheSongOfItsCountry()
+    {
+        Assert.Equal(
+            [0x6D, 0x6D, 0x88],
+            Prologue.Locations.Where(place => place.Kind == LocationKind.Castle).Select(castle => castle.TownSong!.Value));
+        Assert.All(Prologue.Locations.Where(place => place.Kind == LocationKind.Village), village => Assert.Null(village.TownSong));
+    }
+
     [Theory]
     [InlineData(59, 11, 79, "unknown look")]
     [InlineData(59, 11, 81, "unknown look")]

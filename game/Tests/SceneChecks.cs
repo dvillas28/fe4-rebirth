@@ -112,6 +112,12 @@ public partial class InputCheck
         Check(_map.Battle.State.Units.Any(unit => Scene.IsHidden(unit.Id)));
         var first = await UntilTalking(null);
         await UntilWaiting(first, isWaiting: false);
+        for (var i = 0; i < 60 && !Screens.Sound.Letters.Playing; i++)
+        {
+            await Frames(1);
+        }
+
+        Check(Screens.Sound.Letters.Playing, "A conversation without the sound of its letters");
 
         // Once shows the rest of the text, and twice goes on.
         await input.Accept();

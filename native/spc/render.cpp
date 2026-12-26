@@ -74,10 +74,14 @@ extern "C" int render_with_registers(const unsigned char* state, int size, const
     if (registers) {
         for (int i = 0; i < 128; ++i) registers[i] = spc.dsp_register(i);
     }
-    // $CB starts both map phases. At three seconds Verdane excludes voice 7.
-    if (command == 0xcb && (spc.dsp_register(0x2c) != 0x2f ||
-        spc.dsp_register(0x3c) != 0x2f || spc.dsp_register(0x0d) != 0x2f ||
-        spc.dsp_register(0x4d) != (spc.smp_ram()[0xc500] == 0x47 ? 0x7f : 0xff) ||
+    // $CB starts both map phases and the towns, whose sequences begin with zero and have less echo.
+    // At three seconds the phase of Verdane excludes voice 7, and a town may exclude voice 3.
+    int sequence = spc.smp_ram()[0xc500];
+    int echo = sequence ? 0x2f : 0x27;
+    int voices = spc.dsp_register(0x4d) | (sequence ? 0 : 8);
+    if (command == 0xcb && (spc.dsp_register(0x2c) != echo ||
+        spc.dsp_register(0x3c) != echo || spc.dsp_register(0x0d) != echo ||
+        voices != (sequence == 0x47 ? 0x7f : 0xff) ||
         spc.dsp_register(0x7d) != 5 || spc.dsp_register(0x6d) != 0xd5 ||
         (spc.dsp_register(0x6c) & 0x20))) return -6;
     if (count > checkpoint && spc.play(count - checkpoint, output + checkpoint)) return -4;

@@ -112,6 +112,7 @@ datos.
   original no tiene mouse.
 - Un ejército que pierde su castillo suena una vez y sus unidades desaparecen de a
   una. En el original desaparecen juntas.
-- Faltan el sonido de las letras en las conversaciones, la música del pueblo, Pavise
-  y los críticos entre hermanos o enamorados. Los datos de los tres primeros no se
-  extraen todavía, y el juego no muestra esos críticos. Van en otros tickets.
+- Faltan Pavise y los críticos entre hermanos o enamorados. Los datos de Pavise no
+  se extraen todavía, y el juego no muestra esos críticos. Van en otros tickets.
+- La música del castillo y del pueblo, y el sonido de las letras, están en
+  [otro spec](2026-12-26-pueblo-y-letras.md).

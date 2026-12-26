@@ -65,6 +65,7 @@ public sealed record ChapterData(
                 Require(location.JapaneseName is not null, $"Castle {location.Id} is missing 'japaneseName'.");
                 Require(location.Services is not null, $"Castle {location.Id} is missing 'services'.");
                 Require(location.Banner is not null, $"Castle {location.Id} is missing 'banner'.");
+                Require(location.TownSong is not null, $"Castle {location.Id} is missing 'townSong'.");
             }
             else
             {
@@ -200,6 +201,7 @@ public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[
 /// <param name="Closed">How the map changes when someone visits a village. Null for castles.</param>
 /// <param name="Services">What the town of a castle offers. Null for villages.</param>
 /// <param name="Banner">Null for villages. Required for castles in extracted chapters.</param>
+/// <param name="TownSong">The number of the song of its town. Null for villages. Required for castles in extracted chapters.</param>
 public sealed record LocationData(
     int Id,
     LocationKind Kind,
@@ -210,7 +212,8 @@ public sealed record LocationData(
     TileChange[]? Damage = null,
     TileChange? Closed = null,
     TownService[]? Services = null,
-    CastleBanner? Banner = null)
+    CastleBanner? Banner = null,
+    int? TownSong = null)
 {
     /// <summary>What a raid takes from a village.</summary>
     public const int GoldPerRaid = 500;

@@ -10,8 +10,8 @@ namespace Fe4.Game;
 public partial class GameAudio : Node
 {
     private const string Required = """
-        precombat chapter-intro cry-1 cry-2 cry-3 prologue allied victory verdane talk death abduction game-over reinforcements arvis ending
-        map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
+        precombat chapter-intro cry-1 cry-2 cry-3 prologue allied victory verdane talk death abduction town-grannvale town-verdane game-over reinforcements arvis ending
+        text map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
         exp-start exp-tick stat-gain level-up obtained loss village-gold castle-taken transaction sortie walk march ride gallop flight
         hit ranged fatal no-damage dodge critical skill raid destroyed fire-launch fire-impact valflame-orb valflame-impact
         heal recover edain-event evans-event
@@ -21,7 +21,7 @@ public partial class GameAudio : Node
     private const double FullFade = 32.0 / 60;
     private const double SlowFade = 64.0 / 60;
 
-    // What is left of the music under a jingle, and under the scene that asks for it.
+    // What is left of the music under a jingle or inside a castle, and under the scene that asks for it.
     private const float UnderJingle = 0.2f;
     private const float UnderScene = 0.48f;
 
@@ -33,6 +33,7 @@ public partial class GameAudio : Node
     private readonly AudioStreamPlayer _interface = new() { Bus = "Effects" };
     private readonly AudioStreamPlayer _jingle = new() { Bus = "Effects" };
     private readonly AudioStreamPlayer _counter = new() { Bus = "Effects" };
+    private readonly AudioStreamPlayer _letters = new() { Bus = "Effects" };
     private readonly AudioStreamPlayer[] _effects = [.. Enumerable.Range(0, EffectVoices).Select(_ => new AudioStreamPlayer { Bus = "Effects" })];
     // As in the original, two of those who walk are heard at once.
     private readonly AudioStreamPlayer[] _steps = [new() { Bus = "Effects" }, new() { Bus = "Effects" }];
@@ -41,10 +42,14 @@ public partial class GameAudio : Node
     private int _nextEffect;
     private string _folder = "";
     private string _phase = "prologue";
+    private bool _isInCastle;
+
+    // How loud the music is when nothing is over it.
+    private float _full = 1;
 
     public GameAudio()
     {
-        foreach (var voice in (AudioStreamPlayer[])[_music, _interface, _jingle, _counter, .. _effects, .. _steps])
+        foreach (var voice in (AudioStreamPlayer[])[_music, _interface, _jingle, _counter, _letters, .. _effects, .. _steps])
         {
             AddChild(voice);
         }
@@ -66,10 +71,13 @@ public partial class GameAudio : Node
     /// <summary>The voice of the menus.</summary>
     internal AudioStreamPlayer Menus => _interface;
 
+    /// <summary>The voice of the letters of a conversation.</summary>
+    internal AudioStreamPlayer Letters => _letters;
+
     /// <summary>What plays, or null if there is nothing or it is fading.</summary>
     internal string? Song { get; private set; }
 
-    /// <summary>Tells the name of each sound that begins, but for the music and the steps.</summary>
+    /// <summary>Tells the name of each sound that begins, but for the music, the steps and the letters.</summary>
     internal event Action<string>? Began;
 
     internal void Open(string folder)
@@ -149,7 +157,7 @@ public partial class GameAudio : Node
     {
         StopEffects();
         _fade?.Kill();
-        _phase = "prologue";
+        (_phase, _isInCastle, _full) = ("prologue", false, 1);
         _music.Stop();
         Song = null;
     }
@@ -158,7 +166,7 @@ public partial class GameAudio : Node
     internal void StopEffects()
     {
         _count?.Kill();
-        foreach (var voice in (AudioStreamPlayer[])[_jingle, _counter, .. _effects, .. _steps])
+        foreach (var voice in (AudioStreamPlayer[])[_jingle, _counter, _letters, .. _effects, .. _steps])
         {
             voice.Stop();
         }
@@ -173,6 +181,9 @@ public partial class GameAudio : Node
         Begin(_effects[_nextEffect], name);
         _nextEffect = (_nextEffect + 1) % _effects.Length;
     }
+
+    /// <summary>Plays the sound of a letter of a conversation, which cuts short that of the one before.</summary>
+    internal void Letter() => Start(_letters, "text");
 
     /// <summary>Plays a jingle over the music, which is lower until it ends.</summary>
     internal void Jingle(string name)
@@ -248,6 +259,59 @@ public partial class GameAudio : Node
 
     internal void Resume() => Theme(_phase);
 
+    /// <summary>The player sees who is inside the castle. Whatever plays goes on, but lower.</summary>
+    internal void Courtyard()
+    {
+        _isInCastle = true;
+        Fill(UnderJingle);
+    }
+
+    /// <summary>The player is in the town of a castle, which has its own song.</summary>
+    /// <param name="song">Its number in the original.</param>
+    internal void Town(int song)
+    {
+        _isInCastle = true;
+        Fill(1);
+        Theme(song switch
+        {
+            0x6D => "town-grannvale",
+            0x88 => "town-verdane",
+            _ => throw new InvalidDataException($"Unknown town song {song}. Check the extracted chapter."),
+        });
+    }
+
+    /// <summary>The player is on the map again, with the music of the phase. Does nothing if it was already there.</summary>
+    internal void LeaveCastle()
+    {
+        if (!_isInCastle)
+        {
+            return;
+        }
+
+        _isInCastle = false;
+        Fill(1);
+        if (Song is not null)
+        {
+            Resume();
+        }
+    }
+
+    /// <summary>
+    /// The player ends the turn, maybe from the castle. As in the original, what plays goes on until the next phase takes it away,
+    /// and whatever comes then has all its volume.
+    /// </summary>
+    internal void EndTurn() => (_isInCastle, _full) = (false, 1);
+
+    /// <summary>Changes how loud the music is, but a jingle or a song that is about to begin finds it later.</summary>
+    private void Fill(float level)
+    {
+        _full = level;
+        if (Song is not null && !IsQuiet)
+        {
+            Level(level);
+        }
+    }
+
     /// <summary>No enemy is left in the player's phase.</summary>
     /// <param name="isInEvent">The event has its own music, so it is heard only when the event goes back to that of the phase.</param>
     internal void Victory(bool isInEvent)
@@ -270,7 +334,7 @@ public partial class GameAudio : Node
         _fade?.Kill();
         // A jingle that goes on is still over the new one, until it ends.
         IsQuiet = _jingle.Playing;
-        _music.VolumeLinear = IsQuiet ? UnderJingle : 1;
+        _music.VolumeLinear = IsQuiet ? UnderJingle : _full;
         Start(_music, name);
         Song = name;
     }
@@ -308,13 +372,13 @@ public partial class GameAudio : Node
         }
     }
 
-    /// <summary>The music has all its volume again.</summary>
+    /// <summary>Nothing is over the music any more.</summary>
     internal void Raise()
     {
         if (IsQuiet)
         {
             IsQuiet = false;
-            Level(1);
+            Level(_full);
         }
     }
 

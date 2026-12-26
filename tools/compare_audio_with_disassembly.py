@@ -24,6 +24,8 @@ PATTERN_RETURNS = {
     "abduction": (51710, 559007, 1066399, 1573743),
     "reinforcements": (158997, 749272, 1339548, 1929752),
     "arvis": (10031, 1209198, 2408302, 3607470),
+    "town-grannvale": (1982, 1440067, 2878083, 4316179),
+    "town-verdane": (1833, 700846, 1399918, 2098990),
     "ending": (250363, 1339264, 2428176, 3517056),
 }
 
@@ -105,10 +107,13 @@ def compare(root, output, reference=None):
         ("abduction", 0x7E, 0x178, [0xDC, 0xDD, 0xD8, 0xDA, 0xE4, 0xE5]),
         ("reinforcements", 0x9A, 0x1BA, [0xF9, 0xEF, 0x100, 0x137, 0x117, 0x104, 0xE4]),
         ("arvis", 0xCC, 0x21A, [0x103, 0x108, 0xDC, 0xDA]),
+        ("town-grannvale", 0xCA, 0x19C, [0x126, 0xEF, 0x127]),
+        ("town-verdane", 0x8F, 0x19A, [0x126, 0x10E, 0xF0, 0xF6, 0xE1]),
         ("game-over", 0xAC, 0x1E0, [0x106, 0xF9, 0x101]),
         ("ending", 0xCE, 0x21E, [0xF9, 0xDC, 0x12E, 0xE0, 0xDE, 0xEA, 0xE3]),
     ]
     effects = {
+        "text": 1,
         "map-cursor": 5, "menu-cursor": 6, "confirm": 8, "cancel": 33,
         "menu-switch": 0x07, "menu-open": 0x09, "accept": 0x0A, "save-write": 0x0E,
         "status-down": 0x11, "status-up": 0x12, "invalid": 0x22,
@@ -155,7 +160,7 @@ def compare(root, output, reference=None):
             raise ValueError(f"{name}: effect was truncated")
         print(f"{name}: {len(pcm) // 2} matching samples")
 
-    scripts = (0x11, 0x21, 0x1D, 0x20, 0x5E, 0x43, 0x68, 0x6A, 0x6B, 0x6C, 0x73, 0x74, 0x72, 0x76)
+    scripts = (0x11, 0x21, 0x1D, 0x20, 0x5E, 0x43, 0x68, 0x6A, 0x6B, 0x6C, 0x73, 0x74, 0x6D, 0x88, 0x72, 0x76)
     for script, (name, sequence, instruments, samples) in zip(scripts, songs, strict=True):
         blocks = bytearray(startup)
         upload(0xC500, "sequences", sequence)
@@ -170,7 +175,7 @@ def compare(root, output, reference=None):
         upload(0xFD98, "directories", 0x32C)
         upload(0x4BA7, "samples", 0x32D)
         blocks.extend(bytes(4))
-        check(name, 203 if phase else 201 if script == 0x72 else 200, script != 0x72, script)
+        check(name, 203 if phase or name.startswith("town-") else 201 if script == 0x72 else 200, script != 0x72, script)
         if name == "prologue":
             for effect, command in effects.items():
                 check(effect, command, command == 0x1B or 0x1001 <= command <= 0x1005)

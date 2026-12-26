@@ -32,6 +32,8 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
         Assert.Equal(0xA81E, rom.Word(0xF798F0));
         Assert.Equal(0xC9, rom.Word(0xF7A81E));
         Assert.Equal(0x21, rom.Word(0x9EB0EC));
+        Assert.Equal(0xCB, rom.Word(0xF798E0));
+        Assert.Equal(0xCB, rom.Word(0xF7989A));
         var folder = Directory.CreateTempSubdirectory();
         try
         {
@@ -51,6 +53,8 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                 ["reinforcements"] = 590241,
                 ["arvis"] = 1199147,
                 ["ending"] = 1088899,
+                ["town-grannvale"] = 1438045,
+                ["town-verdane"] = 699051,
                 ["minimap-scroll"] = 16896,
                 ["walk"] = 8704,
                 ["march"] = 9728,
@@ -60,7 +64,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
             };
             string[] effects =
             [
-                "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
+                "text", "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
                 "menu-switch", "menu-open", "accept", "save-write", "invalid", "status-down", "status-up",
                 "minimap-open", "minimap-close", "title-fade", "title-flash",
                 "unit-previous", "unit-next", "transaction",
