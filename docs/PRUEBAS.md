@@ -14,7 +14,9 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Esperado:** en cada paso suena la canción que toca, con su volumen. Los archivos son iguales a los que arma el desensamblado, y los registros de sonido, a los de Mesen.
 
-**Obtenido:** los pasos 1 y 2, lo esperado: coinciden los 74 archivos, las 16 canciones y los 934 valores del capítulo. La primera comparación falló porque los períodos de las dos canciones estaban intercambiados. El paso 3 está pendiente.
+**Obtenido:** los pasos 1 y 2, lo esperado: coinciden los 74 archivos, las 16 canciones y los 934 valores del capítulo. La primera comparación falló porque los períodos de las dos canciones estaban intercambiados.
+
+El autor aprobó cómo suena.
 
 **Límites:** Windows no se probó. La canción de Verdane no se oye en el prólogo, porque Evans no tiene pueblo.
 
