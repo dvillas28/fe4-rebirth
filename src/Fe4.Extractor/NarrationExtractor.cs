@@ -52,7 +52,9 @@ public sealed class NarrationExtractor(Rom japanese, Rom? english = null)
         {
             if (japanese.Word(address) == 0xFFFF)
             {
-                return [.. steps];
+                return steps.Count > 0
+                    ? [.. steps]
+                    : throw new RomException($"The narration at ${start:X6} is empty. Check the list of scripts at ${Scripts:X6}.");
             }
 
             var (step, length) = ReadStep(address);
@@ -68,10 +70,12 @@ public sealed class NarrationExtractor(Rom japanese, Rom? english = null)
         0x0E => (new PlayMusic(japanese.Byte(address + 1)), 2),
         0x12 => (new PlaySound(japanese.Word(address + 1)), 3),
         0x34 => (new Pause(japanese.Word(address + 1)), 3),
-        0x3A => (new PlaceCamera(japanese.Byte(address + 1), japanese.Byte(address + 2)), 3),
+        0x3A when japanese.Byte(address + 1) < NarrationData.MapTiles && japanese.Byte(address + 2) < NarrationData.MapTiles =>
+            (new PlaceCamera(japanese.Byte(address + 1), japanese.Byte(address + 2)), 3),
         0x4F => (new FadeInWorldMap(), 1),
         0x50 => (new FadeOutWorldMap(), 1),
-        0x51 => (new ScrollWorldMap(japanese.Word(address + 1), japanese.Word(address + 3)), 5),
+        0x51 when japanese.Word(address + 1) < NarrationData.MapPixels && japanese.Word(address + 3) < NarrationData.MapPixels =>
+            (new ScrollWorldMap(japanese.Word(address + 1), japanese.Word(address + 3)), 5),
         0x58 => (
             new Narrate(new Conversation(
                 _original.Read(japanese.Pointer(address + 1)), _translation?.Read(english!.Pointer(address + 1)))),

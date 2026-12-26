@@ -87,11 +87,23 @@ public sealed class NarrationExtractorTests(ExtractedDataFixture fixture) : ICla
     [Theory]
     [InlineData(0x52, 0)]
     [InlineData(0x5B, 11)]
-    public void UnknownStepSaysWhereItIs(byte command, byte operand)
+    [InlineData(0x3A, 64)]
+    [InlineData(0x3A, 0, 64)]
+    [InlineData(0x51, 0, 4)]
+    [InlineData(0x51, 0, 0, 0, 4)]
+    public void UnknownStepSaysWhereItIs(byte command, byte operand, params int[] others)
     {
-        var extractor = new NarrationExtractor(new Rom([0xFD, command, operand, 0]));
+        byte[] script = [0xFD, command, operand, .. others.Select(value => (byte)value), 0, 0, 0, 0];
+        var extractor = new NarrationExtractor(new Rom(script));
         var error = Assert.Throws<RomException>(() => extractor.Read(0xC00000));
         Assert.Contains($"Unknown command ${command:X2} with ${operand:X2} at $C00001", error.Message);
+    }
+
+    [Fact]
+    public void EmptyScriptIsAnError()
+    {
+        var extractor = new NarrationExtractor(new Rom([0xFF, 0xFF]));
+        Assert.Contains("is empty", Assert.Throws<RomException>(() => extractor.Read(0xC00000)).Message);
     }
 
     [Fact]

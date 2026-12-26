@@ -40,6 +40,7 @@ public sealed class NarrationDataTests : IDisposable
     [InlineData("""{"step":"remember","event":1}""")]
     [InlineData("""{"step":"scrollWorldMap","x":1024,"y":0}""")]
     [InlineData("""{"step":"placeCamera","x":0,"y":64}""")]
+    [InlineData("""{"step":"placeCamera","x":268435456,"y":0}""")]
     [InlineData("""{"step":"highlightRegion","region":"atlantis"}""")]
     [InlineData("""{"step":"narrate","text":{"japanese":[]}}""")]
     [InlineData("""{"step":"narrate","text":{"japanese":[{"cue":"loadPortrait","id":1}]}}""")]

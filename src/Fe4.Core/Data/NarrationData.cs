@@ -11,6 +11,7 @@ namespace Fe4.Core.Data;
 public sealed record NarrationData(EventStep[] Steps)
 {
     public const int MapPixels = 1024;
+    public const int MapTiles = MapPixels / 16;
     public const int PortraitSlots = 6;
     public const int MarkerSlots = 8;
     public const int Markers = 48;
@@ -48,8 +49,8 @@ public sealed record NarrationData(EventStep[] Steps)
     {
         PlayMusic or PlaySound or WaitForScene or FadeInWorldMap or FadeOutWorldMap or ClearNarration => true,
         Pause pause => pause.Frames >= 0,
-        PlaceCamera camera => IsOnMap(camera.X * 16) && IsOnMap(camera.Y * 16),
-        ScrollWorldMap scroll => IsOnMap(scroll.X) && IsOnMap(scroll.Y),
+        PlaceCamera camera => camera.X is >= 0 and < MapTiles && camera.Y is >= 0 and < MapTiles,
+        ScrollWorldMap scroll => scroll.X is >= 0 and < MapPixels && scroll.Y is >= 0 and < MapPixels,
         HighlightRegion highlight => Enum.IsDefined(highlight.Region),
         Narrate { Text: { } text } => Valid(text.Japanese) && (text.English is null || Valid(text.English)),
         _ => false,
@@ -72,8 +73,6 @@ public sealed record NarrationData(EventStep[] Steps)
         EndHighlightCue => true,
         _ => false,
     });
-
-    private static bool IsOnMap(int pixel) => pixel is >= 0 and < MapPixels;
 }
 
 /// <summary>A part of the continent that can light up. The values are those of the original.</summary>
@@ -102,7 +101,7 @@ public sealed record HighlightRegion([property: JsonRequired] MapRegion Region) 
 /// </summary>
 public sealed record Narrate(Conversation Text) : WorldMapStep;
 
-/// <summary>Removes the box of the narrator.</summary>
+/// <summary>Removes the box of the narrator, and with it the region that is lit and the shadow of the markers.</summary>
 public sealed record ClearNarration : WorldMapStep;
 
 /// <summary>Draws a marker, such as that of a castle or the arrow of an army.</summary>
@@ -115,6 +114,7 @@ public sealed record ShowMarker(
     [property: JsonRequired] int Slot,
     [property: JsonRequired] int Marker) : DialogueCue;
 
+/// <summary>Removes the picture of a marker. Its shadow stays until <see cref="ClearNarration"/> or another marker.</summary>
 public sealed record HideMarker([property: JsonRequired] int Slot) : DialogueCue;
 
 /// <summary>
