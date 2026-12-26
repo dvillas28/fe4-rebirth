@@ -24,3 +24,11 @@ Para $21, medir EON al final de grabaciones de distinta duración dio
 resultados distintos. En Mesen cambió de $FF a $7F en el cuadro 157,
 volvió a $FF en el 201 y a $7F en el 224. Por eso el puente toma los
 registros en un instante fijo, independiente de la longitud del WAV.
+
+Para cada bucle, continuar la emulación una vuelta más allá del WAV.
+Comparar las amplitudes absolutas acumuladas por ventanas de 1600 cuadros (50 ms)
+para música y 64 para movimiento, entre el comienzo del bucle y la
+continuación del controlador. Exigir una correlación de al menos 0,8 en
+una vuelta completa. Este control usa el bucle
+del archivo y no las constantes del extractor. Para los avisos y la
+derrota, comprobar que tras el corte solo queda el residuo de amplitud 1.

@@ -22,6 +22,7 @@ la fase que corresponda. El número es el guion de la CPU, no el comando SPC.
 | $6A | death | Muerte de Finn, Quan o Ethlyn |
 | $6B | chapter-intro | Introducción del capítulo |
 | $6C | abduction | Secuestro de Edain, dos órdenes |
+| $72 | game-over | Derrota, una sola reproducción sin bucle |
 | $73 | reinforcements | Llegada de Lex y Azel, grupo de Quan y toma de Yngvi |
 | $74 | arvis | Aparición de Arvis y conversación con Sigurd |
 | $76 | ending | Final del prólogo |
@@ -49,20 +50,37 @@ horizontal cambia con la unidad. Las órdenes de parada no son archivos.
 | 0 | $05, $06 | map-cursor, menu-cursor | Mover el cursor del mapa o del menú |
 | 0 | $08, $21 | confirm, cancel | Confirmar o cancelar |
 | 0 | $0B, $0C | exp-start | Iniciar y detener el contador de experiencia |
-| 0 | $0D, $23 | exp-tick, stat-gain | Actualizar la barra, subir un atributo |
+| 0 | $0D, $23 | exp-tick, stat-gain | Actualizar la barra de experiencia o aumentar PV, subir un atributo |
+| 0 | $91 | level-up | Subir de nivel |
+| 0 | $92 | obtained | Obtener oro o un objeto |
+| 0 | $93 | loss | Rotura del arma o robo de oro |
+| 0 | $94 | village-gold | Ventana del oro de una aldea |
+| 0 | $95 | castle-taken | Ventana de castillo tomado |
+| 2 | $1A | sortie | Salida de la IA desde un castillo, reubicación 4 |
 | 2 | $01, $02 | walk, march | Movimiento de infantería y unidades pesadas |
 | 2 | $03, $04, $05 | ride, gallop, flight | Movimiento según el sprite, incluidos los montados |
-| 2 | $91, $93 | hit, ranged | Golpe según bit 0 de la acción, a distancia siempre $93 |
+| 2 | $91, $93 | hit, ranged | Golpe según bit 0 del tipo de arma del atacante en $7F454A (0 da $91 y 1 da $93), a distancia $93 |
 | 2 | $94, $95 | fatal, no-damage | Golpe mortal o retroceso sin daño |
 | 2 | $97 | dodge | Esquiva especial de Junior Lord o Prince |
 | 2 | $4E, $3D | critical, skill | Efecto adicional de crítico, activación de habilidad |
-| 2 | $21, $22, $23 | cry-1, cry-2, cry-3 | Voz de derrota según el índice de la tabla $9EB0EC |
-| 2 | $48, $49 | raid, raid-edge | Saqueo de aldea, $49 si X del atacante es cero |
+| 2 | $21, $22, $23 | cry-1, cry-2, cry-3 | Voz de derrota según $9EB0EC. También $21 al tomar un castillo o eliminar un ejército |
+| 2 | $48, $49 | raid, destroyed | Saqueo con oro restante, $49 si queda sin oro o el enemigo destruye un castillo del jugador |
 | 2 | $51, $4B | fire-launch, fire-impact | Lanzamiento e impacto de Fire |
 | 2 | $4C | village-fire | Fuego de la aldea |
 | 2 | $4D, $64 | valflame-orb, valflame-impact | Orbe e impacto de Valflame |
 | 2 | $71 | heal | Inicio de Heal |
-| 2 | $2D, $2C | siblings, crit-arrival | Unión de hermanos y llegada en el crítico especial |
+| 2 | $29, $2C | lovers, crit-arrival | Inicio y llegada en el crítico de amantes |
+| 2 | $2D | siblings | Unión de hermanos en el crítico especial |
+
+Durante el saqueo, rlUnitRaidVillage guarda el oro restante en el campo X
+de la unidad de acción. No es la coordenada de la unidad. Véanse
+engine/map/map_actions.asm y engine/battle/map_battle.asm. Los avisos de
+combate bajan la música con $F7 y la restauran con $E8. Los avisos de
+aldea y castillo están en engine/map/popups.asm. El archivo exp-start
+contiene tres segundos sin bucle. Detenerlo con $0C al acabar la cuenta,
+que avanza una unidad por cuadro hasta un máximo de 100. La orden de
+salida de la IA se incluye por rsRelocateSortieFromCastle, sin afirmar
+que se active en una partida concreta del prólogo.
 
 Consultar engine/map/map_sprites.asm y unit_movement.asm para el movimiento.
 El índice es el ID del sprite sin el bit alto, que selecciona la tabla de
@@ -79,7 +97,8 @@ estéreo durante 240 segundos. La vuelta comienza en $C506, salvo $76
 ($C508). Se elige un período entero dentro de la variación de las vueltas
 y una unión tras la introducción. El tema final requiere más de siete
 segundos de introducción. En $6A la primera vuelta es más larga, por lo
-que para el período se usan las siguientes.
+que se conserva completa y se busca la unión entre los segundos 46 y 47.
+El primer intervalo fue de 1398729 cuadros, 633 más que el período elegido.
 
 | Guion | Tres pasos observados (cuadros) | Período WAV |
 | --- | --- | --- |
@@ -104,3 +123,17 @@ Edain pide $006A (`edain-event.wav`) y la aparición de Evans pide $006B
 (`evans-event.wav`), ambos con byte alto cero. En el puerto 0, $E0 y $E1
 inician fundidos de la música. No generan un WAV propio. Al caer el último
 enemigo, rlCheckVictoryTheme selecciona $20 también fuera del cambio de fase.
+
+
+## Duración de los efectos
+
+Los máximos de la señal de movimiento se repiten cada 8704 cuadros para
+walk y flight, 9728 para march y 10752 para ride y gallop. Se contrasta
+la envolvente de una vuelta con la siguiente a partir de la unión del WAV.
+
+En 25 segundos de observación, los avisos $91 a $95 del puerto 0 y el
+tema de derrota dejan un residuo de eco de amplitud 1. El último segundo
+con amplitud mayor fue el sexto para $95 y el decimoséptimo para la
+derrota. Se guarda hasta la última muestra que supera ese residuo.
+El guion $72 usa $C9 y el puntero llega a $C518 en el cuadro 576362
+sin volver a $C516 en los 240 segundos observados.

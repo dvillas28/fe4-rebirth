@@ -52,16 +52,16 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                 ["march"] = 9728,
                 ["ride"] = 10752,
                 ["gallop"] = 10752,
-                ["flight"] = 8704,
-                ["exp-start"] = 32000
+                ["flight"] = 8704
             };
             string[] effects =
             [
                 "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
                 "hit", "ranged", "fatal", "no-damage", "dodge", "critical", "skill",
-                "cry-1", "cry-2", "cry-3", "raid", "raid-edge", "fire-launch", "fire-impact",
+                "cry-1", "cry-2", "cry-3", "raid", "destroyed", "fire-launch", "fire-impact",
                 "village-fire", "heal", "valflame-orb", "valflame-impact", "siblings", "crit-arrival",
-                "edain-event", "evans-event"
+                "level-up", "obtained", "loss", "village-gold", "castle-taken",
+                "sortie", "lovers", "game-over", "exp-start", "edain-event", "evans-event"
             ];
             Assert.Equal(periods.Count + effects.Length, folder.GetFiles("*.wav").Length);
             foreach (string name in periods.Keys.Concat(effects))
@@ -84,15 +84,13 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                     Assert.Equal(samples.Length / 2 - 1, end);
                     Assert.Equal(period, end + 1 - start);
                     Assert.InRange(start, 1, end - 1);
-                    if (name != "prologue")
+                    if (name == "prologue")
                     {
-                        continue;
+                        Assert.InRange(start, 5 * 32000, 7 * 32000);
                     }
-
-                    Assert.InRange(start, 5 * 32000, 7 * 32000);
                     for (int c = 0; c < 2; c++)
                     {
-                        Assert.InRange(Math.Abs(samples[start * 2 + c] - samples[end * 2 + c]), 0, 128);
+                        Assert.InRange(Math.Abs(samples[start * 2 + c] - samples[end * 2 + c]), 0, name == "prologue" ? 128 : 512);
                     }
                 }
             }

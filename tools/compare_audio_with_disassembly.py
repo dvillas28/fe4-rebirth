@@ -2,9 +2,31 @@
 import ctypes
 from pathlib import Path
 import struct
+from statistics import correlation
 import sys
 import wave
 import tempfile
+
+
+def check_loop(path, pcm, rendered):
+    # Follow the original driver past the WAV boundary and compare its
+    # amplitude envelope with the loop, without assuming a period.
+    header = path.read_bytes()[:112]
+    start, end = struct.unpack_from("<II", header, 88)
+    if header[36:40] != b"smpl" or end + 1 != len(pcm) // 4 or start >= end:
+        raise ValueError(f"{path}: invalid loop")
+    samples = memoryview(rendered).cast("h")
+    frames = end + 1 - start
+    width = 64 if frames < 32000 else 1600
+
+    def envelope(first):
+        return [sum(map(abs, samples[2*i:2*(i+width)]))
+                for i in range(first, first + frames - width + 1, width)]
+
+    match = correlation(envelope(start), envelope(end + 1))
+    print(f"{path.stem}: loop correlation {match:.3f}")
+    if match < 0.8:
+        raise ValueError(f"{path}: loop does not follow the driver's envelope")
 
 
 def compare(root, output, reference=None):
@@ -48,6 +70,7 @@ def compare(root, output, reference=None):
         ("abduction", 0x7E, 0x178, [0xDC, 0xDD, 0xD8, 0xDA, 0xE4, 0xE5]),
         ("reinforcements", 0x9A, 0x1BA, [0xF9, 0xEF, 0x100, 0x137, 0x117, 0x104, 0xE4]),
         ("arvis", 0xCC, 0x21A, [0x103, 0x108, 0xDC, 0xDA]),
+        ("game-over", 0xAC, 0x1E0, [0x106, 0xF9, 0x101]),
         ("ending", 0xCE, 0x21E, [0xF9, 0xDC, 0x12E, 0xE0, 0xDE, 0xEA, 0xE3]),
     ]
     effects = {
@@ -55,8 +78,10 @@ def compare(root, output, reference=None):
         "walk": 0x1001, "march": 0x1002, "ride": 0x1003, "gallop": 0x1004, "flight": 0x1005,
         "hit": 0x1091, "ranged": 0x1093, "fatal": 0x1094, "no-damage": 0x1095, "dodge": 0x1097,
         "critical": 0x104E, "skill": 0x103D, "cry-1": 0x1021, "cry-2": 0x1022, "cry-3": 0x1023,
-        "raid": 0x1048, "raid-edge": 0x1049, "fire-launch": 0x1051, "fire-impact": 0x104B,
+        "raid": 0x1048, "destroyed": 0x1049, "fire-launch": 0x1051, "fire-impact": 0x104B,
         "village-fire": 0x104C, "heal": 0x1071, "valflame-orb": 0x104D, "valflame-impact": 0x1064,
+        "level-up": 0x91, "obtained": 0x92, "loss": 0x93, "village-gold": 0x94, "castle-taken": 0x95,
+        "lovers": 0x1029, "sortie": 0x1001A,
         "siblings": 0x102D, "crit-arrival": 0x102C, "stat-gain": 35,
         "edain-event": 0x1006A, "evans-event": 0x1006B,
         "exp-start": 11, "exp-tick": 13,
@@ -65,7 +90,7 @@ def compare(root, output, reference=None):
     def check(name, command, loop, script=None):
         with wave.open(str(output / (name + ".wav")), "rb") as wav:
             pcm = wav.readframes(wav.getnframes())
-        expected = ctypes.create_string_buffer(max(128000 * 3, len(pcm) + 64000))
+        expected = ctypes.create_string_buffer(max(128000 * 3, len(pcm) * 2 if loop else len(pcm) + 256000))
         registers = ctypes.create_string_buffer(128)
         result = render(bytes(state), len(state), bytes(blocks), len(blocks),
                         command, expected, len(expected) // 2, registers)
@@ -78,11 +103,19 @@ def compare(root, output, reference=None):
                 if actual != original:
                     raise ValueError(f"{name}: DSP ${address:02X} = ${actual:02X}, Mesen ${original:02X}")
             print(f"{name}: {len(addresses)} matching DSP registers")
-        if not loop and any(expected.raw[len(pcm):]):
+        if loop:
+            check_loop(output / (name + ".wav"), pcm, expected.raw)
+        elif command == 11:
+            if len(pcm) < 128000 * 2:
+                raise ValueError("Experience counter needs at least two seconds before its stop command")
+        elif command == 201 or 0x91 <= command <= 0x95:
+            if max(map(abs, memoryview(expected.raw)[len(pcm):].cast("h"))) > 1:
+                raise ValueError(f"{name}: signal above the echo floor after the WAV")
+        elif any(expected.raw[len(pcm):]):
             raise ValueError(f"{name}: effect was truncated")
         print(f"{name}: {len(pcm) // 2} matching samples")
 
-    scripts = (0x11, 0x21, 0x1D, 0x20, 0x5E, 0x68, 0x6A, 0x6B, 0x6C, 0x73, 0x74, 0x76)
+    scripts = (0x11, 0x21, 0x1D, 0x20, 0x5E, 0x68, 0x6A, 0x6B, 0x6C, 0x73, 0x74, 0x72, 0x76)
     for script, (name, sequence, instruments, samples) in zip(scripts, songs, strict=True):
         blocks = bytearray(startup)
         upload(0xC500, "sequences", sequence)
@@ -97,10 +130,10 @@ def compare(root, output, reference=None):
         upload(0xFD98, "directories", 0x32C)
         upload(0x4BA7, "samples", 0x32D)
         blocks.extend(bytes(4))
-        check(name, 203 if phase else 200, True, script)
+        check(name, 203 if phase else 201 if script == 0x72 else 200, script != 0x72, script)
         if name == "prologue":
             for effect, command in effects.items():
-                check(effect, command, command == 11 or 0x1001 <= command <= 0x1005)
+                check(effect, command, 0x1001 <= command <= 0x1005)
 
 
 if __name__ == "__main__":

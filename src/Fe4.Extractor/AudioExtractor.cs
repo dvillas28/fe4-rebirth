@@ -25,17 +25,22 @@ public sealed class AudioExtractor(Rom rom)
             (0x5E, "world-map", 2199128), (0x68, "talk", 725933),
             (0x6A, "death", 1398096), (0x6B, "chapter-intro", 1677984),
             (0x6C, "abduction", 507373), (0x73, "reinforcements", 590241),
-            (0x74, "arvis", 1199147), (0x76, "ending", 1088899)
+            (0x74, "arvis", 1199147), (0x76, "ending", 1088899),
+            (0x72, "game-over", 0)
         })
         {
             _uploads.Clear();
             int play = Prepare(id);
             byte[] blocks = _uploads.ToArray();
-            SaveClip(folder, name, play, blocks, period, id is 0x20 or 0x76 ? 10 : 6);
+            int introSeconds = id switch
+            {
+                0x6A => 46, // The first pass is 633 frames longer than later passes.
+                0x20 or 0x76 => 10,
+                _ => 6
+            };
+            SaveClip(folder, name, play, blocks, period, introSeconds);
             if (id == 0x11)
             {
-                SaveClip(folder, "exp-start", 11, blocks, 32000, 0);
-
                 // One complete gait, starting after the first attack of the sample.
                 foreach (var (movement, mode, frames) in new[]
                 {
@@ -49,15 +54,18 @@ public sealed class AudioExtractor(Rom rom)
                 foreach (var (effect, command) in new[]
                 {
                     ("map-cursor", 5), ("menu-cursor", 6), ("confirm", 8), ("cancel", 33),
-                    ("exp-tick", 13), ("stat-gain", 35),
+                    ("exp-start", 11), ("exp-tick", 13), ("stat-gain", 35),
+                    ("level-up", 0x91), ("obtained", 0x92), ("loss", 0x93),
+                    ("village-gold", 0x94), ("castle-taken", 0x95),
                     ("hit", 0x1091), ("ranged", 0x1093), ("fatal", 0x1094),
                     ("no-damage", 0x1095), ("dodge", 0x1097), ("critical", 0x104E),
                     ("skill", 0x103D), ("cry-1", 0x1021), ("cry-2", 0x1022), ("cry-3", 0x1023),
-                    ("raid", 0x1048), ("raid-edge", 0x1049), ("fire-launch", 0x1051),
+                    ("raid", 0x1048), ("destroyed", 0x1049), ("fire-launch", 0x1051),
                     ("fire-impact", 0x104B), ("village-fire", 0x104C), ("heal", 0x1071),
                     ("valflame-orb", 0x104D), ("valflame-impact", 0x1064),
                     // Event commands select port 2 with a zero high byte.
                     ("edain-event", 0x1006A), ("evans-event", 0x1006B),
+                    ("sortie", 0x1001A), ("lovers", 0x1029),
                     ("siblings", 0x102D), ("crit-arrival", 0x102C)
                 })
                 {
@@ -69,7 +77,12 @@ public sealed class AudioExtractor(Rom rom)
 
     private void SaveClip(string folder, string name, int command, byte[] blocks, int period, int intro)
     {
-        int frames = period == 0 ? 96000 : period + (intro + 1) * 32000 + 2;
+        int frames = command switch
+        {
+            0xC9 => 20 * 32000,
+            >= 0x91 and <= 0x95 => 8 * 32000,
+            _ => period == 0 ? 96000 : period + (intro + 1) * 32000 + 2
+        };
         var pcm = new short[frames * 2];
         int status;
         try
@@ -84,6 +97,18 @@ public sealed class AudioExtractor(Rom rom)
         if (status < 0 || command is 0xCB or 0xC8 && (status & 2) == 0 || !pcm.Any(value => value != 0))
         {
             throw new RomException($"SPC command ${command:X2} failed ({status}). Check the ROM and fe4spc library.");
+        }
+
+        // The echo on jingles and game over settles at +/-1 indefinitely.
+        if (command is 0xC9 or (>= 0x91 and <= 0x95))
+        {
+            int last = Array.FindLastIndex(pcm, sample => sample is < -1 or > 1);
+            if (last < 0 || last >= pcm.Length - 32000)
+            {
+                throw new RomException($"Unexpected audio tail for ${command:X2}. Check the ROM and fe4spc library.");
+            }
+
+            Array.Resize(ref pcm, (last / 2 + 1) * 2);
         }
 
         WaveWriter.Save(Path.Combine(folder, name + ".wav"), pcm, period, intro);
@@ -117,8 +142,14 @@ public sealed class AudioExtractor(Rom rom)
 
         Upload(Local(Local(Header + 14)), false);
         int script = Local(Local(Header + 4) + (id - 1) * 2);
+        int play = id switch
+        {
+            <= 0x21 => 0xCB,
+            0x72 => 0xC9,
+            _ => 0xC8
+        };
         if (rom.Word(script) != (id <= 0x21 ? 0x2C04 : 0x2C00) || rom.Word(script + 4) != 0x4400
-            || rom.Word(script + 6) != (id <= 0x21 ? 0xCB : 0xC8) || rom.Word(script + 8) != 0)
+            || rom.Word(script + 6) != play || rom.Word(script + 8) != 0)
         {
             throw Invalid(script);
         }
