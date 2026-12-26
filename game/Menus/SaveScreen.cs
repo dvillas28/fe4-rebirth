@@ -5,7 +5,7 @@ using Godot;
 namespace Fe4.Game.Menus;
 
 /// <summary>The saved games, to load one or to choose where to save.</summary>
-/// <remarks>As in the original, there are four and it starts on the last one saved. Only replacing one is asked again.</remarks>
+/// <remarks>As in the original, there are four. Only replacing one is asked again.</remarks>
 public partial class SaveScreen : GameWindow
 {
     private const int TitleSize = 28;
@@ -30,13 +30,16 @@ public partial class SaveScreen : GameWindow
     }
 
     /// <param name="slots">All of them, as they are now.</param>
-    /// <param name="isSaving">Whether the player chooses where to save, and not what to load.</param>
+    /// <param name="current">
+    /// Where the game being played was last saved or loaded, to start there and save. Null to load, which starts on the last
+    /// one saved. Both are as in the original.
+    /// </param>
     /// <param name="choose">Saves or loads. Returns what went wrong, or null if nothing did.</param>
     /// <param name="close">Leaves without choosing.</param>
-    public SaveScreen(IReadOnlyList<SaveSlot> slots, bool isSaving, Func<SaveSlot, string?> choose, Action close)
+    public SaveScreen(IReadOnlyList<SaveSlot> slots, int? current, Func<SaveSlot, string?> choose, Action close)
         : base(null)
     {
-        (_slots, _isSaving, _choose, _close) = (slots, isSaving, choose, close);
+        (_slots, _isSaving, _choose, _close) = (slots, current is not null, choose, close);
         CustomMinimumSize = new Vector2(760, 0);
         Lines.AddThemeConstantOverride("separation", 10);
         AddTitle();
@@ -44,7 +47,7 @@ public partial class SaveScreen : GameWindow
         AddMessage();
         SetAnchorsPreset(LayoutPreset.Center);
         (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
-        Select((SaveSlots.LatestOf(slots)?.Number ?? slots.FirstOrDefault(slot => !slot.IsEmpty)?.Number ?? 1) - 1);
+        Select((current ?? SaveSlots.LatestOf(slots)?.Number ?? slots.FirstOrDefault(slot => !slot.IsEmpty)?.Number ?? 1) - 1);
     }
 
     /// <summary>Where the game keeps the saved games. The tests use another one.</summary>
@@ -164,7 +167,7 @@ public partial class SaveScreen : GameWindow
             line.AddChild(Text("Latest", SmallText, new Color(0.98f, 0.8f, 0.4f)));
         }
 
-        line.AddChild(Text(slot.SavedAt?.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) ?? "", SmallText, Dim));
+        line.AddChild(Text(slot.SavedAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) ?? "", SmallText, Dim));
         return line;
     }
 

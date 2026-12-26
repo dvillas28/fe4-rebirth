@@ -127,6 +127,9 @@ public partial class BattleControl : Node
         });
     }
 
+    /// <summary>The slot where this battle was last saved or loaded. As in the original, a new game has the first.</summary>
+    public int SlotInUse { get; set; } = 1;
+
     /// <summary>Returns where the lord is, who is the chapter's first unit. Inside a castle, it is the gate.</summary>
     private Tile PlaceOfLord() =>
         State.AllUnits.Where(unit => unit.Army == ChapterData.PlayerArmy).MinBy(unit => unit.Id)!.Position;
@@ -1117,12 +1120,18 @@ public partial class BattleControl : Node
     private void OpenSaves(Action next)
     {
         CloseWindows();
-        _saves = new SaveScreen(SaveScreen.Slots.Read(), isSaving: true, SaveIn, next);
+        _saves = new SaveScreen(SaveScreen.Slots.Read(), SlotInUse, SaveIn, next);
         _map.Interface.AddChild(_saves);
         Enter(BattleStep.Saves, _saves.GoBack);
 
         string? SaveIn(SaveSlot slot)
         {
+            // Another window of the game may have saved there, and nobody has been asked about losing that.
+            if (SaveScreen.Slots.HasChanged(slot))
+            {
+                return $"Slot {slot.Number} has changed since these were shown. Go back and choose Save again to see what it has.";
+            }
+
             try
             {
                 SaveScreen.Slots.Write(slot.Number, Save());
@@ -1132,7 +1141,7 @@ public partial class BattleControl : Node
                 return $"The game could not be saved. Check that the disk has room and can be written. {error.Message}";
             }
 
-            _kept = State;
+            (_kept, SlotInUse) = (State, slot.Number);
             Run(async () =>
             {
                 await Playback.ShowMessage($"Saved in slot {slot.Number}", Allegiance.Own);

@@ -331,6 +331,17 @@ public sealed class SavedGameTests : IDisposable
         Assert.Contains("needs a 7x5 map", error.Message);
     }
 
+    [Fact]
+    public void RejectsABattleWithoutUnitsOfThePlayer()
+    {
+        var saved = Save(FullState());
+        var foes = saved with { Units = [.. saved.Units.Where(unit => unit.Army != Player)] };
+
+        Assert.NotEmpty(foes.Units);
+        var error = Assert.Throws<InvalidDataException>(() => foes.Resume(Data, Chapter, Map));
+        Assert.Contains("The player has no units", error.Message);
+    }
+
     /// <summary>With a valid checksum, so the file itself is read.</summary>
     [Fact]
     public void RejectsListsWithAnEmptyPlace()

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/fe4.png" alt="FE4 en dorado sobre un estandarte azul con una espada" width="128" height="128">
+  <img src="docs/assets/fe4-rebirth.png" alt="FE4 Rebirth en dorado sobre un estandarte azul con una espada" width="200" height="200">
 </p>
 
 # FE4 Rebirth

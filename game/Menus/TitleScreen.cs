@@ -194,7 +194,7 @@ public partial class TitleScreen : Control
     {
         _content.Hide();
         SaveScreen saves = null!;
-        saves = new SaveScreen(SaveScreen.Slots.Read(), isSaving: false, _play, Close);
+        saves = new SaveScreen(SaveScreen.Slots.Read(), current: null, _play, Close);
         (_saves, _goBack) = (saves, saves.GoBack);
         AddChild(saves);
 

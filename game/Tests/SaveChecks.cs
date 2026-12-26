@@ -50,7 +50,7 @@ public partial class InputCheck
         await UntilReady();
     }
 
-    /// <summary>Starts, saves, leaves, closes the game, goes on, and saves again, with one device from beginning to end.</summary>
+    /// <summary>Starts, saves, leaves, opens the title anew, goes on, and saves again, with one device from beginning to end.</summary>
     private async Task CheckSaving(Device device)
     {
         DeleteSaves();
@@ -84,7 +84,7 @@ public partial class InputCheck
         await device.OpenMapMenu();
         await device.ChooseOption("Save");
         Check(_map.Battle.Step == BattleStep.Saves);
-        Check(TextIn(Saves).StartsWith("Save game|Back|Slot 1|Empty|Slot 2|Empty|Slot 3|Empty|Slot 4|Empty"));
+        Check(TextIn(Saves).StartsWith("Save game|Back|Slot 1|Empty|Slot 2|Empty|Slot 3|Empty|Slot 4|Empty") && Saves.Selected == 0);
         await device.LeaveSaves();
         Check(_map.Battle.Step == BattleStep.Free && !File.Exists(FileOf(1)));
         var saved = Everything();
@@ -217,8 +217,40 @@ public partial class InputCheck
         Check(Screens.Map is null && Saves.Message.StartsWith("The saved game does not fit the data"));
         Check(Saves.GetGlobalRect().End.Y <= GetViewport().GetVisibleRect().Size.Y);
         await keyboard.LeaveSaves();
+        // It is whole, but nobody of the player's is there.
+        SaveFile.Write(FileOf(4), game with { Units = [.. game.Units.Where(unit => unit.Army != ChapterData.PlayerArmy)] });
+        await OpenTitle();
+        await keyboard.ChooseInTitle("Continue");
+        await Frames(2);
+        Check(Screens is { Map: null, Title: not null } && Screens.Title.Message.Contains("The player has no units"));
+        Check(Screens.GetChildCount() == 1);
+
+        // Saving starts on the slot of the game that is being played, and not on the last one saved.
+        File.Delete(FileOf(1));
+        SaveFile.Write(FileOf(2), game);
+        File.SetLastWriteTime(FileOf(2), DateTime.Now.AddMinutes(-2));
+        await OpenTitle();
+        await keyboard.ChooseInTitle("Load game");
+        Check(Saves.Selected == 3);
+        await keyboard.ChooseSlot(2);
+        await GoToBattle();
+        await Tap(PhysicalKey(Key.M));
+        await keyboard.ChooseOption("Save");
+        Check(Saves.Selected == 1);
+        await keyboard.LeaveSaves();
+        await OpenTitle();
         await keyboard.ChooseInTitle("New game");
         await GoToBattle();
+        await Tap(PhysicalKey(Key.M));
+        await keyboard.ChooseOption("Save");
+        Check(Saves.Selected == 0);
+
+        // Something else saves in an empty slot while the window is open.
+        SaveFile.Write(FileOf(1), game with { Turn = 12 });
+        await keyboard.ChooseSlot(1);
+        Check(_map.Battle.Step == BattleStep.Saves && Saves.Message.StartsWith("Slot 1 has changed"));
+        Check(SaveFile.Read(FileOf(1)).Turn == 12);
+        await keyboard.LeaveSaves();
 
         // A folder where the file goes cannot be replaced.
         DeleteSaves();

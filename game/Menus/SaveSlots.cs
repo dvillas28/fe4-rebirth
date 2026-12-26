@@ -5,7 +5,7 @@ namespace Fe4.Game.Menus;
 /// <summary>One of the places for a saved game.</summary>
 /// <param name="Number">From 1.</param>
 /// <param name="Game">What it has, or null if it is empty or cannot be read.</param>
-/// <param name="SavedAt">When it was saved, or null if it is empty.</param>
+/// <param name="SavedAt">When it was saved, in universal time, which never goes back. Null if it is empty.</param>
 /// <param name="Problem">Why it cannot be read, or null if it can or if it is empty.</param>
 public sealed record SaveSlot(int Number, SavedGame? Game = null, DateTime? SavedAt = null, string? Problem = null)
 {
@@ -26,6 +26,9 @@ public sealed class SaveSlots(string folder)
     /// </summary>
     public void Write(int number, SavedGame game) => SaveFile.Write(FileOf(number), game);
 
+    /// <summary>Whether something else has written or deleted a slot since it was read.</summary>
+    public bool HasChanged(SaveSlot slot) => Read(slot.Number).SavedAt != slot.SavedAt;
+
     /// <summary>Returns the last one saved among those that can be read, or null if there is none.</summary>
     public static SaveSlot? LatestOf(IEnumerable<SaveSlot> slots) =>
         slots.Where(slot => slot.Game is not null).MaxBy(slot => slot.SavedAt);
@@ -43,7 +46,7 @@ public sealed class SaveSlots(string folder)
                 return new SaveSlot(number);
             }
 
-            savedAt = File.GetLastWriteTime(file);
+            savedAt = File.GetLastWriteTimeUtc(file);
             return new SaveSlot(number, SaveFile.Read(file), savedAt);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)

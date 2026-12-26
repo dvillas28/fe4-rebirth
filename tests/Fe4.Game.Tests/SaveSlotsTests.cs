@@ -43,6 +43,34 @@ public sealed class SaveSlotsTests : IDisposable
         Assert.Equal(4, SaveSlots.LatestOf(Slots.Read())!.Number);
     }
 
+    /// <summary>When the clocks go back, a later game can have an earlier local time.</summary>
+    [Fact]
+    public void TheDateIsInUniversalTime()
+    {
+        var date = new DateTime(2026, 4, 5, 3, 5, 0, DateTimeKind.Utc);
+        Slots.Write(1, GameAt(turn: 1));
+        File.SetLastWriteTimeUtc(FileOf(1), date);
+
+        var savedAt = Slots.Read()[0].SavedAt!.Value;
+
+        Assert.Equal((date, DateTimeKind.Utc), (savedAt, savedAt.Kind));
+    }
+
+    [Fact]
+    public void ASlotHasChangedIfSomethingElseWritesOrDeletesIt()
+    {
+        var empty = Slots.Read()[0];
+        Assert.False(Slots.HasChanged(empty));
+
+        Slots.Write(1, GameAt(turn: 1));
+        Assert.True(Slots.HasChanged(empty));
+        var used = Slots.Read()[0];
+        Assert.False(Slots.HasChanged(used));
+
+        File.Delete(FileOf(1));
+        Assert.True(Slots.HasChanged(used));
+    }
+
     [Fact]
     public void ADamagedGameSaysSoInItsSlotAndTheRestCanBeRead()
     {

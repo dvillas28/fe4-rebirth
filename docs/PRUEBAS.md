@@ -10,7 +10,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 1. Con un script temporal, capturar a 1280 × 720 el título, guardar, reemplazar, cargar con un archivo dañado y volver al título. Repetir a 1680 × 720 y 1024 × 768.
 2. Mostrar las capturas al autor, con dos versiones del título.
-3. `InputCheck`, que corre `tools/check.sh`: guardar, reemplazar, cargar y volver con mouse, teclado y control. Cargar partidas dañadas, de otro capítulo y con un personaje que no existe.
+3. `InputCheck`, que corre `tools/check.sh`: guardar, reemplazar, cargar y volver con mouse, teclado y control. Cargar partidas dañadas, de otra versión, de otro capítulo, con un personaje que no existe y sin unidades del jugador.
 4. Abrir el proyecto con el nombre nuevo e imprimir la carpeta del usuario.
 
 **Esperado:** nada se corta ni se tapa. La partida cargada es la guardada. Una que no se puede usar dice por qué y no impide usar las demás. La carpeta del usuario no cambia.

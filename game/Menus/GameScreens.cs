@@ -1,5 +1,4 @@
 using Fe4.Core.Data;
-using Fe4.Core.Saves;
 using Fe4.Game.Map;
 using Fe4.Game.Play;
 using Godot;
@@ -37,15 +36,16 @@ public partial class GameScreens : Node
 
     private void ShowTitle(string mapFolder)
     {
-        Title = new TitleScreen(slot => Play(slot?.Game));
+        Title = new TitleScreen(Play);
         AddChild(Title);
         Title.Open(mapFolder);
     }
 
     /// <summary>Starts a battle in place of the title. Returns what went wrong, and then the title stays, or null.</summary>
-    /// <param name="saved">What to go on with, or null for a new game.</param>
-    private string? Play(SavedGame? saved)
+    /// <param name="slot">What to go on with, or null for a new game.</param>
+    private string? Play(SaveSlot? slot)
     {
+        var saved = slot?.Game;
         if (saved is not null && !Names.HasChapter(saved.Chapter))
         {
             return $"This version of the game does not have the chapter \"{saved.Chapter}\". Open the saved game with the version that saved it.";
@@ -56,10 +56,16 @@ public partial class GameScreens : Node
         try
         {
             map.Open(_dataFolder, saved?.Chapter ?? FirstChapter, saved);
+            map.Battle.SlotInUse = slot?.Number ?? 1;
         }
-        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception error)
         {
             map.Free();
+            if (error is not (IOException or InvalidDataException or UnauthorizedAccessException))
+            {
+                throw;
+            }
+
             GD.PushWarning(error.Message);
             return error.Message;
         }

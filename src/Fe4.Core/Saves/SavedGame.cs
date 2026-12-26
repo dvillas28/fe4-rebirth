@@ -179,6 +179,8 @@ public sealed record SavedGame
                 unit.EquippedSlot is not { } slot || (slot >= 0 && slot < unit.Inventory.Length),
                 $"Unit {unit.Id} has no item in place {unit.EquippedSlot}, which it has equipped.");
         }
+
+        Require(Units.Any(unit => unit.Army == ChapterData.PlayerArmy), "The player has no units.");
     }
 
     private static void Require(bool condition, string problem)
