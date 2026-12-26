@@ -100,7 +100,13 @@ godot --headless --path game --export-debug "Windows x86_64" "$PWD/build/windows
 
 Godot puede terminar con código 0 aunque la exportación falle: hay que revisar que no imprima `ERROR` y que cada carpeta tenga su `data_Fe4.Game_*`. Para mover el juego se copia la carpeta completa.
 
-Al abrir la exportación por primera vez, elige la ROM japonesa 1.0 y, si quieres texto en inglés, Project Naga. Pulsa `Extract data`. Los datos quedan en `user://data`. Si cambia la versión del formato, el juego vuelve a pedir las ROMs. Para añadir Project Naga después, cierra el juego y cambia el nombre de la carpeta `data` dentro de `~/.local/share/godot/app_userdata/FE4` (Linux) o `%APPDATA%\Godot\app_userdata\FE4` (Windows). Al abrirlo, elige ambas ROMs. Conserva la carpeta anterior hasta comprobar la nueva extracción.
+Al abrir la exportación por primera vez, elige la ROM japonesa 1.0 y, si quieres texto en inglés, Project Naga. Pulsa `Extract data`. Los datos quedan en `user://data`. Si cambia la versión del formato, el juego vuelve a pedir las ROMs.
+
+Si el título abre pero *New game* o *Continue* indica que falta un archivo de los datos extraídos (por ejemplo, `map-sprites/cursor.png`), puedes volver a extraer sin perder las partidas. El mismo procedimiento permite añadir Project Naga después.
+
+1. Cierra el juego y abre `~/.local/share/godot/app_userdata/FE4` en Linux o `%APPDATA%\Godot\app_userdata\FE4` en Windows.
+2. Cambia el nombre de `data` a uno libre, como `data-respaldo`. Deja `saves` y `settings.cfg` donde están.
+3. Abre el juego, elige las ROMs y pulsa *Extract data*. Conserva el respaldo hasta comprobar que puedes jugar.
 
 Una exportación de prueba incluye rutas de la máquina donde se compiló, así que no es para distribuir.
 

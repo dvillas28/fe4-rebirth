@@ -10,6 +10,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **DAN-124.** Se repitieron sin ventana el arranque del proyecto sin `extracted/` y el de la exportación con una referencia a una carpeta vacía. El editor informó de la falta de `map.json` y la exportación ofreció extraer otra vez. Ya no aparecieron los avisos de recursos sin liberar.
 
+**Fallo al continuar.** En una copia sin `map-sprites/cursor.png`, el título abrió y *Continue* indicó qué archivo faltaba. Tras cerrar, renombrar `data` a `data-respaldo` y extraer de nuevo desde el selector, *Continue* retomó el turno 1. Los hashes de la partida y los ajustes se conservaron.
+
 ## 2026-12-26 · Primera ejecución en Linux (DAN-94, versiones 1 a 3)
 
 **Caso y pasos.** En una copia de la exportación con carpeta de usuario vacía, un script temporal de Godot rellenó los campos y activó el botón de extracción. Primero usó Project Naga como japonesa, después el ZIP japonés y Project Naga en sus campos. Se volvió a abrir la exportación original con esa carpeta.
