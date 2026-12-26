@@ -8,7 +8,33 @@ import wave
 import tempfile
 
 
-def check_loop(path, pcm, rendered):
+# Stereo frames at successive returns of SPC RAM pointer $24 to $C506
+# ($C508 for the ending), observed one frame at a time. For death, exclude
+# the longer first pass, which starts at frame 24004.
+PATTERN_RETURNS = {
+    "prologue": (113141, 1910713, 3708281, 5505801),
+    "allied": (117538, 1107969, 2098231, 3088491),
+    "victory": (315454, 1010133, 1704853, 2399493),
+    "verdane": (126730, 1636708, 3146592, 4656603),
+    "world-map": (4454, 2203560, 4402680, 6601838),
+    "talk": (8407, 734294, 1460246, 2186198),
+    "death": (1422733, 2820813, 4218893, 5617037),
+    "chapter-intro": (7383, 1685335, 3363351, 5041303),
+    "abduction": (51710, 559007, 1066399, 1573743),
+    "reinforcements": (158997, 749272, 1339548, 1929752),
+    "arvis": (10031, 1209198, 2408302, 3607470),
+    "ending": (250363, 1339264, 2428176, 3517056),
+}
+
+
+def check_music_period(name, start, frames):
+    returns = PATTERN_RETURNS[name]
+    intervals = [b - a for a, b in zip(returns, returns[1:])]
+    if start < returns[0] or not min(intervals) <= frames <= max(intervals):
+        raise ValueError(f"{name}: loop at {start} for {frames} frames disagrees with SPC returns {returns}")
+
+
+def check_loop(path, pcm, rendered, music):
     # Follow the original driver past the WAV boundary and compare its
     # amplitude envelope with the loop, without assuming a period.
     header = path.read_bytes()[:112]
@@ -17,7 +43,9 @@ def check_loop(path, pcm, rendered):
         raise ValueError(f"{path}: invalid loop")
     samples = memoryview(rendered).cast("h")
     frames = end + 1 - start
-    width = 64 if frames < 32000 else 1600
+    if music:
+        check_music_period(path.stem, start, frames)
+    width = 1600 if music else 64
 
     def envelope(first):
         return [sum(map(abs, samples[2*i:2*(i+width)]))
@@ -104,7 +132,7 @@ def compare(root, output, reference=None):
                     raise ValueError(f"{name}: DSP ${address:02X} = ${actual:02X}, Mesen ${original:02X}")
             print(f"{name}: {len(addresses)} matching DSP registers")
         if loop:
-            check_loop(output / (name + ".wav"), pcm, expected.raw)
+            check_loop(output / (name + ".wav"), pcm, expected.raw, script is not None)
         elif command == 11:
             if len(pcm) < 128000 * 2:
                 raise ValueError("Experience counter needs at least two seconds before its stop command")

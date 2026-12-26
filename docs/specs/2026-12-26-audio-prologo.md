@@ -48,7 +48,7 @@ horizontal cambia con la unidad. Las órdenes de parada no son archivos.
 | Puerto | Orden | Archivo | Momento |
 | --- | --- | --- | --- |
 | 0 | $05, $06 | map-cursor, menu-cursor | Mover el cursor del mapa o del menú |
-| 0 | $08, $21 | confirm, cancel | Confirmar o cancelar |
+| 0 | $08, $21 | confirm, cancel | Tomar una unidad o cancelar |
 | 0 | $0B, $0C | exp-start | Iniciar y detener el contador de experiencia |
 | 0 | $0D, $23 | exp-tick, stat-gain | Actualizar la barra de experiencia o aumentar PV, subir un atributo |
 | 0 | $91 | level-up | Subir de nivel |
@@ -70,13 +70,20 @@ horizontal cambia con la unidad. Las órdenes de parada no son archivos.
 | 2 | $4D, $64 | valflame-orb, valflame-impact | Orbe e impacto de Valflame |
 | 2 | $71 | heal | Inicio de Heal |
 | 2 | $29, $2C | lovers, crit-arrival | Inicio y llegada en el crítico de amantes |
-| 2 | $2D | siblings | Unión de hermanos en el crítico especial |
+| 2 | $2C, $2D | crit-arrival, siblings | Inicio del crítico de hermanos y unión 32 cuadros después |
+
+En el crítico de Sigurd y Ethlyn, rlProcScriptedCritSiblingEffectInit pide
+$2C al comenzar. El guion espera 32 cuadros de juego antes de llamar a
+rlScriptedCritSiblingMerge ($2D). El nombre crit-arrival alude a la llegada
+en el crítico de amantes. El mismo archivo abre el de hermanos.
 
 Durante el saqueo, rlUnitRaidVillage guarda el oro restante en el campo X
 de la unidad de acción. No es la coordenada de la unidad. Véanse
 engine/map/map_actions.asm y engine/battle/map_battle.asm. Los avisos de
-combate bajan la música con $F7 y la restauran con $E8. Los avisos de
-aldea y castillo están en engine/map/popups.asm. El archivo exp-start
+combate bajan la música con $F7 y la restauran con $E8. En
+engine/map/popups.asm la ventana del oro de una aldea envía $F7 antes
+de $94 y $E8 al cerrar. La ventana de castillo tomado ($95) mantiene
+el volumen. El archivo exp-start
 contiene tres segundos sin bucle. Detenerlo con $0C al acabar la cuenta,
 que avanza una unidad por cuadro hasta un máximo de 100. La orden de
 salida de la IA se incluye por rsRelocateSortieFromCastle, sin afirmar

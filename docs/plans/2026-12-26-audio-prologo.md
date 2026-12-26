@@ -32,3 +32,14 @@ continuación del controlador. Exigir una correlación de al menos 0,8 en
 una vuelta completa. Este control usa el bucle
 del archivo y no las constantes del extractor. Para los avisos y la
 derrota, comprobar que tras el corte solo queda el residuo de amplitud 1.
+
+La correlación detecta cambios grandes de ritmo. Por sí sola admite
+desplazamientos de 633 cuadros e incluso de 1600 en algunos temas. En
+$6A se obtuvo 0,814 con ventanas de 50 ms y 0,739 con ventanas de 10 ms
+sobre la vuelta completa. El promedio de 50 ms suaviza variaciones breves
+de amplitud. Para comprobar el período se usan además cuatro pasos del
+puntero $24 registrados durante la medición. El inicio debe ser posterior
+o igual al primer paso estable y la longitud debe quedar entre el menor
+y el mayor de los tres intervalos. En $6A se excluye la primera vuelta
+más larga. Comprobar que se rechaza un inicio en el segundo 6 para $6A
+y cambios de ±633 y ±1600 cuadros en los doce períodos musicales.
