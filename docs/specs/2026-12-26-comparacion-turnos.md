@@ -1,9 +1,10 @@
 # Comparación por órdenes del prólogo
 
 El original resuelve las órdenes entre cuadros de animación. Comparar cuadros
-dependería de la velocidad de presentación. Comparar solo el final perdería
-diferencias transitorias. Por eso se compara cada orden al recuperar el control,
-incluidas las fases enemigas y eventos que resuelve el fin de turno.
+dependería de la velocidad de presentación. Se compara cada orden del jugador
+cuando recupera el control. En «Fin de turno» se comprueba el resultado conjunto
+de las fases enemigas y los eventos. Las acciones individuales de la IA y las
+diferencias que desaparecen antes de volver al jugador quedan fuera de la prueba.
 
 Mesen inicia una partida aislada con el arranque de DAN-80. Solo el estado
 inicial del azar (tabla completa y posición) pasa a Core. Cada lado ejecuta

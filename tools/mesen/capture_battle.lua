@@ -8,6 +8,11 @@ local function turn() return word(0xD8F) end
 local function army() return word(0xD91) end
 
 local names = {}
+-- rlDeleteUnit can release a pointer and a reinforcement of the same type
+-- can reuse it before the next player order. Forget the selected unit then.
+emu.addMemoryCallback(function()
+  names[word(0x56F)] = nil
+end, emu.callbackType.exec, 0x8483B8)
 local log = assert(io.open(OUTPUT .. "original.txt", "w"))
 local function record(step)
   local function write(unit, field, value)
@@ -18,6 +23,7 @@ local function record(step)
   write("game", "position", word(0x4A2))
   for i = 0, 54 do write("game", "rng-" .. i, byte(0x46B + i)) end
 
+  local alive = {}
   for slot = 0, 142, 2 do
     if word(0x438B + slot) & 0x80 ~= 0 then
       local unit = word(0x46EB + slot)
@@ -25,8 +31,9 @@ local function record(step)
       local enemy = byte(unit) == 3
       local id = emu.readWord(pointer(unit + (enemy and 10 or 7)), memory)
       -- Keep the first tile to distinguish multiple copies of a generic enemy.
-      names[unit] = names[unit] or string.format("%d@%d,%d", id, x, y)
-      local name = names[unit]
+      local previous = names[unit]
+      local name = previous and previous.id == id and previous.name or string.format("%d@%d,%d", id, x, y)
+      alive[unit] = {id = id, name = name}
       write(name, "x", x)
       write(name, "y", y)
       write(name, "army", word(0x477B + slot))
@@ -41,6 +48,7 @@ local function record(step)
       end
     end
   end
+  names = alive
   log:flush()
 end
 

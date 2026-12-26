@@ -6,6 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import heavy
 from mesen import emulator
 from mesen.state import first_difference, read_state
 
@@ -19,10 +20,11 @@ def replay(folder, original):
     seed = folder / "seed.txt"
     seed.write_text(" ".join(str(original[0, "game", field]) for field in fields))
     output = folder / "core.txt"
-    subprocess.run([
-        "dotnet", "run", "--project", ROOT / "tools/BattleReplay", "--",
-        ROOT / "extracted", seed, output, *ORDERS,
-    ], check=True, cwd=ROOT)
+    with heavy.turn("Core battle replay"):
+        subprocess.run([
+            "dotnet", "run", "--project", ROOT / "tools/BattleReplay", "--",
+            ROOT / "extracted", seed, output, *ORDERS,
+        ], check=True, cwd=ROOT, close_fds=False)
     return read_state(output.read_text().splitlines())
 
 

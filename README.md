@@ -134,6 +134,9 @@ La comparación de turnos empieza una partida y elige «Fin de turno» dos veces
 Compara el inicio y cada vuelta al jugador, después de las fases de los demás ejércitos y los eventos.
 Solo se pasa a Core la tabla inicial del azar y su índice. Los dos lados registran turno, ejército,
 posición, HP, experiencia, usos por ranura (−1 si no se desgasta) y azar completo.
+Para los enemigos de tipo 3, el registro usa dos constantes porque carecen de experiencia propia
+y sus objetos no se desgastan. El 0 de experiencia y el −1 de usos cuentan como campos comparados,
+aunque no se lean de memoria.
 Cada unidad se identifica por personaje y primera casilla observada, para distinguir enemigos repetidos.
 El primer desacuerdo termina el comando con error. Si todo coincide, `--check-diagnostic` resta
 un HP en una copia del último registro de Core y verifica el mensaje. Los registros se eliminan al salir.
