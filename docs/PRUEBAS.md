@@ -10,10 +10,12 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 1. Capturas en 1280 × 720, 1680 × 720 (21:9) y 1600 × 720 (20:9, como un teléfono) del título, del menú del mapa y de las tres pestañas, con un script temporal y una carpeta de usuario aislada.
 2. `InputCheck`, que corre `tools/check.sh`: compara las teclas, los botones del control y los del mouse que están en `project.godot` con los de la pantalla, y su orden; la abre y la cierra desde el título, el mapa y el castillo con los tres controles, y revisa que quepa en 4:3, 16:9, 20:9 y 21:9.
+3. Otra captura del título en 1280 × 720 con el emblema de 310 píxeles, que antes medía 330. `InputCheck` abre desde ahí una partida de un capítulo que no existe, para ver un error de dos líneas.
+4. `InputCheck`, en el castillo *Over the map*: pasar de una unidad a otra con Q, E, LB y RB, que antes no hacían nada ahí.
 
-**Esperado:** ningún texto se corta ni se junta con el de al lado. Al cerrarla queda el menú de antes, con *Controls* marcado.
+**Esperado:** ningún texto se corta ni se junta con el de al lado. Al cerrarla queda el menú de antes, con *Controls* marcado. El error del título no toca el aviso legal.
 
-**Obtenido:** lo esperado. En la primera captura tres textos chocaban con la columna siguiente. Se acortaron, y ahora la prueba falla si vuelve a pasar.
+**Obtenido:** lo esperado, y el autor aprobó las capturas. En la primera captura tres textos chocaban con la columna siguiente. Se acortaron, y ahora la prueba falla si vuelve a pasar.
 
 **Límites:** lo que se hace con un clic en algo, como *Skip* o una casilla vacía, no está en `project.godot`: se comprobó leyendo el código, y la mayoría también lo usa `InputCheck` al jugar con el mouse. El control se probó con eventos simulados y el teléfono, solo con su proporción.
 
