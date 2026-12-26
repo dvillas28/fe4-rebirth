@@ -28,7 +28,7 @@ Abrir el juego y ver el mapa del prólogo en widescreen, con el agua en movimien
 - Con flechas o cruceta se juega como en el original: un toque avanza una casilla; si se mantiene apretado sigue avanzando después de 10 cuadros, o de inmediato con el botón rápido; y la cámara lo acompaña cuando queda a menos de 3 casillas del borde. La velocidad es la del original: 4 píxeles por cuadro, u 8 con el botón rápido.
 - El último dispositivo usado manda: mover el mouse toma el cursor, y apretar una flecha lo devuelve al teclado.
 - El borde de la pantalla mueve la cámara solo si la ventana tiene el foco y el mouse está dentro.
-- Con el mouse sobre una franja, el cursor queda en la casilla más cercana, pero un clic ahí no la elige. Si hay algo abierto, vuelve atrás, como cualquier clic fuera de un menú.
+- Con el mouse sobre una franja, el cursor queda en la casilla más cercana, pero un clic ahí no la elige. Si hay un menú o una ventana, o se mira el alcance de otra unidad, vuelve atrás, como cualquier clic fuera. Si se está eligiendo a dónde va una unidad, no hace nada ni suena.
 - Un clic izquierdo sin arrastrar no hace nada todavía. Queda libre para elegir unidades.
 - Todo pasa por acciones del *Input Map*.
 
@@ -42,7 +42,7 @@ En 1920 × 1080, el mapa del prólogo a 2× mide 1024 píxeles de alto. Llena un
 | B. Acercamiento fraccionario, de unos 2,11× | Sin franjas. | Píxeles de tamaños distintos. El autor la descartó. |
 | C. Franjas sin límite | El mapa entero cabe en cualquier pantalla. | En 2560 × 1080 las franjas ocuparían un quinto del ancho. |
 
-El límite se mide en casillas, y no en píxeles, para que dependa de la forma de la pantalla y no de su resolución.
+El límite se mide en casillas, y no en píxeles de la pantalla, para que una pantalla con el doble de resolución llegue a la misma vista. Entre otras resoluciones la vista puede cambiar, porque el múltiplo es entero: 2560 × 1440 se queda en 3×, sin franjas.
 
 ## Alternativas para dibujar
 

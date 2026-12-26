@@ -12,7 +12,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 2. `InputCheck`, que corre `tools/check.sh`: pasar de 1920 × 1020 a 1920 × 1080 con 2×; hacer clic izquierdo y derecho en una franja, junto a una unidad de la primera fila, y también con una unidad elegida, con el menú abierto y mirando a un enemigo; llevar el cursor con las flechas a dos esquinas opuestas.
 3. Con un script temporal, en Linux con X11: maximizar la ventana, alejarse al máximo, pasar a pantalla completa, ver el comienzo del prólogo, atacar con Sigurd, llevar el mouse (con eventos simulados) a los bordes y a las franjas, y volver a la ventana maximizada.
 
-**Esperado:** el mapa queda centrado y las franjas, negras. El acercamiento se conserva al cambiar de pantalla. Un clic en una franja no elige nada, y cierra lo que esté abierto. Eventos, paneles y combates se ven completos.
+**Esperado:** el mapa queda centrado y las franjas, negras. El acercamiento se conserva al cambiar de pantalla. Un clic en una franja no elige nada. Cierra el menú o el alcance de un enemigo, pero no suelta a la unidad elegida. Eventos, paneles y combates se ven completos.
 
 **Obtenido:** lo esperado. Las 226 capturas son idénticas, 15 de ellas con franjas. Al quitar las franjas a propósito, esas 15 fallan. La ventana maximizada midió 1920 × 1020 y siguió en 2× en ambos cambios.
 

@@ -15,6 +15,7 @@ public class MapFrameTests
         { 3440, 1440 },
         { 3840, 2160 },
         { 1920, 1020 },
+        { 2080, 1080 },
         { 1024, 768 },
         { 1366, 768 },
         { 1080, 1920 },
@@ -135,6 +136,19 @@ public class MapFrameTests
         Assert.Equal(31, frame.TileAt(900, 1079).Y);
         Assert.Equal(0, frame.NearestVisible(20, 0).Y);
         Assert.Equal(31, frame.NearestVisible(20, 31).Y);
+    }
+
+    [Fact]
+    public void BarsCanAlsoBeAtTheSides()
+    {
+        var frame = Frame(2080, 1080);
+        frame.ZoomBy(-100, 0, 0);
+
+        Assert.Equal((2, -8, -14), (frame.Zoom, frame.Left, frame.Top));
+        Assert.False(frame.IsOnMap(15.9, 500));
+        Assert.True(frame.IsOnMap(16, 500));
+        Assert.True(frame.IsOnMap(2063.9, 500));
+        Assert.False(frame.IsOnMap(2064, 500));
     }
 
     [Fact]
