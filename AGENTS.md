@@ -61,7 +61,7 @@ Todo commit posterior al informe se revisa antes de integrar. Basta con revisar 
 
 # Reglas de código
 
-- Código, comentarios y commits en inglés. Documentación y tickets en español.
+- Código, comentarios, commits, `README.md` y plantillas de issues en inglés. El resto de la documentación y los tickets, en español.
 - Las advertencias del compilador son errores.
 - Las pruebas de `Fe4.Core` arman sus propios datos y corren sin ROM.
 - El azar se recibe como dependencia. Nada usa `System.Random` ni estado global.

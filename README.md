@@ -1,160 +1,175 @@
 <p align="center">
-  <img src="docs/assets/fe4-rebirth.png" alt="FE4 Rebirth en dorado sobre un estandarte azul con una espada" width="200" height="200">
+  <img src="docs/assets/fe4-rebirth.png" alt="FE4 Rebirth in gold over a blue banner with a sword" width="200" height="200">
 </p>
 
 # FE4 Rebirth
 
-Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) en Godot con C#.
-Proyecto de fans, sin afiliación con Nintendo ni Intelligent Systems.
+A remake of *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) in Godot with C#.
+It is a fan project, not affiliated with Nintendo or Intelligent Systems.
 
-Por ahora se puede jugar el prólogo hasta ganarlo: mover las unidades, atacar, visitar aldeas, tomar castillos, entrar, salir y defender el propio, usar los servicios de la ciudad, dar oro, conversar y ver la ficha de cada unidad. Los enemigos actúan y los refuerzos llegan como en el original. Las conversaciones y los eventos se ven, en inglés o en japonés, y se pueden saltar. La partida se guarda en cuatro espacios, y desde el título se retoma o se borra. Al ganar, el juego dice dónde enviar opiniones. El avance está en [Linear](https://linear.app/daniel-villasenor/project/fe4-rebirth-88971e5811d0).
+For now you can play the prologue until you win it: move your units, attack, visit villages, seize castles, enter, leave and defend your own, use the services of the town, give gold, talk, and see the sheet of each unit. Enemies act and reinforcements arrive as in the original. Conversations and events are shown in English or Japanese, and you can skip them. There are four slots for saved games, and the title screen lets you continue or delete them. When you win, the game tells you where to send feedback.
 
-El alcance y las decisiones del proyecto están en [SPEC.md](SPEC.md), y la forma de trabajar, en [AGENTS.md](AGENTS.md).
+## How to play
 
-## Cómo jugar
+### What you need
 
-### Controles
+- A 64-bit (x86-64) computer with Linux or Windows, and about 400 MB of free space. You do not need to install Godot or .NET.
+- Your own copy of the Japanese 1.0 ROM. It is required: the data, the graphics and the music come from it.
+- Optional: the ROM with the Project Naga translation, to see the text of the original game in English.
 
-El juego los muestra en *Controls*, en el título y en el menú del mapa.
+This project does not include ROMs or say where to find them. When it extracts the data, the game checks that yours are these ones, by their SHA-1 without the 512-byte header, if they have it:
 
-| Acción | Mouse | Teclado | Control |
+| ROM | Used for | SHA-1 |
+| --- | --- | --- |
+| Japanese 1.0 | Data, graphics and audio | `90f0bdeaf0151899f96281258fcb30899fbd0d44` |
+| English (Project Naga) | English text | `2b6eb74646a527ba293b0e004db3e0134a28dc6c` |
+
+### Download
+
+All versions are in [Releases](https://github.com/dvillas28/fe4-rebirth/releases). The ones you can play without building the game come with two files; `v0.1.0` does not have them.
+
+- **Linux:** download `FE4-linux-x86_64.zip`, extract all of it into a new folder and run `./FE4.x86_64`.
+- **Windows:** download `FE4-windows-x86_64.zip`, extract all of it into a new folder and open `FE4.exe`. The program is not signed, so Windows may show a warning before it opens.
+
+If the version you want does not have those files, you can [build the game](#development).
+
+### Load your ROMs
+
+The first time, the game asks for the files (`.smc`, `.sfc`, or a `.zip` with only one of them inside):
+
+1. In *Japanese 1.0*, choose the Japanese ROM.
+2. In *Project Naga*, choose the English ROM, if you have it.
+3. Press *Extract data* and wait for the title screen.
+
+The data stays on your computer, and your ROMs are not modified. If a new version of the game needs other data, it asks for the ROMs again.
+
+To add Project Naga later, or if *New game* or *Continue* say that a file is missing, extract the data again. You will not lose your saved games:
+
+1. Close the game and open the [user folder](#saved-games).
+2. Rename `data` to a name that is not in use, such as `data-backup`. Leave `saves` and `settings.cfg` where they are.
+3. Open the game, choose the ROMs and press *Extract data*. Keep the backup until you see that you can play.
+
+### Problems and feedback
+
+Tell us in the [issues](https://github.com/dvillas28/fe4-rebirth/issues), in English or Spanish. When you create one, a form asks for the version, which is on the title screen, your system and the steps. Do not attach ROMs, extracted data or saved games with private information.
+
+### Controls
+
+The game shows them in *Controls*, on the title screen and in the map menu.
+
+| Action | Mouse | Keyboard | Controller |
 | --- | --- | --- | --- |
-| Elegir, aceptar o apurar lo que se muestra | Clic izquierdo | Enter, Espacio o Z | A |
-| Seguir con una conversación, o mostrar de una vez lo que falta del texto | Clic izquierdo | Enter, Espacio o Z | A |
-| Saltar la conversación | *Skip* | M | Start |
-| Saltar el evento completo | *Skip event* | F | Back |
-| Volver un paso | Clic derecho, o clic fuera del menú si está sobre el mapa | Esc, Retroceso o X | B |
-| Abrir el menú del mapa | Clic en una casilla vacía | M, o aceptar en una casilla vacía | Start, o aceptar en una casilla vacía |
-| Abrir el castillo propio | Clic en sus muros | Aceptar en sus muros | Aceptar en sus muros |
-| Cambiar de enemigo o de arma en el pronóstico | Clic en otro enemigo, o en las flechas del arma | Flechas | Cruceta o palanca izquierda |
-| Ir a la siguiente unidad que puede actuar, o a la anterior | — | Tab y Shift+Tab, o E y Q | RB y LB |
-| Saltar a otra unidad en el castillo, o a otra pestaña en la ciudad y en *Controls* | Clic en ella | Q y E | LB y RB |
-| Cambiar una opción | Clic en ‹ o › | Izquierda y derecha | Cruceta o palanca izquierda |
-| Ver la ficha de una unidad | Clic derecho en ella, o *Status* en el castillo | R | Y |
-| Pasar a otra unidad en la ficha | Clic en < o > | Q y E | LB y RB |
-| Mover el cursor | Apuntar | Flechas (Shift: más rápido) | Cruceta o palanca izquierda (X: más rápido) |
-| Mover la cámara | Arrastrar, o llevar el mouse al borde | WASD | Palanca derecha |
-| Acercar y alejar | Rueda | + y - | RT y LT |
+| Choose, accept or speed up what is shown | Left click | Enter, Space or Z | A |
+| Continue a conversation, or show the rest of the text at once | Left click | Enter, Space or Z | A |
+| Skip the conversation | *Skip* | M | Start |
+| Skip the whole event | *Skip event* | F | Back |
+| Go back one step | Right click, or click outside of the menu if it is over the map | Esc, Backspace or X | B |
+| Open the map menu | Click on an empty tile | M, or accept on an empty tile | Start, or accept on an empty tile |
+| Open your own castle | Click on its walls | Accept on its walls | Accept on its walls |
+| Change the enemy or the weapon in the forecast | Click on another enemy, or on the arrows of the weapon | Arrows | D-pad or left stick |
+| Go to the next unit that can act, or to the previous one | — | Tab and Shift+Tab, or E and Q | RB and LB |
+| Jump to another unit in the castle, or to another tab in the town and in *Controls* | Click on it | Q and E | LB and RB |
+| Change an option | Click on ‹ or › | Left and right | D-pad or left stick |
+| See the sheet of a unit | Right click on it, or *Status* in the castle | R | Y |
+| Go to another unit in the sheet | Click on < or > | Q and E | LB and RB |
+| Move the cursor | Point | Arrows (Shift: faster) | D-pad or left stick (X: faster) |
+| Move the camera | Drag, or take the mouse to the edge | WASD | Right stick |
+| Zoom in and out | Wheel | + and - | RT and LT |
 
-Los botones del control son los de uno de Xbox.
+The buttons are those of an Xbox controller.
 
-Hay dos formas de atacar, siempre disponibles:
+There are two ways to attack, both always available:
 
-- **Clásica:** elegir la unidad y la casilla, y después atacar, el arma y el enemigo en los menús.
-- **Moderna:** elegir la unidad y directamente al enemigo. Va a la casilla que gasta menos movimiento, con el arma que lo permita.
+- **Classic:** choose the unit and the tile, and then attack, the weapon and the enemy in the menus.
+- **Modern:** choose the unit and then the enemy directly. It goes to the tile that takes the least movement, with a weapon that allows it.
 
-Curar con un bastón se hace de las mismas dos formas.
+Healing with a staff works in the same two ways.
 
-En *Options*, del título o del menú del mapa, se cambia dónde aparece el pronóstico, si dice también el daño y la vida que queda, cómo se ve el castillo, la velocidad del texto, el volumen de la música y de los efectos, y si el juego usa la pantalla completa. Cada cambio se guarda al momento.
+*Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, the speed of the text, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
 
-### Partidas guardadas
+### Saved games
 
-*Save*, en el menú del mapa, guarda en uno de los cuatro espacios. Como en el original, solo se puede antes de que alguna unidad actúe en el turno. En el título, *Continue* retoma la última y *Load game* deja elegir.
+*Save*, in the map menu, saves in one of the four slots. As in the original, you can only do it before any unit acts in the turn. On the title screen, *Continue* takes you back to the last one and *Load game* lets you choose.
 
-Las partidas (`saves/`) y las opciones (`settings.cfg`) quedan en la carpeta del usuario:
+Saved games (`saves/`) and options (`settings.cfg`) are in the user folder:
 
 - Linux: `~/.local/share/godot/app_userdata/FE4`
 - Windows: `%APPDATA%\Godot\app_userdata\FE4`
 
-## ROMs
+## Development
 
-El repositorio no incluye ROMs ni assets del juego: cada persona usa los suyos.
-Los hashes se calculan sin el header de 512 bytes, si lo hay.
+The rest of the documentation is in Spanish. The scope and the decisions of the project are in [SPEC.md](SPEC.md); the way of working, in [AGENTS.md](AGENTS.md); and the progress, in [Linear](https://linear.app/daniel-villasenor/project/fe4-rebirth-88971e5811d0).
 
-| ROM | Uso previsto | SHA-1 |
-| --- | --- | --- |
-| Japonesa 1.0 | Datos, gráficos y audio | `90f0bdeaf0151899f96281258fcb30899fbd0d44` |
-| Inglesa (Project Naga) | Texto en inglés | `2b6eb74646a527ba293b0e004db3e0134a28dc6c` |
-
-El extractor genera en `extracted/audio` la música del mapa del prólogo
-y los efectos de cursor del mapa (`map-cursor`), cursor de menú (`menu-cursor`),
-confirmación y cancelación. Son WAV estéreo de
-16 bits a 32 kHz. El bloque `smpl` marca el bucle de la música con final
-inclusivo. La conversión usa las [bibliotecas SPC](native/spc/README.md)
-incluidas para Linux y Windows x64.
-
-## Desarrollo
-
-Se necesitan el SDK de .NET 10 y Godot 4.8 (versión .NET). Desde la raíz del repositorio:
+You need the .NET 10 SDK and Godot 4.8 (.NET version). From the root of the repository:
 
 ```sh
-# Extraer los datos a extracted/ (la ROM inglesa es opcional y agrega nombres, descripciones y diálogos en inglés)
-dotnet run --project src/Fe4.Extractor -- <rom japonesa> extracted [rom inglesa]
+# Extract the data to extracted/ (the English ROM is optional and adds names, descriptions and dialogue in English)
+dotnet run --project src/Fe4.Extractor -- <Japanese ROM> extracted [English ROM]
 
-dotnet test                 # las pruebas que leen datos necesitan ambas ROMs en la raíz
+dotnet test                 # the tests that read data need both ROMs in the root
 dotnet build && godot --headless --path game --import && godot --path game
-tools/check.sh              # todos los chequeos antes de integrar
-tools/heavy.py <comando>    # correr algo pesado cuando no haya otra tarea pesada en curso
+tools/check.sh              # every check, before merging
+tools/heavy.py <command>    # run something heavy when no other heavy task is running
 
-# Comparar lo que dibuja el juego con el mapa extraído (abre la ventana unos segundos; necesita Pillow)
+# Compare what the game draws with the extracted map (opens the window for a few seconds; needs Pillow)
 python3 tools/check_map_view.py
 
-# Comparar dos turnos del prólogo y comprobar el diagnóstico de diferencias (necesita Mesen)
-python3 tools/compare_battle_with_game.py --check-diagnostic [rom japonesa]
+# Compare two turns of the prologue and check how differences are reported (needs Mesen)
+python3 tools/compare_battle_with_game.py --check-diagnostic [Japanese ROM]
 
-# Comparar el mapa, los retratos y los fondos de las conversaciones y la narración con el juego original (necesitan Mesen y Pillow)
-python3 tools/compare_map_with_game.py [rom japonesa]
+# Compare the map, the portraits, the backdrops of the conversations and the narration with the original game (they need Mesen and Pillow)
+python3 tools/compare_map_with_game.py [Japanese ROM]
 python3 tools/compare_portraits_with_game.py
 python3 tools/compare_backdrops_with_game.py
 python3 tools/compare_narration_with_game.py
 
-# Comparar los nombres y las descripciones en inglés con los rótulos y textos de la ROM inglesa
-python3 tools/compare_english_names.py <rom inglesa>
+# Compare the English names and descriptions with the labels and texts of the English ROM
+python3 tools/compare_english_names.py <English ROM>
 
-# Comparar lo extraído con el desensamblado (los de mapas, sprites y fondos necesitan Pillow)
-python3 tools/compare_audio_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_maps_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_sprites_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_chapters_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_plans_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_events_with_disassembly.py <carpeta del desensamblado>
-# Los diálogos, la narración y sus retratos necesitan Pillow y fe4_english.smc en la raíz
-python3 tools/compare_dialogue_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_narration_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_backdrops_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_terrain_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_holy_blood_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_combat_with_disassembly.py <carpeta del desensamblado>
-python3 tools/compare_castle_seats_with_disassembly.py <carpeta del desensamblado>
+# Compare the extracted data with the disassembly (maps, sprites and backdrops need Pillow)
+python3 tools/compare_audio_with_disassembly.py <disassembly folder>
+python3 tools/compare_with_disassembly.py <disassembly folder>
+python3 tools/compare_maps_with_disassembly.py <disassembly folder>
+python3 tools/compare_sprites_with_disassembly.py <disassembly folder>
+python3 tools/compare_chapters_with_disassembly.py <disassembly folder>
+python3 tools/compare_plans_with_disassembly.py <disassembly folder>
+python3 tools/compare_events_with_disassembly.py <disassembly folder>
+# Dialogue, narration and their portraits need Pillow, and fe4_english.smc in the root
+python3 tools/compare_dialogue_with_disassembly.py <disassembly folder>
+python3 tools/compare_narration_with_disassembly.py <disassembly folder>
+python3 tools/compare_backdrops_with_disassembly.py <disassembly folder>
+python3 tools/compare_terrain_with_disassembly.py <disassembly folder>
+python3 tools/compare_holy_blood_with_disassembly.py <disassembly folder>
+python3 tools/compare_combat_with_disassembly.py <disassembly folder>
+python3 tools/compare_castle_seats_with_disassembly.py <disassembly folder>
 ```
 
-`tools/check.sh` y las comparaciones que abren el emulador esperan su turno: solo corre una a la vez entre todos los worktrees. Si hay menos de 2 GB de memoria disponibles, no empiezan.
+`tools/check.sh` and the comparisons that open the emulator wait for their turn: only one runs at a time among all the worktrees. They do not start with less than 2 GB of available memory.
 
-El juego usa [Noto Sans JP Regular 2.004](https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf) como respaldo para el japonés. Se distribuye con su [licencia SIL Open Font License 1.1](game/Fonts/OFL.txt). El paso `--import` prepara la fuente al clonar o actualizar el proyecto.
+The game uses [Noto Sans JP Regular 2.004](https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf) as a fallback for Japanese. It is distributed with its [SIL Open Font License 1.1](game/Fonts/OFL.txt). The `--import` step prepares the font after cloning or updating the project.
 
-### Comparar con el juego original
+The extractor writes to `extracted/audio` the map music of the prologue and the effects of the map cursor (`map-cursor`), the menu cursor (`menu-cursor`), confirming and canceling. They are 16-bit stereo WAV files at 32 kHz. The `smpl` block marks the loop of the music, with an inclusive end. The conversion uses the [SPC libraries](native/spc/README.md) included for Linux and Windows x64.
 
-Algunas comparaciones abren la ROM japonesa en el emulador Mesen 2.1.1, sin ventana. Solo se han probado en Linux x86-64.
+### Compare with the original game
 
-1. Descargar `Mesen_2.1.1_Linux_x64.zip` de [su página](https://github.com/SourMesen/Mesen2/releases/tag/2.1.1) y descomprimirlo.
-2. Indicar dónde quedó con `export MESEN=/ruta/a/Mesen`, o dejarlo en el `PATH`.
+Some comparisons open the Japanese ROM in the Mesen 2.1.1 emulator, without a window. They have only been tested on Linux x86-64.
 
-La ROM se busca en la raíz del repositorio si no se indica otra. Mesen usa una carpeta de configuración temporal, así que no cambia la del usuario. Las capturas también son temporales.
+1. Download `Mesen_2.1.1_Linux_x64.zip` from [its page](https://github.com/SourMesen/Mesen2/releases/tag/2.1.1) and extract it.
+2. Say where it is with `export MESEN=/path/to/Mesen`, or leave it in the `PATH`.
 
-La comparación de turnos empieza una partida y elige «Fin de turno» dos veces sin mover a nadie.
-Compara el inicio y cada vuelta al jugador, después de las fases de los demás ejércitos y los eventos.
-Solo se pasa a Core la tabla inicial del azar y su índice. Los dos lados registran turno, ejército,
-posición, HP, experiencia, usos por ranura (−1 si no se desgasta) y azar completo.
-Para los enemigos de tipo 3, el registro usa dos constantes porque carecen de experiencia propia
-y sus objetos no se desgastan. El 0 de experiencia y el −1 de usos cuentan como campos comparados,
-aunque no se lean de memoria.
-Cada unidad se identifica por personaje y primera casilla observada, para distinguir enemigos repetidos.
-El primer desacuerdo termina el comando con error. Si todo coincide, `--check-diagnostic` resta
-un HP en una copia del último registro de Core y verifica el mensaje. Los registros se eliminan al salir.
+The ROM is taken from the root of the repository unless you give another one. Mesen uses a temporary configuration folder, so it does not change yours. The captures are temporary too.
 
-La secuencia está en `ORDERS` de `tools/compare_battle_with_game.py`. Por ahora solo admite
-`end`. Para añadir otra orden hay que traducirla a botones y reconocer su final en
-`tools/mesen/capture_battle.lua`, y construir la orden correspondiente en
-`tools/BattleReplay/Program.cs`.
+The comparison of turns starts a game and chooses "end turn" twice without moving anyone. It compares the beginning and each return to the player, after the phases of the other armies and the events. Core only receives the initial table of random numbers and its index. Both sides record the turn, army, position, HP, experience, uses per slot (−1 if it does not wear out) and all the random numbers. For enemies of type 3, the record uses two constants, because they have no experience of their own and their items do not wear out. The 0 for experience and the −1 for uses count as compared fields, although they are not read from memory. Each unit is identified by its character and the first tile where it was seen, to tell repeated enemies apart. The first difference ends the command with an error. If everything matches, `--check-diagnostic` takes one HP away in a copy of the last record of Core and checks the message. The records are deleted at the end.
 
-Para otra comparación, agregar un script Lua en `tools/mesen/` y correrlo con `run` de `tools/mesen/emulator.py`. `start_game.lua` ya empieza la partida y llega al primer turno del prólogo; ahí mismo se explica qué puede usar el script.
+The sequence is in `ORDERS`, in `tools/compare_battle_with_game.py`. For now it only accepts `end`. To add another order, translate it to buttons and recognize when it ends in `tools/mesen/capture_battle.lua`, and build the matching order in `tools/BattleReplay/Program.cs`.
 
-### Exportar para Linux y Windows
+For another comparison, add a Lua script in `tools/mesen/` and run it with `run`, from `tools/mesen/emulator.py`. `start_game.lua` already starts a game and reaches the first turn of the prologue; it also explains what the script can use.
 
-Los perfiles están en `game/export_presets.cfg`: x86-64, en modo de prueba. Además de lo anterior se necesitan las plantillas de exportación de Godot 4.8 .NET, en `~/.local/share/godot/export_templates/4.8.stable.mono/`. De [ese paquete](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz) (1,2 GB) bastan `version.txt`, `linux_debug.x86_64`, `windows_debug_x86_64.exe` y `windows_debug_x86_64_console.exe`. La primera exportación descarga unos 105 MB de NuGet con el runtime de .NET de cada plataforma.
+### Export for Linux and Windows
 
-Ejecuta los comandos desde la raíz del repositorio. Para evitar confundir una exportación anterior con una nueva, mueve las carpetas de salida que quieras conservar antes de empezar.
+The presets are in `game/export_presets.cfg`: x86-64, in debug mode. Besides the above, you need the export templates of Godot 4.8 .NET in `~/.local/share/godot/export_templates/4.8.stable.mono/`. From [that package](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz) (1.2 GB), `version.txt`, `linux_debug.x86_64`, `windows_debug_x86_64.exe` and `windows_debug_x86_64_console.exe` are enough. The first export downloads about 105 MB from NuGet with the .NET runtime of each platform.
+
+Run the commands from the root of the repository. To avoid mistaking an old export for a new one, first move the output folders that you want to keep.
 
 ```sh
 mkdir -p build/linux build/windows
@@ -164,46 +179,46 @@ godot --headless --path game --export-debug "Linux x86_64" "$PWD/build/linux/FE4
 godot --headless --path game --export-debug "Windows x86_64" "$PWD/build/windows/FE4.exe"
 ```
 
-Godot puede terminar con código 0 aunque la exportación falle: hay que revisar que no imprima `ERROR` y que cada carpeta tenga su `data_Fe4.Game_*`. Para mover el juego se copia la carpeta completa.
+Godot can end with code 0 even if the export fails: check that it does not print `ERROR` and that each folder has its `data_Fe4.Game_*`. To move the game, copy the whole folder.
 
-Al abrir la exportación por primera vez, elige la ROM japonesa 1.0 y, si quieres texto en inglés, Project Naga. Pulsa `Extract data`. Los datos quedan en `user://data`. Si cambia la versión del formato, el juego vuelve a pedir las ROMs.
+A debug export includes paths of the computer where it was built, so it is not meant to be distributed.
 
-Si el título abre pero *New game* o *Continue* indica que falta un archivo de los datos extraídos (por ejemplo, `map-sprites/cursor.png`), puedes volver a extraer sin perder las partidas. El mismo procedimiento permite añadir Project Naga después.
+### Release packages
 
-1. Cierra el juego y abre `~/.local/share/godot/app_userdata/FE4` en Linux o `%APPDATA%\Godot\app_userdata\FE4` en Windows.
-2. Cambia el nombre de `data` a uno libre, como `data-respaldo`. Deja `saves` y `settings.cfg` donde están.
-3. Abre el juego, elige las ROMs y pulsa *Extract data*. Conserva el respaldo hasta comprobar que puedes jugar.
+On Linux, with the build dependencies, Python 3, tar and zstd, use the .NET 4.8 templates of the [official package](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz). In the same folder, install `version.txt`, `linux_release.x86_64`, `windows_release_x86_64.exe` and `windows_release_x86_64_console.exe`.
 
-Una exportación de prueba incluye rutas de la máquina donde se compiló, así que no es para distribuir.
+From the commit to be distributed, run `tools/heavy.py python3 tools/release.py`. It exports HEAD in a clean folder, without local changes or ROMs. The command checks both ZIP files and leaves them in `dist/<commit>/`. If that folder already exists, move it before running it again. Keep the ZIP files complete, with their licenses. The build paths of AccessKit and GodotSharp, from the servers of Godot, can appear in the official templates.
 
-### Paquetes de distribución
+Extract each complete ZIP into a new folder of an x86-64 computer without Godot or .NET. On Linux, run `./FE4.x86_64`. On Windows, open `FE4.exe`. With a new profile, the screen to choose the ROMs must appear without asking to install anything. Close the game without loading data. If it fails, keep the error message and do not publish the files.
 
-En Linux, con las dependencias de compilación, Python 3, tar y zstd, usa las plantillas .NET 4.8 del [paquete oficial](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz). En la misma carpeta instala `version.txt`, `linux_release.x86_64`, `windows_release_x86_64.exe` y `windows_release_x86_64_console.exe`.
+The Linux ZIP uses the invariant globalization mode of .NET, to start without ICU. The dates of the saved games already use that format. To repeat the rejection tests without ROMs, run `python3 tools/test_release.py`.
 
-Desde el commit que se va a distribuir, ejecuta `tools/heavy.py python3 tools/release.py`. Se exporta HEAD en una carpeta limpia, sin cambios locales ni ROMs. El comando comprueba ambos ZIP y los deja en `dist/<commit>/`. Si ya existe esa carpeta, muévela antes de repetir. Conserva los ZIP completos con sus licencias. Las rutas de compilación de AccessKit y GodotSharp de los servidores de Godot pueden aparecer en las plantillas oficiales.
+### Folders
 
-Descomprime cada ZIP completo en una carpeta nueva de un equipo x86-64 sin Godot ni .NET. En Linux ejecuta `./FE4.x86_64`. En Windows abre `FE4.exe`. Con un perfil nuevo debe aparecer la pantalla para elegir las ROMs sin pedir instalar nada. Cierra el juego sin cargar datos. Si falla, guarda el mensaje de error y no publiques los adjuntos.
-
-El ZIP de Linux usa el modo de globalización invariante de .NET para arrancar sin ICU. Las fechas de las partidas ya usan ese formato. Para repetir las pruebas de rechazo sin ROMs, ejecuta `python3 tools/test_release.py`.
-
-### Carpetas
-
-| Carpeta | Contenido |
+| Folder | Contents |
 | --- | --- |
-| `src/Fe4.Core` | Datos y reglas del juego, sin dependencias de Godot |
-| `src/Fe4.Extraction` | Biblioteca compartida que extrae e instala los datos |
-| `src/Fe4.Extractor` | Comando de terminal y fuentes del extractor que compila la biblioteca |
-| `game` | Proyecto de Godot |
-| `tests` | Pruebas |
-| `tools` | Chequeos |
+| `src/Fe4.Core` | Data and rules of the game, without Godot dependencies |
+| `src/Fe4.Extraction` | Shared library that extracts and installs the data |
+| `src/Fe4.Extractor` | Terminal command, and the extractor sources that the library compiles |
+| `game` | Godot project |
+| `tests` | Tests |
+| `tools` | Checks |
 
-## Licencia
+## License
 
-El código se distribuye con la [GPL-3.0](LICENSE). No cubre el juego original, que pertenece a sus dueños, ni la fuente, que tiene su propia licencia.
+The code is distributed under the [GPL-3.0](LICENSE). It does not cover the original game, which belongs to its owners. These parts have their own license:
 
-## Referencias
+| Part | License |
+| --- | --- |
+| [Game Music Emu](native/spc/README.md), which converts the music, and its bridge | [LGPL-2.1 or later](native/spc/gme/license.txt) |
+| MinGW-w64 code inside `fe4spc.dll` | [ZPL-2.1](native/spc/mingw-w64.txt) |
+| Noto Sans JP font | [SIL Open Font License 1.1](game/Fonts/OFL.txt) |
 
-- [Desensamblado de FE4](https://github.com/oliverwstein/FireEmblem4Disassembly):
-  se consulta para saber qué hace el juego. No se copia su código.
+The packages also include Godot and .NET. Their notices are in the `licenses` folder of each ZIP.
+
+## References
+
+- [FE4 disassembly](https://github.com/oliverwstein/FireEmblem4Disassembly):
+  we read it to know what the game does. Its code is not copied.
 - [Super Metroid: Rebirth](https://github.com/MrJackSpade/SuperMetroidDecomp):
-  inspiración del proyecto.
+  the inspiration for this project.

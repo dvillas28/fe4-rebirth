@@ -19,6 +19,7 @@ TARGETS = {
 LICENSES = {
     "LICENSE": "GPL-3.0.txt",
     "native/spc/gme/license.txt": "LGPL-2.1.txt",
+    "native/spc/mingw-w64.txt": "MinGW-w64.txt",
     "game/Fonts/OFL.txt": "OFL.txt",
 }
 
