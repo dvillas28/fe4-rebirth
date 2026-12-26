@@ -2,6 +2,12 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26 · Extracción v5 en Windows 10 y 11 (DAN-94)
+
+**Caso y pasos.** El autor probó `FE4-DAN-94-v5-Windows-x64.zip` en Windows 10 y Windows 11. Eligió las ROMs, extrajo los datos, comprobó el sonido, cambió el volumen y la pantalla completa, guardó una partida y usó *Continue*.
+
+**Esperado y obtenido.** El autor confirmó que todos esos pasos funcionaron en ambos sistemas y que pudo retomar la partida.
+
 ## 2026-12-26 · Extracción v5, audio y vuelta al título en Linux (DAN-94)
 
 **Caso y pasos.** En copias de la exportación con un script temporal, abrir con una carpeta de usuario nueva, con datos v4 y con una referencia v5 a una carpeta vacía. Elegir las ROMs con ventana, extraer, empezar una partida y guardar en el espacio 1. Cerrar y abrir sin ventana para continuar.
@@ -9,6 +15,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Esperado y obtenido.** En los tres casos se solicitó la extracción, se generaron archivos idénticos a los de terminal (74 WAV) y se retomó el turno 1 sin volver al selector. Durante el juego con ventana se midieron picos entre −12 y −11 dB en Music y entre −13 y −10 dB en Effects. Se comprobó la señal en Godot, sin escucha humana. Al salir inmediatamente tras continuar sin ventana hubo avisos intermitentes de objetos de audio sin liberar (DAN-135).
 
 **Vuelta al título.** En una copia temporal se retiró `maps/prologue/tiles.png` con la batalla abierta. Al elegir *Return to title* se mostró el selector con el aviso para volver a extraer, como se esperaba.
+
+**Recuperación y compatibilidad.** Tras el fallo al volver al título se extrajo de nuevo sin reiniciar, se abrió otra partida y se midió señal de música y efectos en el mapa. En otra prueba se actualizó una instalación v4 con una partida del turno 1 y ajustes previos. *Continue* retomó ese turno y los hashes de la partida y de los ajustes no cambiaron.
 
 ## 2026-12-26 · Extracción v4 y título en Linux (DAN-94)
 
