@@ -42,7 +42,7 @@ En 1920 × 1080, el mapa del prólogo a 2× mide 1024 píxeles de alto. Llena un
 | B. Acercamiento fraccionario, de unos 2,11× | Sin franjas. | Píxeles de tamaños distintos. El autor la descartó. |
 | C. Franjas sin límite | El mapa entero cabe en cualquier pantalla. | En 2560 × 1080 las franjas ocuparían un quinto del ancho. |
 
-El límite se mide en casillas, y no en píxeles de la pantalla, para que una pantalla con el doble de resolución llegue a la misma vista. Entre otras resoluciones la vista puede cambiar, porque el múltiplo es entero: 2560 × 1440 se queda en 3×, sin franjas.
+El límite se mide en casillas, y no en píxeles de la pantalla, para que 1920 × 1080 y 3840 × 2160 lleguen a la misma vista. En otras resoluciones la vista cambia, porque el múltiplo es entero: 2560 × 1440 se queda en 3×, sin franjas.
 
 ## Alternativas para dibujar
 
