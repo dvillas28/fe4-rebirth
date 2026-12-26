@@ -113,6 +113,12 @@ public sealed record ItemData
     /// <summary>Only known with the English ROM.</summary>
     public string? EnglishName { get; init; }
 
+    /// <summary>What the original says that it does. Null if it says nothing.</summary>
+    public string? JapaneseDescription { get; init; }
+
+    /// <summary>The same in English. Only known with the English ROM.</summary>
+    public string? EnglishDescription { get; init; }
+
     public required EquipmentType EquipmentType { get; init; }
 
     /// <summary>Null when the item never breaks.</summary>

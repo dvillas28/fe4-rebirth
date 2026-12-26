@@ -23,4 +23,10 @@ public static class Names
     public static string Of(ClassData unitClass) => unitClass.EnglishName ?? unitClass.JapaneseName;
 
     public static string Of(ItemData item) => item.EnglishName ?? item.JapaneseName;
+
+    /// <summary>The original calls NPC the army that has no name.</summary>
+    public static string Of(ArmyData army) => army.EnglishName ?? army.JapaneseName ?? "NPC";
+
+    /// <summary>What an item does. Null if the original says nothing.</summary>
+    public static string? DescriptionOf(ItemData item) => item.EnglishDescription ?? item.JapaneseDescription;
 }

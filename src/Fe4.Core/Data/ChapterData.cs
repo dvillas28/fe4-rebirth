@@ -189,7 +189,8 @@ public enum LocationKind
 /// <param name="JapaneseName">Null if the original gives it none.</param>
 /// <param name="HomeCastle">The number of a location, if it has one.</param>
 /// <param name="Relations">With each army, by its number.</param>
-public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[] Relations);
+/// <param name="EnglishName">Only known with the English ROM.</param>
+public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[] Relations, string? EnglishName = null);
 
 /// <param name="JapaneseName">Null for villages.</param>
 /// <param name="X">Of its tile. A castle's is where a unit stands to guard it, and a village's is where it enters.</param>

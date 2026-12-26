@@ -26,6 +26,7 @@ RENAMED = {
     "odo": "od",
     "thord": "thrud",
     "helEffect": "hel",
+    "greatShield": "pavise",
 }
 
 
@@ -103,9 +104,18 @@ def compare_classes(source, classes, result):
             result.check(f"{name} name", extracted["japaneseName"], names[name])
 
 
+def one_space(text):
+    """The disassembly keeps the spaces that pad each line."""
+    return re.sub("　+", "　", text).strip("　")
+
+
 def compare_items(source, items, result):
     header, rows = source.table("data/item/ItemData.csv")
     names = source.names("ItemNames")
+    texts = source.names("ItemDescriptions")
+    descriptions = {
+        row[0].removesuffix("Description"): one_space(texts[re.search(r"\.(\w+)", row[1])[1]])
+        for row in source.table("data/item/ItemDescriptionOffsets.csv")[1]}
     item_ids = {row[0] or row[1]: index for index, row in enumerate(rows)}
     broken_rows = {row[0]: dict(zip(("Holy", "A", "B", "C"), (item_ids[item] for item in row[1:])))
                    for row in source.table("data/item/BrokenWeaponData.csv")[1]}
@@ -129,6 +139,7 @@ def compare_items(source, items, result):
         label = fields["Name"].removesuffix("Name")
         if label in names:
             result.check(f"{name} name", extracted["japaneseName"], names[label])
+        result.check(f"{name} description", extracted.get("japaneseDescription"), descriptions[label] or None)
         if not fields["WeaponType"]:
             result.check(f"{name} does not break", "brokenItemId" in extracted, False)
             result.check(f"{name} is no weapon", "weapon" in extracted, False)
@@ -148,6 +159,21 @@ def compare_items(source, items, result):
                 expected |= source.number(target.strip())
         result.check(
             f"{name} effectiveness", sum(1 << TARGETS.index(target) for target in weapon["effectiveAgainst"]), expected)
+
+
+def compare_skill_descriptions(source, data, result):
+    pointers = (source.folder / "engine/menus/status_screen/names.asm").read_text(encoding="utf-8")
+    table = pointers.split("      aSkillDescriptionPointers ;", 1)[1].split(".endsection", 1)[0]
+    names = re.findall(r"^\s*\.long (?:0|aSkillDescription(\w+))$", table, re.M)
+    strings = dict(re.findall(
+        r'^strSkillDescription(\w+) = "(.*?)\\n"',
+        (source.folder / "text/menutext/strings/StatusScreen.asm").read_text(encoding="utf-8"), re.M))
+    expected = {ours(name): one_space(strings[name]) for name in names if name}
+    extracted = {row["skill"]: row["japanese"] for row in data["skills"]}
+    result.check("described skills", list(extracted), list(expected))
+    result.check("every description has a skill", len(expected), len(strings))
+    for skill, text in expected.items():
+        result.check(f"{skill} description", extracted.get(skill), text)
 
 
 def read_destined_lovers(source, names):
@@ -219,7 +245,8 @@ def main():
     source = Disassembly(Path(sys.argv[1]))
     extracted = Path(sys.argv[2] if len(sys.argv) == 3 else "extracted")
     result = Comparison()
-    for name, compare in (("classes", compare_classes), ("items", compare_items), ("characters", compare_characters)):
+    for name, compare in (("classes", compare_classes), ("items", compare_items), ("characters", compare_characters),
+                          ("skills", compare_skill_descriptions)):
         compare(source, json.loads((extracted / f"{name}.json").read_text(encoding="utf-8")), result)
 
     print(*result.mismatches, sep="\n", end="\n" if result.mismatches else "")

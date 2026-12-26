@@ -53,16 +53,25 @@ internal sealed class SyntheticLabelRom
     {
         var width = (codes.Length * Advance + 1 + 7) / 8;
         WriteRecord(width, PictureOffset);
+        Draw(PictureOffset, width, 0, codes);
+        return this;
+    }
+
+    /// <summary>Draws a line of a description in a part of a picture.</summary>
+    /// <param name="row">Where its row of the picture is.</param>
+    public void DrawLine(int row, int tilesPerRow, int firstTile, string text) =>
+        Draw(row, tilesPerRow, firstTile, [.. text.Select(CodeOf)]);
+
+    private void Draw(int row, int tilesPerRow, int firstTile, int[] codes)
+    {
         for (var i = 0; i < codes.Length; i++)
         {
             if (codes[i] != SpaceCode)
             {
                 DrawShape(codes[i], (x, y, color) => SetPixel(
-                    PictureOffset + (y / 8 * width + (i * Advance + x) / 8) * 16, (i * Advance + x) % 8, y % 8, color));
+                    row + (y / 8 * tilesPerRow + firstTile + (i * Advance + x) / 8) * 16, (i * Advance + x) % 8, y % 8, color));
             }
         }
-
-        return this;
     }
 
     public void WriteRecord(int width, int pictureOffset)

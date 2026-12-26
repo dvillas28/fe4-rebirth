@@ -10,11 +10,13 @@ public static class Extraction
         progress?.Report(10);
         var data = new TableExtractor(japanese, english).Extract();
         data.Save(folder);
+        var skills = new DescriptionExtractor(japanese, english).OfSkills();
+        skills.Save(Path.Combine(folder, "skills.json"));
         progress?.Report(20);
         var prologue = new MapExtractor(japanese).Extract(chapter: 0);
         prologue.Save(Path.Combine(folder, "maps", "prologue"));
         progress?.Report(30);
-        var chapters = new ChapterExtractor(japanese);
+        var chapters = new ChapterExtractor(japanese, english);
         var chapter = chapters.ExtractPrologue(prologue.Data, data.Characters);
         chapter.Save(Path.Combine(folder, "chapters", "prologue.json"));
         var plans = new PlanExtractor(japanese, chapters).ExtractPrologue(chapter);
@@ -43,7 +45,7 @@ public static class Extraction
         progress?.Report(90);
         new AudioExtractor(japanese).Save(Path.Combine(folder, "audio"));
         return
-            $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, "
+            $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, {skills.Skills.Length} skill descriptions, "
             + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, {plans.Armies.Sum(army => army.Count)} plans and {events.Rules.Length} events, "
             + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, {backdrops.Pictures.Length} backdrops, "
             + $"{sprites.Data.Sprites.Length} map sprites, {terrain.Terrains.Length} terrains, "

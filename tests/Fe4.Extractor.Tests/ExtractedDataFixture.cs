@@ -56,7 +56,7 @@ public sealed class ExtractedDataFixture
         _japaneseData = japanese is null ? null : new TableExtractor(japanese).Extract();
         _maps = japanese is null ? null : new MapExtractor(japanese);
         _mapSprites = japanese is null ? null : new MapSpriteExtractor(japanese).Extract();
-        _chapters = japanese is null ? null : new ChapterExtractor(japanese);
+        _chapters = japanese is null ? null : new ChapterExtractor(japanese, english);
         _plans = japanese is null ? null : new PlanExtractor(japanese, _chapters!);
         _events = japanese is null ? null : new EventExtractor(japanese, _chapters!);
         _terrain = japanese is null ? null : new TerrainExtractor(japanese).Extract();
@@ -72,6 +72,12 @@ public sealed class ExtractedDataFixture
         var chapter = Chapters.ExtractPrologue(Maps.Extract(chapter: 0).Data, data.Characters);
         events ??= new EventExtractor(_original, Chapters).ExtractPrologue(chapter, data);
         return new DialogueExtractor(_original, translated ? _translation : null).ExtractPrologue(events);
+    }
+
+    public SkillDescriptions SkillDescriptions(bool translated)
+    {
+        Assert.SkipWhen(_original is null || (translated && _translation is null), "Missing ROMs. See README.");
+        return new DescriptionExtractor(_original, translated ? _translation : null).OfSkills();
     }
 
     public ChapterData Prologue => Chapters.ExtractPrologue(Maps.Extract(chapter: 0).Data, Data.Characters);

@@ -160,7 +160,7 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
         Assert.Equal(name, fixture.Data.Items[id].EnglishName);
 
     [Fact]
-    public void TheEnglishRomOnlyAddsNames()
+    public void TheEnglishRomOnlyAddsNamesAndDescriptions()
     {
         var folder = Directory.CreateTempSubdirectory("fe4-").FullName;
         var japaneseFolder = Directory.CreateTempSubdirectory("fe4-").FullName;
@@ -170,7 +170,7 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
             new GameData(
                 [.. data.Characters.Select(character => character with { EnglishName = null })],
                 [.. data.Classes.Select(unitClass => unitClass with { EnglishName = null })],
-                [.. data.Items.Select(item => item with { EnglishName = null })]).Save(folder);
+                [.. data.Items.Select(item => item with { EnglishName = null, EnglishDescription = null })]).Save(folder);
             fixture.JapaneseData.Save(japaneseFolder);
 
             foreach (var file in Directory.GetFiles(folder))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compares the extracted English names with the pictures and texts of the Project Naga ROM.
+"""Compares the extracted English names and descriptions with the pictures and texts of the Project Naga ROM.
 
 Usage: compare_english_names.py <English ROM> [extracted folder]
 
@@ -9,11 +9,14 @@ that the menus show. It follows the references of the English ROM's own records,
 and shares nothing with the extractor on purpose. The font draws "I" and "l"
 alike. Text confirms initials and names with a separate text entry. For other
 characters, an interior lowercase l follows the positional convention only.
+A description is drawn line by line, and all its words must be in the picture.
+Only the names of the armies of the extracted chapters are compared.
 Exits with 1 if anything differs.
 """
 
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -22,7 +25,8 @@ FONT = 0x128000
 ADVANCES = 0x119971
 LETTERS = {chr(ord("A") + i): 0x10 + i for i in range(26)}
 LETTERS |= {chr(ord("a") + i): 0x2A + i for i in range(26)}
-LETTERS |= {".": 0x44, "'": 0x48, " ": 0xBF, "á": 0x89, "é": 0x91, "ö": 0x9E}
+LETTERS |= {letter: 0x44 + i for i, letter in enumerate(".,?!'-\"·:;()0123456789$%&*+/")}
+LETTERS |= {" ": 0xBF, "á": 0x89, "é": 0x91, "ö": 0x9E}
 STROKE = 2
 
 # Offset of the labels, and of the list and number of records that refer to them.
@@ -39,6 +43,21 @@ SECOND_PALADIN = 10
 CIRCLET = 137
 # The menus shorten these to fit. The text list has them whole.
 SHORTENED = {"Pegasus Knight": "Pegasus Kn.", "Armored Lance": "Armr. Lance", "Armored Sword": "Armr. Sword"}
+
+
+# Records like those of the names, one for each name of an item. The picture has 16 tiles a row and lines of 8.
+ITEM_DESCRIPTIONS = 0x507000
+# This line of the Berserk staff's picture is there twice. The extracted text has it once.
+REPEATED_LINES = {(0x5A7A00, 3)}
+# Pointers by the number that the menus give each skill. The picture has four lines of 16 tiles, and the first is the name.
+SKILL_PICTURES = 0x09AC56
+SKILL_NUMBERS = {
+    "pavise": 2, "wrath": 3, "pursuit": 4, "adept": 5, "steal": 6, "dance": 8, "charm": 12, "nihil": 14, "miracle": 15,
+    "critical": 16, "vantage": 17, "accost": 18, "astra": 19, "luna": 20, "sol": 21, "renewal": 24, "paragon": 25,
+    "bargain": 28,
+}
+SKILL_COUNT = 31
+ARMY_NAMES = (0x03D8E8, 0x505000, 55)
 
 
 class Rom:
@@ -73,6 +92,17 @@ class Rom:
     def label(self, record):
         width, picture = self.data[record], self.number(record + 1, 3)
         return self.pixels([[picture + (row * width + x) * 16 for x in range(width)] for row in range(2)])
+
+    def line(self, picture, row, first_tile, width):
+        tiles = [[picture + ((row * 2 + half) * 16 + first_tile + x) * 16 for x in range(width)] for half in range(2)]
+        return self.pixels(tiles)
+
+    def japanese(self, table, index):
+        start = table + self.number(table + index * 2, 2)
+        end = start
+        while self.number(end, 2):
+            end += 2
+        return self.data[start:end].decode("cp932")
 
     def draw(self, name):
         drawn, left = {}, 0
@@ -136,6 +166,75 @@ def compare_pictures(rom, group, rows, result):
         result.check(where, "I" not in name[1:], f"{name!r} has an I that may be an l")
 
 
+def lines_left(rom, words, lines, width):
+    """Takes from the words what each line shows. Returns the words that no line has, or None if a line has something else."""
+    for line in lines:
+        for count in range(len(words) + 1):
+            drawn = rom.draw(" ".join(words[:count]))
+            if {place: color for place, color in drawn.items() if place[0] < width * 8} == line:
+                words = words[count:]
+                break
+        else:
+            return None
+    return words
+
+
+def compare_descriptions(rom, items, skills, result):
+    for row in items:
+        record = ITEM_DESCRIPTIONS + rom.name_id("items", row["id"]) * 16
+        tiles, picture = rom.data[record], rom.number(record + 1, 3)
+        lines = [rom.line(picture, i // 2, i % 2 * 8, 8) for i in range(tiles // 8) if (picture, i) not in REPEATED_LINES]
+        check_description(rom, f"items {row['id']}", row.get("englishDescription"), lines, 8, result)
+        result.check(
+            f"items {row['id']}", ("englishDescription" in row) == ("japaneseDescription" in row),
+            "only one language has a description")
+    for picture, i in REPEATED_LINES:
+        result.check(
+            f"line {i} at 0x{picture:X}", rom.line(picture, i // 2, i % 2 * 8, 8) == rom.line(picture, (i - 1) // 2, (i - 1) % 2 * 8, 8),
+            "it is not repeated")
+
+    pictures = [rom.number(SKILL_PICTURES + i * 3, 3) for i in range(SKILL_COUNT)]
+    drawn = [i for i, picture in enumerate(pictures) if picture]
+    result.check("skills", sorted(SKILL_NUMBERS[row["skill"]] for row in skills) == drawn, "some are missing or repeated")
+    for row in skills:
+        picture = pictures[SKILL_NUMBERS[row["skill"]]]
+        name, *lines = [rom.line(picture, i, 0, 16) for i in range(4)]
+        result.check(row["skill"], rom.draw(row["skill"].capitalize()) == name, "the picture is of another skill")
+        check_description(rom, row["skill"], row.get("english"), lines, 16, result)
+
+
+def check_description(rom, where, text, lines, width, result):
+    words = (text or "").split(" ") if text else []
+    if any(letter not in LETTERS for letter in text or ""):
+        result.check(where, False, f"extracted {text!r}")
+        return
+    left = lines_left(rom, words, lines, width)
+    result.check(where, left == [], f"{text!r} is not what the picture shows")
+    sentences = re.split(r"(?<=\.) ", text or "")
+    result.check(
+        where, not any(sentence.startswith("l") or "I" in sentence[1:] for sentence in sentences),
+        f"{text!r} has an I or an l that may be the other")
+
+
+def compare_armies(rom, folder, result):
+    table, labels, count = ARMY_NAMES
+    names = {}
+    for index in range(count):
+        names.setdefault(rom.japanese(table, index), []).append(index)
+    chapters = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("chapters/*.json"))]
+    armies = [army for chapter in chapters if "startingUnits" in chapter for army in chapter["armies"]]
+    result.check("armies", bool(armies), "there are none")
+    for army in armies:
+        japanese, english = army.get("japaneseName"), army.get("englishName")
+        if japanese is None:
+            result.check("an army without a name", english is None, f"extracted {english!r}")
+            continue
+        for index in names[japanese]:
+            is_right = english is not None and rom.draw(english) == rom.label(labels + index * 16)
+            result.check(japanese, is_right, f"{english!r} is not what the picture shows")
+    return len(armies)
+
+
 def compare_texts(rom, characters, classes, items, result):
     for index, row in enumerate(characters[:63]):
         text = rom.text(0x505C00 + index * 16)
@@ -165,17 +264,23 @@ def main():
     folder = Path(sys.argv[2] if len(sys.argv) == 3 else "extracted")
     data = {group: json.loads((folder / f"{group}.json").read_text(encoding="utf-8")) for group in GROUPS}
 
-    pictures, texts = Comparison(), Comparison()
+    pictures, texts, descriptions, armies = Comparison(), Comparison(), Comparison(), Comparison()
     for group, rows in data.items():
         compare_pictures(rom, group, rows, pictures)
         print(f"{group}: {len(rows)} names, {len({row.get('englishName') for row in rows})} different")
     compare_texts(rom, data["characters"], data["classes"], data["items"], texts)
 
-    for name, result in (("pictures", pictures), ("texts", texts)):
+    skills = json.loads((folder / "skills.json").read_text(encoding="utf-8"))["skills"]
+    compare_descriptions(rom, data["items"], skills, descriptions)
+    print(f"descriptions: {sum('englishDescription' in row for row in data['items'])} items and {len(skills)} skills")
+    print(f"armies: {compare_armies(rom, folder, armies)}")
+
+    results = {"pictures": pictures, "texts": texts, "descriptions": descriptions, "armies": armies}
+    for name, result in results.items():
         print(f"{name}: {result.count} checks, {len(result.mismatches)} mismatches")
         for mismatch in result.mismatches:
             print(f"  {mismatch}")
-    return 1 if pictures.mismatches or texts.mismatches else 0
+    return 1 if any(result.mismatches for result in results.values()) else 0
 
 
 if __name__ == "__main__":

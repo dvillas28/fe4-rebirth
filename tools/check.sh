@@ -25,6 +25,7 @@ grep -qE '^ +skipped: 0$' <<<"$results" \
 
 echo "== Game"
 [[ -f extracted/maps/prologue/map.json ]] || fail "no extracted data. Run the extractor, as the README says."
+[[ -f extracted/skills.json ]] || fail "no extracted descriptions of the skills. Run the extractor again, as the README says."
 [[ -f extracted/map-sprites/map-sprites.json ]] || fail "no extracted map sprites. Run the extractor again, as the README says."
 [[ -f extracted/chapters/prologue.json ]] || fail "no extracted chapter. Run the extractor again, as the README says."
 [[ -f extracted/chapters/prologue-plans.json ]] || fail "no extracted plans of the armies. Run the extractor again, as the README says."

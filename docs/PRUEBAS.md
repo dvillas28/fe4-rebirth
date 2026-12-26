@@ -2,6 +2,23 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: descripciones en la ficha y nombre de los ejércitos (DAN-110)
+
+**Caso:** la ficha dice qué hace cada objeto y cada habilidad, y de qué ejército es una unidad ajena. El juego exportado vuelve a pedir las ROMs si tiene datos de la versión 5.
+
+**Pasos**
+
+1. Capturas en 1280 × 720, 1680 × 720 (21:9) y 1600 × 720 (20:9, como un teléfono), con un script temporal y una carpeta de usuario aislada: Sigurd como empieza, Sigurd con ocho objetos y seis habilidades, Gandolf, y Sigurd con objetos en japonés.
+2. `InputCheck`, que corre `tools/check.sh`: marca los 76 objetos con descripción, en inglés y en japonés, y las 18 habilidades. Revisa el texto, que quepa y que la ventana no cambie de tamaño.
+3. Exportar para Linux con un script temporal que abre la pantalla principal. Abrirla con datos de la versión 5, extraer con ambas ROMs y abrirla otra vez.
+4. Comparar cada texto con el desensamblado y con la ROM inglesa, y repetir con nueve textos cambiados a propósito.
+
+**Esperado:** los textos se leen completos y son los de las ROMs. La exportación pide las ROMs una sola vez.
+
+**Obtenido:** lo esperado. Los datos que extrajo la exportación son idénticos a los de la terminal. Las comparaciones no tienen diferencias, y encontraron los nueve cambios.
+
+**Límites:** el teléfono se probó solo con su proporción. La exportación de Windows no se probó.
+
 ## 2026-12-26: la pantalla de controles (DAN-133)
 
 **Caso:** *Controls* dice lo que hace el juego, se abre y se cierra con mouse, teclado y control, y se lee completa.

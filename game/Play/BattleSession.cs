@@ -20,6 +20,7 @@ public sealed class BattleSession
     private readonly BattleSetup _setup;
     private readonly EventRunner _events;
     private readonly DialogueData _dialogues;
+    private readonly SkillDescriptions _skills;
 
     private BattleSession(
         string chapter,
@@ -33,6 +34,7 @@ public sealed class BattleSession
         EventRunner events,
         DialogueData dialogues,
         BackdropData backdrops,
+        SkillDescriptions skills,
         ResumedGame? resumed,
         BattleState start)
     {
@@ -40,7 +42,7 @@ public sealed class BattleSession
         _random = resumed is null ? RandomNumbers.AtPowerOn() : new RandomNumbers(resumed.Luck);
         _chapter = chapter;
         (_characters, _terrain, _holyBlood, State) = (data.Characters, terrain, holyBlood, resumed?.State ?? start);
-        (_setup, _events, _dialogues, Backdrops) = (setup, events, dialogues, backdrops);
+        (_setup, _events, _dialogues, Backdrops, _skills) = (setup, events, dialogues, backdrops, skills);
         // The prologue is of the first generation.
         CastleSeats = castleSeats.FirstGeneration;
         Forecaster = new BattleForecaster(combat, terrain, holyBlood, data.Items);
@@ -84,6 +86,7 @@ public sealed class BattleSession
             new EventRunner(events, chapter, setup, terrain, holyBlood, data.Items),
             DialogueData.Load(Path.Combine(dataFolder, "chapters", $"{name}-dialogue.json")),
             BackdropData.Load(Path.Combine(dataFolder, "backdrops")),
+            SkillDescriptions.Load(Path.Combine(dataFolder, "skills.json")),
             saved?.Resume(data, chapter, map),
             setup.Start(chapter, BattleMap.From(map)));
     }
@@ -107,6 +110,9 @@ public sealed class BattleSession
             ? conversation.English ?? conversation.Japanese
             : throw new InvalidDataException(
                 $"The conversation {dialogue} is missing. Run the extractor again, as the README says.");
+
+    /// <summary>Returns what a skill does, in the same language as the conversations. Null if the original says nothing.</summary>
+    public string? DescriptionOf(Skill skill) => _skills.Of(skill) is { } text ? text.English ?? text.Japanese : null;
 
     /// <summary>Returns a character as if it had just come to the battle, to draw it in a scene.</summary>
     public BattleUnit ActorOf(int characterId) => _setup.Create(

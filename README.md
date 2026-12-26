@@ -78,7 +78,7 @@ incluidas para Linux y Windows x64.
 Se necesitan el SDK de .NET 10 y Godot 4.8 (versión .NET). Desde la raíz del repositorio:
 
 ```sh
-# Extraer los datos a extracted/ (la ROM inglesa es opcional y agrega nombres y diálogos en inglés)
+# Extraer los datos a extracted/ (la ROM inglesa es opcional y agrega nombres, descripciones y diálogos en inglés)
 dotnet run --project src/Fe4.Extractor -- <rom japonesa> extracted [rom inglesa]
 
 dotnet test                 # las pruebas que leen datos necesitan ambas ROMs en la raíz
@@ -94,7 +94,7 @@ python3 tools/compare_map_with_game.py [rom japonesa]
 python3 tools/compare_portraits_with_game.py
 python3 tools/compare_backdrops_with_game.py
 
-# Comparar los nombres en inglés con los rótulos y textos de la ROM inglesa
+# Comparar los nombres y las descripciones en inglés con los rótulos y textos de la ROM inglesa
 python3 tools/compare_english_names.py <rom inglesa>
 
 # Comparar lo extraído con el desensamblado (los de mapas, sprites y fondos necesitan Pillow)
