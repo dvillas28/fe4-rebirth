@@ -93,6 +93,7 @@ public partial class InputCheck : Node
             await CheckMusic();
             await CheckFightSounds();
             await CheckMenuSounds();
+            await CheckStepsAfterAccepting();
             await CheckEveryEvent();
             await CheckDefeat();
             await CheckVictory();
@@ -1877,8 +1878,8 @@ public partial class InputCheck : Node
         Check(_map.Units.At(new Vector2I(56, 14))?.Unit.Id == guest.Id && _map.Units.At(new Vector2I(59, 12)) is null);
         CheckSounds(
             sounds,
-            "skill critical hit obtained loss cry-1 exp-start level-up obtained destroyed castle-taken castle-taken village-gold heal"
-            + " exp-tick exp-tick exp-tick exp-tick cry-1");
+            "skill critical hit obtained loss cry-1 exp-start level-up stat-gain stat-gain obtained destroyed exp-tick exp-tick"
+            + " village-gold heal exp-tick exp-tick exp-tick exp-tick exp-tick cry-1");
         // Nothing is left on the screen but the last message.
         Check(TextOf<MessageWindow>() == "Chapter complete");
         Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child is MessageWindow));

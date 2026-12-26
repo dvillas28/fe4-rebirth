@@ -16,8 +16,16 @@ Las rutas son de `engine/`, en 2bf7b75.
 - **Avisos.** Subir de nivel, obtener algo, perder oro o un arma y el oro de una
   aldea bajan la música con $F7 y la suben con $E8 al cerrar la ventana. La de
   experiencia y la de castillo tomado no la bajan.
-- **Volumen.** El controlador de sonido cambia el volumen en pasos iguales. Medido
-  en él, con la canción de la fase:
+- **Castillos.** La ventana de castillo tomado, con su sonido, es solo para el
+  jugador (`rlQueueSeizePopupRelocation`, map/map_sprites.asm) y espera a que
+  termine el evento de esa toma (`rlMapStep`, map/map_step.asm).
+- **HP y atributos.** Mientras suben los HP suena $0D cada 7 cuadros, también al
+  curarse al empezar el turno. Cada atributo que sube al ganar un nivel tiene $23,
+  con 40 cuadros entre uno y otro.
+- **Volumen.** El controlador de sonido cambia el volumen en pasos iguales. Se midió
+  con el controlador de la ROM en la biblioteca SPC (`native/spc`): se envió cada
+  orden con la canción de la fase sonando y se comparó la amplitud, cuadro a cuadro,
+  con la misma canción sin la orden. Son valores aproximados:
 
 | Orden | Llega a | Demora |
 | --- | --- | --- |
@@ -73,7 +81,8 @@ datos.
   se oyen: al final se aplica solo el último, así que queda la misma música que
   mirándolo entero.
 - Al apurar lo que se muestra se cortan los efectos y los avisos, y la música
-  recupera su volumen.
+  recupera su volumen. Dentro de un evento no se corta nada, porque el evento sigue
+  a su ritmo.
 - Al volver al título se detiene todo. El título solo tiene efectos de menú, por
   decisión del autor.
 - Al cargar una partida suena el tema de la fase guardada.
@@ -81,11 +90,17 @@ datos.
 ## Diferencias con el original
 
 - La música recupera su volumen cuando termina el aviso, no cuando se cierra la
-  ventana: aquí los mensajes se cierran solos y duran menos que su sonido.
+  ventana: aquí los mensajes se cierran solos y duran menos que su sonido. Si en ese
+  tiempo cambia la canción, la nueva empieza baja.
+- La ventana de nivel muestra todos los atributos desde el principio, pero cada uno
+  suena a su tiempo. Si se cierra antes, no suenan los que faltan.
+- Si la toma de un castillo termina el capítulo, el mensaje sale antes del evento y
+  sin sonido.
 - Los efectos no cambian de lado según la posición de la unidad.
 - Cuando el cursor sigue al mouse, suena al cambiar de casilla o de opción. El
   original no tiene mouse.
 - Un ejército que pierde su castillo suena una vez y sus unidades desaparecen de a
   una. En el original desaparecen juntas.
-- Pavise, los críticos entre hermanos o enamorados y la música del pueblo no están
-  en este ticket.
+- Faltan el sonido de las letras en las conversaciones, la música del pueblo, Pavise
+  y los críticos entre hermanos o enamorados. Los datos de los tres primeros no se
+  extraen todavía, y el juego no muestra esos críticos. Van en otros tickets.

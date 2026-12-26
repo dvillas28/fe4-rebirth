@@ -42,6 +42,22 @@ public partial class InputCheck
         await Seconds(0.6);
         Check(IsVolume(1) && audio is { Song: "prologue", Music.Playing: true });
 
+        // The sound driver does not follow the clock of these checks, so it is told that the jingle has ended.
+        audio.Jingle("obtained");
+        await Seconds(0.6);
+        audio.Jingles.EmitSignal(AudioStreamPlayer.SignalName.Finished);
+        await Seconds(0.6);
+        Check(!audio.IsQuiet && IsVolume(1));
+
+        // A song that begins under a jingle waits for it too.
+        audio.Jingle("loss");
+        audio.Theme("verdane");
+        Check(audio.IsQuiet && IsVolume(0.2));
+        audio.StopEffects();
+        await Seconds(0.6);
+        Check(audio.Song == "verdane" && IsVolume(1));
+        audio.Resume();
+
         audio.Lower();
         await Seconds(0.6);
         Check(IsVolume(0.48));
@@ -142,6 +158,17 @@ public partial class InputCheck
             "loss",
             new FightStarted(new BattleForecast(1, FighterWith(0, sword), FighterWith(foe.Id, null))),
             new GoldStolen(foe.Id, 0, 100));
+        // At the beginning of a turn, the HP tick for as long as it takes to go up.
+        await Show("exp-tick exp-tick", new UnitHealed(0, 25, 28, HealingSource.Church, 0));
+
+        // The player's castle is told after the event that follows, the enemy's makes no sound, and neither does the last one.
+        ChapterEventStarted started = new();
+        ChapterEventEnded ended = new();
+        await Show("edain-event castle-taken", new CastleTaken(0, 1, 0), started, new SceneShown(new PlaySound(0x6A)), ended);
+        await Show("castle-taken", new CastleTaken(0, 1, 0));
+        await Show("", new CastleTaken(null, 1, 1));
+        await Show("edain-event", new CastleTaken(null, 1, 1), started, new SceneShown(new PlaySound(0x6A)), ended);
+
         // The original has a voice for those of the player who fall in their own attack.
         await Show(
             "cry-2",
@@ -173,6 +200,32 @@ public partial class InputCheck
         }
     }
 
+    /// <summary>Whoever presses the button once more during an event still hears those who walk.</summary>
+    private async Task CheckStepsAfterAccepting()
+    {
+        await OpenGameToWatch();
+        for (var i = 0; Scene.WalkerCount == 0 || !Screens.Sound.IsWalking || Scene.Conversation is not null; i++)
+        {
+            if (i == 5000)
+            {
+                throw new InvalidOperationException("Nobody walks in the first event.");
+            }
+
+            if (Scene.Conversation is { IsWaiting: true })
+            {
+                Scene.Accept();
+            }
+
+            await Frames(1);
+        }
+
+        await Tap(PhysicalKey(Key.Enter));
+        Check(Scene.IsInEvent && Screens.Sound.IsWalking);
+        Scene.SkipEvent();
+        await UntilReady();
+        Check(!Screens.Sound.IsWalking);
+    }
+
     /// <summary>What the menus of the map sound like.</summary>
     private async Task CheckMenuSounds()
     {
@@ -184,6 +237,12 @@ public partial class InputCheck
         CheckSounds(sounds, "menu-cursor");
         await keyboard.Back();
         CheckSounds(sounds, "menu-cursor cancel");
+        // The options open the menu of the map again, and what is heard is that they were left.
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("Options");
+        await keyboard.Back();
+        Check(MenuText.StartsWith(MapMenu) && sounds[^1] == "cancel");
+        await keyboard.Back();
         await keyboard.Choose(Sigurd);
         sounds.Clear();
         // Nobody can stop on another unit.

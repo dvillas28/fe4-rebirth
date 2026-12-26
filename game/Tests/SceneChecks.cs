@@ -287,7 +287,9 @@ public partial class InputCheck
             // A battle that is over cannot be saved.
             save = now.CanSave ? JsonSerializer.Serialize(_map.Battle.Save()) : now.Outcome.ToString();
             Check(!Screens.Sound.IsWalking);
-            moments.Add((name, $"{Screens.Sound.Song} {Screens.Sound.IsQuiet}\n{DescribeMap()}\n{save}"));
+            // A jingle may go on after what it is about.
+            var isQuiet = Screens.Sound.IsQuiet && !Screens.Sound.Jingles.Playing;
+            moments.Add((name, $"{Screens.Sound.Song} {isQuiet}\n{DescribeMap()}\n{save}"));
         }
     }
 

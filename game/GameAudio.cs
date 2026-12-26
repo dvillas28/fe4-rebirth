@@ -12,7 +12,7 @@ public partial class GameAudio : Node
     private const string Required = """
         precombat chapter-intro cry-1 cry-2 cry-3 prologue allied victory verdane talk death abduction game-over reinforcements arvis ending
         map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
-        exp-start exp-tick level-up obtained loss village-gold castle-taken transaction sortie walk march ride gallop flight
+        exp-start exp-tick stat-gain level-up obtained loss village-gold castle-taken transaction sortie walk march ride gallop flight
         hit ranged fatal no-damage dodge critical skill raid destroyed fire-launch fire-impact valflame-orb valflame-impact
         heal edain-event evans-event
         """;
@@ -60,6 +60,8 @@ public partial class GameAudio : Node
     internal bool IsBusy => _jingle.Playing || _counter.Playing || IsWalking || _effects.Any(voice => voice.Playing);
 
     internal AudioStreamPlayer Music => _music;
+
+    internal AudioStreamPlayer Jingles => _jingle;
 
     /// <summary>The voice of the menus.</summary>
     internal AudioStreamPlayer Menus => _interface;
@@ -247,7 +249,7 @@ public partial class GameAudio : Node
         }
     }
 
-    /// <summary>Changes the song. If it is the same one, it goes on.</summary>
+    /// <summary>Changes the song, at once. If it is the same one, it goes on.</summary>
     internal void Theme(string name)
     {
         if (Song == name)
@@ -256,8 +258,9 @@ public partial class GameAudio : Node
         }
 
         _fade?.Kill();
-        IsQuiet = false;
-        _music.VolumeLinear = 1;
+        // A jingle that goes on is still over the new one, until it ends.
+        IsQuiet = _jingle.Playing;
+        _music.VolumeLinear = IsQuiet ? UnderJingle : 1;
         Start(_music, name);
         Song = name;
     }

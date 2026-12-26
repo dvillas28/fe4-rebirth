@@ -301,17 +301,20 @@ public partial class BattleControl : Node
                 OpenEndMenu();
                 break;
             default:
-                if (Step == BattleStep.Looking || (Step == BattleStep.Menu && _clickMenu is null)
-                    || (Step == BattleStep.Moving && !IsInCanto))
-                {
-                    this.Sound("cancel");
-                }
-                else if (Step == BattleStep.Forecast)
+                var isCanceling = Step == BattleStep.Looking || (Step == BattleStep.Menu && _clickMenu is null)
+                    || (Step == BattleStep.Moving && !IsInCanto);
+                if (Step == BattleStep.Forecast)
                 {
                     this.Sound("map-cursor");
                 }
 
                 _goBack();
+                // After going back, because a menu that opens again would take its place.
+                if (isCanceling)
+                {
+                    this.Sound("cancel");
+                }
+
                 break;
         }
     }

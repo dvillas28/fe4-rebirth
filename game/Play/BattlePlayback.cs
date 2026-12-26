@@ -21,9 +21,13 @@ public partial class BattlePlayback : Node
     private const double ExperienceTime = 0.9;
     private const double FadeTime = 0.35;
 
-    // In the original the counter goes up one point in each of its 60 frames, and the HP one point in some more.
+    // How long the original takes, in 60 frames per second: for a point of experience, for a point of HP at the beginning of a
+    // turn, between ticks of the HP, until the first stat of a new level, and for each stat.
     private const double ExperiencePointTime = 1.0 / 60;
+    private const double HpPointTime = 3.0 / 60;
     private const double HealTickTime = 7.0 / 60;
+    private const double FirstGainTime = 123.0 / 60;
+    private const double GainTime = 40.0 / 60;
 
     private static readonly Color Healed = new(0.48f, 0.88f, 0.54f);
 
@@ -62,7 +66,8 @@ public partial class BattlePlayback : Node
     public void Hurry()
     {
         _isHurried = !Scene.Accept();
-        if (_isHurried)
+        // An event goes on at its own pace, and so do its sounds.
+        if (_isHurried && !Scene.IsInEvent)
         {
             Audio?.StopEffects();
         }
@@ -79,6 +84,7 @@ public partial class BattlePlayback : Node
         // The scenes need the tiles as they are seen.
         var shown = before;
         CastleTaken? withOldBanner = null;
+        CastleTaken? withoutMessage = null;
         var isLeaving = false;
         for (var i = 0; i < events.Count; i++)
         {
@@ -107,6 +113,12 @@ public partial class BattlePlayback : Node
                     break;
                 case ChapterEventEnded:
                     await Scene.End();
+                    if (withoutMessage is not null && events.ElementAtOrDefault(i + 1) is not ChapterEventStarted)
+                    {
+                        await ShowCastleTaken(withoutMessage);
+                        withoutMessage = null;
+                    }
+
                     break;
                 case SceneShown { Step: StageFight fight }:
                     await ShowStagedFight(fight, units);
@@ -152,7 +164,8 @@ public partial class BattlePlayback : Node
                     units[healed.UnitId] = units[healed.UnitId] with { Hp = healed.HpAfter };
                     _hpWindows.GetValueOrDefault(healed.UnitId)?.Set(healed.HpAfter);
                     LookAt(healed.UnitId);
-                    await ShowOver(healed.UnitId, $"+{healed.HpAfter - healed.HpBefore}", Healed);
+                    var recovered = healed.HpAfter - healed.HpBefore;
+                    await ShowOver(healed.UnitId, $"+{recovered}", Healed, TickFor(recovered * HpPointTime));
                     break;
                 case GoldStolen stolen:
                     // As in the original, it tells who began the fight, not who is the player's.
@@ -209,9 +222,19 @@ public partial class BattlePlayback : Node
                         ChangeBanner();
                     }
 
-                    Audio?.Play("castle-taken");
-                    var takenBy = taken.UnitId is { } taker ? $"{Names.Of(units[taker])} took a castle" : "A castle was taken";
-                    await ShowMessage(takenBy, SideOf(after, taken.Army));
+                    // As in the original, the player's message waits for the event that follows, which has its own music. If that
+                    // event ends the chapter, the message comes before, without its sound.
+                    if (taken.Army == ChapterData.PlayerArmy
+                        && events.Skip(i + 1).TakeWhile(other => other is not PhaseStarted).Any(other => other is ChapterEventStarted)
+                        && events[^1] is not BattleEnded)
+                    {
+                        withoutMessage = taken;
+                    }
+                    else
+                    {
+                        await ShowCastleTaken(taken);
+                    }
+
                     break;
                 case MapChanged changed:
                     _map.View.Change(changed.Change);
@@ -308,6 +331,18 @@ public partial class BattlePlayback : Node
 
         bool HasWon() => _army == ChapterData.PlayerArmy && after.Outcome == BattleOutcome.Undecided
             && events.Any(other => other is UnitDefeated or UnitLeft) && GameAudio.IsWon(after);
+
+        Task ShowCastleTaken(CastleTaken taken)
+        {
+            // The original has it only for the player's castles.
+            if (taken.Army == ChapterData.PlayerArmy && events[^1] is not BattleEnded)
+            {
+                Audio?.Play("castle-taken");
+            }
+
+            var text = taken.UnitId is { } taker ? $"{Names.Of(units[taker])} took a castle" : "A castle was taken";
+            return ShowMessage(text, SideOf(after, taken.Army));
+        }
 
         void ChangeBanner()
         {
@@ -470,26 +505,34 @@ public partial class BattlePlayback : Node
             return;
         }
 
-        var (previous, nextTick) = (healed.HpBefore, 0.0);
+        var tick = TickFor(StrikeTime);
         var window = _hpWindows[healed.UnitId];
         var glow = new HealGlow();
         _map.Units.Of(healed.UnitId).AddChild(glow);
         await ShowOver(healed.UnitId, $"+{amount}", Healed, progress =>
         {
             var hp = healed.HpBefore + (int)Math.Round(amount * progress);
-            var passed = progress * StrikeTime;
-            if (hp != previous && passed >= nextTick && !IsCut)
-            {
-                Audio?.Play("exp-tick");
-                nextTick = passed + HealTickTime;
-            }
-
-            previous = hp;
+            tick(progress);
             window.Set(hp);
             glow.ShowAt((float)progress);
         });
         glow.QueueFree();
         await Wait(HealedTime);
+    }
+
+    /// <summary>Returns what makes the HP tick while it goes up, for <see cref="ShowOver"/>.</summary>
+    private Action<double> TickFor(double seconds)
+    {
+        var next = 0.0;
+        return progress =>
+        {
+            var passed = progress * StrikeTime;
+            if (progress < 1 && passed < seconds && passed >= next && !IsCut)
+            {
+                Audio?.Play("exp-tick");
+                next += HealTickTime;
+            }
+        };
     }
 
     private async Task ShowStrike(Struck struck, Dictionary<int, BattleUnit> units)
@@ -605,9 +648,20 @@ public partial class BattlePlayback : Node
         window.PlaceAt((window.GetViewportRect().Size - window.GetCombinedMinimumSize()) / 2);
         _isHurried = false;
         IsWaitingForPlayer = true;
+        // The stats are all there from the beginning, but each one that went up still has its sound.
+        var gains = level.Gains;
+        var left = new[] { gains.Hp, gains.Strength, gains.Magic, gains.Skill, gains.Speed, gains.Defense, gains.Resistance, gains.Luck }
+            .Count(gain => gain > 0);
+        var untilNext = FirstGainTime;
         while (!IsCut)
         {
-            await NextFrame();
+            untilNext -= await NextFrame();
+            if (left > 0 && untilNext <= 0 && !IsCut)
+            {
+                Audio?.Play("stat-gain");
+                left--;
+                untilNext += GainTime;
+            }
         }
 
         IsWaitingForPlayer = false;

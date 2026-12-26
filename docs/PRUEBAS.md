@@ -4,7 +4,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 ## 2026-12-26: música y efectos (DAN-115)
 
-**Caso:** la música sigue a las fases y a los eventos, y cada acción suena como en el original. Nada queda sonando ni con la música baja.
+**Caso:** la música sigue a las fases y a los eventos, y cada acción suena según el [spec](specs/2026-12-26-reproduccion.md). Nada queda sonando ni con la música baja.
 
 **Pasos**
 
@@ -15,7 +15,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Obtenido:** lo esperado. Los 70 archivos y las 14 canciones coinciden. La primera comparación del tema de Midir y Gerrard falló en el eco: esa canción conserva el de la anterior, y la captura la pedía después de la derrota. Ahora la pide después de la música del jugador.
 
-**Límites:** Windows no se probó. Qué suena en cada momento sale del desensamblado, no de una grabación del original.
+**Límites:** Windows no se probó. Qué suena en cada momento sale del desensamblado, no de una grabación del original. Lo que falta está en el spec.
 
 ## 2026-12-26: volver al título sin sus archivos (DAN-130)
 
