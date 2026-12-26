@@ -41,6 +41,8 @@ run_game() {
   output=$(timeout 240 godot --headless --path game "$@" 2>&1) || { echo "$output"; fail "the game did not run."; }
   echo "$output"
   ! grep -qE '^(SCRIPT )?ERROR:' <<<"$output" || fail "the game reported errors."
+  ! grep -qE 'leaked at exit|still in use at exit' <<<"$output" \
+    || fail "the game closed without freeing everything. Run it with --verbose to see what is left."
 }
 
 run_game --import

@@ -52,6 +52,8 @@ public partial class GameAudio : Node
         foreach (var voice in (AudioStreamPlayer[])[_music, _interface, _jingle, _counter, _letters, .. _effects, .. _steps])
         {
             AddChild(voice);
+            // Godot pauses a voice that leaves the tree, and a stop that comes right after may be lost (godotengine/godot#125785).
+            voice.TreeExiting += voice.Stop;
         }
 
         _jingle.Finished += Raise;
@@ -140,7 +142,6 @@ public partial class GameAudio : Node
         _count?.Kill();
         foreach (var voice in GetChildren().OfType<AudioStreamPlayer>())
         {
-            voice.Stop();
             voice.Stream = null;
         }
 
@@ -150,6 +151,26 @@ public partial class GameAudio : Node
         }
 
         _clips.Clear();
+    }
+
+    /// <summary>
+    /// Waits until the mixer lets go of the voices that have stopped, which it does as it mixes. If the game closes before,
+    /// Godot 4.8 never frees them. Godot 4.9 does (godotengine/godot#122742), and then this can go.
+    /// </summary>
+    internal static void WaitForMixer()
+    {
+        // It mixes every 11 ms with PulseAudio and every 93 ms without a device. One that does not answer must not keep the game open.
+        var limit = Time.GetTicksMsec() + 500;
+        // This waits for a mix under way, which may have missed the stop.
+        var before = AudioServer.GetTimeSinceLastMix();
+        // Godot mixes 512 frames at once. A device that asks for fewer may get what was left from before, so one time is not enough.
+        for (var mixes = 0; mixes < 2 && Time.GetTicksMsec() < limit;)
+        {
+            OS.DelayMsec(1);
+            var now = AudioServer.GetTimeSinceLastMix();
+            mixes += now < before ? 1 : 0;
+            before = now;
+        }
     }
 
     /// <summary>The title has no music.</summary>

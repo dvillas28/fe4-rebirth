@@ -119,6 +119,7 @@ public partial class InputCheck : Node
             await CheckEveryEvent();
             await CheckDefeat();
             await CheckVictory();
+            await SoundUntilTheEnd();
         }
         catch (Exception error)
         {

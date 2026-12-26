@@ -72,10 +72,11 @@ public partial class Main : Control
 
     /// <summary>
     /// Godot sometimes crashes on closing if it meets textures or other resources that C# stopped using but
-    /// has not collected, so this collects them first.
+    /// has not collected, so this collects them first. By now every sound has stopped.
     /// </summary>
     public override void _ExitTree()
     {
+        GameAudio.WaitForMixer();
         GC.Collect();
         GC.WaitForPendingFinalizers();
     }
