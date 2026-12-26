@@ -4,8 +4,16 @@ using Godot;
 
 namespace Fe4.Game.Menus;
 
-/// <summary>The saved games, to load one or to choose where to save.</summary>
-/// <remarks>As in the original, there are four. Only replacing one is asked again.</remarks>
+/// <summary>What the player opened the saved games for.</summary>
+public enum SavePurpose
+{
+    Load,
+    Save,
+    Delete,
+}
+
+/// <summary>The saved games, to load one, to choose where to save or to delete one.</summary>
+/// <remarks>As in the original, there are four. Only what loses one is asked again.</remarks>
 public partial class SaveScreen : GameWindow
 {
     private const int TitleSize = 28;
@@ -16,13 +24,15 @@ public partial class SaveScreen : GameWindow
 
     private static readonly Color ButtonColor = new(0.22f, 0.24f, 0.34f);
 
-    private readonly bool _isSaving;
+    private readonly SavePurpose _purpose;
     private readonly Func<SaveSlot, string?> _choose = _ => null;
     private readonly Action _close = () => { };
-    private readonly IReadOnlyList<SaveSlot> _slots = [];
     private readonly List<StyleBoxFlat> _rows = [];
+    private readonly VBoxContainer _list = new();
     private readonly Label _message = Text(" ", MediumText);
     private readonly HBoxContainer _answers = new();
+    private IReadOnlyList<SaveSlot> _slots = [];
+    private ulong _askedInFrame;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private SaveScreen()
@@ -31,18 +41,20 @@ public partial class SaveScreen : GameWindow
 
     /// <param name="slots">All of them, as they are now.</param>
     /// <param name="current">
-    /// Where the game being played was last saved or loaded, to start there and save. Null to load, which starts on the last
-    /// one saved. Both are as in the original.
+    /// The slot to start on, or null for the last one saved. As in the original, saving starts where the game being played was
+    /// last saved or loaded, loading on the last one saved, and deleting on the first.
     /// </param>
-    /// <param name="choose">Saves or loads. Returns what went wrong, or null if nothing did.</param>
+    /// <param name="choose">Does it with the slot. Returns what went wrong, or null if nothing did.</param>
     /// <param name="close">Leaves without choosing.</param>
-    public SaveScreen(IReadOnlyList<SaveSlot> slots, int? current, Func<SaveSlot, string?> choose, Action close)
+    public SaveScreen(IReadOnlyList<SaveSlot> slots, SavePurpose purpose, int? current, Func<SaveSlot, string?> choose, Action close)
         : base(null)
     {
-        (_slots, _isSaving, _choose, _close) = (slots, current is not null, choose, close);
+        (_slots, _purpose, _choose, _close) = (slots, purpose, choose, close);
         CustomMinimumSize = new Vector2(760, 0);
         Lines.AddThemeConstantOverride("separation", 10);
         AddTitle();
+        _list.AddThemeConstantOverride("separation", 6);
+        Lines.AddChild(_list);
         AddRows();
         AddMessage();
         SetAnchorsPreset(LayoutPreset.Center);
@@ -77,7 +89,11 @@ public partial class SaveScreen : GameWindow
     {
         if (IsAsking)
         {
-            Ask(!IsYes);
+            // A direction pressed at the same time as what opened the question was for the slots, and must not mark what loses a game.
+            if (Engine.GetProcessFrames() != _askedInFrame)
+            {
+                Ask(!IsYes);
+            }
         }
         else if (y != 0)
         {
@@ -91,12 +107,13 @@ public partial class SaveScreen : GameWindow
         {
             GoBack();
         }
-        else if (!IsAsking && _isSaving && !Slot.IsEmpty)
+        else if (!IsAsking && _purpose != SavePurpose.Load && !Slot.IsEmpty)
         {
             // It starts on the answer that loses nothing.
+            _askedInFrame = Engine.GetProcessFrames();
             Ask(false);
         }
-        else if (_isSaving || Slot.Game is not null)
+        else if (CanChoose(Slot))
         {
             var problem = _choose(Slot);
             if (problem is not null)
@@ -119,10 +136,27 @@ public partial class SaveScreen : GameWindow
         }
     }
 
+    /// <summary>Shows what the slots have now. The same one stays marked, and nothing is being asked.</summary>
+    public void Refresh(IReadOnlyList<SaveSlot> slots)
+    {
+        _slots = slots;
+        _rows.Clear();
+        Empty(_list);
+        AddRows();
+        Select(Selected);
+    }
+
+    private bool CanChoose(SaveSlot slot) => _purpose switch
+    {
+        SavePurpose.Load => slot.Game is not null,
+        SavePurpose.Delete => !slot.IsEmpty,
+        _ => true,
+    };
+
     private void AddTitle()
     {
         var line = new HBoxContainer();
-        var title = Text(_isSaving ? "Save game" : "Load game", TitleSize);
+        var title = Text($"{_purpose} game", TitleSize);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(title);
         line.AddChild(TallButton("Back", _close, ButtonColor, out _));
@@ -132,8 +166,6 @@ public partial class SaveScreen : GameWindow
     private void AddRows()
     {
         var latest = SaveSlots.LatestOf(_slots);
-        var list = new VBoxContainer();
-        list.AddThemeConstantOverride("separation", 6);
         foreach (var slot in _slots)
         {
             var index = _rows.Count;
@@ -144,17 +176,14 @@ public partial class SaveScreen : GameWindow
             row.AddThemeStyleboxOverride("panel", style);
             row.AddChild(LineOf(slot, slot == latest));
             row.GuiInput += input => ReadMouse(index, row, input);
-            list.AddChild(row);
+            _list.AddChild(row);
             _rows.Add(style);
         }
-
-        Lines.AddChild(list);
     }
 
     private HBoxContainer LineOf(SaveSlot slot, bool isLatest)
     {
-        var canChoose = _isSaving || slot.Game is not null;
-        var line = new HBoxContainer { Modulate = canChoose ? Colors.White : new Color(1, 1, 1, 0.5f) };
+        var line = new HBoxContainer { Modulate = CanChoose(slot) ? Colors.White : new Color(1, 1, 1, 0.5f) };
         line.AddThemeConstantOverride("separation", 20);
         var number = Text($"Slot {slot.Number}", MediumText, Dim);
         number.CustomMinimumSize = new Vector2(70, 0);
@@ -214,9 +243,10 @@ public partial class SaveScreen : GameWindow
     private void Ask(bool isYes)
     {
         (IsAsking, IsYes) = (true, isYes);
-        Say($"Replace the game in slot {Slot.Number}? It cannot be undone.", Colors.White);
+        var isDeleting = _purpose == SavePurpose.Delete;
+        Say($"{(isDeleting ? "Delete" : "Replace")} the game in slot {Slot.Number}? It cannot be undone.", Colors.White);
         Empty(_answers);
-        foreach (var (text, answer) in new[] { ("Replace", true), ("Cancel", false) })
+        foreach (var (text, answer) in new[] { (isDeleting ? "Delete" : "Replace", true), ("Cancel", false) })
         {
             var button = TallButton(
                 text,

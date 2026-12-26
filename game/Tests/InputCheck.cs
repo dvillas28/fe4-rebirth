@@ -2239,11 +2239,11 @@ public partial class InputCheck : Node
         /// <summary>From the menu of the title.</summary>
         public abstract Task ChooseInTitle(string text);
 
-        /// <summary>To save or to load, by its number.</summary>
+        /// <summary>To save, to load or to delete, by its number.</summary>
         public abstract Task ChooseSlot(int number);
 
         /// <summary>Whether the game that was in the slot can go.</summary>
-        public abstract Task AnswerToReplace(bool isYes);
+        public abstract Task AnswerInSaves(bool isYes);
 
         public abstract Task LeaveSaves();
 
@@ -2327,7 +2327,7 @@ public partial class InputCheck : Node
 
         public override Task ChooseSlot(int number) => ClickText($"Slot {number}", Game.Saves);
 
-        public override Task AnswerToReplace(bool isYes) => ClickText(isYes ? "Replace" : "Cancel", Game.Saves);
+        public override Task AnswerInSaves(bool isYes) => ClickText(!isYes ? "Cancel" : Game.Screens.Title is null ? "Replace" : "Delete", Game.Saves);
 
         public override Task LeaveSaves() => ClickText("Back", Game.Saves);
 
@@ -2515,7 +2515,7 @@ public partial class InputCheck : Node
             await Accept();
         }
 
-        public override async Task AnswerToReplace(bool isYes)
+        public override async Task AnswerInSaves(bool isYes)
         {
             if (Game.Saves.IsYes != isYes)
             {
@@ -2569,6 +2569,14 @@ public partial class InputCheck : Node
     {
         await Send(press, true);
         await Send(press, false);
+        await Seconds(0.2);
+    }
+
+    /// <summary>Presses several in the same frame.</summary>
+    private async Task Together(params InputEvent[] presses)
+    {
+        await Task.WhenAll(presses.Select(press => Send(press, true)));
+        await Task.WhenAll(presses.Select(press => Send(press, false)));
         await Seconds(0.2);
     }
 
