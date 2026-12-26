@@ -3,6 +3,7 @@ using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Core.Rules.Ai;
+using Fe4.Core.Saves;
 
 namespace Fe4.Game.Play;
 
@@ -12,6 +13,8 @@ public sealed class BattleSession
     private readonly IReadOnlyList<CharacterData> _characters;
     private readonly TerrainData _terrain;
     private readonly HolyBloodData _holyBlood;
+    private readonly string _chapter;
+    private readonly RandomNumbers _random = RandomNumbers.AtPowerOn();
     private readonly BattleRunner _runner;
     private readonly ArmyAi _ai;
     private readonly BattleSetup _setup;
@@ -19,6 +22,7 @@ public sealed class BattleSession
     private readonly DialogueData _dialogues;
 
     private BattleSession(
+        string chapter,
         GameData data,
         CombatData combat,
         TerrainData terrain,
@@ -31,15 +35,15 @@ public sealed class BattleSession
         BackdropData backdrops,
         BattleState start)
     {
-        // The fights and the decisions of the enemies take their luck from the same place, as in the original.
-        var random = RandomNumbers.AtPowerOn();
+        _chapter = chapter;
         (_characters, _terrain, _holyBlood, State) = (data.Characters, terrain, holyBlood, start);
         (_setup, _events, _dialogues, Backdrops) = (setup, events, dialogues, backdrops);
         // The prologue is of the first generation.
         CastleSeats = castleSeats.FirstGeneration;
         Forecaster = new BattleForecaster(combat, terrain, holyBlood, data.Items);
-        _runner = new BattleRunner(combat, terrain, holyBlood, data.Items, random, events);
-        _ai = new ArmyAi(plans, combat, terrain, holyBlood, random);
+        // The fights and the decisions of the enemies take their luck from the same place, as in the original.
+        _runner = new BattleRunner(combat, terrain, holyBlood, data.Items, _random, events);
+        _ai = new ArmyAi(plans, combat, terrain, holyBlood, _random);
     }
 
     public BattleState State { get; private set; }
@@ -62,6 +66,7 @@ public sealed class BattleSession
         var setup = new BattleSetup(data, holyBlood);
         var events = ChapterEvents.Load(Path.Combine(dataFolder, "chapters", $"{name}-events.json"), chapter);
         return new BattleSession(
+            name,
             data,
             CombatData.Load(Path.Combine(dataFolder, "combat.json")),
             terrain,
@@ -77,6 +82,9 @@ public sealed class BattleSession
 
     /// <summary>Goes on from another battle of the same chapter. For the tests.</summary>
     public void Restart(BattleState state) => State = state;
+
+    /// <summary>Returns all that a saved game keeps. See <see cref="SavedGame.Of"/>.</summary>
+    public SavedGame Save() => SavedGame.Of(_chapter, State, _random.State, _ai.Memory);
 
     /// <summary>Whether a unit has a staff with which it can heal now.</summary>
     public bool CanHeal(BattleUnit unit) => !Healing.StavesOf(unit, _holyBlood).IsEmpty;

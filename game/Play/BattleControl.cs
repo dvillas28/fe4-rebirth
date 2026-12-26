@@ -1,6 +1,7 @@
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
+using Fe4.Core.Saves;
 using Fe4.Game.Map;
 using Godot;
 
@@ -86,6 +87,9 @@ public partial class BattleControl : Node
     public BattlePlayback Playback { get; } = new();
 
     public BattleState State => _session.State;
+
+    /// <summary>See <see cref="BattleSession.Save"/>.</summary>
+    public SavedGame Save() => _session.Save();
 
     private BattleUnit Unit => State.Unit(_unitId);
 

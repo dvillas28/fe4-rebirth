@@ -3,8 +3,6 @@ using Fe4.Core;
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
-using Fe4.Core.Rules.Ai;
-using Fe4.Core.Saves;
 using Fe4.Game.Map;
 using Fe4.Game.Play;
 using Godot;
@@ -156,6 +154,7 @@ public partial class InputCheck
     {
         await OpenGameToWatch();
         var moments = new List<(string, string)>();
+        var save = "";
         var seen = new HashSet<DialogueScript>();
         await Watch(() => _map.Battle.Step != BattleStep.Busy);
         Keep("opening");
@@ -208,12 +207,21 @@ public partial class InputCheck
             var events = new List<BattleEvent>();
             var after = runner.Tell(state, happened, events);
             Check(events.Count > 0, $"nothing happens with {happened}");
+            // As in the battle, the result is there before it is shown.
+            _map.Battle.Restart(after);
             var show = _map.Battle.Playback.Show(events, state, after);
             await Watch(() => show.IsCompleted);
             await show;
-            state = after;
+            var before = save;
             Keep(happened.ToString());
+            // Some only have something to say.
+            Check(save == before == ReferenceEquals(state, after), $"what is compared does not tell what {happened} changes");
+            state = after;
         }
+
+        // Only the last one, which wins the chapter, is not compared as a saved game.
+        Check(state.Outcome == BattleOutcome.Won && save == nameof(BattleOutcome.Won));
+        Check(moments.Count(moment => moment.Item2.EndsWith(save)) == 1);
 
         return (moments, seen.Count);
 
@@ -254,7 +262,11 @@ public partial class InputCheck
         void Keep(string name)
         {
             CheckThatNothingIsLeft();
-            moments.Add((name, DescribeGame()));
+            CheckThatTheMapIsRight();
+            var now = _map.Battle.State;
+            // A battle that is over cannot be saved.
+            save = now.CanSave ? JsonSerializer.Serialize(_map.Battle.Save()) : now.Outcome.ToString();
+            moments.Add((name, $"{DescribeMap()}\n{save}"));
         }
     }
 
@@ -316,13 +328,9 @@ public partial class InputCheck
         Check(Scene.Layer.GetChildren().OfType<SkipButtons>().All(buttons => !buttons.Visible));
     }
 
-    /// <summary>Tells all that the player can see, and what a save would keep.</summary>
-    private string DescribeGame()
+    /// <summary>Tells all that the player can see on the map.</summary>
+    private string DescribeMap()
     {
-        var state = _map.Battle.State;
-        var save = state.CanSave
-            ? JsonSerializer.Serialize(SavedGame.Of("prologue", state, RandomNumbers.AtPowerOn().State, new AiMemory([], 0)))
-            : "";
         var units = _map.Units.GetChildren().OfType<MapUnit>().OrderBy(unit => unit.Unit.Id)
             .Select(unit => $"{unit.Unit.Id} {unit.Unit.Character.Id} {unit.Tile} {unit.Position} {unit.Visible} {unit.IsGray} {unit.IsWalking}");
         var tiles = _map.View.GetUsedCells().OrderBy(cell => cell.Y).ThenBy(cell => cell.X).Select(cell => $"{_map.View.GetCellSourceId(cell)}{_map.View.GetCellAtlasCoords(cell)}");
@@ -330,7 +338,6 @@ public partial class InputCheck
             "\n",
             $"camera {Frame.Left} {Frame.Top} {Frame.Zoom}, cursor {_map.Cursor.Tile}",
             string.Join("\n", units),
-            save,
             string.Concat(tiles));
     }
 

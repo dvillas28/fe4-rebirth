@@ -12,7 +12,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 2. Repetirlo en 1600 × 720, sin los textos en inglés. Revisar 6 de las 75 capturas.
 3. Comparar a la vista la apertura con capturas del original en Mesen, una cada 50 cuadros.
 4. `python3 tools/compare_backdrops_with_game.py`: poner cada fondo detrás de la primera conversación en Mesen y comparar 30 pantallas seguidas de cada uno.
-5. `InputCheck`, que corre `tools/check.sh`: ver los eventos y después saltarlos, con el mismo comienzo. Comparar la partida, las unidades dibujadas, las casillas, el cursor y la cámara después de cada uno. Los que piden jugar mucho se provocan a mano.
+5. `InputCheck`, que corre `tools/check.sh`: ver los eventos y después saltarlos, con el mismo comienzo. Después de cada uno, comparar lo que se guardaría de la partida, con el azar y la memoria de la IA, y las unidades dibujadas, las casillas, el cursor y la cámara. Los que piden jugar mucho se provocan a mano: se calcula su resultado, se pone en la partida y se muestra.
 
 **Esperado:** ningún texto cortado, retratos frente a frente y con la boca en movimiento, y el mismo resultado por los dos caminos.
 
@@ -20,12 +20,13 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 - La apertura tiene los mismos pasos que el original: la llegada a Yngvi, la primera conversación, el recorrido hasta Chalphy y la segunda. Después de eso no se comparó.
 - Las conversaciones se leen en los dos idiomas y ninguna línea sale de su cuadro. `InputCheck` revisa las 34, letra por letra y con prisa.
-- 23 momentos quedan iguales al ver y al saltar, con 32 conversaciones.
+- 23 momentos quedan iguales al ver y al saltar, con 32 conversaciones: la apertura, dos turnos y 20 eventos provocados. Ocho de esos 20 solo muestran texto y no cambian la partida. El último es la victoria: como ya no se puede guardar, de la partida solo se compara que está ganada.
 - Los fondos 1 a 5 son iguales al original en 2.419.200 píxeles. En la fuente cambian 96 píxeles, que son agua en movimiento y no se extraen. El prólogo no la muestra.
 
 **Límites**
 
 - La duración de cada paso sale del desensamblado. No se midió cuadro a cuadro contra el emulador.
+- Los eventos provocados no gastan azar ni mueven a la IA. Eso solo puede cambiar en la apertura y en los dos turnos.
 - Mouse, teclado y control se probaron con eventos simulados. Ninguna persona lo ha jugado todavía.
 
 ## 2026-12-25: Guardar cuando el original lo permite y sin perder la partida anterior (DAN-76)
