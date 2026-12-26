@@ -14,6 +14,7 @@ Las rutas son del desensamblado, en 2bf7b75.
 - **Patio del castillo.** Al abrirlo envía `$F7`: sigue la misma canción, a 0,20 de su volumen (engine/castle/castle_screen.asm).
 - **Pueblo.** Al elegirlo, si la canción es otra, la que suena se va con `$E0` mientras cambia la pantalla. `rlPlayCastleSong` empieza la del pueblo y envía `$E8`, que devuelve el volumen. Al volver al patio, la del pueblo sigue, otra vez a 0,20.
 - **Vuelta al mapa.** `rlResumePhaseMusic` retoma la de la fase, y `$E8` el volumen.
+- **Terminar el turno desde el patio.** No retoma la canción de la fase: la que suena se va con el cambio de fase (`rlMapMenuTurnEnd`, engine/menus/main_map_menu.asm).
 - **Letras.** `rsDialoguePlayTextSound` (engine/dialogue/dialogue.asm) pide `$01` por el puerto 0 en cada cuadro en que se dibuja una letra, y también un espacio. Si sale una letra por cuadro, solo suena uno de cada cuatro cuadros.
 
 En el prólogo, Evans no tiene pueblo: la canción de Verdane se extrae porque su castillo la pide, pero no se oye.
@@ -31,7 +32,7 @@ Para el volumen, `GameAudio` recuerda cuánto suena la música cuando no hay nad
 
 - **`AudioExtractor`** agrega `text`, `town-grannvale` y `town-verdane`. Las canciones usan la orden `$CB`, como las de fase, pero tienen menos eco: el puente SPC (`native/spc/render.cpp`) lo distingue y se recompiló para Linux y Windows.
 - **`LocationData.TownSong`** guarda el número de la canción. Una que no se extrae detiene la extracción.
-- **`GameAudio`** tiene `Courtyard`, `Town` y `LeaveCastle`, y una voz para las letras.
+- **`GameAudio`** tiene `Courtyard`, `Town`, `LeaveCastle` y `EndTurn`, y una voz para las letras.
 - **`BattleControl`** los llama al abrir el castillo o el pueblo, y al volver al mapa. Mientras se muestra algo que pasó dentro, como una curación, la música sigue baja.
 - **`DialogueScript`** dice si en el último cuadro salió una letra que suena. Al mostrar el texto de una vez, o al saltarlo, no suena.
 

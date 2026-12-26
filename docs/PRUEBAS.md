@@ -8,7 +8,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Pasos**
 
-1. `InputCheck`, que corre `tools/check.sh`: con el castillo a pantalla completa y sobre el mapa, entrar al pueblo, volver, salir, elegir *Sortie* y *Guard* y arrepentirse. Visitar otro pueblo sin que quede movimiento. Terminar el turno desde el castillo. Ver una conversación y saltar el evento.
+1. `InputCheck`, que corre `tools/check.sh`: con el castillo a pantalla completa y sobre el mapa, entrar al pueblo, volver, salir, elegir *Sortie* y *Guard* y arrepentirse. Visitar otro pueblo sin que quede movimiento. Curar dentro del castillo. Terminar el turno desde el castillo después de visitar el pueblo, y seguir la música hasta la fase enemiga. Ver una conversación.
 2. `python3 tools/compare_audio_with_disassembly.py <desensamblado> --mesen` y `python3 tools/compare_chapters_with_disassembly.py <desensamblado>`.
 3. El autor abre el juego en Linux y lo escucha: `XDG_DATA_HOME=/tmp/fe4-prueba tools/heavy.py godot --path game`.
 

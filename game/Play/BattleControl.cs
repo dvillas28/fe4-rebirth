@@ -1241,8 +1241,7 @@ public partial class BattleControl : Node
 
     private void EndTurn() => Run(async () =>
     {
-        // The menu can also be opened from the castle.
-        this.Audio()?.LeaveCastle();
+        this.Audio()?.EndTurn();
         Order order = new EndPhaseOrder();
         while (true)
         {

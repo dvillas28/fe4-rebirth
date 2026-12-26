@@ -25,6 +25,17 @@ public partial class InputCheck
 
     private bool IsVolume(double level) => Mathf.IsEqualApprox(Screens.Sound.Music.VolumeLinear, level, 0.01);
 
+    /// <summary>Returns the song and its volume in each frame while something is done.</summary>
+    private async Task<List<(string? Song, float Level)>> ListenToMusic(Func<Task> act)
+    {
+        var heard = new List<(string? Song, float Level)>();
+        void Listen() => heard.Add((Screens.Sound.Song, Screens.Sound.Music.VolumeLinear));
+        GetTree().ProcessFrame += Listen;
+        await act();
+        GetTree().ProcessFrame -= Listen;
+        return heard;
+    }
+
     /// <summary>Changes the music, lowers it and takes it away.</summary>
     private async Task CheckMusic()
     {
@@ -100,6 +111,11 @@ public partial class InputCheck
         audio.Victory(isInEvent: false);
         await Seconds(1.2);
         Check(audio.Song == "victory");
+
+        audio.Letter();
+        Check(audio.Letters.Playing);
+        audio.StopEffects();
+        Check(!audio.Letters.Playing);
 
         audio.Count(0.5);
         Check(audio.IsBusy);
@@ -229,16 +245,26 @@ public partial class InputCheck
         Check(_map.Battle.Step == BattleStep.Menu);
         await HasMusic("prologue", 1);
 
-        // Ending the turn from inside goes on with the music of the next phase, and the player's has all its volume.
+        // Ending the turn from inside takes away the song of the town. That of the enemies begins with all its volume, and that of
+        // the player is not heard before.
         await OpenGame();
-        await keyboard.Choose(Post);
-        await keyboard.ChooseOption("Enter");
-        await UntilReady();
+        Restart(_map.Battle.State.With(Home(_map.Battle.State.Unit(1))));
         await keyboard.Choose(HomeGate);
-        await HasMusic("prologue", 0.2);
+        await keyboard.ChooseSeat(5);
+        await keyboard.ChooseCommand("Town");
+        await keyboard.LeaveTown();
+        await HasMusic("town-grannvale", 0.2);
         await Tap(PhysicalKey(Key.M));
-        await keyboard.ChooseOption("End turn");
-        await UntilReady();
+        var turn = await ListenToMusic(async () =>
+        {
+            await keyboard.ChooseOption("End turn");
+            await UntilReady();
+        });
+        var songs = turn.Select(heard => heard.Song).OfType<string>().ToArray();
+        Check(songs.SkipWhile(song => song == "town-grannvale").First() == "verdane", $"After the town: {string.Join(" ", songs.Distinct())}");
+        // While a song goes away it has no name, but the player's would begin with more volume.
+        Check(turn.TakeWhile(heard => heard.Song != "verdane").All(heard => heard.Level < 0.21f), "The music rises before the next phase");
+        Check(turn.Where(heard => heard.Song == "verdane").All(heard => heard.Level > 0.99f), "The music of the enemies is low");
         await HasMusic("prologue", 1);
 
         // A song that waits for the one before to fade finds the volume of where the player is.

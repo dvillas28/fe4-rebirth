@@ -620,7 +620,7 @@ public partial class ScenePlayer : Node
     private void Tick(DialogueView view, DialogueScript script)
     {
         view.Tick();
-        if (script.IsLetterHeard && !IsSkipping)
+        if (script.IsLetterHeard)
         {
             this.Audio()?.Letter();
         }

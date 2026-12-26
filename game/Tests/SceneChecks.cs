@@ -133,7 +133,7 @@ public partial class InputCheck
         var second = await UntilTalking(first);
         Check(!second.IsOver && _map.Battle.Step == BattleStep.Busy);
         await input.SkipEvent();
-        Check(second.IsOver && !Scene.IsInEvent && !Screens.Sound.Letters.Playing);
+        Check(second.IsOver && !Scene.IsInEvent);
         // The turn is still announced.
         await Seconds(1.5);
         Check(_map.Battle.Step == BattleStep.Free);

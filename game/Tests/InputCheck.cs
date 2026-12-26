@@ -1352,8 +1352,14 @@ public partial class InputCheck : Node
             await device.Back();
             await ChooseInside(ethlyn, "Staff");
             await device.ChooseOption("Heal");
-            await device.ChooseOption("Noish");
-            await UntilReady();
+            await Seconds(0.6);
+            Check(IsVolume(0.2));
+            var music = await ListenToMusic(async () =>
+            {
+                await device.ChooseOption("Noish");
+                await UntilReady();
+            });
+            Check(music.All(heard => heard is { Song: "prologue", Level: < 0.21f }), "The music is not low while someone heals inside");
             Check(Noish is { Hp: 23, HasActed: false, InsideCastle: 0 } && _map.Battle.Step == inside);
             Check(_map.Battle.State.Unit(2) is { Experience: 15, HasActed: true, InsideCastle: 0, Inventory: [{ UsesLeft: 49 }] });
 

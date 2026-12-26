@@ -296,6 +296,12 @@ public partial class GameAudio : Node
         }
     }
 
+    /// <summary>
+    /// The player ends the turn, maybe from the castle. As in the original, what plays goes on until the next phase takes it away,
+    /// and whatever comes then has all its volume.
+    /// </summary>
+    internal void EndTurn() => (_isInCastle, _full) = (false, 1);
+
     /// <summary>Changes how loud the music is, but a jingle or a song that is about to begin finds it later.</summary>
     private void Fill(float level)
     {
