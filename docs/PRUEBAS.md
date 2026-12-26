@@ -2,6 +2,22 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: alejarse más en pantalla completa (DAN-136)
+
+**Caso:** en 1920 × 1080 a pantalla completa se llega a 2×, igual que con la ventana maximizada, con franjas negras de 28 píxeles arriba y abajo.
+
+**Pasos**
+
+1. `python3 tools/check_map_view.py`, que ahora incluye la pantalla completa de 1920 × 1080 y unidades altas en la primera fila del mapa.
+2. `InputCheck`, que corre `tools/check.sh`: pasar de 1920 × 1020 a 1920 × 1080 con 2×; hacer clic izquierdo y derecho en una franja, junto a una unidad de la primera fila, y también con una unidad elegida, con el menú abierto y mirando a un enemigo; llevar el cursor con las flechas a dos esquinas opuestas.
+3. Con un script temporal, en Linux con X11: maximizar la ventana, alejarse al máximo, pasar a pantalla completa, ver el comienzo del prólogo, atacar con Sigurd, llevar el mouse (con eventos simulados) a los bordes y a las franjas, y volver a la ventana maximizada.
+
+**Esperado:** el mapa queda centrado y las franjas, negras. El acercamiento se conserva al cambiar de pantalla. Un clic en una franja no elige nada, y cierra lo que esté abierto. Eventos, paneles y combates se ven completos.
+
+**Obtenido:** lo esperado. Las 226 capturas son idénticas, 15 de ellas con franjas. Al quitar las franjas a propósito, esas 15 fallan. La ventana maximizada midió 1920 × 1020 y siguió en 2× en ambos cambios.
+
+**Límites:** Windows y las pantallas de otro tamaño no se probaron. Los tamaños de 21:9, 4:3, vertical y 3840 × 2160 están solo en las pruebas de `MapFrame`.
+
 ## 2026-12-26 · Extracción v5 en Windows 10 y 11 (DAN-94)
 
 **Caso y pasos.** El autor probó `FE4-DAN-94-v5-Windows-x64.zip` en Windows 10 y Windows 11. Eligió las ROMs, extrajo los datos, comprobó el sonido, cambió el volumen y la pantalla completa, guardó una partida y usó *Continue*.
