@@ -53,21 +53,38 @@ static bool transfer(Snes_Spc& spc, const unsigned char* data, int size) {
     return false;
 }
 
-extern "C" int render(const unsigned char* state, int size, const unsigned char* uploads,
-                      int length, int command, short* output, int count) {
+extern "C" int render_with_registers(const unsigned char* state, int size, const unsigned char* uploads,
+                      int length, int command, short* output, int count, unsigned char* registers) {
     Snes_Spc spc;
     if (count < 1600 || spc.init() || spc.load_spc(state, size)) return -1;
     short startup[32000];
     if (spc.play(32000, startup)) return -2;
     if (length && !transfer(spc, uploads, length)) return -5;
-    spc.write_port(0, 0, command);
-    if (spc.play(1600, output) || spc.read_port(0, 0) != command) return -3;
-    spc.write_port(0, 0, 0);
-    if (spc.play(count - 1600, output + 1600)) return -4;
-    // Prologue echo settings observed with the driver's port loader.
+    // The CPU writes the low byte to $2142 and the pan to $2143.
+    // Bit 16 selects port 2 even for event commands with zero pan.
+    int port = command > 255 ? 2 : 0;
+    if (port) spc.write_port(0, 3, (command >> 8) & 255);
+    spc.write_port(0, port, command & 255);
+    if (spc.play(1600, output) || spc.read_port(0, port) != (command & 255)) return -3;
+    spc.write_port(0, port, 0);
+    if (port) spc.write_port(0, 3, 0);
+    // Sample echo at a fixed time. Voice masks can change during a song.
+    int checkpoint = count < 192000 ? count : 192000;
+    if (spc.play(checkpoint - 1600, output + 1600)) return -4;
+    if (registers) {
+        for (int i = 0; i < 128; ++i) registers[i] = spc.dsp_register(i);
+    }
+    // $CB starts both map phases. At three seconds Verdane excludes voice 7.
     if (command == 0xcb && (spc.dsp_register(0x2c) != 0x2f ||
         spc.dsp_register(0x3c) != 0x2f || spc.dsp_register(0x0d) != 0x2f ||
-        spc.dsp_register(0x4d) != 0xff || spc.dsp_register(0x7d) != 5 ||
-        spc.dsp_register(0x6d) != 0xd5 || (spc.dsp_register(0x6c) & 0x20))) return -6;
+        spc.dsp_register(0x4d) != (spc.smp_ram()[0xc500] == 0x47 ? 0x7f : 0xff) ||
+        spc.dsp_register(0x7d) != 5 || spc.dsp_register(0x6d) != 0xd5 ||
+        (spc.dsp_register(0x6c) & 0x20))) return -6;
+    if (count > checkpoint && spc.play(count - checkpoint, output + checkpoint)) return -4;
     return spc.read_port(0, 3);
+}
+
+extern "C" int render(const unsigned char* state, int size, const unsigned char* uploads,
+                      int length, int command, short* output, int count) {
+    return render_with_registers(state, size, uploads, length, command, output, count, nullptr);
 }

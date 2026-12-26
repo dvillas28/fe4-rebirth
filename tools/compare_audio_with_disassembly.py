@@ -4,9 +4,10 @@ from pathlib import Path
 import struct
 import sys
 import wave
+import tempfile
 
 
-def compare(root, output):
+def compare(root, output, reference=None):
     audio = root / "audio"
     state = bytearray(0x10200)
     state[:27] = b"SNES-SPC700 Sound File Data"
@@ -31,31 +32,83 @@ def compare(root, output):
     upload(0xFD48, "directories", 0x329)
     upload(0x3204, "samples", 0x32A)
     blocks.extend(bytes(4))
-    upload(0xC500, "sequences", 0x65)
-    upload(0xFE00, "instruments", 0x146)
-    upload(0xFD00, "directories", 0x147)
-    upload(0x7400, "samples", *range(0xD7, 0xDC))
-    upload(0xFFF8, "chunks", 0x340)
-    upload(0x2380, "chunks", 0xD4)
-    upload(0xFEE4, "instruments", 0x32B)
-    upload(0xFD98, "directories", 0x32C)
-    upload(0x4BA7, "samples", 0x32D)
-
-    blocks.extend(bytes(4))
+    startup = bytes(blocks)
     library = "fe4spc.dll" if sys.platform == "win32" else "libfe4spc.so"
-    render = ctypes.CDLL(str(Path("native/spc", library).resolve())).render
-    for name, command in (("map-cursor", 5), ("menu-cursor", 6), ("confirm", 8), ("cancel", 33), ("prologue", 203)):
+    render = ctypes.CDLL(str(Path("native/spc", library).resolve())).render_with_registers
+    # Script lists in audio/sound_data.asm. The event scripts omit chunk 340.
+    songs = [
+        ("prologue", 0x65, 0x146, range(0xD7, 0xDC)),
+        ("verdane", 0x72, 0x160, [0xDC, 0xF0, 0xD8, 0x117, 0x118]),
+        ("allied", 0x7C, 0x174, [0xDC, 0xED, 0xE9, 0xEA, 0xF1]),
+        ("victory", 0x71, 0x15E, [0xF9, 0xF0, 0x100, 0xDA, 0xE7, 0xE2, 0xE4]),
+        ("world-map", 0xB4, 0x1F0, [0xDC, 0x12E, 0xDE, 0x13C, 0x13E]),
+        ("talk", 0xC5, 0x210, [0xF9, 0xDD, 0x100, 0xDA, 0x142]),
+        ("death", 0xC7, 0x214, [0x13F, 0x103]),
+        ("chapter-intro", 0xC8, 0x216, [0xF9, 0xDC, 0x12E, 0x100, 0xE7, 0x104]),
+        ("abduction", 0x7E, 0x178, [0xDC, 0xDD, 0xD8, 0xDA, 0xE4, 0xE5]),
+        ("reinforcements", 0x9A, 0x1BA, [0xF9, 0xEF, 0x100, 0x137, 0x117, 0x104, 0xE4]),
+        ("arvis", 0xCC, 0x21A, [0x103, 0x108, 0xDC, 0xDA]),
+        ("ending", 0xCE, 0x21E, [0xF9, 0xDC, 0x12E, 0xE0, 0xDE, 0xEA, 0xE3]),
+    ]
+    effects = {
+        "map-cursor": 5, "menu-cursor": 6, "confirm": 8, "cancel": 33,
+        "walk": 0x1001, "march": 0x1002, "ride": 0x1003, "gallop": 0x1004, "flight": 0x1005,
+        "hit": 0x1091, "ranged": 0x1093, "fatal": 0x1094, "no-damage": 0x1095, "dodge": 0x1097,
+        "critical": 0x104E, "skill": 0x103D, "cry-1": 0x1021, "cry-2": 0x1022, "cry-3": 0x1023,
+        "raid": 0x1048, "raid-edge": 0x1049, "fire-launch": 0x1051, "fire-impact": 0x104B,
+        "village-fire": 0x104C, "heal": 0x1071, "valflame-orb": 0x104D, "valflame-impact": 0x1064,
+        "siblings": 0x102D, "crit-arrival": 0x102C, "stat-gain": 35,
+        "edain-event": 0x1006A, "evans-event": 0x1006B,
+        "exp-start": 11, "exp-tick": 13,
+    }
+
+    def check(name, command, loop, script=None):
         with wave.open(str(output / (name + ".wav")), "rb") as wav:
             pcm = wav.readframes(wav.getnframes())
-        expected = ctypes.create_string_buffer(128000 * (64 if command == 203 else 3))
+        expected = ctypes.create_string_buffer(max(128000 * 3, len(pcm) + 64000))
+        registers = ctypes.create_string_buffer(128)
         result = render(bytes(state), len(state), bytes(blocks), len(blocks),
-                        command, expected, len(expected) // 2)
-        if result < 0 or not pcm or pcm != expected.raw[:len(pcm)]:
+                        command, expected, len(expected) // 2, registers)
+        if result < 0 or not any(pcm) or pcm != expected.raw[:len(pcm)]:
             raise ValueError(f"{name}: PCM differs or rendering failed ({result})")
-        if command != 203 and any(expected.raw[len(pcm):]):
+        if reference is not None and script is not None:
+            addresses = [12, 28, 44, 60, 13, 77, 125, 109, 108, *range(15, 128, 16)]
+            for address, original in zip(addresses, reference[script], strict=True):
+                actual = registers.raw[address]
+                if actual != original:
+                    raise ValueError(f"{name}: DSP ${address:02X} = ${actual:02X}, Mesen ${original:02X}")
+            print(f"{name}: {len(addresses)} matching DSP registers")
+        if not loop and any(expected.raw[len(pcm):]):
             raise ValueError(f"{name}: effect was truncated")
         print(f"{name}: {len(pcm) // 2} matching samples")
 
+    scripts = (0x11, 0x21, 0x1D, 0x20, 0x5E, 0x68, 0x6A, 0x6B, 0x6C, 0x73, 0x74, 0x76)
+    for script, (name, sequence, instruments, samples) in zip(scripts, songs, strict=True):
+        blocks = bytearray(startup)
+        upload(0xC500, "sequences", sequence)
+        upload(0xFE00, "instruments", instruments)
+        upload(0xFD00, "directories", instruments + 1)
+        upload(0x7400, "samples", *samples)
+        phase = name in ("prologue", "verdane", "allied", "victory")
+        if phase:
+            upload(0xFFF8, "chunks", 0x340)
+        upload(0x2380, "chunks", 0xD4)
+        upload(0xFEE4, "instruments", 0x32B)
+        upload(0xFD98, "directories", 0x32C)
+        upload(0x4BA7, "samples", 0x32D)
+        blocks.extend(bytes(4))
+        check(name, 203 if phase else 200, True, script)
+        if name == "prologue":
+            for effect, command in effects.items():
+                check(effect, command, command == 11 or 0x1001 <= command <= 0x1005)
+
 
 if __name__ == "__main__":
-    compare(Path(sys.argv[1]), Path("extracted/audio"))
+    reference = None
+    if "--mesen" in sys.argv:
+        from mesen import emulator
+        with tempfile.TemporaryDirectory() as folder:
+            emulator.run("capture_audio.lua", Path(folder), emulator.find_japanese_rom())
+            rows = (Path(folder) / "audio.txt").read_text().splitlines()
+            reference = {int(row[:2], 16): bytes.fromhex(row[3:]) for row in rows}
+    compare(Path(sys.argv[1]), Path("extracted/audio"), reference)
