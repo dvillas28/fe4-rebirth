@@ -94,4 +94,12 @@ public sealed class ChapterDataTests : IDisposable
         armies[number] = change(armies[number]);
         return Chapter with { Armies = armies };
     }
+
+    [Fact]
+    public void MissingFieldIsNamed()
+    {
+        Chapter.Save(FilePath);
+        MissingField.Check(FilePath, json => json["locations"]![0], "x",
+            () => ChapterData.Load(FilePath));
+    }
 }

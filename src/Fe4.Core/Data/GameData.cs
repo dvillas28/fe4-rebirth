@@ -37,12 +37,12 @@ public sealed record GameData(
         try
         {
             using var stream = File.OpenRead(path);
-            return JsonSerializer.Deserialize<List<T>>(stream, JsonFormat.Options)
+            return JsonSerializer.Deserialize<List<T>>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException($"{path} is empty.");
         }
         catch (JsonException error)
         {
-            throw new InvalidDataException($"{path} is not valid. {error.Message}", error);
+            throw new InvalidDataException($"{path} is not valid. {error.Message} Run the extractor again, as the README says.", error);
         }
     }
 }

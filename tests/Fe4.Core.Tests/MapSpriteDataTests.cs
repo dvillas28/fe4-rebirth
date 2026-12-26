@@ -91,4 +91,12 @@ public sealed class MapSpriteDataTests : IDisposable
 
         Assert.Throws<InvalidDataException>(() => MapSpriteData.Load(_folder));
     }
+
+    [Fact]
+    public void MissingFieldIsNamed()
+    {
+        Data.Save(_folder);
+        MissingField.Check(Path.Combine(_folder, "map-sprites.json"), json => json["short"], "x",
+            () => MapSpriteData.Load(_folder));
+    }
 }

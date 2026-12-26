@@ -49,4 +49,12 @@ public sealed class CastleSeatDataTests : IDisposable
         Assert.Equal(23, CastleSeatData.SeatOf(Backwards, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => CastleSeatData.SeatOf(InOrder, 25));
     }
+
+    [Fact]
+    public void MissingFieldIsNamed()
+    {
+        new CastleSeatData(InOrder, Backwards).Save(_file);
+        MissingField.Check(_file, json => json, "firstGeneration",
+            () => CastleSeatData.Load(_file));
+    }
 }

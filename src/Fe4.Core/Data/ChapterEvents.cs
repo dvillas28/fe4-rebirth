@@ -32,10 +32,16 @@ public sealed record ChapterEvents(EventStep[] Opening, EventRule[] Rules, MapCh
         try
         {
             using var stream = File.OpenRead(path);
-            var events = JsonSerializer.Deserialize<ChapterEvents>(stream, JsonFormat.Options)
+            var events = JsonSerializer.Deserialize<ChapterEvents>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             events.Validate(chapter);
             return events;
+        }
+        catch (NotSupportedException error)
+        {
+            throw new InvalidDataException(
+                $"{path} is incomplete. Steps require 'step' and occurrences require 'what'. {error.Message} Run the extractor again.",
+                error);
         }
         catch (Exception error) when (error is JsonException or InvalidDataException)
         {

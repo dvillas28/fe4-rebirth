@@ -22,7 +22,7 @@ public sealed record HolyBloodData(BloodlineData[] Bloodlines)
         try
         {
             using var stream = File.OpenRead(path);
-            var blood = JsonSerializer.Deserialize<HolyBloodData>(stream, JsonFormat.Options)
+            var blood = JsonSerializer.Deserialize<HolyBloodData>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             blood.Validate();
             return blood;

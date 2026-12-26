@@ -33,14 +33,14 @@ public sealed record ChapterData(
         try
         {
             using var stream = File.OpenRead(path);
-            var chapter = JsonSerializer.Deserialize<ChapterData>(stream, JsonFormat.Options)
+            var chapter = JsonSerializer.Deserialize<ChapterData>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             chapter.Validate();
             return chapter;
         }
         catch (Exception error) when (error is JsonException or InvalidDataException)
         {
-            throw new InvalidDataException($"{path} is not a valid chapter. {error.Message}", error);
+            throw new InvalidDataException($"{path} is not a valid chapter. {error.Message} Run the extractor again, as the README says.", error);
         }
     }
 

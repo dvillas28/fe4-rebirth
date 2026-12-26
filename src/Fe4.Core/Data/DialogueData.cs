@@ -18,7 +18,7 @@ public sealed record DialogueData(Dictionary<int, Conversation> Conversations)
         try
         {
             using var stream = File.OpenRead(path);
-            var data = JsonSerializer.Deserialize<DialogueData>(stream, JsonFormat.Options);
+            var data = JsonSerializer.Deserialize<DialogueData>(stream, JsonFormat.ExtractedData);
             if (data?.Conversations is not { Count: > 0 } || data.Conversations.Values.Any(conversation =>
                 conversation is null || !Valid(conversation.Japanese) ||
                 conversation.English is not null && !Valid(conversation.English)))
@@ -28,9 +28,15 @@ public sealed record DialogueData(Dictionary<int, Conversation> Conversations)
 
             return data;
         }
-        catch (Exception error) when (error is JsonException or InvalidDataException or NotSupportedException)
+        catch (NotSupportedException error)
         {
-            throw new InvalidDataException($"Invalid conversations in {path}. Run the extractor again as in README.", error);
+            throw new InvalidDataException(
+                $"{path} is incomplete. Dialogue cues require 'cue'. {error.Message} Run the extractor again.",
+                error);
+        }
+        catch (Exception error) when (error is JsonException or InvalidDataException)
+        {
+            throw new InvalidDataException($"Invalid conversations in {path}. {error.Message} Run the extractor again as in README.", error);
         }
     }
 

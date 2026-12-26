@@ -35,7 +35,7 @@ public sealed record CastleSeatData(int[] FirstGeneration, int[] SecondGeneratio
         try
         {
             using var stream = File.OpenRead(path);
-            var seats = JsonSerializer.Deserialize<CastleSeatData>(stream, JsonFormat.Options)
+            var seats = JsonSerializer.Deserialize<CastleSeatData>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             seats.Validate();
             return seats;

@@ -26,10 +26,16 @@ public sealed record PlanData(IReadOnlyDictionary<int, PlanStep[]>[] Armies)
         try
         {
             using var stream = File.OpenRead(path);
-            var plans = JsonSerializer.Deserialize<PlanData>(stream, JsonFormat.Options)
+            var plans = JsonSerializer.Deserialize<PlanData>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             plans.Validate(chapter);
             return plans;
+        }
+        catch (NotSupportedException error)
+        {
+            throw new InvalidDataException(
+                $"{path} is incomplete. Plan steps require 'step'. {error.Message} Run the extractor again.",
+                error);
         }
         catch (Exception error) when (error is JsonException or InvalidDataException)
         {

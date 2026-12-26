@@ -49,7 +49,7 @@ public sealed record TerrainData(
         try
         {
             using var stream = File.OpenRead(path);
-            var terrain = JsonSerializer.Deserialize<TerrainData>(stream, JsonFormat.Options)
+            var terrain = JsonSerializer.Deserialize<TerrainData>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             terrain.Validate();
             return terrain;

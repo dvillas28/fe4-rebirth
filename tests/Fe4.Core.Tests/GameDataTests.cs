@@ -27,4 +27,14 @@ public sealed class GameDataTests : IDisposable
         var error = Assert.Throws<InvalidDataException>(() => GameData.Load(_folder));
         Assert.Contains(path, error.Message);
     }
+
+    [Theory]
+    [InlineData("characters.json", "level")]
+    [InlineData("classes.json", "movement")]
+    [InlineData("items.json", "cost")]
+    public void MissingNumberIsNamed(string file, string field)
+    {
+        new GameData([TestData.Character()], [TestData.Class()], [TestData.Ring(1)]).Save(_folder);
+        MissingField.Check(Path.Combine(_folder, file), json => json[0], field, () => GameData.Load(_folder));
+    }
 }

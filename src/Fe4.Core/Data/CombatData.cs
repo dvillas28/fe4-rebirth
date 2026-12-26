@@ -37,7 +37,7 @@ public sealed record CombatData(
         try
         {
             using var stream = File.OpenRead(path);
-            var combat = JsonSerializer.Deserialize<CombatData>(stream, JsonFormat.Options)
+            var combat = JsonSerializer.Deserialize<CombatData>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             combat.Validate();
             return combat;

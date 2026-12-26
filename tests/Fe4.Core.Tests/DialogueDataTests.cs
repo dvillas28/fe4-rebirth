@@ -37,4 +37,12 @@ public sealed class DialogueDataTests : IDisposable
         Assert.Contains(_file, error.Message);
         Assert.Contains("Run the extractor", error.Message);
     }
+
+    [Fact]
+    public void MissingFieldIsNamed()
+    {
+        new DialogueData(new() { [1] = new([new DialoguePause(0)], null) }).Save(_file);
+        MissingField.Check(_file, json => json["conversations"]!["1"]!["japanese"]![0], "frames",
+            () => DialogueData.Load(_file));
+    }
 }

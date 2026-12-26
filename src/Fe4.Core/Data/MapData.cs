@@ -39,7 +39,7 @@ public sealed record MapData(
         try
         {
             using var stream = File.OpenRead(path);
-            var map = JsonSerializer.Deserialize<MapData>(stream, JsonFormat.Options)
+            var map = JsonSerializer.Deserialize<MapData>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             map.Validate();
             return map;
