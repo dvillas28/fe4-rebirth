@@ -48,6 +48,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                 ["reinforcements"] = 590241,
                 ["arvis"] = 1199147,
                 ["ending"] = 1088899,
+                ["minimap-scroll"] = 16896,
                 ["walk"] = 8704,
                 ["march"] = 9728,
                 ["ride"] = 10752,
@@ -58,7 +59,8 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
             [
                 "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
                 "menu-switch", "menu-open", "accept", "save-write", "invalid", "status-down", "status-up",
-                "minimap-open", "minimap-scroll", "minimap-close", "title-fade", "title-flash",
+                "minimap-open", "minimap-close", "title-fade", "title-flash",
+                "unit-previous", "unit-next", "transaction",
                 "hit", "ranged", "fatal", "no-damage", "dodge", "critical", "skill",
                 "cry-1", "cry-2", "cry-3", "raid", "destroyed", "fire-launch", "fire-impact",
                 "village-fire", "heal", "valflame-orb", "valflame-impact", "siblings", "crit-arrival",
