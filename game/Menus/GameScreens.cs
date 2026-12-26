@@ -33,6 +33,7 @@ public partial class GameScreens : Node
     public void Open(string dataFolder)
     {
         _dataFolder = dataFolder;
+        GameSettings.Load().Apply();
         // Nothing of the title needs most of the files, but whoever opens the game has to know now that they are damaged.
         var folder = MapFolderOf(FirstChapter);
         MapScreen.CheckFiles(dataFolder, FirstChapter);

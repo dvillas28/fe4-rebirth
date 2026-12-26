@@ -66,12 +66,13 @@ public partial class InputCheck
         await device.ChooseInTitle("Delete game");
         Check(Screens.Title is { Saves: null } && TitleText == $"{TitleMenu}|There are no saved games");
         await device.ChooseInTitle("Options");
-        Check(TitleText == "Forecast|At the side|Damage and HP left|Off|Castle|Full screen|Text speed|Normal");
+        Check(TitleText == OptionsText());
         await device.ChooseInTitle("Text speed");
-        Check(TitleText.EndsWith("Text speed|Fast") && GameSettings.Load().TextSpeed == TextSpeed.Fast);
+        Check(TitleText == OptionsText(speed: "Fast") && GameSettings.Load().TextSpeed == TextSpeed.Fast);
         await device.ChooseInTitle("Text speed");
         await device.ChooseInTitle("Text speed");
         Check(GameSettings.Load().TextSpeed == TextSpeed.Normal);
+        await CheckGeneralOptions(device, device.ChooseInTitle, () => Screens.Title!.Menu);
         await BackInTitle(device);
         Check(TitleText.StartsWith(TitleMenu));
         await device.ChooseInTitle("New game");

@@ -11,6 +11,9 @@ public sealed record Choice(
 {
     public bool IsEnabled => Problem is null;
 
+    /// <summary>What left, with -1, and right, with 1, do to the detail. Null if it is not something to change.</summary>
+    public Action<int>? Change { get; init; }
+
     /// <summary>What to say of it below the list.</summary>
     public string? Reason => Problem ?? Note;
 }
@@ -20,6 +23,9 @@ public partial class ChoiceMenu : GameWindow
 {
     // As many as fit in the lowest screen, with room for the reason.
     private const int VisibleRows = 14;
+
+    // Enough for what the options say, so that the arrows do not move when it changes.
+    private const int ChangeableWidth = 130;
 
     private readonly List<(PanelContainer Row, StyleBoxFlat Style)> _rows = [];
     private readonly IReadOnlyList<Choice> _choices;
@@ -33,7 +39,8 @@ public partial class ChoiceMenu : GameWindow
     /// <param name="choices">At least one. Below them it tells the reason of the marked one, if any has one.</param>
     /// <param name="selected">The one marked at first.</param>
     /// <param name="question">What to say above them, or null for nothing.</param>
-    public ChoiceMenu(IReadOnlyList<Choice> choices, int selected = 0, string? question = null)
+    /// <param name="above">More to show above them, or null for nothing.</param>
+    public ChoiceMenu(IReadOnlyList<Choice> choices, int selected = 0, string? question = null, Control? above = null)
         : base(null)
     {
         _choices = choices;
@@ -43,6 +50,11 @@ public partial class ChoiceMenu : GameWindow
         if (question is not null)
         {
             Lines.AddChild(Text(question, color: ProblemColor));
+        }
+
+        if (above is not null)
+        {
+            Lines.AddChild(above);
         }
 
         for (var i = 0; i < choices.Count; i++)
@@ -105,6 +117,16 @@ public partial class ChoiceMenu : GameWindow
         }
     }
 
+    /// <summary>Changes the marked one, back with -1 and on with 1. Does nothing if it is not something to change.</summary>
+    public void Change(int step)
+    {
+        if (_choices[Selected] is { IsEnabled: true, Change: { } change })
+        {
+            this.Sound(SelectionSound);
+            change(step);
+        }
+    }
+
     /// <summary>Does nothing if the marked one is not about a unit.</summary>
     public void OpenSheet() => _choices[Selected].OpenSheet?.Invoke();
 
@@ -121,11 +143,49 @@ public partial class ChoiceMenu : GameWindow
         var row = new PanelContainer();
         row.AddThemeStyleboxOverride("panel", style);
         var line = Pair(choice.Text, choice.Detail ?? "", Dim);
+        if (choice.Change is not null)
+        {
+            AddArrows(index, line);
+        }
+
         line.Modulate = choice.Reason is null ? Colors.White : new Color(1, 1, 1, 0.4f);
         row.AddChild(line);
         row.GuiInput += input => ReadMouse(index, row, input);
         _list.AddChild(row);
         _rows.Add((row, style));
+    }
+
+    /// <summary>Puts the detail between two arrows for the mouse.</summary>
+    private void AddArrows(int index, HBoxContainer line)
+    {
+        var value = line.GetChild<Label>(1);
+        value.CustomMinimumSize = new Vector2(ChangeableWidth, 0);
+        value.HorizontalAlignment = HorizontalAlignment.Center;
+        line.RemoveChild(value);
+        var box = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+        box.AddThemeConstantOverride("separation", 0);
+        box.AddChild(Arrow("‹", -1));
+        box.AddChild(value);
+        box.AddChild(Arrow("›", 1));
+        line.AddChild(box);
+
+        Label Arrow(string text, int step)
+        {
+            // The row still has to know that the mouse is over it.
+            var arrow = Text(text);
+            (arrow.MouseFilter, arrow.CustomMinimumSize) = (MouseFilterEnum.Pass, new Vector2(32, 0));
+            arrow.HorizontalAlignment = HorizontalAlignment.Center;
+            arrow.GuiInput += input =>
+            {
+                if (IsClick(input))
+                {
+                    arrow.AcceptEvent();
+                    Select(index);
+                    Change(step);
+                }
+            };
+            return arrow;
+        }
     }
 
     private void ReadMouse(int index, PanelContainer row, InputEvent input)

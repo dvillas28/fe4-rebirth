@@ -84,6 +84,9 @@ public partial class BattleControl : Node
     // The last unit chosen in this turn, or the last place to which the cursor jumped. See ReadyStops.
     private int? _lastStop;
 
+    // Whether the player has been told that the game has no more chapters.
+    private bool _isEndTold;
+
     // The battle as it was when it started or was last saved.
     private BattleState? _kept;
 
@@ -199,6 +202,10 @@ public partial class BattleControl : Node
         else if (Step == BattleStep.Menu && y != 0)
         {
             _menu!.Move(y);
+        }
+        else if (Step == BattleStep.Menu && x != 0)
+        {
+            _menu!.Change(x);
         }
         else if (Step == BattleStep.Castle)
         {
@@ -352,6 +359,17 @@ public partial class BattleControl : Node
         CloseWindows();
         _choices = null;
         _map.Range.Clear();
+        if (State.Outcome == BattleOutcome.Won && !_isEndTold)
+        {
+            _isEndTold = true;
+            Run(async () =>
+            {
+                await Playback.LetRead();
+                OpenEndMenu();
+            });
+            return;
+        }
+
         Enter(State.Outcome == BattleOutcome.Undecided ? BattleStep.Free : BattleStep.Over, () => { });
     }
 
@@ -1139,8 +1157,18 @@ public partial class BattleControl : Node
     }
 
     /// <summary>There is nothing else to do once the battle has ended.</summary>
-    private void OpenEndMenu() =>
-        OpenMenu(new ChoiceMenu([new Choice("Return to title", _map.Leave)]), _map.Cursor.Tile, Release);
+    private void OpenEndMenu()
+    {
+        if (State.Outcome != BattleOutcome.Won)
+        {
+            OpenMenu(new ChoiceMenu([new Choice("Return to title", _map.Leave)]), _map.Cursor.Tile, Release);
+            return;
+        }
+
+        var menu = EndingMenu.Create(_map.Leave);
+        OpenMenu(menu, _map.Cursor.Tile, Release);
+        menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) / 2);
+    }
 
     /// <summary>Goes back to the title, and asks first if something would be lost.</summary>
     /// <param name="goBack">What to do if the player stays.</param>
@@ -1193,8 +1221,17 @@ public partial class BattleControl : Node
         }
     }
 
-    private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
-        OpenMenu(OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
+    private void OpenOptions(Vector2I tile, int selected, Action goBack)
+    {
+        var menu = OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack));
+        OpenMenu(menu, tile, goBack);
+        // The window gets its new size some time after the option changes. The map, which heard of it first, has already moved.
+        var viewport = GetViewport();
+        viewport.SizeChanged += PlaceAgain;
+        menu.TreeExiting += () => viewport.SizeChanged -= PlaceAgain;
+
+        void PlaceAgain() => menu.PlaceBeside(_map.PlaceOf(tile));
+    }
 
     private void EndTurn() => Run(async () =>
     {
