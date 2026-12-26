@@ -31,15 +31,16 @@ def inspect_bytes(name, data):
         data = data.replace(b"/root/godot/modules/mono/glue/GodotSharp/", b"")
     data = data.lower()
     for encoding in ("utf-8", "utf-16le", "utf-16be"):
-        for prefix in ("/home/", "/root/", "/mnt/", "/users/", "\\users\\", str(ROOT), str(Path.home())):
+        for prefix in ("/home/", "/root/", "/mnt/", "/media/", "/users/", "\\users\\", str(ROOT), str(Path.home())):
             if prefix.encode(encoding).lower() in data:
                 raise ValueError(f"Personal path in {name}. Rebuild without debug information.")
 
 
 def inspect_name(name):
-    private = (r"(^|/)(extracted|data|saves|current-v[0-9]+|\.\.)/|(^|/)settings\.cfg$|"
+    private = (r"(^|/)(extracted|data|data-respaldo|saves|current-v[0-9]+|\.\.)/|(^|/)(settings\.cfg|slot[0-9]+\.json)$|"
                r"\.(smc|sfc|fig|swc|srm|sav|state|ips|bps|ups|zip|7z|rar|pdb)$")
     normalized = name.replace("\\", "/").lower()
+    normalized = re.sub(r"(\.bak)+$", "", normalized)
     if re.search(private, normalized) or (normalized.endswith(".bin") and normalized != ".godot/uid_cache.bin"):
         raise ValueError(f"Unexpected file {name}. Remove private inputs before exporting.")
     inspect_bytes(name, name.encode())

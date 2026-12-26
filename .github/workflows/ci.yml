@@ -23,6 +23,9 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Test release inspection
+        run: python3 tools/test_release.py
+
       - name: Format
         run: dotnet format FE4.slnx --verify-no-changes
 

@@ -12,6 +12,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Obtenido:** el autor confirmó el selector sin instalar nada en Windows (versión no indicada). Linux salió con código 0 con la ICU del sistema. El revisor reprodujo un fallo al ocultar ICU en ese primer paquete. El arranque sin ventana no comprueba la interfaz gráfica.
 
+**Repetición sin ICU en 7775ff1:** descomprimir el nuevo ZIP de Linux y repetir el arranque en Bubblewrap con las bibliotecas `libicu*.so.*` ocultas mediante montajes de `/dev/null` y con `--verbose`. Cargó Main y RomSetup y terminó con código 0, sin errores. El revisor confirmó el resultado sin red con LANG en C.UTF-8, es_CL y tr_TR.
+
 ## 2026-12-26: alejarse más en pantalla completa (DAN-136)
 
 **Caso:** en 1920 × 1080 a pantalla completa se llega a 2×, igual que con la ventana maximizada, con franjas negras de 28 píxeles arriba y abajo.
