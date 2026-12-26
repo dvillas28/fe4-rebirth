@@ -15,6 +15,9 @@ public partial class ScenePlayer : Node
     private const double TicksPerSecond = 60;
     private const int FadeSteps = 15;
 
+    // What the original waits after it takes the music away.
+    private const int FramesToFade = 35;
+
     // The original does not walk more at the same time.
     private const int MostWalkers = 4;
 
@@ -38,6 +41,9 @@ public partial class ScenePlayer : Node
     private string _dataFolder = "";
     private BattleState _shown = null!;
     private Dictionary<int, BattleUnit> _units = [];
+    // What the last step skipped would have done to the music.
+    private Action<GameAudio>? _skippedMusic;
+    private string[] _footsteps = [];
     private DialogueScript? _script;
     private DialogueView? _view;
     private Vector2 _camera;
@@ -101,6 +107,7 @@ public partial class ScenePlayer : Node
         IsSkipping = IsInEvent;
         if (IsSkipping)
         {
+            this.Audio()?.StopEffects();
             SkipConversation();
         }
     }
@@ -111,6 +118,7 @@ public partial class ScenePlayer : Node
     /// <param name="units">As they are now. Whoever shows the event keeps it up to date.</param>
     public void Begin(IReadOnlyList<StageStep> steps, BattleState shown, Dictionary<int, BattleUnit> units)
     {
+        (_skippedMusic, _footsteps) = (null, []);
         (IsInEvent, IsSkipping, _shown, _units) = (true, false, shown, units);
         var (x, y) = _map.Camera.Frame.Center;
         _camera = new Vector2((float)x, (float)y) - OriginalScreen / 2;
@@ -146,6 +154,16 @@ public partial class ScenePlayer : Node
             Reveal(id);
         }
 
+        if (this.Audio() is { } audio)
+        {
+            audio.Walk();
+            if (IsSkipping)
+            {
+                audio.Raise();
+                _skippedMusic?.Invoke(audio);
+            }
+        }
+
         Darken(0);
         _buttons.Visible = false;
         (IsInEvent, IsSkipping) = (false, false);
@@ -173,6 +191,17 @@ public partial class ScenePlayer : Node
     {
         switch (step)
         {
+            case Speak { Music: 0x43 } speak:
+                await Settle();
+                await FadeBeforeDialogue();
+                ChangeMusic(audio => audio.Theme("precombat"));
+                Launch(Talk(_session.ConversationOf(speak.Dialogue), speak.Backdrop));
+                await Settle();
+                await FadeBeforeDialogue();
+                ChangeMusic(audio => audio.Resume());
+                break;
+            case Speak { Music: not null } speak:
+                throw new InvalidDataException($"Unknown dialogue song {speak.Music}. Check the extracted events.");
             case Speak speak:
                 Launch(Talk(_session.ConversationOf(speak.Dialogue), speak.Backdrop));
                 break;
@@ -258,8 +287,24 @@ public partial class ScenePlayer : Node
                 }
 
                 break;
-            // The sound is part of DAN-115.
-            case PlayMusic or ResumeMusic or PlaySound:
+            case PlayMusic music:
+                var theme = music.Song switch
+                {
+                    0x68 => "talk",
+                    0x6A => "death",
+                    0x6C => "abduction",
+                    0x73 => "reinforcements",
+                    0x74 => "arvis",
+                    0x76 => "ending",
+                    _ => throw new InvalidDataException($"Unknown song {music.Song}. Check the extracted events."),
+                };
+                ChangeMusic(audio => audio.Theme(theme));
+                break;
+            case ResumeMusic:
+                ChangeMusic(audio => audio.Resume());
+                break;
+            case PlaySound effect:
+                PlayEffect(effect.Sound);
                 break;
             default:
                 throw new NotSupportedException($"The game does not show {step.GetType().Name} yet.");
@@ -286,6 +331,53 @@ public partial class ScenePlayer : Node
         }
     }
 
+    private async Task FadeBeforeDialogue()
+    {
+        if (!IsSkipping)
+        {
+            this.Audio()?.Fade();
+            Launch(Rest(FramesToFade));
+            await Settle();
+        }
+    }
+
+    /// <summary>Changes the music now, or at the end of the event if it is being skipped, where only the last change counts.</summary>
+    private void ChangeMusic(Action<GameAudio> change)
+    {
+        if (IsSkipping)
+        {
+            _skippedMusic = change;
+        }
+        else if (this.Audio() is { } audio)
+        {
+            change(audio);
+        }
+    }
+
+    private void PlayEffect(int command)
+    {
+        var audio = IsSkipping ? null : this.Audio();
+        switch (command)
+        {
+            case 0x6A:
+            case 0x6B:
+                audio?.Play(command == 0x6A ? "edain-event" : "evans-event");
+                break;
+            case 0xE0:
+            case 0xE1:
+                ChangeMusic(music => music.Fade(isSlow: command == 0xE1));
+                break;
+            case 0x7FF7:
+                audio?.Lower();
+                break;
+            case 0xE8:
+                audio?.Raise();
+                break;
+            default:
+                throw new InvalidDataException($"Unknown sound {command}. Check the extracted events.");
+        }
+    }
+
     public override void _Process(double delta)
     {
         if (!IsInEvent)
@@ -302,6 +394,15 @@ public partial class ScenePlayer : Node
         {
             walker.Node.WalkAt(
                 new Vector2((float)walker.Walk.X, (float)walker.Walk.Y), walker.Walk.Facing, _map.Units.WalkFrameAt(walker.Ticks));
+        }
+
+        // Only when it changes, because a unit of the battle may walk too in a fight of the event.
+        string[] footsteps =
+            [.. _walkers.Where(walker => !walker.Walk.IsStill).Select(walker => walker.Footsteps).OfType<string>().TakeLast(2)];
+        if (!IsSkipping && !footsteps.SequenceEqual(_footsteps))
+        {
+            _footsteps = footsteps;
+            this.Audio()?.Walk(footsteps);
         }
 
         _view?.Refresh();
@@ -536,7 +637,7 @@ public partial class ScenePlayer : Node
         var node = _map.Units.PictureOf(unit with { Status = UnitStatus.Healthy, HasActed = false }, side);
         _map.Units.AddChild(node);
         node.WalkAt(new Vector2((float)walk.X, (float)walk.Y), walk.Facing, _map.Units.WalkFrameAt(0));
-        _walkers.Add(new Walker(node, walk, unitId));
+        _walkers.Add(new Walker(node, walk, unitId, _map.Units.Footsteps(unit)));
     }
 
     private void Remove(Walker walker)
@@ -595,8 +696,10 @@ public partial class ScenePlayer : Node
     };
 
     /// <param name="unitId">The unit that is seen in its place when it arrives, if any.</param>
-    private sealed class Walker(MapUnit node, SceneWalk walk, int? unitId)
+    private sealed class Walker(MapUnit node, SceneWalk walk, int? unitId, string? footsteps)
     {
+        public string? Footsteps => footsteps;
+
         public MapUnit Node => node;
 
         public SceneWalk Walk => walk;

@@ -80,7 +80,8 @@ horizontal cambia con la unidad. Las órdenes de parada no son archivos.
 | 2 | $51, $4B | fire-launch, fire-impact | Lanzamiento e impacto de Fire |
 | 2 | $4C | village-fire | Fuego de la aldea |
 | 2 | $4D, $64 | valflame-orb, valflame-impact | Orbe e impacto de Valflame |
-| 2 | $71 | heal | Inicio de Heal |
+| 2 | $71 | heal | Inicio de Heal. Al empezar el turno, curación en el castillo defendido o por habilidad |
+| 2 | $73 | recover | Al empezar el turno, curación en la iglesia |
 | 2 | $29, $2C | lovers, crit-arrival | Inicio y llegada en el crítico de amantes |
 | 2 | $2C, $2D | crit-arrival, siblings | Inicio del crítico de hermanos y unión 32 cuadros después |
 

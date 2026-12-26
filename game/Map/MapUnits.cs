@@ -52,6 +52,26 @@ public partial class MapUnits : Node2D
         }
     }
 
+    /// <summary>Movement modes from the short and tall sprite tables at $88C160 and $88C1A0.</summary>
+    internal string? Footsteps(BattleUnit unit)
+    {
+        var sprite = _sprites.SpriteOf(unit.Class.Id, unit.Character.Gender, unit.Character.Id);
+        var number = int.Parse(sprite.Name.AsSpan(sprite.Name.LastIndexOf('-') + 1), System.Globalization.CultureInfo.InvariantCulture);
+        if (!sprite.IsTall)
+        {
+            return number is 5 or 8 or 10 or 16 or 29 or 34 or 37 or 38 or 39 ? "march" : "walk";
+        }
+
+        return number switch
+        {
+            0 or 2 or 12 or 16 or 17 or 18 or 25 or 26 or 27 => "flight",
+            1 or 4 or 5 or 6 or 7 or 9 => "ride",
+            3 or 8 or 10 or 11 or 13 or 14 or 15 or 19 or 20 or 28 or 29 or 30 => "gallop",
+            21 or 22 or 23 or 24 => null,
+            _ => throw new InvalidDataException($"Unknown walking sprite {sprite.Name}. Check the extracted sprites."),
+        };
+    }
+
     /// <summary>Whether a unit is drawn, by its number in the battle.</summary>
     public bool Has(int id) => _units.ContainsKey(id);
 

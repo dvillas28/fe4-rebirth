@@ -90,6 +90,10 @@ public partial class InputCheck : Node
             await CheckCanto();
             await CheckOptions();
             await CheckLooking();
+            await CheckMusic();
+            await CheckFightSounds();
+            await CheckMenuSounds();
+            await CheckStepsAfterAccepting();
             await CheckEveryEvent();
             await CheckDefeat();
             await CheckVictory();
@@ -1856,6 +1860,7 @@ public partial class InputCheck : Node
 
         var after = state.WithUnits(state.Units.Where(unit => unit.Id != barbarian.Id && unit.Id != 1))
             .WithArrival(guest with { Position = new Tile(56, 14) });
+        var sounds = Listen();
         var show = _map.Battle.Playback.Show(events, state, after);
         for (var i = 0; !show.IsCompleted && !_map.Battle.Playback.IsWaitingForPlayer && i < 400; i++)
         {
@@ -1871,6 +1876,10 @@ public partial class InputCheck : Node
         await Frames(2);
         Check(_map.Units.At(Barbarian) is null && _map.Units.Of(0).Tile == Sigurd);
         Check(_map.Units.At(new Vector2I(56, 14))?.Unit.Id == guest.Id && _map.Units.At(new Vector2I(59, 12)) is null);
+        CheckSounds(
+            sounds,
+            "skill critical hit obtained loss cry-1 exp-start level-up stat-gain stat-gain obtained destroyed recover exp-tick exp-tick"
+            + " village-gold heal exp-tick cry-1");
         // Nothing is left on the screen but the last message.
         Check(TextOf<MessageWindow>() == "Chapter complete");
         Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child is MessageWindow));
@@ -1896,6 +1905,8 @@ public partial class InputCheck : Node
 
         Check(_map.Battle.State.Units.All(unit => unit.Character.Id != 1));
         Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Game over");
+        await Seconds(1);
+        Check(Screens.Sound.Song == "game-over" && !Screens.Sound.IsWalking && !Screens.Sound.IsQuiet);
         await CheckEndMenu(keyboard);
     }
 
@@ -1943,6 +1954,7 @@ public partial class InputCheck : Node
         GD.Print($"The prologue ended in turn {_map.Battle.State.Turn}: {_map.Battle.State.Outcome}, {visited} villages visited, {healed} went home to heal.");
         Check(_map.Battle.State.Outcome == BattleOutcome.Won && visited > 0);
         Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Chapter complete");
+        Check(Screens.Sound.Song == "ending" && !Screens.Sound.IsWalking && !Screens.Sound.IsQuiet);
 
         async Task Play(BattleUnit unit, UnitChoices choices)
         {

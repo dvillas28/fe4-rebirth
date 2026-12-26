@@ -175,7 +175,11 @@ public partial class TitleScreen : Control
     private void Play(SaveSlot? saved) => _message.SetGameText(_play(saved) ?? "");
 
     private void OpenOptions(int selected) =>
-        Open(OptionsMenu.Create(_settings, selected, OpenOptions), () => OpenMainMenu(4));
+        Open(OptionsMenu.Create(_settings, selected, OpenOptions), () =>
+        {
+            this.Sound("cancel");
+            OpenMainMenu(4);
+        });
 
     private void Open(ChoiceMenu menu, Action goBack)
     {

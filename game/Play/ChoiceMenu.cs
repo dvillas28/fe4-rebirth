@@ -84,6 +84,10 @@ public partial class ChoiceMenu : GameWindow
     /// <summary>Tells that another one is marked.</summary>
     public event Action? Changed;
 
+    internal string CursorSound { get; set; } = "menu-cursor";
+
+    internal string SelectionSound { get; init; } = "accept";
+
     public int Selected { get; private set; }
 
     public string SelectedText => _choices[Selected].Text;
@@ -96,6 +100,7 @@ public partial class ChoiceMenu : GameWindow
     {
         if (_choices[Selected].IsEnabled)
         {
+            this.Sound(SelectionSound);
             _choices[Selected].Choose();
         }
     }
@@ -140,6 +145,11 @@ public partial class ChoiceMenu : GameWindow
     /// <summary>Marks a choice by its place in the list.</summary>
     public void Select(int index)
     {
+        if (index != Selected)
+        {
+            this.Sound(CursorSound);
+        }
+
         Selected = index;
         for (var i = 0; i < _rows.Count; i++)
         {
