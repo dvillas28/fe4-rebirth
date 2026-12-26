@@ -11,7 +11,7 @@ namespace Fe4.Game.Tests;
 /// <summary>The title, and the screens to save and to load.</summary>
 public partial class InputCheck
 {
-    private static readonly string TitleMenu = "New game|Continue|Load game|Delete game|Options|Quit";
+    private static readonly string TitleMenu = "New game|Continue|Load game|Delete game|Options|Controls|Quit";
 
     private GameScreens Screens => GetChildren().OfType<Main>().Single().GetChildren().OfType<GameScreens>().Single();
 
@@ -264,6 +264,18 @@ public partial class InputCheck
         await Frames(2);
         Check(Screens is { Map: null, Title: not null } && Screens.Title.Message.StartsWith("The saved game does not fit the data"));
         Check(Screens.GetChildCount() == 1);
+        // This one takes two lines, and the notice below is still read.
+        File.SetLastWriteTime(FileOf(3), DateTime.Now.AddMinutes(1));
+        await OpenTitle();
+        await keyboard.ChooseInTitle("Continue");
+        await Frames(2);
+        var labels = LabelsIn(Screens.Title!).ToArray();
+        var message = labels.Single(label => label.Text == Screens.Title!.Message);
+        Check(message.Text.Contains("does not have the chapter") && message.GetLineCount() == 2);
+        Check(message.GetGlobalRect().End.Y <= labels.Single(label => label.Text == TitleScreen.Notice).GetGlobalRect().Position.Y);
+        Check(labels.All(label => GetViewport().GetVisibleRect().Encloses(label.GetGlobalRect())));
+        File.SetLastWriteTime(FileOf(3), DateTime.Now.AddMinutes(-1));
+        await OpenTitle();
         await keyboard.ChooseInTitle("Load game");
         await keyboard.ChooseSlot(3);
         Check(Screens.Map is null && Saves.Message.Contains("does not have the chapter"));
