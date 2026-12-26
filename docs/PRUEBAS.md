@@ -2,6 +2,26 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: cada castillo tiene el estandarte de su dueño (DAN-83)
+
+**Caso:** en el primer turno los estandartes son los del original, y el de un castillo cambia cuando alguien lo toma.
+
+**Pasos**
+
+1. `python3 tools/compare_map_with_game.py`: comparar en Mesen todo el mapa del primer turno con el que arman los archivos extraídos, que ahora incluyen los estandartes.
+2. `python3 tools/check_map_view.py`: comparar el mapa que dibuja el juego con el que arman los archivos.
+3. `InputCheck`, que corre `tools/check.sh`: mirar qué casilla dibuja el juego en los tres castillos al empezar y después de tomar Evans, con mouse, teclado y control.
+
+**Esperado:** Chalphy tiene el del jugador, Yngvi el aliado y Evans el enemigo. Al tomar Evans, pasa al del jugador.
+
+**Obtenido**
+
+- 495 pantallas del original, sin diferencias.
+- 169 capturas del juego, sin diferencias.
+- Evans cambia al del jugador cuando ya se fue el ejército que lo tenía, y los otros dos quedan igual.
+
+**Límites:** el cambio al tomar un castillo sale del desensamblado; no se miró en el emulador. El estandarte neutral tampoco: ningún castillo del prólogo empieza así.
+
 ## 2026-12-25: las conversaciones y los eventos se ven (DAN-74)
 
 **Caso:** los eventos del prólogo se ven completos, en los dos idiomas, y saltarlos deja lo mismo que verlos.

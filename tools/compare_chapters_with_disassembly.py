@@ -87,6 +87,16 @@ def read_expected(source):
             labels = [f"aVillageDestroyedPattern{number % 4 + 1}State{raid}Tiles" for raid in range(1, 10)] + labels
         return [read_tiles(label) for label in labels]
 
+    with open(source / "gfx/maps/acChapterMapPrologueLayout.csv", encoding="utf-8") as file:
+        layout = [[int(cell, 16) % 1024 for cell in row] for row in csv.reader(file)]
+
+    def read_banner(x, y):
+        """The tiles that show who has a castle. A tile of its wall, one above and two to the left, tells its look."""
+        look = {0x50: 1, 0x53: 2, 0x56: 3}[layout[y - 1][x - 2]]
+        lines = re.search(rf"^\s*aCastle{look}BannerTileIndexes ;.*\n\s*((?:\s*\.word \$\w+\n){{4}})", types, re.M)[1]
+        tiles = [int(word, 16) for word in re.findall(r"\$(\w+)", lines)]
+        return {"x": x, "y": y} | dict(zip(("own", "enemy", "allied", "neutral"), tiles))
+
     locations = []
     pattern = r"\.structChapter(Castle|Village)LocationEntry (\w+),(?: (\w+),)? \[(\d+), (\d+)\](?:, ([^,\n]+),)?"
     for kind, name, title, x, y, facilities in re.findall(pattern, script):
@@ -101,6 +111,7 @@ def read_expected(source):
         if kind == "Castle":
             names = re.findall(r"CastleFacility(\w+)", facilities)
             locations[-1]["services"] = sorted(name[0].lower() + name[1:] for name in names)
+            locations[-1]["banner"] = read_banner(int(x) + 1, int(y) + 2)
         if kind == "Village":
             locations[-1]["closed"] = {"x": int(x) - 1, "y": int(y) - 1, "tiles": read_tiles("aVillageClosedTiles")}
 

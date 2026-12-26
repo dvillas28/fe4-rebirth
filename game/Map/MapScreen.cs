@@ -44,6 +44,11 @@ public partial class MapScreen : Node
 
         var session = BattleSession.Load(dataFolder, name, chapter, map);
         View.Show(map, folder);
+        foreach (var place in session.State.Locations)
+        {
+            View.ShowBanner(place, session.State);
+        }
+
         Camera.Start(View, map.Width, map.Height);
         Units.Show(session.State, sprites, spriteFolder);
         Cursor.LoadLook(sprites.Cursor, spriteFolder);
