@@ -15,8 +15,6 @@ public sealed class BattleRunner(
     IRandomNumbers random,
     EventRunner? chapterEvents = null)
 {
-    private const int LastTurn = 999;
-
     /// <summary>The number that the hero of each generation has in it: Sigurd and Seliph.</summary>
     private const int HeroGenerationId = 1;
 
@@ -603,7 +601,7 @@ public sealed class BattleRunner(
 
     private BattleState BeginTurn(BattleState state, List<BattleEvent> events)
     {
-        var turn = Math.Min(state.Turn + 1, LastTurn);
+        var turn = Math.Min(state.Turn + 1, BattleState.LastTurn);
         events.Add(new TurnStarted(turn));
         return BeginPhase(TurnStart.BeginTurn(state.WithPhase(turn, ChapterData.PlayerArmy), events), events);
     }

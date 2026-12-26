@@ -2,6 +2,38 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-25: Guardar cuando el original lo permite y sin perder la partida anterior (DAN-76)
+
+**Caso:** se puede guardar en los mismos momentos que en el original, cargar conserva los números al azar, y un cierre a mitad del guardado no daña la partida.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, abrir el menú del mapa en el turno 1. Mover a Sigurd, elegir *Esperar* y abrirlo de nuevo.
+2. En otra partida, cambiar en la memoria la posición y uno de los números al azar, para que no sean los del encendido. Guardar en el primer espacio, reiniciar la consola y cargar. Anotar los 55 números y su posición antes de guardar, después de reiniciar y después de cargar.
+3. Correr un programa temporal que guarda una partida grande sin parar con `SaveFile.Write`, y matarlo con SIGKILL en un momento al azar. Leer el archivo con `SaveFile.Read`. Repetir 150 veces.
+4. Correr `PrologueSaveTests`: el prólogo con un jugador que ataca y con uno que no hace nada, de corrido y cargando en cada turno.
+
+**Esperado:** la opción de guardar desaparece cuando Sigurd termina su acción. Los números vuelven a ser los guardados. El archivo siempre se lee, y tiene la última partida guardada o la que se estaba guardando. Las dos partidas del prólogo son iguales.
+
+**Obtenido**
+
+| Caso | Resultado |
+| --- | --- |
+| Menú en el turno 1, sin mover a nadie | Ofrece guardar |
+| Menú después de que Sigurd espera | No ofrece guardar |
+| Números al azar | Al reiniciar son los del encendido; al cargar, los guardados, en la misma posición |
+| Menú después de cargar | Ofrece guardar |
+| 150 cierres forzados | 150 partidas legibles. En 126 quedó un archivo a medias aparte |
+| Jugador que ataca | 40 turnos y 76 ataques entre todos los ejércitos, sin diferencias |
+| Jugador que no hace nada | 20 turnos y 99 ataques, hasta perder, sin diferencias |
+
+**Límites**
+
+- Que la opción vuelva en el turno siguiente, el autoguardado, y las bajas y el tiempo, que se escriben aparte, salen del desensamblado. No se vieron en Mesen.
+- Matar el programa no es lo mismo que un corte de luz. Ese caso depende de que el disco cumpla cuando se le pide escribir.
+- Se probó en Linux. En Windows y en Android no.
+- En estos 40 turnos, olvidar la memoria de la IA no cambia nada. Que puede cambiar una decisión lo prueban los casos de `ArmyAiTests`.
+
 ## 2026-12-25 · Música del mapa del prólogo (DAN-64)
 
 **Caso**. Comprobar de oído el tema y la continuidad al repetir.

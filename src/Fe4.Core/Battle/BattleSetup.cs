@@ -16,17 +16,22 @@ public sealed class BattleSetup(GameData data, HolyBloodData holyBlood)
 
     public BattleState Start(ChapterData chapter, BattleMap map)
     {
-        if (map.Width != chapter.MapWidth || map.Height != chapter.MapHeight)
-        {
-            throw new InvalidDataException(
-                $"The chapter needs a {chapter.MapWidth}x{chapter.MapHeight} map, but this one is {map.Width}x{map.Height}.");
-        }
-
+        RequireMapOf(chapter, map);
         return new BattleState(
             map,
             chapter.Armies,
             chapter.StartingUnits.Select((placement, id) => Create(id, placement)),
             chapter.Locations);
+    }
+
+    /// <summary>Throws <see cref="InvalidDataException"/> if a map does not have the size that a chapter needs.</summary>
+    internal static void RequireMapOf(ChapterData chapter, BattleMap map)
+    {
+        if (map.Width != chapter.MapWidth || map.Height != chapter.MapHeight)
+        {
+            throw new InvalidDataException(
+                $"The chapter needs a {chapter.MapWidth}x{chapter.MapHeight} map, but this one is {map.Width}x{map.Height}.");
+        }
     }
 
     /// <summary>Creates a unit with all its HP and its first usable weapon equipped.</summary>

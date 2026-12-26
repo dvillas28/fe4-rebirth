@@ -19,6 +19,7 @@ Este documento dice **qué** es el producto. El avance vive en [Linear](https://
 | 2026-12-23 | Godot con C#. |
 | 2026-12-23 | Las reglas son fieles al original. Todo cambio de balance o comodidad es opcional y viene apagado. |
 | 2026-12-23 | Los datos salen de la ROM japonesa 1.0; el texto en inglés, de la ROM con Project Naga. |
+| 2026-12-25 | Cargar una partida no cambia nada de lo que viene después. Para eso se guarda lo que la IA recuerda entre fases, que el original olvida al cargar. |
 | 2026-12-25 | El código se publica con la licencia GPL-3.0. |
 
 ## Fidelidad
