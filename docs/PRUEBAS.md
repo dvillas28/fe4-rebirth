@@ -2,6 +2,16 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: primer arranque de la distribución (DAN-95)
+
+**Caso:** equipo x86-64 sin Godot ni .NET 10 instalados.
+
+**Pasos:** descomprimir el ZIP completo de 9181f37 en una carpeta nueva. En Windows abrir `FE4.exe` con un perfil nuevo. En Linux ejecutar `./FE4.x86_64 --headless --quit-after 10` en Bubblewrap con HOME vacío y sin acceso a las instalaciones de desarrollo.
+
+**Esperado:** en Windows aparece el selector de ROMs. En Linux el proceso termina sin errores.
+
+**Obtenido:** el autor confirmó el selector sin instalar nada en Windows (versión no indicada). Linux salió con código 0 con la ICU del sistema. El revisor reprodujo un fallo al ocultar ICU en ese primer paquete. El arranque sin ventana no comprueba la interfaz gráfica.
+
 ## 2026-12-26: alejarse más en pantalla completa (DAN-136)
 
 **Caso:** en 1920 × 1080 a pantalla completa se llega a 2×, igual que con la ventana maximizada, con franjas negras de 28 píxeles arriba y abajo.

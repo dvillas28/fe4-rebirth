@@ -19,27 +19,28 @@ TARGETS = {
 LICENSES = {
     "LICENSE": "GPL-3.0.txt",
     "native/spc/gme/license.txt": "LGPL-2.1.txt",
-    "native/spc/README.md": "Audio.md",
     "game/Fonts/OFL.txt": "OFL.txt",
 }
 
 
 def inspect_bytes(name, data):
-    # Godot embeds AccessKit build paths and an OpenXR controller binding.
+    # Only exempt known upstream build paths and the OpenXR controller binding.
+    if name in ("FE4.exe", "FE4.x86_64"):
+        data = data.replace(b"/home/runner/.cargo/registry/src/", b"").replace(b"/input/home/click", b"")
+    if name.endswith("/GodotSharp.dll"):
+        data = data.replace(b"/root/godot/modules/mono/glue/GodotSharp/", b"")
+    data = data.lower()
     for encoding in ("utf-8", "utf-16le", "utf-16be"):
-        for prefix in ("/home/", "/Users/", "\\Users\\", str(ROOT), str(Path.home())):
-            marker = prefix.encode(encoding)
-            if marker not in data:
-                continue
-            if prefix == "/home/" and name in ("FE4.exe", "FE4.x86_64"):
-                remaining = data.replace(b"/home/runner/.cargo/registry/src/", b"").replace(b"/input/home/click", b"")
-                if marker not in remaining:
-                    continue
-            raise ValueError(f"Personal path in {name}. Rebuild without debug information.")
+        for prefix in ("/home/", "/root/", "/mnt/", "/users/", "\\users\\", str(ROOT), str(Path.home())):
+            if prefix.encode(encoding).lower() in data:
+                raise ValueError(f"Personal path in {name}. Rebuild without debug information.")
 
 
 def inspect_name(name):
-    if re.search(r"(?i)(^|/)(extracted|data|\.\.)/|\.(smc|sfc|fig|swc|srm|sav|ips|bps|ups|zip|7z|rar|pdb)$", name):
+    private = (r"(^|/)(extracted|data|saves|current-v[0-9]+|\.\.)/|(^|/)settings\.cfg$|"
+               r"\.(smc|sfc|fig|swc|srm|sav|state|ips|bps|ups|zip|7z|rar|pdb)$")
+    normalized = name.replace("\\", "/").lower()
+    if re.search(private, normalized) or (normalized.endswith(".bin") and normalized != ".godot/uid_cache.bin"):
         raise ValueError(f"Unexpected file {name}. Remove private inputs before exporting.")
     inspect_bytes(name, name.encode())
 
@@ -82,7 +83,7 @@ def verify(path, target):
     folder = f"data_Fe4.Game_{platform}_x86_64/"
     with zipfile.ZipFile(path) as archive:
         required = {binary, "FE4.pck", *("licenses/" + n for n in
-                    [*LICENSES.values(), "Godot.txt", "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"])}
+                    [*LICENSES.values(), "Audio.md", "Godot.txt", "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"])}
         required.update(folder + n for n in [*native, "Fe4.Game.dll", "Fe4.Core.dll",
                         "Fe4.Extraction.dll", "GodotSharp.dll", "Fe4.Game.runtimeconfig.json"])
         for entry in archive.infolist():
@@ -92,17 +93,21 @@ def verify(path, target):
             inspect_bytes(name, data)
             if data:
                 required.discard(name)
+            if target == "linux" and name == folder + "Fe4.Game.runtimeconfig.json":
+                props = json.loads(data)["runtimeOptions"]["configProperties"]
+                if props.get("System.Globalization.Invariant") is not True:
+                    raise ValueError("Linux needs invariant globalization. Rebuild with tools/release.py.")
             if name == "FE4.pck":
                 inspect_pack(data)
         if required:
             raise ValueError(f"Missing files {sorted(required)}. Check export templates and runtime.")
 
 
-def build(work):
+def build(work, commit):
     src = work / "src"
     src.mkdir()
     with tempfile.TemporaryFile(dir=work) as snapshot:
-        subprocess.run(["git", "archive", "HEAD"], cwd=ROOT, stdout=snapshot, check=True)
+        subprocess.run(["git", "archive", commit], cwd=ROOT, stdout=snapshot, check=True)
         snapshot.seek(0)
         subprocess.run(["tar", "-x"], cwd=src, stdin=snapshot, check=True)
     env = os.environ.copy()
@@ -132,9 +137,21 @@ def build(work):
         licenses.mkdir()
         for source, name in LICENSES.items():
             shutil.copyfile(src / source, licenses / name)
+        source_url = f"https://github.com/dvillas28/fe4-rebirth/tree/{commit}"
+        (licenses / "Audio.md").write_text(
+            "Game Music Emu 0.6.3 de Shay Green y el puente SPC se distribuyen como biblioteca "
+            "reemplazable bajo LGPL-2.1 o posterior. Consulta LGPL-2.1.txt.\n\n"
+            f"[Código de esta versión]({source_url}) y [fuentes de audio e instrucciones de "
+            f"compilación]({source_url}/native/spc).\n", encoding="utf-8")
         shutil.copyfile(work / "Godot.txt", licenses / "Godot.txt")
         config = out / f"data_Fe4.Game_{platform}_x86_64/Fe4.Game.runtimeconfig.json"
-        framework = json.loads(config.read_text())["runtimeOptions"]["includedFrameworks"][0]
+        settings = json.loads(config.read_text())
+        options = settings["runtimeOptions"]
+        if target == "linux":
+            # Dates and numeric parsing in the game already use invariant culture.
+            options.setdefault("configProperties", {})["System.Globalization.Invariant"] = True
+            config.write_text(json.dumps(settings, indent=2))
+        framework = options["includedFrameworks"][0]
         packages = Path(env.get("NUGET_PACKAGES", Path.home() / ".nuget/packages"))
         rid = "win" if target == "windows" else "linux"
         runtime = packages / f"microsoft.netcore.app.runtime.{rid}-x64" / framework["version"]
@@ -150,10 +167,15 @@ def build(work):
 
 
 if __name__ == "__main__":
-    destination = ROOT / "dist" / subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    destination = ROOT / "dist" / commit
+    if destination.exists():
+        raise SystemExit(f"Move {destination} elsewhere before rebuilding this commit.")
+    if not shutil.which("zstd"):
+        raise SystemExit("Missing zstd. Install the zstd command before exporting.")
     destination.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
-        build(Path(temp))
+        build(Path(temp), commit)
         destination.mkdir()
         for package in Path(temp).glob("*.zip"):
             package.rename(destination / package.name)
