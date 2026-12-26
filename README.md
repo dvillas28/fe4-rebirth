@@ -92,10 +92,11 @@ python3 tools/check_map_view.py
 # Comparar dos turnos del prólogo y comprobar el diagnóstico de diferencias (necesita Mesen)
 python3 tools/compare_battle_with_game.py --check-diagnostic [rom japonesa]
 
-# Comparar el mapa, los retratos y los fondos de las conversaciones con el juego original (necesitan Mesen y Pillow)
+# Comparar el mapa, los retratos y los fondos de las conversaciones y la narración con el juego original (necesitan Mesen y Pillow)
 python3 tools/compare_map_with_game.py [rom japonesa]
 python3 tools/compare_portraits_with_game.py
 python3 tools/compare_backdrops_with_game.py
+python3 tools/compare_narration_with_game.py
 
 # Comparar los nombres y las descripciones en inglés con los rótulos y textos de la ROM inglesa
 python3 tools/compare_english_names.py <rom inglesa>
@@ -108,8 +109,9 @@ python3 tools/compare_sprites_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_chapters_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_plans_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_events_with_disassembly.py <carpeta del desensamblado>
-# Diálogos y retratos necesitan Pillow y fe4_english.smc en la raíz
+# Los diálogos, la narración y sus retratos necesitan Pillow y fe4_english.smc en la raíz
 python3 tools/compare_dialogue_with_disassembly.py <carpeta del desensamblado>
+python3 tools/compare_narration_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_backdrops_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_terrain_with_disassembly.py <carpeta del desensamblado>
 python3 tools/compare_holy_blood_with_disassembly.py <carpeta del desensamblado>

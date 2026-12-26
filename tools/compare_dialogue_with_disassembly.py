@@ -19,6 +19,7 @@ ACTIONS = {
     "clear": ("CLEAR", b"\x03"), "scroll": ("SCROLL", b"\x04"),
     "scrollAll": ("SCROLL_ALL", b"\x00)"), "waitForInput": ("WAIT_PRESS", b"\x08"),
 }
+SPACES = {"spaceOnePixel": "⅛", "spaceFourPixels": "½"}
 ALPHABET = LETTERS | {",": 0x45, "?": 0x46, "!": 0x47, "-": 0x49}
 
 
@@ -35,7 +36,9 @@ def japanese(cues, portraits):
                 parts.append("{DIALOGUE_LOAD_PORTRAIT %s}" % portraits[cue["id"] - 1][0])
             case "command":
                 action = cue["action"]
-                parts.append("⅛" if action == "spaceOnePixel" else "{DIALOGUE_%s}" % ACTIONS[action][0])
+                parts.append(SPACES.get(action) or "{DIALOGUE_%s}" % ACTIONS[action][0])
+            case "known":  # Another comparison already knows how to write it.
+                parts.append(cue["notation"])
             case _:
                 raise ValueError(cue)
     return "".join(parts) + "{DIALOGUE_EOF}"
@@ -54,6 +57,8 @@ def english(cues, rom, offset):
                 encoded = b"\x00?" + cue["id"].to_bytes(2, "little")
             case "command":
                 encoded = ACTIONS[cue["action"]][1]
+            case "known":
+                encoded = cue["bytes"]
             case _:
                 raise ValueError(cue)
         if rom[offset] == 9:  # Select the Latin font.
@@ -70,7 +75,7 @@ def english(cues, rom, offset):
     return offset + 1 - start
 
 
-def compare_portraits(folder, portraits, ids):
+def compare_portraits(folder, portraits, ids, sheets=ROOT / "extracted/portraits", replaced=None):
     graphics = read_rows(folder / "data/portraits/PortraitGraphicPointers.csv")
     palettes = read_rows(folder / "data/portraits/PortraitPalettePointers.csv")
     colors = (folder / "data/portraits/PortraitPalettes.asm").read_text()
@@ -81,7 +86,9 @@ def compare_portraits(folder, portraits, ids):
         block = colors.split("\n" + palettes[index][1] + " ;")[1].split("\n\n")[0]
         rgb = [int(v) * 8 + int(v) // 4 for v in re.findall(r"\d+", " ".join(re.findall(r"bgr555\((.*?)\)", block)))]
         palette = [(0, 0, 0, 0)] + [(*rgb[i:i + 3], 255) for i in range(3, 48, 3)]
-        actual = Image.open(ROOT / f"extracted/portraits/{number}.png")
+        if replaced:
+            palette[replaced[0]] = replaced[1]
+        actual = Image.open(sheets / f"{number}.png")
         if actual.size != source.size or list(actual.getdata()) != [palette[x] for x in source.getdata()]:
             sys.exit(f"Portrait {number} differs from {name} or its palette.")
 

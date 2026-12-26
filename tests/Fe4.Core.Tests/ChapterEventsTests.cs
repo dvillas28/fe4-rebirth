@@ -49,6 +49,7 @@ public sealed class ChapterEventsTests : IDisposable
         { "the event 93", With() with { Talks = [new TalkPair(93, 1, 2)] } },
         { "Character 1 has the lasting event 256", With() with { HomeLines = [new HomeLines(1, 2, 3, 256)] } },
         { "different things at home", With() with { HomeLines = [new HomeLines(1, 2, 3, null), new HomeLines(1, 4, 5, null)] } },
+        { "The opening has FadeInWorldMap, which only a narration", With() with { Opening = [new FadeInWorldMap()] } },
         { "The opening changes the battle with Leave", With() with { Opening = [new Leave(1)] } },
     };
 
@@ -84,7 +85,7 @@ public sealed class ChapterEventsTests : IDisposable
             new CharactersFought(0, null, null, 3), new CharacterFell(4, null), new CharacterLost(5, 0), new PhaseBegan(null, 1),
             new CaptiveReturned(1),
         ];
-        Assert.Equal(KnownIn<EventStep>(), steps.Select(step => step.GetType()).ToHashSet());
+        Assert.Equal(KnownIn<EventStep>().Where(type => !type.IsSubclassOf(typeof(WorldMapStep))).ToHashSet(), steps.Select(step => step.GetType()).ToHashSet());
         Assert.Equal(KnownIn<Occurrence>(), occurrences.Select(occurrence => occurrence.GetType()).ToHashSet());
         var events = new ChapterEvents(
             [.. steps.OfType<StageStep>()],

@@ -74,6 +74,12 @@ public sealed class ExtractedDataFixture
         return new DialogueExtractor(_original, translated ? _translation : null).ExtractPrologue(events);
     }
 
+    public ExtractedNarration PrologueNarration(bool translated)
+    {
+        Assert.SkipWhen(_original is null || (translated && _translation is null), "Missing ROMs. See README.");
+        return new NarrationExtractor(_original, translated ? _translation : null).ExtractPrologue();
+    }
+
     public SkillDescriptions SkillDescriptions(bool translated)
     {
         Assert.SkipWhen(_original is null || (translated && _translation is null), "Missing ROMs. See README.");

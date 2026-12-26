@@ -107,6 +107,7 @@ public sealed record ChapterEvents(
         foreach (var step in steps!)
         {
             Require(step is not null, $"{name} has an empty step.");
+            Require(step is not WorldMapStep, $"{name} has {step!.GetType().Name}, which only a narration can have.");
             switch (step)
             {
                 case Remember(var number):
