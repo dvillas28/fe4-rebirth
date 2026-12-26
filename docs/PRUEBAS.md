@@ -9,7 +9,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Pasos**
 
 1. Capturas en 1280 × 720, 1680 × 720 (21:9) y 1600 × 720 (20:9, como un teléfono), con un script temporal y una carpeta de usuario aislada: Sigurd como empieza, Sigurd con ocho objetos y seis habilidades, Gandolf, y Sigurd con objetos en japonés.
-2. `InputCheck`, que corre `tools/check.sh`: marca los 76 objetos con descripción, en inglés y en japonés, y las 18 habilidades. Revisa el texto, que quepa y que la ventana no cambie de tamaño.
+2. `InputCheck`, que corre `tools/check.sh`: marca los 76 objetos con descripción, en inglés y en japonés, y las 18 habilidades, y abre la ficha de una unidad de un ejército sin nombre. Revisa el texto, que quepa y que la ventana no cambie de tamaño.
 3. Exportar para Linux con un script temporal que abre la pantalla principal. Abrirla con datos de la versión 5, extraer con ambas ROMs y abrirla otra vez.
 4. Comparar cada texto con el desensamblado y con la ROM inglesa, y repetir con nueve textos cambiados a propósito.
 

@@ -1792,7 +1792,7 @@ public partial class InputCheck : Node
         var nameless = state.Armies.ToList().FindIndex(army => army.JapaneseName is null);
         Restart(state.With(state.Unit(27) with { Army = nameless }));
         await keyboard.OpenSheet(new Vector2I(33, 25));
-        Check(SheetText.Contains("|Army|NPC, allied|"));
+        Check(SheetText.Contains("|Army|Allied|"));
         await keyboard.CloseSheet();
 
         async Task CheckDetailsFit(Vector2 size)

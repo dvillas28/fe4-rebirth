@@ -10,8 +10,8 @@ Que la ficha diga qué hace cada habilidad y cada objeto, y a qué ejército per
 
 - Con X, la ficha muestra los datos de un objeto y su descripción, o el nombre de una habilidad, su descripción y si es personal o de la clase.
 - Describe 18 habilidades. *Holy* y *Darkness* tienen ícono, pero no descripción.
-- 76 de los 138 objetos tienen descripción. Las armas comunes y las rotas no.
-- Si la unidad no es del jugador, muestra el nombre de su ejército en vez de su pareja. Al que no tiene nombre lo llama "ＮＰＣ".
+- 76 de los 138 objetos tienen descripción. Las armas comunes y las rotas no, salvo los arcos, que sirven contra unidades que vuelan.
+- Si la unidad no es del jugador, muestra el nombre de su ejército en vez de su pareja. Si el ejército no tiene nombre, muestra "ーーーー".
 
 ## Dónde está cada texto
 
@@ -59,13 +59,14 @@ Las direcciones de Project Naga son posiciones del archivo sin header.
 - `DescriptionExtractor` lee las descripciones, y `MenuLabelReader.ReadLine`, una línea de una imagen. Una letra, un tamaño o una habilidad desconocidos detienen la extracción.
 - `ItemData` tiene `japaneseDescription` y `englishDescription`, y `ArmyData`, `englishName`. Faltan si no hay texto o ROM inglesa. `SkillDescriptions` se guarda en `skills.json`.
 - Los datos pasan a la versión 6, así que el juego exportado vuelve a pedir las ROMs.
-- La ficha muestra nombre, descripción y datos. La caja mide siempre lo mismo. Del ejército dice nombre y relación: *Evans, enemy*. Si no tiene nombre, *NPC*.
+- La ficha muestra nombre, descripción y datos. La caja mide siempre lo mismo. Del ejército dice nombre y relación: *Evans, enemy*. Si no tiene nombre, solo la relación: *Allied*.
 - Sin la ROM inglesa se ve el texto japonés.
 
 **Diferencias con las ROMs**
 
 - Las líneas se unen en una sola, y de varios espacios seguidos queda uno.
 - La línea repetida de *Berserk* se muestra una vez.
+- El original no dice la relación con el jugador. La ficha ya la mostraba, y se mantiene junto al nombre.
 
 ## Cómo se comprueba
 

@@ -278,8 +278,9 @@ public partial class UnitSheetScreen : GameWindow
         }
         else
         {
-            var side = $"{_session.SideOf(_sheet.Unit)}".ToLowerInvariant();
-            column.AddChild(Line("Army", $"{Names.Of(_session.State.Armies[_sheet.Unit.Army])}, {side}"));
+            var side = $"{_session.SideOf(_sheet.Unit)}";
+            var name = Names.Of(_session.State.Armies[_sheet.Unit.Army]);
+            column.AddChild(Line("Army", name is null ? side : $"{name}, {side.ToLowerInvariant()}"));
         }
 
         return column;
