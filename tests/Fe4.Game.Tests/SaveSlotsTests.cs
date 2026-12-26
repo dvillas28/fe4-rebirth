@@ -23,7 +23,7 @@ public sealed class SaveSlotsTests : IDisposable
     [Fact]
     public void AGameIsReadFromTheSlotWhereItWasSaved()
     {
-        Slots.Write(3, GameAt(turn: 7));
+        Save(3, GameAt(turn: 7));
 
         var slots = Slots.Read();
 
@@ -35,8 +35,8 @@ public sealed class SaveSlotsTests : IDisposable
     [Fact]
     public void TheLatestIsTheLastSavedAndNotTheOneWithMoreTurns()
     {
-        Slots.Write(1, GameAt(turn: 9));
-        Slots.Write(4, GameAt(turn: 2));
+        Save(1, GameAt(turn: 9));
+        Save(4, GameAt(turn: 2));
         File.SetLastWriteTime(FileOf(1), new DateTime(2026, 12, 25, 10, 0, 0));
         File.SetLastWriteTime(FileOf(4), new DateTime(2026, 12, 26, 10, 0, 0));
 
@@ -48,7 +48,7 @@ public sealed class SaveSlotsTests : IDisposable
     public void TheDateIsInUniversalTime()
     {
         var date = new DateTime(2026, 4, 5, 3, 5, 0, DateTimeKind.Utc);
-        Slots.Write(1, GameAt(turn: 1));
+        Save(1, GameAt(turn: 1));
         File.SetLastWriteTimeUtc(FileOf(1), date);
 
         var savedAt = Slots.Read()[0].SavedAt!.Value;
@@ -57,25 +57,48 @@ public sealed class SaveSlotsTests : IDisposable
     }
 
     [Fact]
-    public void ASlotHasChangedIfSomethingElseWritesOrDeletesIt()
+    public void ASlotThatSomethingElseWroteOrDeletedIsNotReplaced()
     {
         var empty = Slots.Read()[0];
-        Assert.False(Slots.HasChanged(empty));
-
-        Slots.Write(1, GameAt(turn: 1));
-        Assert.True(Slots.HasChanged(empty));
+        Assert.True(Slots.TryWrite(empty, GameAt(turn: 1)));
+        Assert.False(Slots.TryWrite(empty, GameAt(turn: 2)));
         var used = Slots.Read()[0];
-        Assert.False(Slots.HasChanged(used));
+        Assert.Equal(1, used.Game!.Turn);
 
         File.Delete(FileOf(1));
-        Assert.True(Slots.HasChanged(used));
+        Assert.False(Slots.TryWrite(used, GameAt(turn: 2)));
+        Assert.True(Slots.Read()[0].IsEmpty);
+    }
+
+    [Fact]
+    public async Task OnlyOneOfThoseWhoSaveAtOnceInTheSameSlotDoes()
+    {
+        const int Writers = 4;
+        for (var round = 1; round <= 20; round++)
+        {
+            var seen = Slots.Read()[0];
+            using var start = new Barrier(Writers);
+            var results = await Task.WhenAll(Enumerable.Range(0, Writers).Select(writer => Task.Factory.StartNew(
+                () =>
+                {
+                    start.SignalAndWait();
+                    return Slots.TryWrite(seen, GameAt(turn: 10 + writer));
+                },
+                TestContext.Current.CancellationToken,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default)));
+
+            Assert.Single(results, true);
+            Assert.Equal(10 + Array.IndexOf(results, true), Slots.Read()[0].Game!.Turn);
+            File.Delete(FileOf(1));
+        }
     }
 
     [Fact]
     public void ADamagedGameSaysSoInItsSlotAndTheRestCanBeRead()
     {
-        Slots.Write(1, GameAt(turn: 3));
-        Slots.Write(2, GameAt(turn: 4));
+        Save(1, GameAt(turn: 3));
+        Save(2, GameAt(turn: 4));
         File.WriteAllText(FileOf(2), "{");
         File.SetLastWriteTime(FileOf(2), DateTime.Now.AddDays(1));
 
@@ -103,6 +126,8 @@ public sealed class SaveSlotsTests : IDisposable
             Directory.Delete(_folder, recursive: true);
         }
     }
+
+    private void Save(int number, SavedGame game) => Assert.True(Slots.TryWrite(Slots.Read()[number - 1], game));
 
     private string FileOf(int number) => Path.Combine(_folder, $"slot-{number}.json");
 

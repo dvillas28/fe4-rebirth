@@ -1126,15 +1126,13 @@ public partial class BattleControl : Node
 
         string? SaveIn(SaveSlot slot)
         {
-            // Another window of the game may have saved there, and nobody has been asked about losing that.
-            if (SaveScreen.Slots.HasChanged(slot))
-            {
-                return $"Slot {slot.Number} has changed since these were shown. Go back and choose Save again to see what it has.";
-            }
-
             try
             {
-                SaveScreen.Slots.Write(slot.Number, Save());
+                if (!SaveScreen.Slots.TryWrite(slot, Save()))
+                {
+                    // Another window of the game saved there, and nobody has been asked about losing that.
+                    return $"Slot {slot.Number} has changed since these were shown. Go back and choose Save again to see what it has.";
+                }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

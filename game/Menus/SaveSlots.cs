@@ -17,21 +17,49 @@ public sealed class SaveSlots(string folder)
 {
     public const int Count = 4;
 
+    // Saving takes much less than what all of them wait.
+    private const int Attempts = 25;
+
     /// <summary>Reads them all. A file that is not usable leaves its problem in its slot.</summary>
     public IReadOnlyList<SaveSlot> Read() => [.. Enumerable.Range(1, Count).Select(Read)];
 
     /// <summary>
-    /// Throws an <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if it cannot be written, and then the
+    /// Saves in a slot, unless something else has written or deleted it since it was read, and returns whether it did. Two
+    /// windows of the game cannot do it at once. Throws an <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> if it cannot be written, and then the
     /// game that was there stays.
     /// </summary>
-    public void Write(int number, SavedGame game) => SaveFile.Write(FileOf(number), game);
+    public bool TryWrite(SaveSlot seen, SavedGame game)
+    {
+        Directory.CreateDirectory(folder);
+        using var turn = WaitForTurn();
+        if (Read(seen.Number).SavedAt != seen.SavedAt)
+        {
+            return false;
+        }
 
-    /// <summary>Whether something else has written or deleted a slot since it was read.</summary>
-    public bool HasChanged(SaveSlot slot) => Read(slot.Number).SavedAt != slot.SavedAt;
+        SaveFile.Write(FileOf(seen.Number), game);
+        return true;
+    }
 
     /// <summary>Returns the last one saved among those that can be read, or null if there is none.</summary>
     public static SaveSlot? LatestOf(IEnumerable<SaveSlot> slots) =>
         slots.Where(slot => slot.Game is not null).MaxBy(slot => slot.SavedAt);
+
+    /// <summary>Nobody else can save until it is disposed. The file stays: deleting it would let two have a turn.</summary>
+    private FileStream WaitForTurn()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return new FileStream(Path.Combine(folder, "saving.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (attempt < Attempts)
+            {
+                Thread.Sleep(20);
+            }
+        }
+    }
 
     private string FileOf(int number) => Path.Combine(folder, $"slot-{number}.json");
 

@@ -36,7 +36,7 @@ Fuente: `engine/save/save_menu.asm`, `engine/menus/main_map_menu.asm` y `docs/re
 
 ## Diseño
 
-- **`SaveSlots`**, sin Godot: lee y escribe los cuatro archivos `slot-N.json`. Uno que no se puede leer no impide usar los demás: su espacio dice por qué. Si otra ventana del juego guardó en un espacio mientras se elegía, no se reemplaza.
+- **`SaveSlots`**, sin Godot: lee y escribe los cuatro archivos `slot-N.json`. Uno que no se puede leer no impide usar los demás: su espacio dice por qué. Si otra ventana del juego guardó en un espacio mientras se elegía, no se reemplaza: comprobar y escribir ocurre de a una ventana a la vez (`saving.lock`).
 - **`SaveScreen`**: la misma ventana para guardar y para cargar.
 - **`TitleScreen`**: *New game*, *Continue*, *Load game*, *Options* y *Quit*. *Continue* usa la última partida que se puede leer.
 - **`OptionsMenu`**: las opciones que ya tenía el mapa, ahora también en el título.
