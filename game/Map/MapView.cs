@@ -48,6 +48,15 @@ public partial class MapView : TileMapLayer
         }
     }
 
+    /// <summary>Puts the tiles that a battle has changed until now.</summary>
+    public void ShowChanges(BattleMap battle)
+    {
+        foreach (var (place, number) in battle.ReplacedTiles)
+        {
+            Put(place.X, place.Y, number);
+        }
+    }
+
     /// <summary>Puts the banner of who has a castle.</summary>
     public void ShowBanner(LocationData castle, BattleState battle)
     {

@@ -3,6 +3,7 @@ using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Core.Saves;
 using Fe4.Game.Map;
+using Fe4.Game.Menus;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -33,6 +34,9 @@ public enum BattleStep
 
     /// <summary>To stop looking at the sheet of a unit.</summary>
     Sheet,
+
+    /// <summary>To choose where to save.</summary>
+    Saves,
 
     /// <summary>To confirm the attack.</summary>
     Forecast,
@@ -72,12 +76,16 @@ public partial class BattleControl : Node
     private CastleScreen? _castle;
     private TownScreen? _town;
     private UnitSheetScreen? _sheet;
+    private SaveScreen? _saves;
     private WeaponWindow? _weaponWindow;
     private ForecastWindow? _forecast;
     private Action _goBack = () => { };
 
     // The last unit chosen in this turn, or the last place to which the cursor jumped. See ReadyStops.
     private int? _lastStop;
+
+    // The battle as it was when it started or was last saved.
+    private BattleState? _kept;
 
     // Where the player was when choosing the unit.
     private Action _leaveUnit = () => { };
@@ -102,9 +110,26 @@ public partial class BattleControl : Node
         AddChild(Playback);
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
+        if (session.IsResumed)
+        {
+            _kept = State;
+            Release();
+            _map.Cursor.PlaceAt(VectorOf(PlaceOfLord()));
+            return;
+        }
+
         var before = State;
-        Run(() => ShowEvents(_session.Begin(), before, Release));
+        Run(() =>
+        {
+            var events = _session.Begin();
+            _kept = State;
+            return ShowEvents(events, before, Release);
+        });
     }
+
+    /// <summary>Returns where the lord is, who is the chapter's first unit. Inside a castle, it is the gate.</summary>
+    private Tile PlaceOfLord() =>
+        State.AllUnits.Where(unit => unit.Army == ChapterData.PlayerArmy).MinBy(unit => unit.Id)!.Position;
 
     /// <summary>Goes on from another battle, with the player to choose. For the tests.</summary>
     public void Restart(BattleState state)
@@ -205,6 +230,10 @@ public partial class BattleControl : Node
                 _sheet!.Jump(jump);
             }
         }
+        else if (Step == BattleStep.Saves && (x != 0 || y != 0))
+        {
+            _saves!.Move(x, y);
+        }
         else if (Step == BattleStep.Forecast && (x != 0 || y != 0))
         {
             // As in the original, right and down go to the next one.
@@ -240,8 +269,14 @@ public partial class BattleControl : Node
             case BattleStep.Town:
                 _town!.Accept();
                 break;
+            case BattleStep.Saves:
+                _saves!.Accept();
+                break;
             case BattleStep.Forecast:
                 Attack();
+                break;
+            case BattleStep.Over:
+                OpenEndMenu();
                 break;
         }
     }
@@ -254,6 +289,9 @@ public partial class BattleControl : Node
                 Playback.Hurry();
                 break;
             case BattleStep.Free:
+                break;
+            case BattleStep.Over:
+                OpenEndMenu();
                 break;
             default:
                 _goBack();
@@ -272,6 +310,7 @@ public partial class BattleControl : Node
             case BattleStep.Menu:
             case BattleStep.Town:
             case BattleStep.Sheet:
+            case BattleStep.Saves:
                 _goBack();
                 break;
             case BattleStep.Forecast:
@@ -1020,6 +1059,10 @@ public partial class BattleControl : Node
         {
             OpenMapMenu();
         }
+        else if (Step == BattleStep.Over)
+        {
+            OpenEndMenu();
+        }
         else if (Step == BattleStep.Castle && !_castle!.IsChoosingCommand)
         {
             // The original has it here too, but not while choosing a command.
@@ -1034,51 +1077,73 @@ public partial class BattleControl : Node
     private void OpenMapMenu(Action goBack)
     {
         var tile = _map.Cursor.Tile;
-        // In the original's order. It also has the units, the items, the data, the skills and saving.
+        // In the original's order, which has nothing to go back to the title. It also has the units, the items, the data and the
+        // skills, and it does not show saving when it cannot be done.
         OpenMenu(
-            new ChoiceMenu([new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack))), new Choice("End turn", EndTurn)]),
+            new ChoiceMenu(
+            [
+                new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack))),
+                new Choice("Save", () => OpenSaves(goBack), Problem: State.CanSave ? null : "Saving is only possible before anyone acts"),
+                new Choice("End turn", EndTurn),
+                new Choice("Return to title", () => LeaveBattle(tile, () => OpenMapMenu(goBack))),
+            ]),
             tile,
             goBack);
     }
 
-    private void OpenOptions(Vector2I tile, int selected, Action goBack)
-    {
-        var menu = new ChoiceMenu(
-            [
-                new Choice(
-                    "Forecast",
-                    () => Change(() => _settings.ForecastPlace =
-                        _settings.ForecastPlace == ForecastPlace.Side ? ForecastPlace.Bottom : ForecastPlace.Side),
-                    _settings.ForecastPlace == ForecastPlace.Side ? "At the side" : "At the bottom"),
-                new Choice(
-                    "Damage and HP left",
-                    () => Change(() => _settings.ShowsOutcome = !_settings.ShowsOutcome),
-                    _settings.ShowsOutcome ? "On" : "Off"),
-                new Choice(
-                    "Castle",
-                    () => Change(() => _settings.CastleView =
-                        _settings.CastleView == CastleView.Full ? CastleView.Window : CastleView.Full),
-                    _settings.CastleView == CastleView.Full ? "Full screen" : "Over the map"),
-                new Choice(
-                    "Text speed",
-                    () => Change(() => _settings.TextSpeed = _settings.TextSpeed switch
-                    {
-                        TextSpeed.Slow => TextSpeed.Normal,
-                        TextSpeed.Normal => TextSpeed.Fast,
-                        _ => TextSpeed.Slow,
-                    }),
-                    _settings.TextSpeed.ToString()),
-            ],
-            selected);
-        OpenMenu(menu, tile, goBack);
+    /// <summary>There is nothing else to do once the battle has ended.</summary>
+    private void OpenEndMenu() =>
+        OpenMenu(new ChoiceMenu([new Choice("Return to title", _map.Leave)]), _map.Cursor.Tile, Release);
 
-        void Change(Action change)
+    /// <summary>Goes back to the title, and asks first if something would be lost.</summary>
+    /// <param name="goBack">What to do if the player stays.</param>
+    private void LeaveBattle(Vector2I tile, Action goBack)
+    {
+        if (ReferenceEquals(State, _kept))
         {
-            change();
-            _settings.Save();
-            OpenOptions(tile, _menu!.Selected, goBack);
+            _map.Leave();
+            return;
+        }
+
+        OpenMenu(
+            new ChoiceMenu(
+                [new Choice("Keep playing", goBack), new Choice("Return to title", _map.Leave)],
+                question: "What you did since the last save will be lost."),
+            tile,
+            goBack);
+    }
+
+    /// <param name="next">What to do after saving, or if the player does not.</param>
+    private void OpenSaves(Action next)
+    {
+        CloseWindows();
+        _saves = new SaveScreen(SaveScreen.Slots.Read(), isSaving: true, SaveIn, next);
+        _map.Interface.AddChild(_saves);
+        Enter(BattleStep.Saves, _saves.GoBack);
+
+        string? SaveIn(SaveSlot slot)
+        {
+            try
+            {
+                SaveScreen.Slots.Write(slot.Number, Save());
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return $"The game could not be saved. Check that the disk has room and can be written. {error.Message}";
+            }
+
+            _kept = State;
+            Run(async () =>
+            {
+                await Playback.ShowMessage($"Saved in slot {slot.Number}", Allegiance.Own);
+                next();
+            });
+            return null;
         }
     }
+
+    private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
+        OpenMenu(OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
 
     private void EndTurn() => Run(async () =>
     {
@@ -1169,12 +1234,13 @@ public partial class BattleControl : Node
 
     private void CloseWindows()
     {
-        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet })
+        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet, _saves })
         {
             Close(window);
         }
 
-        (_menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet) = (null, null, null, null, null, null, null);
+        (_menu, _menuBehind, _weaponWindow, _forecast) = (null, null, null, null);
+        (_castle, _town, _sheet, _saves) = (null, null, null, null);
         _clickMenu = null;
         _map.Units.HideGhost();
     }

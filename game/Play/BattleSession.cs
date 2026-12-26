@@ -14,7 +14,7 @@ public sealed class BattleSession
     private readonly TerrainData _terrain;
     private readonly HolyBloodData _holyBlood;
     private readonly string _chapter;
-    private readonly RandomNumbers _random = RandomNumbers.AtPowerOn();
+    private readonly RandomNumbers _random;
     private readonly BattleRunner _runner;
     private readonly ArmyAi _ai;
     private readonly BattleSetup _setup;
@@ -33,20 +33,26 @@ public sealed class BattleSession
         EventRunner events,
         DialogueData dialogues,
         BackdropData backdrops,
+        ResumedGame? resumed,
         BattleState start)
     {
+        IsResumed = resumed is not null;
+        _random = resumed is null ? RandomNumbers.AtPowerOn() : new RandomNumbers(resumed.Luck);
         _chapter = chapter;
-        (_characters, _terrain, _holyBlood, State) = (data.Characters, terrain, holyBlood, start);
+        (_characters, _terrain, _holyBlood, State) = (data.Characters, terrain, holyBlood, resumed?.State ?? start);
         (_setup, _events, _dialogues, Backdrops) = (setup, events, dialogues, backdrops);
         // The prologue is of the first generation.
         CastleSeats = castleSeats.FirstGeneration;
         Forecaster = new BattleForecaster(combat, terrain, holyBlood, data.Items);
         // The fights and the decisions of the enemies take their luck from the same place, as in the original.
         _runner = new BattleRunner(combat, terrain, holyBlood, data.Items, _random, events);
-        _ai = new ArmyAi(plans, combat, terrain, holyBlood, _random);
+        _ai = new ArmyAi(plans, combat, terrain, holyBlood, _random, resumed?.Ai);
     }
 
     public BattleState State { get; private set; }
+
+    /// <summary>Whether it goes on from a saved game, in the middle of the player's phase.</summary>
+    public bool IsResumed { get; }
 
     public BattleForecaster Forecaster { get; }
 
@@ -58,7 +64,8 @@ public sealed class BattleSession
 
     /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the files are not usable.</summary>
     /// <param name="name">The chapter's, which its files have.</param>
-    public static BattleSession Load(string dataFolder, string name, ChapterData chapter, MapData map)
+    /// <param name="saved">What to go on with, or null to start the chapter. It throws the same if it does not fit the files.</param>
+    public static BattleSession Load(string dataFolder, string name, ChapterData chapter, MapData map, SavedGame? saved = null)
     {
         var data = GameData.Load(dataFolder);
         var holyBlood = HolyBloodData.Load(Path.Combine(dataFolder, "holy-blood.json"));
@@ -77,6 +84,7 @@ public sealed class BattleSession
             new EventRunner(events, chapter, setup, terrain, holyBlood, data.Items),
             DialogueData.Load(Path.Combine(dataFolder, "chapters", $"{name}-dialogue.json")),
             BackdropData.Load(Path.Combine(dataFolder, "backdrops")),
+            saved?.Resume(data, chapter, map),
             setup.Start(chapter, BattleMap.From(map)));
     }
 

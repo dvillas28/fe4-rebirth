@@ -466,7 +466,8 @@ public partial class BattlePlayback : Node
         window.QueueFree();
     }
 
-    private async Task ShowMessage(string text, Allegiance? side = null)
+    /// <param name="side">Paints the window with its color.</param>
+    public async Task ShowMessage(string text, Allegiance? side = null)
     {
         var window = AddMessage(text, side);
         await Wait(MessageTime);

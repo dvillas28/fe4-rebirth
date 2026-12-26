@@ -1,0 +1,79 @@
+using Fe4.Core.Data;
+using Fe4.Core.Saves;
+using Fe4.Game.Map;
+using Fe4.Game.Play;
+using Godot;
+
+namespace Fe4.Game.Menus;
+
+/// <summary>Goes from the title to a battle, and back.</summary>
+public partial class GameScreens : Node
+{
+    private const string FirstChapter = "prologue";
+
+    private string _dataFolder = "";
+
+    /// <summary>The title, or null during a battle.</summary>
+    public TitleScreen? Title { get; private set; }
+
+    /// <summary>The battle, or null in the title.</summary>
+    public MapScreen? Map { get; private set; }
+
+    /// <summary>
+    /// Needs to be in the tree. Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the files are not
+    /// usable.
+    /// </summary>
+    /// <param name="dataFolder">Where the extractor left its files.</param>
+    public void Open(string dataFolder)
+    {
+        _dataFolder = dataFolder;
+        // Nothing of the title needs most of the files, but whoever opens the game has to know now that they are damaged.
+        var folder = MapFolderOf(FirstChapter);
+        MapScreen.CheckFiles(dataFolder, FirstChapter);
+        ShowTitle(folder);
+    }
+
+    private string MapFolderOf(string chapter) => Path.Combine(_dataFolder, "maps", chapter);
+
+    private void ShowTitle(string mapFolder)
+    {
+        Title = new TitleScreen(slot => Play(slot?.Game));
+        AddChild(Title);
+        Title.Open(mapFolder);
+    }
+
+    /// <summary>Starts a battle in place of the title. Returns what went wrong, and then the title stays, or null.</summary>
+    /// <param name="saved">What to go on with, or null for a new game.</param>
+    private string? Play(SavedGame? saved)
+    {
+        if (saved is not null && !Names.HasChapter(saved.Chapter))
+        {
+            return $"This version of the game does not have the chapter \"{saved.Chapter}\". Open the saved game with the version that saved it.";
+        }
+
+        var map = GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
+        AddChild(map);
+        try
+        {
+            map.Open(_dataFolder, saved?.Chapter ?? FirstChapter, saved);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            map.Free();
+            GD.PushWarning(error.Message);
+            return error.Message;
+        }
+
+        map.Left += () =>
+        {
+            Map = null;
+            // It is what is asking to leave, so it cannot go yet.
+            map.QueueFree();
+            ShowTitle(MapFolderOf(FirstChapter));
+        };
+        Map = map;
+        Title!.QueueFree();
+        Title = null;
+        return null;
+    }
+}

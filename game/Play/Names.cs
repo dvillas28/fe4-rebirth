@@ -6,6 +6,16 @@ namespace Fe4.Game.Play;
 /// <summary>What the game calls things. In Japanese if the extractor did not have the English ROM.</summary>
 public static class Names
 {
+    // Their files call them this way. The titles of the original are not extracted yet.
+    private static readonly Dictionary<string, string> Chapters = new() { ["prologue"] = "Prologue" };
+
+    /// <summary>Whether this version of the game has a chapter.</summary>
+    /// <param name="chapter">The name that its files have.</param>
+    public static bool HasChapter(string chapter) => Chapters.ContainsKey(chapter);
+
+    /// <summary>Returns the files' name if the game does not have the chapter.</summary>
+    public static string OfChapter(string chapter) => Chapters.GetValueOrDefault(chapter, chapter);
+
     public static string Of(BattleUnit unit) => Of(unit.Character);
 
     public static string Of(CharacterData character) => character.EnglishName ?? character.JapaneseName;

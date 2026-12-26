@@ -2,6 +2,27 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: título, guardar y cargar (DAN-114)
+
+**Caso:** el juego empieza en el título, y una partida guardada en el mapa se retoma igual desde ahí.
+
+**Pasos**
+
+1. Con un script temporal, capturar a 1280 × 720 el título, guardar, reemplazar, cargar con un archivo dañado y volver al título. Repetir a 1680 × 720 y 1024 × 768.
+2. Mostrar las capturas al autor, con dos versiones del título.
+3. `InputCheck`, que corre `tools/check.sh`: guardar, reemplazar, cargar y volver con mouse, teclado y control. Cargar partidas dañadas, de otro capítulo y con un personaje que no existe.
+4. Abrir el proyecto con el nombre nuevo e imprimir la carpeta del usuario.
+
+**Esperado:** nada se corta ni se tapa. La partida cargada es la guardada. Una que no se puede usar dice por qué y no impide usar las demás. La carpeta del usuario no cambia.
+
+**Obtenido**
+
+- El autor aprobó las pantallas y eligió el título con el emblema que dice "Rebirth".
+- La partida cargada es igual a la guardada con los tres controles.
+- La carpeta sigue siendo `~/.local/share/godot/app_userdata/FE4`, con el `settings.cfg` que ya existía.
+
+**Límites:** el título elegido se capturó solo a 1280 × 720; las otras resoluciones son de la primera versión. La carpeta de Windows no se probó. Cómo guarda el original sale del desensamblado, no del emulador.
+
 ## 2026-12-26: Quan y Ethlyn conversan al encontrarse en el castillo (DAN-123)
 
 **Caso:** cuando uno de los dos entra al castillo propio y el otro está adentro, conversan una vez frente a la fuente, y el agua se mueve como en el original.

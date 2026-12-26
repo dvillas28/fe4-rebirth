@@ -32,13 +32,19 @@ public partial class ChoiceMenu : GameWindow
 
     /// <param name="choices">At least one. Below them it tells the reason of the marked one, if any has one.</param>
     /// <param name="selected">The one marked at first.</param>
-    public ChoiceMenu(IReadOnlyList<Choice> choices, int selected = 0)
+    /// <param name="question">What to say above them, or null for nothing.</param>
+    public ChoiceMenu(IReadOnlyList<Choice> choices, int selected = 0, string? question = null)
         : base(null)
     {
         _choices = choices;
         CustomMinimumSize = new Vector2(180, 0);
         Lines.AddThemeConstantOverride("separation", 0);
         _list.AddThemeConstantOverride("separation", 0);
+        if (question is not null)
+        {
+            Lines.AddChild(Text(question, color: ProblemColor));
+        }
+
         for (var i = 0; i < choices.Count; i++)
         {
             AddRow(i);
