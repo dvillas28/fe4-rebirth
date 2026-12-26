@@ -56,6 +56,7 @@ public partial class InputCheck : Node
                 await CheckVisit(device);
                 await CheckGifts(device);
                 await CheckTalks(device);
+                await CheckMeetingAtHome(device);
                 await CheckHealing(device);
                 await CheckSheet(device);
             }

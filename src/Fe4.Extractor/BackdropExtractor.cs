@@ -18,12 +18,10 @@ public sealed record ExtractedBackdrops(BackdropData Data, ImmutableArray<Image>
 }
 
 /// <summary>Reads the pictures behind conversations, with what the original draws in front of them, such as leaves and pillars.</summary>
-/// <remarks>The fountain is still: its water moves with other graphics, and the prologue does not show it.</remarks>
 public sealed class BackdropExtractor(Rom rom)
 {
     // The fountain, the gate, the alley, the throne, the hallway and the cloister.
     private const int PictureCount = 6;
-    private const int Hallway = 4;
     private const int Pictures = 0x8ABACF;
 
     private const int Columns = BackdropData.Width / TileGraphics.Size;
@@ -39,13 +37,19 @@ public sealed class BackdropExtractor(Rom rom)
     private const int MostFrontTiles = 256;
     private const int PaletteCount = 8;
 
-    // The torches of the hallway change four colors.
-    private const int FlameFrames = 0x8AE12F;
-    private const int FlameColors = 0x8CCB00;
-    private const int FlameColorCount = 4;
-    private const int FlameColorBytes = 0x40;
-    private const int FirstFlameColor = 0x43;
+    private const int BytesPerColor = 2;
     private const int End = 0xFFFF;
+
+    // How many colors the original has for each one that changes.
+    private const int MovingColors = 32;
+
+    // The water of the fountain takes three colors in a row, and each time starts from the next one. The torches of the
+    // hallway have a list for each of their four colors.
+    private static readonly Dictionary<int, Movement> Movements = new()
+    {
+        [0] = new(Frames: 0x8AE0C7, Colors: 0x8CA000, ColorCount: 3, BytesBetweenColors: BytesPerColor, FirstColor: 0x38),
+        [4] = new(Frames: 0x8AE12F, Colors: 0x8CCB00, ColorCount: 4, MovingColors * BytesPerColor, FirstColor: 0x43),
+    };
 
     public ExtractedBackdrops Extract()
     {
@@ -65,7 +69,8 @@ public sealed class BackdropExtractor(Rom rom)
         var front = Decompressor.Decompress(rom, rom.Pointer(parts + 9), Columns * FrontRows * BytesPerEntry);
         var back = Decompressor.Decompress(rom, rom.Pointer(parts + 12), Columns * Rows * BytesPerEntry);
 
-        var frames = number == Hallway ? ReadFlames() : [];
+        var movement = Movements.GetValueOrDefault(number);
+        var frames = movement is null ? [] : ReadFrames(number, movement);
         var image = new Image(BackdropData.Width, BackdropData.Height * Math.Max(1, frames.Length));
         for (var pixel = 0; pixel < image.Width * image.Height; pixel++)
         {
@@ -75,11 +80,11 @@ public sealed class BackdropExtractor(Rom rom)
 
         for (var frame = 0; frame < Math.Max(1, frames.Length); frame++)
         {
-            for (var i = 0; i < FlameColorCount && frames.Length > 0; i++)
+            for (var i = 0; i < movement?.ColorCount; i++)
             {
                 BinaryPrimitives.WriteUInt16LittleEndian(
-                    colors.AsSpan((FirstFlameColor + i) * 2),
-                    (ushort)rom.Word(FlameColors + i * FlameColorBytes + frames[frame].Colors * 2));
+                    colors.AsSpan((movement.FirstColor + i) * BytesPerColor),
+                    (ushort)rom.Word(movement.Colors + i * movement.BytesBetweenColors + frames[frame].Colors * BytesPerColor));
             }
 
             Draw(back, firstRow: 0, frame);
@@ -123,17 +128,23 @@ public sealed class BackdropExtractor(Rom rom)
     }
 
     /// <summary>Returns which colors each frame has and how long it lasts.</summary>
-    private (int Colors, int Ticks)[] ReadFlames()
+    private (int Colors, int Ticks)[] ReadFrames(int number, Movement movement)
     {
         var frames = new List<(int Colors, int Ticks)>();
-        for (var address = FlameFrames; rom.Word(address) != End; address += 4)
+        for (var address = movement.Frames; rom.Word(address) != End; address += 4)
         {
             // The original counts down to 0, which is one tick more.
             frames.Add((rom.Word(address + 2), rom.Word(address) + 1));
         }
 
-        return frames.Count > 0 && frames.All(frame => frame.Colors < FlameColorBytes / 2 && frame.Ticks == frames[0].Ticks)
+        return frames.Count > 0
+            && frames.All(frame => frame.Colors + movement.ColorCount <= MovingColors && frame.Ticks == frames[0].Ticks)
             ? [.. frames]
-            : throw new RomException("The torches of the hallway move in an unknown way.");
+            : throw new RomException($"Backdrop {number} moves in an unknown way.");
     }
+
+    /// <summary>The colors of a picture that change to make it move.</summary>
+    /// <param name="Frames">Where the ROM has which colors each frame uses and how long it lasts.</param>
+    /// <param name="FirstColor">The place of the first one that changes, among all of the picture.</param>
+    private sealed record Movement(int Frames, int Colors, int ColorCount, int BytesBetweenColors, int FirstColor);
 }

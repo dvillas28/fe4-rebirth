@@ -44,6 +44,16 @@ public sealed class DialogueScriptTests
         Assert.Same(script.Right, script.Active);
     }
 
+    [Fact]
+    public void BothCanBeThereFromTheStart()
+    {
+        var script = new DialogueScript([Left, Text("I am home"), Right, Text("Welcome"), Wait], 1, present: (6, 17));
+
+        Assert.Equal((true, 6, true, 17), (script.Left.IsOpen, script.Left.Portrait, script.Right.IsOpen, script.Right.Portrait));
+        script.Accept();
+        Assert.Equal(("I am home", "Welcome"), (script.Left.Lines[0], script.Right.Lines[0]));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

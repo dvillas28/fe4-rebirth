@@ -47,6 +47,8 @@ public sealed class ChapterEventsTests : IDisposable
         { "off the 10x8 map", With() with { MapChanges = [new MapChangeRule(1, Bridge with { X = 10 })] } },
         { "the tile 1024, which does not exist", With() with { MapChanges = [new MapChangeRule(1, new TileChange(0, 0, [[1024]]))] } },
         { "the event 93", With() with { Talks = [new TalkPair(93, 1, 2)] } },
+        { "Character 1 has the lasting event 256", With() with { HomeLines = [new HomeLines(1, 2, 3, 256)] } },
+        { "different things at home", With() with { HomeLines = [new HomeLines(1, 2, 3, null), new HomeLines(1, 4, 5, null)] } },
         { "The opening changes the battle with Leave", With() with { Opening = [new Leave(1)] } },
     };
 
@@ -70,7 +72,7 @@ public sealed class ChapterEventsTests : IDisposable
             new ChangeMap(), Arrival, new ArriveFromGroup(0, new ArrivalWalk(1, 2, 3, 4)), new ArriveRestOfGroup(), new Leave(5),
             new GiveCastle(1, 0), new GuardCastle(6, 0), new GiveItem(null, 7, 1), new GiveItem(8, 9, 2), new WantToTalk(1, 2),
             new PayForCastles(), new EndChapter(), new Speak(10), new Speak(11, FightMoment.Before, Music: 12),
-            new Speak(13, Backdrop: new Backdrop(1, 2, 3)), new ShowCastleName(14, 1, 150), new PlayMusic(15), new ResumeMusic(),
+            new Speak(13, Backdrop: new Backdrop(1, 2, 3)), new SpeakAtHome(1, 2, 3, 4, new Backdrop(0, 3, 2)), new ShowCastleName(14, 1, 150), new PlayMusic(15), new ResumeMusic(),
             new PlaySound(16), new Pause(17), new FadeOut(2), new FadeIn(3), new PlaceCamera(1, 2), new ScrollCamera(3, 4, 5),
             new ScrollCameraAlong(moves, 1), new WalkAlong(18, 1, 2, 3, 4, moves), new WalkAway(19, 1, 2, 3, 4),
             new WaitForWalkers(), new ResumeWalkers(), new StageFight(20, 21, 1, 2, 22, 23), new GoIntoCastle(24, 0),
@@ -91,7 +93,8 @@ public sealed class ChapterEventsTests : IDisposable
                 .. occurrences.Select((occurrence, i) => new EventRule(occurrence, i, [], [])),
             ],
             [new MapChangeRule(4, Bridge)],
-            [new TalkPair(5, 1, 2)]);
+            [new TalkPair(5, 1, 2)],
+            [new HomeLines(1, 2, 3, null), new HomeLines(4, 5, 6, 7)]);
         events.Save(FilePath);
 
         var loaded = ChapterEvents.Load(FilePath, Chapter);
@@ -124,12 +127,14 @@ public sealed class ChapterEventsTests : IDisposable
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData("not json")]
-    [InlineData("""{"opening": [{"step": "dance"}], "rules": [], "mapChanges": [], "talks": []}""")]
-    [InlineData("""{"opening": [{"step": "pause"}], "rules": [], "mapChanges": [], "talks": []}""")]
-    [InlineData("""{"opening": [{"step": "scrollCameraAlong", "speed": 1}], "rules": [], "mapChanges": [], "talks": []}""")]
-    [InlineData("""{"opening": [], "rules": [{"if": []}], "mapChanges": [], "talks": []}""")]
-    [InlineData("""{"opening": [], "rules": [{"then": []}], "mapChanges": [], "talks": []}""")]
-    [InlineData("""{"opening": [], "rules": [], "mapChanges": [{"event": 1}], "talks": []}""")]
+    [InlineData("""{"opening": [{"step": "dance"}], "rules": [], "mapChanges": [], "talks": [], "homeLines": []}""")]
+    [InlineData("""{"opening": [{"step": "pause"}], "rules": [], "mapChanges": [], "talks": [], "homeLines": []}""")]
+    [InlineData("""{"opening": [{"step": "scrollCameraAlong", "speed": 1}], "rules": [], "mapChanges": [], "talks": [], "homeLines": []}""")]
+    [InlineData("""{"opening": [], "rules": [{"if": []}], "mapChanges": [], "talks": [], "homeLines": []}""")]
+    [InlineData("""{"opening": [], "rules": [{"then": []}], "mapChanges": [], "talks": [], "homeLines": []}""")]
+    [InlineData("""{"opening": [], "rules": [], "mapChanges": [], "talks": []}""")]
+    [InlineData("""{"opening": [], "rules": [], "mapChanges": [], "talks": [], "homeLines": [{"characterId": 1}]}""")]
+    [InlineData("""{"opening": [], "rules": [], "mapChanges": [{"event": 1}], "talks": [], "homeLines": []}""")]
     public void FileThatIsNotOfEventsIsRejected(string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
@@ -163,7 +168,7 @@ public sealed class ChapterEventsTests : IDisposable
 
     /// <summary>A rule with some steps, and nothing else.</summary>
     private static ChapterEvents With(params EventStep[] steps) =>
-        new([], [new EventRule(new PhaseBegan(1, 1), null, [], steps)], [], []);
+        new([], [new EventRule(new PhaseBegan(1, 1), null, [], steps)], [], [], []);
 
     [Fact]
     public void MissingFieldIsNamed()
@@ -176,7 +181,7 @@ public sealed class ChapterEventsTests : IDisposable
     [Fact]
     public void MissingStepDiscriminatorIdentifiesTheFileAndRecovery()
     {
-        new ChapterEvents([new Pause(1)], [], [], []).Save(FilePath);
+        new ChapterEvents([new Pause(1)], [], [], [], []).Save(FilePath);
         var message = MissingField.Check(FilePath, json => json["opening"]![0], "step",
             () => ChapterEvents.Load(FilePath, Chapter));
         Assert.Contains("$.opening[0]", message);
