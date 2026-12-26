@@ -12,6 +12,7 @@ public partial class Main : Control
     public override void _Ready()
     {
         var screens = new GameScreens();
+        screens.TitleFailed += error => Fail(screens, error);
         AddChild(screens);
         try
         {
@@ -19,11 +20,17 @@ public partial class Main : Control
         }
         catch (Exception error) when (error is IOException or InvalidDataException)
         {
-            screens.Free();
-            GetNode<Label>("Status").Text =
-                $"The game's data is missing or damaged.\n{error.Message}\n\nRun the extractor, as the README explains.";
-            GD.PushError(error.Message);
+            Fail(screens, error);
         }
+    }
+
+    private void Fail(GameScreens screens, Exception error)
+    {
+        // The battle in it may be what is asking to leave, so it cannot go yet.
+        screens.QueueFree();
+        GetNode<Label>("Status").Text =
+            $"The game's data is missing or damaged.\n{error.Message}\n\nRun the extractor, as the README explains.";
+        GD.PushError(error.Message);
     }
 
     /// <summary>

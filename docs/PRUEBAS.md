@@ -2,6 +2,22 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: volver al título sin sus archivos (DAN-130)
+
+**Caso:** si faltan los datos del título al volver de una batalla, el juego lo dice y no queda un título a medio abrir.
+
+**Pasos**
+
+1. `InputCheck`, que corre `tools/check.sh`: empezar una batalla con una copia de los datos, borrar `maps/prologue/tiles.png` de la copia, elegir *Return to title* y pulsar Enter, con teclado.
+2. Con un cambio temporal y otra carpeta del usuario, capturar el aviso a 1280 × 720, 1680 × 720 y 1024 × 768.
+3. Abrir el juego sin la carpeta `extracted/`, sin ventana.
+
+**Esperado:** se ve el mismo aviso que al abrir el juego sin datos, con el archivo que falta y cómo seguir. Enter no hace nada.
+
+**Obtenido:** lo esperado. Sin el arreglo, la prueba del paso 1 falla con el error del ticket.
+
+**Límites:** Windows no se probó.
+
 ## 2026-12-26: borrar una partida guardada (DAN-128)
 
 **Caso:** desde el título se borra una partida, también una dañada, sin perder otra por error.

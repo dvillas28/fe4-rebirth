@@ -12,6 +12,9 @@ public partial class GameScreens : Node
 
     private string _dataFolder = "";
 
+    /// <summary>The title could not open after a battle, because its files are no longer usable. Nothing is left to play on.</summary>
+    public event Action<Exception>? TitleFailed;
+
     /// <summary>The title, or null during a battle.</summary>
     public TitleScreen? Title { get; private set; }
 
@@ -38,7 +41,17 @@ public partial class GameScreens : Node
     {
         Title = new TitleScreen(Play);
         AddChild(Title);
-        Title.Open(mapFolder);
+        try
+        {
+            Title.Open(mapFolder);
+        }
+        catch
+        {
+            // Half open, it would still answer to the keys.
+            Title.Free();
+            Title = null;
+            throw;
+        }
     }
 
     /// <summary>Starts a battle in place of the title. Returns what went wrong, and then the title stays, or null.</summary>
@@ -75,7 +88,14 @@ public partial class GameScreens : Node
             Map = null;
             // It is what is asking to leave, so it cannot go yet.
             map.QueueFree();
-            ShowTitle(MapFolderOf(FirstChapter));
+            try
+            {
+                ShowTitle(MapFolderOf(FirstChapter));
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                TitleFailed?.Invoke(error);
+            }
         };
         Map = map;
         Title!.QueueFree();
