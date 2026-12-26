@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
-using Fe4.Core.Rules;
 using Fe4.Core.Rules.Ai;
 
 namespace Fe4.Core.Saves;
@@ -148,7 +147,7 @@ public sealed record SavedGame
             "One of its lists has an empty place.");
         var castles = chapter.Locations.Where(place => place.Kind == LocationKind.Castle).Select(place => place.Id).ToHashSet();
         var villages = chapter.Locations.Where(place => place.Kind == LocationKind.Village).Select(place => place.Id).ToHashSet();
-        Require(Turn is > 0 and <= BattleRunner.LastTurn, $"The turn {Turn} is not from 1 to {BattleRunner.LastTurn}.");
+        Require(Turn is > 0 and <= BattleState.LastTurn, $"The turn {Turn} is not from 1 to {BattleState.LastTurn}.");
         Require(
             CastleOwners.All(owner => castles.Contains(owner.Key) && owner.Value >= 0 && owner.Value < chapter.Armies.Length),
             "It has a castle or an owner that is not in the chapter.");
@@ -165,6 +164,9 @@ public sealed record SavedGame
                 && Ai.AttackTerrain is >= 0 and < TerrainData.TerrainCount,
             "What the enemies remember is not on the map.");
         Require(Units.All(unit => unit.Id < NextUnitId), $"The next unit cannot have the number {NextUnitId}.");
+        Require(
+            LeaderlessGroups.All(group => group.Army >= 0 && group.Army < chapter.Armies.Length),
+            "It has a group of an army that is not in the chapter.");
         foreach (var unit in Units)
         {
             Require(

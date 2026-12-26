@@ -154,6 +154,7 @@ public sealed class SavedGameTests : IDisposable
         BattleState[] others =
         [
             state.WithPhase(0, Player),
+            state.WithPhase(1000, Player),
             state.WithPhase(7, Foes),
             state.WithOutcome(BattleOutcome.Won),
             state.With(unit with { HasActed = true }),
@@ -267,6 +268,7 @@ public sealed class SavedGameTests : IDisposable
             ("The turn 0", saved with { Turn = 0 }),
             ("an army or a status", saved with { Units = [saved.Units[0] with { Army = 2 }] }),
             ("an army or a status", saved with { Units = [saved.Units[0] with { Status = (UnitStatus)99 }] }),
+            ("a group of an army", saved with { LeaderlessGroups = [new SavedGroup(2, 6)] }),
             ("an owner", saved with { CastleOwners = new() { [HomeCastle] = 2 } }),
         ];
 

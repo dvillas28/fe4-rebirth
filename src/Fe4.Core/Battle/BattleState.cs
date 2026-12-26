@@ -9,6 +9,9 @@ public sealed class BattleState
     /// <summary>How far below a castle its gate is. The castle's own tile is where a unit stands to guard it.</summary>
     public const int GateDistance = 2;
 
+    /// <summary>The turns stop counting here, but the battle goes on.</summary>
+    public const int LastTurn = 999;
+
     private ImmutableDictionary<int, BattleUnit> _unitsById;
     private ImmutableDictionary<Tile, BattleUnit> _unitsByTile;
 
@@ -113,7 +116,7 @@ public sealed class BattleState
     /// Whether the player can save the game. The original only offers it in the player's phase, until the first unit ends its
     /// action.
     /// </summary>
-    public bool CanSave => Turn > 0
+    public bool CanSave => Turn is > 0 and <= LastTurn
         && Outcome == BattleOutcome.Undecided
         && ActiveArmy == ChapterData.PlayerArmy
         && AllUnits.All(unit => !(unit.HasActed && unit.Army == ChapterData.PlayerArmy)
