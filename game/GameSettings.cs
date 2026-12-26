@@ -38,6 +38,14 @@ public sealed class GameSettings
     private const string ViewKey = "view";
     private const string TextSection = "text";
     private const string SpeedKey = "speed";
+    private const string SoundSection = "sound";
+    private const string MusicKey = "music";
+    private const string EffectsKey = "effects";
+    private const string DisplaySection = "display";
+    private const string FullScreenKey = "full_screen";
+
+    /// <summary>The volume of the original, in percent.</summary>
+    public const int FullVolume = 100;
 
     private readonly string _file;
 
@@ -54,6 +62,14 @@ public sealed class GameSettings
     public CastleView CastleView { get; set; } = CastleView.Full;
 
     public TextSpeed TextSpeed { get; set; } = TextSpeed.Normal;
+
+    /// <summary>From 0 to <see cref="FullVolume"/>.</summary>
+    public int MusicVolume { get; set; } = FullVolume;
+
+    /// <summary>From 0 to <see cref="FullVolume"/>.</summary>
+    public int EffectsVolume { get; set; } = FullVolume;
+
+    public bool IsFullScreen { get; set; }
 
     /// <summary>In the original's frames, of which there are 60 in a second.</summary>
     public int TicksPerCharacter => TextSpeed switch
@@ -89,7 +105,30 @@ public sealed class GameSettings
         }
 
         settings.ShowsOutcome = file.GetValue(Section, OutcomeKey, false).AsBool();
+        settings.MusicVolume = VolumeIn(file, MusicKey);
+        settings.EffectsVolume = VolumeIn(file, EffectsKey);
+        settings.IsFullScreen = file.GetValue(DisplaySection, FullScreenKey, false).AsBool();
         return settings;
+    }
+
+    private static int VolumeIn(ConfigFile file, string key)
+    {
+        // Anything that is not a number would count as 0, and the game would be silent.
+        var value = file.GetValue(SoundSection, key, FullVolume);
+        return value.VariantType == Variant.Type.Int && value.AsInt64() is >= 0 and <= FullVolume and var volume ? (int)volume : FullVolume;
+    }
+
+    /// <summary>Makes heard and seen what does not depend on a screen: the volumes and the size of the window.</summary>
+    public void Apply()
+    {
+        AudioServer.SetBusVolumeLinear(AudioServer.GetBusIndex("Music"), MusicVolume / (float)FullVolume);
+        AudioServer.SetBusVolumeLinear(AudioServer.GetBusIndex("Effects"), EffectsVolume / (float)FullVolume);
+        var window = ((SceneTree)Engine.GetMainLoop()).Root;
+        // A window that is only maximized stays so.
+        if ((window.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen) != IsFullScreen)
+        {
+            window.Mode = IsFullScreen ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed;
+        }
     }
 
     public void Save()
@@ -99,6 +138,9 @@ public sealed class GameSettings
         file.SetValue(Section, OutcomeKey, ShowsOutcome);
         file.SetValue(CastleSection, ViewKey, CastleView.ToString());
         file.SetValue(TextSection, SpeedKey, TextSpeed.ToString());
+        file.SetValue(SoundSection, MusicKey, MusicVolume);
+        file.SetValue(SoundSection, EffectsKey, EffectsVolume);
+        file.SetValue(DisplaySection, FullScreenKey, IsFullScreen);
         if (file.Save(_file) is var error && error != Error.Ok)
         {
             GD.PushWarning($"The options could not be saved in {ProjectSettings.GlobalizePath(_file)}: {error}. Check that the folder can be written.");

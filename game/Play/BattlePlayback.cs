@@ -16,6 +16,7 @@ public partial class BattlePlayback : Node
     private const int SpeedToWalkFast = 5;
 
     private const double MessageTime = 0.9;
+    private const double EndTime = 2;
     private const double StrikeTime = 0.55;
     private const double HealedTime = 0.35;
     private const double ExperienceTime = 0.9;
@@ -641,7 +642,19 @@ public partial class BattlePlayback : Node
         _map.Units.Remove(unitId);
     }
 
-    /// <summary>It stays on the screen, because there is nothing after it yet.</summary>
+    /// <summary>
+    /// Waits while the player reads how the battle ended. It cannot be hurried, because whoever is hurrying the last event would
+    /// close what comes next without having seen it.
+    /// </summary>
+    public async Task LetRead()
+    {
+        for (var left = EndTime; left > 0;)
+        {
+            left -= await NextFrame();
+        }
+    }
+
+    /// <summary>It stays on the screen until the player leaves.</summary>
     private void ShowEnd(BattleOutcome outcome)
     {
         EndFight();

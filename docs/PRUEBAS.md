@@ -2,6 +2,24 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: ajustes generales y cierre del prólogo (DAN-116)
+
+**Caso:** el volumen y la pantalla completa se cambian desde el título y desde el mapa y se conservan. Al ganar, el juego dice que llega hasta ahí y dónde enviar opiniones, y se puede empezar otra partida.
+
+**Pasos**
+
+1. `InputCheck`, que corre `tools/check.sh`, con mouse, teclado y control: cambiar cada ajuste en el título y en el mapa, volver a leer el archivo y aplicarlo. Abrir el juego con siete archivos de ajustes dañados. Ganar el prólogo jugando, abrir la página de opiniones (con un navegador simulado), mirar el mapa, volver al título y empezar de nuevo.
+2. Con un script temporal y otra carpeta del usuario, en Linux con X11: pasar una ventana de 1280 × 720 a pantalla completa y de vuelta, y cerrar y abrir el juego en pantalla completa.
+3. Con el mismo script, capturar el título, las opciones y el cierre a 1280 × 720, 1680 × 720 y 1024 × 768.
+
+**Esperado:** cada cambio se aplica al momento y sigue ahí al abrir de nuevo. Un archivo dañado deja los valores de siempre. Nada se corta.
+
+**Obtenido:** lo esperado. La pantalla completa ocupó 1920 × 1080 y siguió así al volver a abrir.
+
+El autor aprobó las capturas y el texto del cierre.
+
+**Límites:** Windows no se probó. Si la ventana estaba maximizada, al salir de la pantalla completa queda en 1280 × 720. El enlace no funciona hasta que el repositorio cambie de nombre (DAN-126) y sea público (DAN-127).
+
 ## 2026-12-26: música y efectos (DAN-115)
 
 **Caso:** la música sigue a las fases y a los eventos, y cada acción suena según el [spec](specs/2026-12-26-reproduccion.md). Nada queda sonando ni con la música baja.
