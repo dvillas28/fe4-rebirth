@@ -49,6 +49,28 @@ public sealed class BattleStateTests
     }
 
     [Fact]
+    public void BannerTellsWhoHasTheCastle()
+    {
+        var banner = new CastleBanner(1, 1, Own: 10, Enemy: 11, Allied: 12, Neutral: 13);
+        var castle = new LocationData(0, LocationKind.Castle, "城", 1, 0, Banner: banner);
+        var plain = castle with { Id = 1, Banner = null };
+        ArmyData[] armies =
+        [
+            new("味方", 0, [Allegiance.Own, Allegiance.Enemy, Allegiance.Allied, Allegiance.Neutral]),
+            new("敵", null, [Allegiance.Enemy, Allegiance.Own, Allegiance.Enemy, Allegiance.Enemy]),
+            new("友", null, [Allegiance.Allied, Allegiance.Enemy, Allegiance.Own, Allegiance.Neutral]),
+            new("中立", null, [Allegiance.Neutral, Allegiance.Enemy, Allegiance.Neutral, Allegiance.Own]),
+        ];
+        var state = new BattleState(Map, armies, [Ally], [castle, plain]);
+
+        Assert.Equal(10, state.BannerOf(castle));
+        Assert.Equal([11, 12, 13], Enumerable.Range(1, 3).Select(army => state.WithCastleOwner(castle.Id, army).BannerOf(castle)));
+        Assert.Null(state.WithDestroyed(castle.Id).BannerOf(castle));
+        Assert.Null(state.BannerOf(castle with { Id = 5 }));
+        Assert.Null(state.WithCastleOwner(plain.Id, 1).BannerOf(plain));
+    }
+
+    [Fact]
     public void ChangingAUnitLeavesTheOldStateAsItWas()
     {
         var before = new BattleState(Map, Armies, [Ally, Foe]);

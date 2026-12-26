@@ -6,6 +6,8 @@ public sealed class ChapterDataTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
 
+    private static readonly CastleBanner Banner = new(3, 5, Own: 114, Enemy: 0, Allied: 1, Neutral: 2);
+
     private static ChapterData Chapter => new(
         10,
         8,
@@ -14,7 +16,7 @@ public sealed class ChapterDataTests : IDisposable
             new(null, null, [Allegiance.Enemy, Allegiance.Own]),
         ],
         [
-            new(0, LocationKind.Castle, "城", 2, 3, Damage: [new(1, 2, [[13, 14], [45, null]])], Services: []),
+            new(0, LocationKind.Castle, "城", 2, 3, Damage: [new(1, 2, [[13, 14], [45, null]])], Services: [], Banner: Banner),
             new(1, LocationKind.Village, null, 9, 7, 700, [new(8, 6, [[null, 6]]), new(8, 6, [[7, 6]])], new(9, 7, [[5]])),
         ],
         [new(1, 2, 3, 0, false, null, null), new(69, 9, 0, 1, true, 4, 0)],
@@ -35,6 +37,9 @@ public sealed class ChapterDataTests : IDisposable
         { "damage of location 1 needs 2", WithDamage(new TileChange(8, 6, [[6]])) },
         { "damage of location 1 is at (10, 6), off", WithDamage(new(8, 6, [[6]]), new(8, 6, [[6, 6, 6]])) },
         { "tile 1024, which does not exist", WithDamage(new(8, 6, [[6]]), new(8, 6, [[1024]])) },
+        { "banner of location 0 is at (3, 8), off", WithBanner(0, Banner with { Y = 8 }) },
+        { "banner of location 0 has a tile that does not exist", WithBanner(0, Banner with { Neutral = 1024 }) },
+        { "Location 1 has a banner, but it is not a castle", WithBanner(1, Banner) },
         { "location is repeated", Chapter with { Locations = [Chapter.Locations[0], Chapter.Locations[0]] } },
         { "location 1, which is not a castle", WithArmy(0, army => army with { HomeCastle = 1 }) },
         { "relation with each of the 2", WithArmy(1, army => army with { Relations = [Allegiance.Enemy] }) },
@@ -88,6 +93,13 @@ public sealed class ChapterDataTests : IDisposable
     private static ChapterData WithDamage(params TileChange[] damage) =>
         Chapter with { Locations = [Chapter.Locations[0], Chapter.Locations[1] with { Damage = damage }] };
 
+    private static ChapterData WithBanner(int location, CastleBanner banner)
+    {
+        var locations = Chapter.Locations;
+        locations[location] = locations[location] with { Banner = banner };
+        return Chapter with { Locations = locations };
+    }
+
     private static ChapterData WithArmy(int number, Func<ArmyData, ArmyData> change)
     {
         var armies = Chapter.Armies;
@@ -100,6 +112,7 @@ public sealed class ChapterDataTests : IDisposable
     [InlineData("locations", 0, "damage")]
     [InlineData("locations", 0, "japaneseName")]
     [InlineData("locations", 0, "services")]
+    [InlineData("locations", 0, "banner")]
     [InlineData("locations", 1, "damage")]
     [InlineData("locations", 1, "closed")]
     [InlineData("startingUnits", 1, "ai")]

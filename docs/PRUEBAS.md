@@ -10,6 +10,28 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Recuperación en Linux.** En copias temporales sin ventana se abrió el proyecto sin `extracted/` y la exportación con `current-v1` apuntando a una carpeta vacía. Como se esperaba, el editor registró un error con la ruta de `map.json` y la exportación mostró en el panel que se debían elegir las ROMs otra vez. Al salir, ambos casos avisaron de un Canvas, un CanvasItem y cinco instancias de ObjectDB sin liberar (DAN-124).
 
+**Cambio de formato.** Tras integrar los estandartes de DAN-83 en la rama, la exportación Linux se abrió con una copia de los datos de la versión 1. Volvió a pedir las ROMs, instaló la versión 2 y abrió el prólogo también al reiniciar. La comparación recursiva con la extracción por terminal no encontró diferencias.
+
+## 2026-12-26: cada castillo tiene el estandarte de su dueño (DAN-83)
+
+**Caso:** en el primer turno los estandartes son los del original, y el de un castillo cambia cuando alguien lo toma.
+
+**Pasos**
+
+1. `python3 tools/compare_map_with_game.py`: comparar en Mesen todo el mapa del primer turno con el que arman los archivos extraídos, que ahora incluyen los estandartes.
+2. `python3 tools/check_map_view.py`: comparar el mapa que dibuja el juego con el que arman los archivos.
+3. `InputCheck`, que corre `tools/check.sh`: mirar qué casilla dibuja el juego en los tres castillos al empezar y después de tomar Evans, con mouse, teclado y control.
+
+**Esperado:** Chalphy tiene el del jugador, Yngvi el aliado y Evans el enemigo. Al tomar Evans, pasa al del jugador.
+
+**Obtenido**
+
+- 495 pantallas del original, sin diferencias.
+- 169 capturas del juego, sin diferencias.
+- Evans cambia al del jugador cuando ya se fue el ejército que lo tenía, y los otros dos quedan igual.
+
+**Límites:** el cambio al tomar un castillo sale del desensamblado; no se miró en el emulador. El estandarte neutral tampoco: ningún castillo del prólogo empieza así.
+
 ## 2026-12-25: las conversaciones y los eventos se ven (DAN-74)
 
 **Caso:** los eventos del prólogo se ven completos, en los dos idiomas, y saltarlos deja lo mismo que verlos.

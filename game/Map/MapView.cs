@@ -1,3 +1,4 @@
+using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Godot;
 
@@ -44,6 +45,15 @@ public partial class MapView : TileMapLayer
         foreach (var (x, y, number) in change.Changed)
         {
             Put(x, y, number);
+        }
+    }
+
+    /// <summary>Puts the banner of who has a castle.</summary>
+    public void ShowBanner(LocationData castle, BattleState battle)
+    {
+        if (battle.BannerOf(castle) is { } tile)
+        {
+            Put(castle.Banner!.X, castle.Banner.Y, tile);
         }
     }
 
