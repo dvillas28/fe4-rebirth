@@ -2,6 +2,23 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: cerrar mientras suena algo (DAN-135)
+
+**Caso:** al cerrar justo después de *Continue* y de abrir el menú del mapa, Godot no avisa de sonidos sin liberar.
+
+**Pasos**
+
+1. Con un script temporal y una carpeta de usuario aislada, sin ventana y con `--verbose`: empezar, guardar en el turno 1 y cerrar. Abrir, elegir *Continue*, abrir el menú del mapa y cerrar. Repetir 20 veces, con el arreglo y sin él.
+2. Lo mismo 8 veces con PulseAudio y el sonido silenciado, midiendo cuánto tarda la pantalla principal en salir.
+3. Un proyecto mínimo de Godot, sin código del juego: dos sonidos WAV que se detienen antes de cerrar, 12 veces cerrando enseguida y 12 esperando 100 ms.
+4. `InputCheck`, tres veces con el arreglo y tres sin él. Ahora termina con sonidos recién empezados, y `tools/check.sh` falla si queda algo sin liberar.
+
+**Esperado:** ningún aviso con el arreglo, y los mismos sonidos durante el juego.
+
+**Obtenido:** lo esperado. Sin el arreglo avisaron los 20 cierres del paso 1 y las tres corridas de `InputCheck`. Antes de ese cambio en `InputCheck` avisaron tres corridas de seis, con 6, 11 y 12 objetos, todos de audio. El proyecto mínimo avisó 12 de 12 veces al cerrar enseguida y ninguna al esperar: el error es de Godot 4.8. Con PulseAudio no hubo avisos ni sin el arreglo, y salir pasó de unos 12 ms a unos 31. Sin dispositivo pasó de unos 11 a unos 103.
+
+**Límites:** no se probó en Windows ni con la exportación. Que no se pierden sonidos lo dicen las pruebas de audio de `InputCheck`, no alguien que escuche.
+
 ## 2026-12-26: descripciones en la ficha y nombre de los ejércitos (DAN-110)
 
 **Caso:** la ficha dice qué hace cada objeto y cada habilidad, y de qué ejército es una unidad ajena. El juego exportado vuelve a pedir las ROMs si tiene datos de la versión 5.

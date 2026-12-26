@@ -23,6 +23,22 @@ public partial class InputCheck
         Check(text == expected, $"it sounded \"{text}\", not \"{expected}\"");
     }
 
+    /// <summary>
+    /// Leaves sounds playing just after the mixer has mixed, which is the worst moment to close: if the game does not wait for it,
+    /// Godot says that they leaked, and tools/check.sh fails.
+    /// </summary>
+    private async Task SoundUntilTheEnd()
+    {
+        await OpenGame();
+        Screens.Sound.Play("skill");
+        Screens.Sound.Interface("menu-open");
+        await Seconds(0.2);
+        while (AudioServer.GetTimeSinceLastMix() > 0.003)
+        {
+            OS.DelayUsec(200);
+        }
+    }
+
     private bool IsVolume(double level) => Mathf.IsEqualApprox(Screens.Sound.Music.VolumeLinear, level, 0.01);
 
     /// <summary>Returns the song and its volume in each frame while something is done.</summary>
