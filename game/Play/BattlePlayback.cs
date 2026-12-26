@@ -31,6 +31,9 @@ public partial class BattlePlayback : Node
     private bool _isHurried;
     private int _turn;
 
+    // From the beginning, so that it goes away with this even if the map fails to open.
+    public BattlePlayback() => AddChild(Scene);
+
     public ScenePlayer Scene { get; } = new();
 
     // An event that the player skips does not wait for anything.
@@ -40,7 +43,6 @@ public partial class BattlePlayback : Node
     public void Start(MapScreen map, BattleSession session, GameSettings settings, string dataFolder)
     {
         (_map, _session) = (map, session);
-        AddChild(Scene);
         Scene.Start(map, session, settings, dataFolder);
     }
 
