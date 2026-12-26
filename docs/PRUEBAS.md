@@ -15,7 +15,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Esperado:** ningún aviso con el arreglo, y los mismos sonidos durante el juego.
 
-**Obtenido:** lo esperado. Sin el arreglo avisaron los 20 cierres del paso 1 y las tres corridas de `InputCheck`. Antes de ese cambio en `InputCheck` avisaron tres corridas de seis, con 6, 11 y 12 objetos, todos de audio. El proyecto mínimo avisó 12 de 12 veces al cerrar enseguida y ninguna al esperar: el error es de Godot 4.8. Con PulseAudio no hubo avisos ni sin el arreglo, y salir pasó de unos 12 ms a unos 31. Sin dispositivo pasó de unos 11 a unos 103.
+**Obtenido:** lo esperado. Sin el arreglo avisaron los 20 cierres del paso 1 y las tres corridas de `InputCheck`. Antes de ese cambio en `InputCheck` avisaron tres corridas de seis, con 6, 11 y 12 objetos, todos de audio. El proyecto mínimo avisó 12 de 12 veces al cerrar enseguida y ninguna al esperar: el error es de Godot 4.8. Con PulseAudio no hubo avisos ni sin el arreglo, y salir pasó de unos 12 ms a unos 53. Sin dispositivo pasó de unos 11 a unos 197.
 
 **Límites:** no se probó en Windows ni con la exportación. Que no se pierden sonidos lo dicen las pruebas de audio de `InputCheck`, no alguien que escuche.
 

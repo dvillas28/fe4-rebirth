@@ -154,24 +154,21 @@ public partial class GameAudio : Node
     }
 
     /// <summary>
-    /// Waits until the mixer lets go of the voices that have stopped, which it does the next time it mixes. If the game closes
-    /// before, Godot 4.8 never frees them. Godot 4.9 does (godotengine/godot#122742), and then this can go.
+    /// Waits until the mixer lets go of the voices that have stopped, which it does as it mixes. If the game closes before,
+    /// Godot 4.8 never frees them. Godot 4.9 does (godotengine/godot#122742), and then this can go.
     /// </summary>
     internal static void WaitForMixer()
     {
-        // It mixes about every 20 ms with a device and every 93 ms without any. One that does not answer must not keep the game open.
+        // It mixes every 11 ms with PulseAudio and every 93 ms without a device. One that does not answer must not keep the game open.
         var limit = Time.GetTicksMsec() + 500;
-        // This waits for a mix under way, which may have missed the stop. The next one has not.
+        // This waits for a mix under way, which may have missed the stop.
         var before = AudioServer.GetTimeSinceLastMix();
-        while (Time.GetTicksMsec() < limit)
+        // Godot mixes 512 frames at once. A device that asks for fewer may get what was left from before, so one time is not enough.
+        for (var mixes = 0; mixes < 2 && Time.GetTicksMsec() < limit;)
         {
             OS.DelayMsec(1);
             var now = AudioServer.GetTimeSinceLastMix();
-            if (now < before)
-            {
-                return;
-            }
-
+            mixes += now < before ? 1 : 0;
             before = now;
         }
     }
