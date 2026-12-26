@@ -101,6 +101,8 @@ datos.
   uno tras otro, para no alargar el comienzo del turno. El primer tick siempre suena
   al empezar la cuenta; en el original, desde la segunda curación puede atrasarse
   hasta 6 cuadros.
+  Si se curan varias unidades seguidas, el efecto de una puede seguir
+  sonando cuando empieza el de la siguiente.
 - Cuando otro ejército toma un castillo, el juego lo dice con un mensaje sin sonido.
   El original no muestra esa ventana.
 - Si la toma de un castillo termina el capítulo, el mensaje sale antes del evento y
