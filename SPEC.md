@@ -2,7 +2,7 @@
 
 FE4 Rebirth es un remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) para jugarlo en equipos actuales, a partir de la ROM de cada jugador.
 
-Este documento dice **qué** es el producto. El avance vive en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0), y el detalle de cada funcionalidad, en `docs/specs/`.
+Este documento dice **qué** es el producto. El avance vive en [Linear](https://linear.app/daniel-villasenor/project/fe4-rebirth-88971e5811d0), y el detalle de cada funcionalidad, en `docs/specs/`.
 
 ## Alcance
 

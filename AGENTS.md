@@ -110,7 +110,7 @@ Un tag publicado no se mueve: si algo salió mal, se publica otra versión. Nunc
 
 # Seguimiento
 
-El avance vive solo en el proyecto [FE4 Remake](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0) de Linear. En el repositorio no hay listas de pendientes ni estados.
+El avance vive solo en el proyecto [FE4 Rebirth](https://linear.app/daniel-villasenor/project/fe4-rebirth-88971e5811d0) de Linear. En el repositorio no hay listas de pendientes ni estados.
 
 - Lo que aparece fuera del alcance de un ticket va en un ticket nuevo.
 - Lo que se descarta pasa a *Canceled* con el motivo. No se borra.
