@@ -58,7 +58,7 @@ public partial class TitleScreen : Control
         _settings = GameSettings.Load();
         var map = MapData.Load(mapFolder);
         _view.Show(map, mapFolder);
-        _camera.Start(_view, map.Width, map.Height);
+        _camera.Start(_view, map.Width, map.Height, alwaysFills: true);
         OpenMainMenu();
     }
 

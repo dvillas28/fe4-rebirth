@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://Map/MapScreen.cs" id="1"]
 [ext_resource type="Script" path="res://Map/MapCamera.cs" id="2"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://Map/UnitPanel.cs" id="6"]
 [ext_resource type="Script" path="res://Map/RangeOverlay.cs" id="7"]
 [ext_resource type="Script" path="res://Play/BattleControl.cs" id="8"]
+[ext_resource type="Script" path="res://Map/MapBars.cs" id="9"]
 
 [sub_resource type="StyleBoxFlat" id="1"]
 bg_color = Color(0.05, 0.06, 0.1, 0.88)
@@ -34,6 +35,10 @@ script = ExtResource("5")
 [node name="Cursor" type="Node2D" parent="View"]
 z_index = 2
 script = ExtResource("4")
+
+[node name="Bars" type="Node2D" parent="View"]
+z_index = 10
+script = ExtResource("9")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 
