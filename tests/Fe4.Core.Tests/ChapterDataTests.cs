@@ -14,8 +14,8 @@ public sealed class ChapterDataTests : IDisposable
             new(null, null, [Allegiance.Enemy, Allegiance.Own]),
         ],
         [
-            new(0, LocationKind.Castle, "城", 2, 3, Damage: [new(1, 2, [[13, 14], [45, null]])]),
-            new(1, LocationKind.Village, null, 9, 7, 700, [new(8, 6, [[null, 6]]), new(8, 6, [[7, 6]])]),
+            new(0, LocationKind.Castle, "城", 2, 3, Damage: [new(1, 2, [[13, 14], [45, null]])], Services: []),
+            new(1, LocationKind.Village, null, 9, 7, 700, [new(8, 6, [[null, 6]]), new(8, 6, [[7, 6]])], new(9, 7, [[5]])),
         ],
         [new(1, 2, 3, 0, false, null, null), new(69, 9, 0, 1, true, 4, 0)],
         [new(69, 9, 0, 1, false, 7, 13)]);
@@ -31,7 +31,7 @@ public sealed class ChapterDataTests : IDisposable
         { "Character 2 is at (0, 8), off", Chapter with { ArrivingUnits = [new(2, 0, 8, 0, false, null, null)] } },
         { "army 2, which does not exist", Chapter with { StartingUnits = [new(1, 2, 3, 2, false, null, null)] } },
         { "Two units start at (2, 3)", Chapter with { StartingUnits = [Chapter.StartingUnits[0], Chapter.StartingUnits[0]] } },
-        { "Location 0 is at (-1, 0)", Chapter with { Locations = [new(0, LocationKind.Castle, null, -1, 0)] } },
+        { "Location 0 is at (-1, 0)", Chapter with { Locations = [Chapter.Locations[0] with { X = -1, Y = 0 }] } },
         { "damage of location 1 needs 2", WithDamage(new TileChange(8, 6, [[6]])) },
         { "damage of location 1 is at (10, 6), off", WithDamage(new(8, 6, [[6]]), new(8, 6, [[6, 6, 6]])) },
         { "tile 1024, which does not exist", WithDamage(new(8, 6, [[6]]), new(8, 6, [[1024]])) },
@@ -93,5 +93,20 @@ public sealed class ChapterDataTests : IDisposable
         var armies = Chapter.Armies;
         armies[number] = change(armies[number]);
         return Chapter with { Armies = armies };
+    }
+
+    [Theory]
+    [InlineData("locations", 0, "x")]
+    [InlineData("locations", 0, "damage")]
+    [InlineData("locations", 0, "japaneseName")]
+    [InlineData("locations", 0, "services")]
+    [InlineData("locations", 1, "damage")]
+    [InlineData("locations", 1, "closed")]
+    [InlineData("startingUnits", 1, "ai")]
+    [InlineData("arrivingUnits", 0, "ai")]
+    public void MissingFieldIsNamed(string collection, int index, string field)
+    {
+        Chapter.Save(FilePath);
+        MissingField.Check(FilePath, json => json[collection]![index], field, () => ChapterData.Load(FilePath));
     }
 }

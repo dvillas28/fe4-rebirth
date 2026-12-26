@@ -21,7 +21,7 @@ public sealed class MapDataTests : IDisposable
         { "row 0, has 3 columns instead of 4", Map with { Width = 4 } },
         { "1024", Map with { Tiles = [[1, 2, 3], [4, 5, 1024]] } },
         { "64", Map with { Areas = [[0, 0, 0], [0, 0, 64]] } },
-        { "Terrains has 0 tiles instead of 1024", Map with { Terrains = null! } },
+        { "'terrains'", Map with { Terrains = null! } },
         { "Terrains has 3 tiles instead of 1024", Map with { Terrains = [1, 2, 3] } },
         { "Terrains has 256", Map with { Terrains = Terrains((900, 256)) } },
         { "Tile 5, at (1, 1), has the unknown terrain 26", Map with { Terrains = Terrains((5, 26)) } },
@@ -98,5 +98,13 @@ public sealed class MapDataTests : IDisposable
         }
 
         return terrains;
+    }
+
+    [Fact]
+    public void MissingFieldIsNamed()
+    {
+        Map.Save(_folder);
+        MissingField.Check(Path.Combine(_folder, "map.json"), json => json["animation"], "frameCount",
+            () => MapData.Load(_folder));
     }
 }

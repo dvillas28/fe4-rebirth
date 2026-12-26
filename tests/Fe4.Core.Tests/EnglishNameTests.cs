@@ -35,6 +35,7 @@ public sealed class EnglishNameTests : IDisposable
     {
         Id = 1,
         Kind = CharacterKind.Enemy,
+        LeadershipStars = 0,
         JapaneseName = "人",
         EnglishName = englishName,
         ClassId = 0,
@@ -51,7 +52,7 @@ public sealed class EnglishNameTests : IDisposable
         PromotionLevel = 0,
         BaseStats = new Stats(0, 0, 0, 0, 0, 0, 0, 0),
         Growths = new Stats(0, 0, 0, 0, 0, 0, 0, 0),
-        WeaponRanks = new Dictionary<WeaponType, WeaponRank>(),
+        WeaponRanks = TestData.Class().WeaponRanks,
         Movement = 0,
         MovementType = default,
         TerrainAvoidTable = 0,

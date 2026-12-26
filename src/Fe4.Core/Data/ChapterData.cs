@@ -33,14 +33,14 @@ public sealed record ChapterData(
         try
         {
             using var stream = File.OpenRead(path);
-            var chapter = JsonSerializer.Deserialize<ChapterData>(stream, JsonFormat.Options)
+            var chapter = JsonSerializer.Deserialize<ChapterData>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             chapter.Validate();
             return chapter;
         }
         catch (Exception error) when (error is JsonException or InvalidDataException)
         {
-            throw new InvalidDataException($"{path} is not a valid chapter. {error.Message}", error);
+            throw new InvalidDataException($"{path} is not a valid chapter. {error.Message} Run the extractor again, as the README says.", error);
         }
     }
 
@@ -58,9 +58,16 @@ public sealed record ChapterData(
             Require(location is not null, "A location is empty.");
             RequireOnMap(location!.X, location.Y, $"Location {location.Id}");
             Require(location.Gold >= 0, $"Location {location.Id} has {location.Gold} gold.");
-            if (location.Damage is { } damage)
+            Require(location.Damage is not null, $"Location {location.Id} is missing 'damage'.");
+            ValidateDamage(location, location.Damage!);
+            if (location.Kind == LocationKind.Castle)
             {
-                ValidateDamage(location, damage);
+                Require(location.JapaneseName is not null, $"Castle {location.Id} is missing 'japaneseName'.");
+                Require(location.Services is not null, $"Castle {location.Id} is missing 'services'.");
+            }
+            else
+            {
+                Require(location.Closed is not null, $"Village {location.Id} is missing 'closed'.");
             }
 
             if (location.Closed is { } closed)
@@ -84,6 +91,7 @@ public sealed record ChapterData(
             Require(
                 unit.Army >= 0 && unit.Army < Armies!.Length,
                 $"Character {unit.CharacterId} belongs to army {unit.Army}, which does not exist.");
+            Require(unit.Army == PlayerArmy || unit.Ai is not null, $"Character {unit.CharacterId} is missing 'ai'.");
         }
 
         var shared = StartingUnits!.GroupBy(unit => (unit.X, unit.Y)).FirstOrDefault(tile => tile.Count() > 1);
@@ -177,9 +185,9 @@ public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[
 /// <param name="Gold">What a village starts with. Whoever visits it gets it, and the enemies that raid it take it little by little.</param>
 /// <param name="Damage">
 /// How the map changes. For a village, with each raid, and the last one leaves it destroyed. For a castle, when it is
-/// destroyed. Null if it does not change.
+/// destroyed. Required in extracted chapters.
 /// </param>
-/// <param name="Closed">How the map changes when someone visits a village. Null if it does not change.</param>
+/// <param name="Closed">How the map changes when someone visits a village. Null for castles.</param>
 /// <param name="Services">What the town of a castle offers. Null for villages.</param>
 public sealed record LocationData(
     int Id,

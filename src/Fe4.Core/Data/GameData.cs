@@ -37,12 +37,83 @@ public sealed record GameData(
         try
         {
             using var stream = File.OpenRead(path);
-            return JsonSerializer.Deserialize<List<T>>(stream, JsonFormat.Options)
-                ?? throw new InvalidDataException($"{path} is empty.");
+            var rows = JsonSerializer.Deserialize<List<T>>(stream, JsonFormat.ExtractedData)
+                ?? throw new JsonException("The table is empty.");
+            for (var i = 0; i < rows.Count; i++)
+            {
+                ValidateRow(rows[i], i);
+            }
+
+            return rows;
         }
         catch (JsonException error)
         {
-            throw new InvalidDataException($"{path} is not valid. {error.Message}", error);
+            throw new InvalidDataException($"{path} is not valid. {error.Message} Run the extractor again, as the README says.", error);
+        }
+    }
+
+    // Some fields can be omitted only for particular kinds of rows.
+    private static void ValidateRow(object? row, int index)
+    {
+        void Require(object? value, string field)
+        {
+            if (value is null)
+            {
+                throw new JsonException($"Row {index} is missing '{field}'.");
+            }
+        }
+
+        switch (row)
+        {
+            case null:
+                throw new JsonException($"Row {index} is empty.");
+            case ClassData unitClass:
+                Require(unitClass.WeaponRanks, "weaponRanks");
+                foreach (var type in Enum.GetValues<WeaponType>())
+                {
+                    if (!unitClass.WeaponRanks.ContainsKey(type))
+                    {
+                        var key = JsonNamingPolicy.CamelCase.ConvertName(type.ToString());
+                        throw new JsonException($"Row {index} is missing '{key}' in weaponRanks.");
+                    }
+                }
+
+                break;
+            case ItemData item when item.EquipmentType != EquipmentType.Ring:
+                Require(item.Weapon, "weapon");
+                Require(item.BrokenItemId, "brokenItemId");
+                break;
+            case CharacterData character:
+                if (character.Kind is CharacterKind.Static or CharacterKind.Holy)
+                {
+                    Require(character.PersonalStats, "personalStats");
+                    Require(character.PersonalGrowths, "personalGrowths");
+                    Require(character.FatherId, "fatherId");
+                    Require(character.RawMoney, "rawMoney");
+                }
+
+                if (character.Kind is CharacterKind.Static or CharacterKind.Child)
+                {
+                    Require(character.ItemNumbers, "itemNumbers");
+                }
+
+                if (character.Kind != CharacterKind.Enemy)
+                {
+                    Require(character.GenerationId, "generationId");
+                }
+
+                if (character.Kind != CharacterKind.Child)
+                {
+                    Require(character.LeadershipStars, "leadershipStars");
+                }
+
+                if (character.DropId is not null || character.DropItemId is not null)
+                {
+                    Require(character.DropId, "dropId");
+                    Require(character.DropItemId, "dropItemId");
+                }
+
+                break;
         }
     }
 }

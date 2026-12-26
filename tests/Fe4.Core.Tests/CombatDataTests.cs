@@ -11,13 +11,13 @@ public sealed class CombatDataTests : IDisposable
 
     public static TheoryData<string, CombatData> InvalidData => new()
     {
-        { "classWeaknesses is missing", Data with { ClassWeaknesses = null! } },
+        { "'classWeaknesses'", Data with { ClassWeaknesses = null! } },
         { "classWeaknesses[0] is empty", Data with { ClassWeaknesses = [null!] } },
         { "weaponTriangle needs 10 rows, one for each weapon type, but has 9", Data with { WeaponTriangle = Data.WeaponTriangle[1..] } },
         { "leadershipBonuses needs 6 values, but has 5", Data with { LeadershipBonuses = [0, 1, 2, 3, 4] } },
         { "siblings[0] needs 2 different characters, but has 11", Data with { Siblings = [[11]] } },
         { "triangleAttacks[0] needs 3 different characters, but has 1, 2, 2", Data with { TriangleAttacks = [[1, 2, 2]] } },
-        { "criticalBonuses is missing", Data with { CriticalBonuses = null! } },
+        { "'criticalBonuses'", Data with { CriticalBonuses = null! } },
     };
 
     private string FilePath => Path.Combine(_folder, "combat.json");

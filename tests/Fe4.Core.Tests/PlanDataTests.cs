@@ -96,4 +96,14 @@ public sealed class PlanDataTests : IDisposable
     /// <summary>Returns plans that only have something to check in one group.</summary>
     private static PlanData With(int group, params PlanStep[] steps) =>
         new([Empty, new Dictionary<int, PlanStep[]> { [4] = [], [7] = [], [group] = steps }]);
+
+    [Theory]
+    [InlineData("step")]
+    [InlineData("then")]
+    public void MissingFieldIsNamed(string field)
+    {
+        With(4, new IfTurnReached(1, [new AttackFoes()])).Save(FilePath);
+        MissingField.Check(FilePath, json => json["armies"]![1]!["4"]![0], field,
+            () => PlanData.Load(FilePath, Chapter));
+    }
 }
