@@ -36,6 +36,7 @@ public partial class CaptureMap : Node
 
             while (_map.Battle.Step == BattleStep.Busy)
             {
+                _map.Battle.Playback.Scene.SkipEvent();
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
 

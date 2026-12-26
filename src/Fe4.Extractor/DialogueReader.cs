@@ -8,6 +8,10 @@ public sealed class DialogueReader(Rom rom, bool english)
 {
     private static readonly Dictionary<int, char> English = Names.EnglishLetters.ToDictionary(pair => pair.Code, pair => pair.Letter);
 
+    // Blanks of several widths, with which Naga centers the names of the castles in their box.
+    private const int FirstMargin = 0xA6;
+    private const int LastMargin = 0xAD;
+
     public DialogueCue[] Read(int address)
     {
         var position = address;
@@ -39,6 +43,11 @@ public sealed class DialogueReader(Rom rom, bool english)
                 {
                     throw Unknown("font", code);
                 }
+                continue;
+            }
+
+            if (english && code is >= FirstMargin and <= LastMargin && cues.Count == 0 && text.Length == 0)
+            {
                 continue;
             }
 

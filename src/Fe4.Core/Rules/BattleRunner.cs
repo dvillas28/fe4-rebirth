@@ -356,8 +356,8 @@ public sealed class BattleRunner(
         Require(target is not null, $"There is no unit {order.TargetId} in the battle.");
         var there = state.With(unit);
         Require(
-            unit.Position.DistanceTo(target!.Position) == 1 || there.IsAcrossGate(unit, target) || there.IsAcrossGate(target, unit),
-            $"Unit {unit.Id} is not next to unit {target.Id}, so they cannot talk.");
+            EventRunner.CanHear(there, unit, target!),
+            $"Unit {unit.Id} is not next to unit {target!.Id}, so they cannot talk.");
         // The original does not check it for the other armies.
         Require(
             unit.Army != ChapterData.PlayerArmy || chapterEvents?.CanTalk(there, unit, target) == true,

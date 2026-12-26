@@ -136,7 +136,7 @@ internal sealed class EventScriptReader(Rom rom, ChapterData chapter)
         0x47 => (new FadeOut(rom.Byte(address + 1)), 2),
         0x4B when rom.Byte(address + 1) == PrologueChapter => (new Remember(rom.Byte(address + 2)), 3),
         0x4C when rom.Byte(address + 1) == PrologueChapter => (new Forget(rom.Byte(address + 2)), 3),
-        0xFD => (null, 1), // Lets the console draw.
+        0xFD => (new WaitForScene(), 1),
         _ => throw Unknown(address),
     };
 

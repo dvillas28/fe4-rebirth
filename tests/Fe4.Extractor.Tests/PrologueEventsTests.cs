@@ -178,7 +178,7 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
         Assert.Equal((Player, new Tile(32, 25)), (midir.Army, midir.Position));
         Assert.Equal((UnitStats.MaxHp(midir), false), (midir.Hp, midir.HasActed));
         Assert.Equal((YngviGate, Player), (Find(after, Sigurd)!.Position, after.CastleOwners[Yngvi]));
-        Assert.Contains(events, happened => happened is UnitArrived { From: { X: 33, Y: 25 } });
+        Assert.Contains(events, happened => happened is UnitArrived { Walk: { FromX: 33, FromY: 25 } });
         // Only once.
         Assert.Equal(after.Units.Length, Tell(after, new CastleSeized(Player, Yngvi)).Units.Length);
     }

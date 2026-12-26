@@ -134,6 +134,13 @@ public partial class MapCamera : Node
         Apply();
     }
 
+    /// <summary>See <see cref="MapFrame.CenterOn"/>.</summary>
+    public void CenterOn(double x, double y)
+    {
+        Frame.CenterOn(x, y);
+        Apply();
+    }
+
     public Vector2I TileAt(Vector2 position)
     {
         var (x, y) = Frame.TileAt(position.X * WindowScale.X, position.Y * WindowScale.Y);

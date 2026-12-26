@@ -78,6 +78,19 @@ public class MapFrameTests
     [Fact]
     public void MinimizedWindowIsAccepted() => Frame(1280, 720).Resize(0, 0);
 
+    [Theory]
+    [InlineData(500, 260, 500, 260)]
+    [InlineData(0, 0, 213.33, 120)]
+    [InlineData(5000, 5000, 810.67, 392)]
+    public void CanBeCenteredButNotOutsideTheMap(double x, double y, double centerX, double centerY)
+    {
+        var frame = new MapFrame(64, 32, 1280, 720);
+
+        frame.CenterOn(x, y);
+
+        Assert.Equal((centerX, centerY), (Math.Round(frame.Center.X, 2), Math.Round(frame.Center.Y, 2)));
+    }
+
     [Fact]
     public void ZoomingKeepsWhatIsUnderTheMouse()
     {

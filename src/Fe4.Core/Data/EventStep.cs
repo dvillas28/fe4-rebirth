@@ -34,6 +34,7 @@ namespace Fe4.Core.Data;
 [JsonDerivedType(typeof(WalkAway), "walkAway")]
 [JsonDerivedType(typeof(WaitForWalkers), "waitForWalkers")]
 [JsonDerivedType(typeof(ResumeWalkers), "resumeWalkers")]
+[JsonDerivedType(typeof(WaitForScene), "waitForScene")]
 [JsonDerivedType(typeof(StageFight), "stageFight")]
 [JsonDerivedType(typeof(GoIntoCastle), "goIntoCastle")]
 [JsonDerivedType(typeof(PointAt), "pointAt")]
@@ -41,7 +42,10 @@ namespace Fe4.Core.Data;
 [JsonDerivedType(typeof(ShowOtherUnits), "showOtherUnits")]
 public abstract record EventStep;
 
-/// <summary>Something for the game to show. By itself it does not change the battle.</summary>
+/// <summary>
+/// Something for the game to show. By itself it does not change the battle. What takes time goes on while the next steps
+/// begin, until a <see cref="WaitForScene"/>.
+/// </summary>
 public abstract record StageStep : EventStep;
 
 /// <summary>From now on, something has happened in the chapter.</summary>
@@ -203,6 +207,12 @@ public sealed record WaitForWalkers : StageStep;
 
 /// <summary>The sprites that stopped go on.</summary>
 public sealed record ResumeWalkers : StageStep;
+
+/// <summary>
+/// Nothing else happens until what the steps before began is over. Sprites that walk can go on: they have their own
+/// <see cref="WaitForWalkers"/>.
+/// </summary>
+public sealed record WaitForScene : StageStep;
 
 /// <summary>
 /// A fight whose outcome is already written: a critical hit that defeats the target. It does not change the units, but the

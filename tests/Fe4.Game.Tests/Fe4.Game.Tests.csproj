@@ -9,6 +9,12 @@
   <ItemGroup>
     <Compile Include="../../game/Map/MapFrame.cs" />
     <Compile Include="../../game/Map/CursorMotion.cs" />
+    <Compile Include="../../game/Play/DialogueScript.cs" />
+    <Compile Include="../../game/Play/SceneWalk.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Fe4.Core/Fe4.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

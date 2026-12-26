@@ -180,6 +180,25 @@ public sealed class UnitChoices
         return [.. Around(tile, _state.Units.Where(other => other.Position.DistanceTo(tile) == 1 && Gifts.CanGive(_unit, other)))];
     }
 
+    /// <summary>Returns those with whom the unit can talk from a tile, in the original's order.</summary>
+    /// <param name="events">They tell who has something to say.</param>
+    public ImmutableArray<BattleUnit> TalkTargetsFrom(Tile tile, EventRunner events)
+    {
+        if (!CanEndAt(tile))
+        {
+            return [];
+        }
+
+        var unit = _unit with { Position = tile };
+        var there = _state.With(unit);
+        return
+        [
+            .. Around(tile, there.Units.Where(other => other.Id != unit.Id
+                && EventRunner.CanHear(there, unit, other)
+                && events.CanTalk(there, unit, other))),
+        ];
+    }
+
     /// <summary>
     /// Returns every attack from a tile. The equipped weapon comes first, and the targets of each weapon follow the
     /// original's order.

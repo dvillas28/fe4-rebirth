@@ -50,6 +50,6 @@ public partial class MapScreen : Node
         Cursor.Start(Camera, map.Width, map.Height);
         Panel.Start(Units, Cursor, Camera);
         GD.Print($"Map {name}: {map.Width}x{map.Height} tiles, {chapter.StartingUnits.Length} units.");
-        Battle.Start(this, session, GameSettings.Load());
+        Battle.Start(this, session, GameSettings.Load(), dataFolder);
     }
 }

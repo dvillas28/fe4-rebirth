@@ -39,6 +39,13 @@ public partial class InputCheck : Node
             await CheckMenuFonts();
             // These play a lot, and nothing in them depends on how long it takes.
             Engine.TimeScale = 4;
+            CheckConversationsFit();
+            foreach (var input in SceneInputs())
+            {
+                await CheckSceneInput(input);
+            }
+
+            await CheckSkippedEvents();
             foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
             {
                 await CheckTurn(device);
@@ -48,6 +55,7 @@ public partial class InputCheck : Node
                 await CheckTown(device);
                 await CheckVisit(device);
                 await CheckGifts(device);
+                await CheckTalks(device);
                 await CheckHealing(device);
                 await CheckSheet(device);
             }
@@ -636,11 +644,12 @@ public partial class InputCheck : Node
         var keyboard = new Keyboard(this);
         await Tap(PhysicalKey(Key.M));
         await keyboard.ChooseOption("Options");
-        Check(MenuText == "Forecast|At the side|Damage and HP left|Off|Castle|Full screen");
+        Check(MenuText == "Forecast|At the side|Damage and HP left|Off|Castle|Full screen|Text speed|Normal");
         await keyboard.ChooseOption("Forecast");
         await keyboard.ChooseOption("Damage and HP left");
         await keyboard.ChooseOption("Castle");
-        Check(MenuText == "Forecast|At the bottom|Damage and HP left|On|Castle|Over the map");
+        await keyboard.ChooseOption("Text speed");
+        Check(MenuText == "Forecast|At the bottom|Damage and HP left|On|Castle|Over the map|Text speed|Fast");
         await keyboard.Back();
         Check(MenuText == "Options|End turn");
 
@@ -1795,8 +1804,10 @@ public partial class InputCheck : Node
             new CaptiveFreed(2),
             new UnitHealed(2, 30, 35, HealingSource.InsideCastle, 0),
             new WentOutOfCastle(2, state.Unit(2).Position),
+            new ChapterEventStarted(),
             new SceneShown(new Pause(20)),
-            new UnitArrived(guest, new Tile(63, 13)),
+            new UnitArrived(guest, new ArrivalWalk(63, 13, 4, 2)),
+            new ChapterEventEnded(),
             new UnitPlaced(guest.Id, new Tile(56, 14)),
             new UnitLeft(1),
             new BattleEnded(BattleOutcome.Won),
@@ -2093,6 +2104,13 @@ public partial class InputCheck : Node
     /// <summary>Opens the whole game again, because what surrounds the map could keep the input from it.</summary>
     private async Task OpenGame()
     {
+        await OpenGameToWatch();
+        await UntilReady();
+    }
+
+    /// <summary>The same, but the events of the beginning go on.</summary>
+    private async Task OpenGameToWatch()
+    {
         foreach (var old in GetChildren())
         {
             old.Free();
@@ -2102,10 +2120,9 @@ public partial class InputCheck : Node
         AddChild(main);
         _map = main.GetChildren().OfType<MapScreen>().Single();
         await Frames(2);
-        await UntilReady();
     }
 
-    /// <summary>Waits until the game expects something from the player.</summary>
+    /// <summary>Waits until the game expects something from the player. It skips the events.</summary>
     private async Task UntilReady()
     {
         for (var i = 0; _map.Battle.Step == BattleStep.Busy; i++)
@@ -2115,6 +2132,7 @@ public partial class InputCheck : Node
                 throw new InvalidOperationException("The game has been busy for too long.");
             }
 
+            Scene.SkipEvent();
             await Seconds(0.1);
         }
 
