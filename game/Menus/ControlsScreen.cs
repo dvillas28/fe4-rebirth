@@ -5,7 +5,7 @@ using Godot;
 namespace Fe4.Game.Menus;
 
 /// <summary>Something the player can do, and how to do it with each device.</summary>
-/// <param name="Actions">Those of the project's input map that do it with the buttons.</param>
+/// <param name="Actions">Those of the project's input map that do it, in the order in which their buttons are named.</param>
 public sealed record ControlRow(string Name, string Mouse, string Keyboard, string Gamepad, params ImmutableArray<string> Actions);
 
 /// <param name="Notes">What to say above the rows: a title and a text for each one.</param>
@@ -16,7 +16,8 @@ public sealed record ControlPage(string Name, ImmutableArray<ControlRow> Rows, p
 }
 
 /// <summary>How the game is played with the mouse, the keyboard and a gamepad.</summary>
-/// <remarks>The README has the same in Spanish. The tests compare the buttons with the project's input map.</remarks>
+/// <remarks>The README has the same in Spanish. The tests compare the buttons with the project's input map,
+/// but not what is clicked nor what the names of the rows say.</remarks>
 public partial class ControlsScreen : GameWindow
 {
     public static readonly ImmutableArray<ControlPage> Pages =
@@ -33,7 +34,7 @@ public partial class ControlsScreen : GameWindow
                 new("Previous unit that can act", "—", "Q or Shift+Tab", "LB", "previous_unit", "cycle_units"),
                 new("Move the cursor", "Point", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
                 new("Move the cursor faster", "—", "Hold Shift", "Hold X", "cursor_fast"),
-                new("Move the camera", "Drag, or go to the edge", "W, A, S and D", "Right stick", "camera_left", "camera_right", "camera_up", "camera_down"),
+                new("Move the camera", "Drag, or go to the edge", "W, A, S and D", "Right stick", "camera_up", "camera_left", "camera_down", "camera_right", "camera_drag"),
                 new("Zoom in and out", "Wheel", "+ and -", "RT and LT", "zoom_in", "zoom_out"),
             ]),
         new(

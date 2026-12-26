@@ -211,6 +211,11 @@ public partial class BattleControl : Node
         {
             _menu!.Move(y);
         }
+        else if (Step == BattleStep.Menu && jump != 0 && _menu!.IsOfUnits)
+        {
+            // Those inside the castle, as when it takes the whole screen.
+            _menu.Move(jump);
+        }
         else if (Step == BattleStep.Menu && x != 0)
         {
             _menu!.Change(x);
@@ -1173,8 +1178,8 @@ public partial class BattleControl : Node
     {
         this.Sound("menu-open");
         var tile = _map.Cursor.Tile;
-        // In the original's order, which has nothing about the controls or to go back to the title. It also has the units, the items, the data and the
-        // skills, and it does not show saving when it cannot be done.
+        // In the original's order, which has nothing about the controls or to go back to the title. It also has the units, the
+        // items, the data and the skills, and it does not show saving when it cannot be done.
         OpenMenu(
             new ChoiceMenu(
             [

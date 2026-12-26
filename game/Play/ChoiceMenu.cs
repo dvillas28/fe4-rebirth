@@ -102,6 +102,9 @@ public partial class ChoiceMenu : GameWindow
 
     public int Selected { get; private set; }
 
+    /// <summary>Whether the marked one is a unit, and not something to do.</summary>
+    public bool IsOfUnits => _choices[Selected].OpenSheet is not null;
+
     public string SelectedText => _choices[Selected].Text;
 
     /// <summary>Whether another menu came out of this one. The mouse then marks nothing here, but it can still choose.</summary>

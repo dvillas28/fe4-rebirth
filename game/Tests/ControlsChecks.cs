@@ -11,17 +11,19 @@ public partial class InputCheck
     private ControlsScreen Controls =>
         Screens.Title?.Controls ?? _map.Interface.GetChildren().OfType<ControlsScreen>().Single(screen => screen.Visible);
 
-    /// <summary>Every button of the project's input map is in the screen, in a row about what it does, and the screen names no other.</summary>
+    /// <summary>
+    /// Every button of the project's input map is in the screen, in the row of its action and in the same order, and the row names no
+    /// other. What the game looks for by itself, as a click on something, is not in the input map.
+    /// </summary>
     private void CheckControlNames()
     {
         var rows = ControlsScreen.Pages.SelectMany(page => page.Rows).ToArray();
         var actions = InputMap.GetActions().Select(action => $"{action}").Where(action => !action.StartsWith("ui_")).ToArray();
-        // Dragging the camera is only for the mouse.
-        Check(actions.Except(rows.SelectMany(row => row.Actions)).SequenceEqual(["camera_drag"]));
+        Check(!actions.Except(rows.SelectMany(row => row.Actions)).Any());
         Check(rows.SelectMany(row => row.Actions).All(actions.Contains));
         var events = actions.SelectMany(action => InputMap.ActionGetEvents(action)).ToArray();
         string[] keys = [.. events.OfType<InputEventKey>().Select(NameOf), "Arrows"];
-        string[] buttons = [.. events.Where(input => input is InputEventJoypadButton or InputEventJoypadMotion).Select(NameOf)];
+        string[] buttons = [.. events.Where(IsOfGamepad).Select(NameOf)];
         foreach (var row in rows)
         {
             var own = row.Actions.SelectMany(action => InputMap.ActionGetEvents(action)).ToArray();
@@ -32,7 +34,15 @@ public partial class InputCheck
             }
 
             Compare(row.Name, row.Keyboard, keys, ownKeys);
-            Compare(row.Name, row.Gamepad, buttons, own.Where(input => input is InputEventJoypadButton or InputEventJoypadMotion).Select(NameOf).ToHashSet());
+            Compare(row.Name, row.Gamepad, buttons, own.Where(IsOfGamepad).Select(NameOf).ToHashSet());
+            var ownMouse = own.OfType<InputEventMouseButton>().Select(NameOf).ToHashSet();
+            if (ownMouse.Count > 0)
+            {
+                Compare(row.Name, row.Mouse, ["right click", "left click", "middle click", "wheel", "drag"], ownMouse);
+            }
+
+            CheckOrder(row, row.Keyboard, input => input is InputEventKey);
+            CheckOrder(row, row.Gamepad, IsOfGamepad);
         }
 
         void Compare(string row, string text, IEnumerable<string> known, HashSet<string> expected)
@@ -42,6 +52,18 @@ public partial class InputCheck
             var named = known.Select(name => name.ToLowerInvariant()).Distinct()
                 .Where(name => Regex.IsMatch(text.ToLowerInvariant(), $@"(?<![\w-]){Regex.Escape(name)}(?![\w-])"));
             Check(expected.SetEquals(named), $"\"{row}\" says \"{text}\", and the buttons are {string.Join(", ", expected)}");
+        }
+
+        static bool IsOfGamepad(InputEvent input) => input is InputEventJoypadButton or InputEventJoypadMotion;
+
+        void CheckOrder(ControlRow row, string text, Func<InputEvent, bool> isOfDevice)
+        {
+            // The arrows have only one name when they go together.
+            var places = row.Actions
+                .Select(action => InputMap.ActionGetEvents(action).Where(isOfDevice)
+                    .Select(input => text.IndexOf(NameOf(input), StringComparison.OrdinalIgnoreCase)).Where(place => place >= 0).ToArray())
+                .Where(found => found.Length > 0).Select(found => found.Min()).ToArray();
+            Check(places.SequenceEqual(places.Order()), $"\"{row.Name}\" says \"{text}\" in another order");
         }
 
         static string NameOf(InputEvent input) => input switch
@@ -68,6 +90,13 @@ public partial class InputCheck
                 JoyAxis.RightX or JoyAxis.RightY => "right stick",
                 JoyAxis.TriggerLeft => "lt",
                 _ => "rt",
+            },
+            InputEventMouseButton button => button.ButtonIndex switch
+            {
+                MouseButton.Right => "right click",
+                MouseButton.WheelUp or MouseButton.WheelDown => "wheel",
+                // The project only has the others to drag.
+                _ => "drag",
             },
             _ => throw new NotSupportedException($"{input} has no name here."),
         };

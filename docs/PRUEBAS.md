@@ -9,13 +9,13 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Pasos**
 
 1. Capturas en 1280 × 720, 1680 × 720 (21:9) y 1600 × 720 (20:9, como un teléfono) del título, del menú del mapa y de las tres pestañas, con un script temporal y una carpeta de usuario aislada.
-2. `InputCheck`, que corre `tools/check.sh`: compara cada botón de la pantalla con los del proyecto, la abre y la cierra desde el título, el mapa y el castillo con los tres controles, y revisa que quepa en 4:3, 16:9, 20:9 y 21:9.
+2. `InputCheck`, que corre `tools/check.sh`: compara las teclas, los botones del control y los del mouse que están en `project.godot` con los de la pantalla, y su orden; la abre y la cierra desde el título, el mapa y el castillo con los tres controles, y revisa que quepa en 4:3, 16:9, 20:9 y 21:9.
 
 **Esperado:** ningún texto se corta ni se junta con el de al lado. Al cerrarla queda el menú de antes, con *Controls* marcado.
 
 **Obtenido:** lo esperado. En la primera captura tres textos chocaban con la columna siguiente. Se acortaron, y ahora la prueba falla si vuelve a pasar.
 
-**Límites:** el control se probó con eventos simulados y el teléfono, solo con su proporción.
+**Límites:** lo que se hace con un clic en algo, como *Skip* o una casilla vacía, no está en `project.godot`: se comprobó leyendo el código, y la mayoría también lo usa `InputCheck` al jugar con el mouse. El control se probó con eventos simulados y el teléfono, solo con su proporción.
 
 ## 2026-12-26: primer arranque de la distribución (DAN-95)
 

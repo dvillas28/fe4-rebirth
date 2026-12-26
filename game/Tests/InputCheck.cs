@@ -1023,6 +1023,19 @@ public partial class InputCheck : Node
         Check(MenuText.EndsWith("|Town|Sortie|Guard|Staff|Give|Status| "));
         await device.Back();
         Check(MenuText == "Sigurd|HP 35/35|Arden|HP 36/36|Noish|HP 33/33|Alec|HP 32/32");
+        // The same buttons as in the other view.
+        foreach (var (previous, next) in new InputEvent[][]
+            {
+                [PhysicalKey(Key.Q), PhysicalKey(Key.E)],
+                [new InputEventJoypadButton { ButtonIndex = JoyButton.LeftShoulder }, new InputEventJoypadButton { ButtonIndex = JoyButton.RightShoulder }],
+            }.Select(pair => (pair[0], pair[1])))
+        {
+            Check(OpenedMenu.SelectedText == "Noish");
+            await Tap(next);
+            Check(OpenedMenu.SelectedText == "Alec");
+            await Tap(previous);
+        }
+
         await device.ChooseOption("Arden");
         await device.ChooseOption("Guard");
         await device.ChooseOption("Wait");

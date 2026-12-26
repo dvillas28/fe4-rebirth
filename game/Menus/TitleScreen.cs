@@ -10,7 +10,10 @@ public partial class TitleScreen : Control
 {
     public const string Notice = "A fan project, not affiliated with Nintendo or Intelligent Systems.";
 
-    private const int EmblemSize = 330;
+    private const int EmblemSize = 310;
+
+    // At the bottom, for the notice and the version.
+    private const int NoticeHeight = 34;
 
     private readonly MapCamera _camera = new() { IsHeld = true };
     private readonly MapView _view = new();
@@ -129,6 +132,7 @@ public partial class TitleScreen : Control
     private void AddContent()
     {
         _content.SetAnchorsPreset(LayoutPreset.FullRect);
+        _content.OffsetBottom = -NoticeHeight;
         _content.AddThemeConstantOverride("separation", 4);
         AddChild(_content);
         _content.AddChild(new TextureRect
@@ -150,7 +154,7 @@ public partial class TitleScreen : Control
         var notice = Centered(new Label(), 15, new Color(0.76f, 0.78f, 0.85f));
         notice.Text = Notice;
         notice.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
-        notice.OffsetTop = -34;
+        notice.OffsetTop = -NoticeHeight;
         notice.OffsetBottom = -12;
         AddChild(notice);
 
@@ -158,7 +162,7 @@ public partial class TitleScreen : Control
         version.AddThemeFontSizeOverride("font_size", 15);
         version.AddThemeColorOverride("font_color", new Color(0.76f, 0.78f, 0.85f));
         version.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
-        (version.OffsetTop, version.OffsetBottom, version.OffsetRight) = (-34, -12, -16);
+        (version.OffsetTop, version.OffsetBottom, version.OffsetRight) = (-NoticeHeight, -12, -16);
         AddChild(version);
     }
 
