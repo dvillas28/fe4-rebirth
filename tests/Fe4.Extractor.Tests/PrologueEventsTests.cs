@@ -373,6 +373,25 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
 
     /// <summary>Lets the phases pass until one begins, without orders from anyone.</summary>
     /// <param name="yngviTaken">Whether the player takes Yngvi just before the last phase.</param>
+    /// <summary>The conversation of the only couple of the prologue, whoever arrives. Then never again.</summary>
+    [Theory]
+    [InlineData(Quan, Ethlyn)]
+    [InlineData(Ethlyn, Quan)]
+    public void QuanAndEthlynMeetAtHome(int arriving, int waiting)
+    {
+        var state = At(turn: 3, Player);
+        var gate = state.HomeGateOf(Player)!.Value;
+
+        var alone = Runner.Execute(state, new EnterCastleOrder(Find(state, waiting)!.Id, gate));
+        var together = Runner.Execute(alone.State, new EnterCastleOrder(Find(state, arriving)!.Id, gate));
+
+        Assert.Empty(alone.Events.OfType<SceneShown>());
+        var talk = Assert.IsType<SpeakAtHome>(Assert.Single(together.Events.OfType<SceneShown>()).Step);
+        Assert.Equal((arriving, waiting), (talk.ArrivingId, talk.WaitingId));
+        Assert.Equal([5], together.State.LastingEvents.Except(state.LastingEvents));
+        Assert.Equal(alone.State.PastEvents, together.State.PastEvents);
+    }
+
     private BattleState At(int turn, int army, bool yngviTaken = false)
     {
         var runner = Runner;

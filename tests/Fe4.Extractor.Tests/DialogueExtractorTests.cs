@@ -15,7 +15,7 @@ public sealed class DialogueExtractorTests(ExtractedDataFixture fixture) : IClas
         {
             extracted.Save(folder.FullName);
             var loaded = DialogueData.Load(Path.Combine(folder.FullName, "chapters", "prologue-dialogue.json"));
-            Assert.Equal(36, loaded.Conversations.Count);
+            Assert.Equal(40, loaded.Conversations.Count);
             Assert.Equal(22, Directory.GetFiles(Path.Combine(folder.FullName, "portraits"), "*.png").Length);
             var midir = extracted.Portraits[7];
             Assert.Equal(default(Rgba), midir[0, 0]);
@@ -33,6 +33,14 @@ public sealed class DialogueExtractorTests(ExtractedDataFixture fixture) : IClas
             string?[] castles = [.. new[] { 0x8D9118, 0x8D9110 }.Select(name => loaded.Conversations[name])
                 .Select(name => string.Concat((name.English ?? name.Japanese).OfType<DialogueText>().Select(text => text.Text)))];
             Assert.Equal(translated ? ["Jungby", "Chalphy"] : ["ユングヴィ", "シアルフィ"], castles);
+
+            // What Quan says when he arrives home, and Ethlyn's reply.
+            var (quan, ethlyn) = (loaded.Conversations[0x8CF168], loaded.Conversations[0x8CFA2D]);
+            Assert.StartsWith("ただ", string.Concat(quan.Japanese.OfType<DialogueText>().Select(text => text.Text)));
+            Assert.Equal(new DialogueCommand(DialogueAction.SelectLeft), quan.Japanese[0]);
+            Assert.Equal(new DialogueCommand(DialogueAction.SelectRight), ethlyn.Japanese[0]);
+            Assert.Equal(new DialogueCommand(DialogueAction.WaitForInput), ethlyn.Japanese[^1]);
+            Assert.DoesNotContain(quan.Japanese.Concat(ethlyn.Japanese), cue => cue is LoadPortrait);
 
             var first = loaded.Conversations[0xB18771];
             Assert.Equal([7, 23], first.Japanese.OfType<LoadPortrait>().Select(p => p.Id));

@@ -19,6 +19,9 @@ public sealed class EventRunner(
 {
     private const int GoldPerCastle = 1000;
 
+    // The fountain, from which the map comes back.
+    private static readonly Backdrop Courtyard = new(Picture: 0, Exit: 3, Fade: 2);
+
     /// <summary>The original does not pay for this many.</summary>
     private const int UnpaidCastles = 2;
 
@@ -37,6 +40,7 @@ public sealed class EventRunner(
     public BattleState Tell(BattleState state, Occurrence happened, ICollection<BattleEvent> events)
     {
         var isDone = false;
+        var before = events.Count;
         foreach (var rule in _script.Rules)
         {
             // The original leaves the rest of the actions out after the first one that fits, but not the rest of the phases.
@@ -52,7 +56,43 @@ public sealed class EventRunner(
             state = Run(state, happened.Actor(), rule.Then, events);
         }
 
-        return state;
+        // The original only leaves it for another time if an event has something to show.
+        return happened is HomeCastleEntered { CharacterId: { } arriving } && events.Count == before
+            ? MeetAtHome(state, arriving, events)
+            : state;
+    }
+
+    /// <summary>Lets who has just gone into its castle talk with who it loves, if it is inside. Each couple does it once.</summary>
+    private BattleState MeetAtHome(BattleState state, int arrivingId, ICollection<BattleEvent> events)
+    {
+        var loverId = state.AllUnits.FirstOrDefault(unit => unit.Character.Id == arrivingId)?.LoverId;
+        if (loverId is not { } waitingId
+            || !state.UnitsInside.Any(unit => unit.Character.Id == waitingId
+                && unit.Army == ChapterData.PlayerArmy
+                && unit.InsideCastle == state.Armies[ChapterData.PlayerArmy].HomeCastle))
+        {
+            return state;
+        }
+
+        var (arriving, waiting) = (LinesOf(arrivingId), LinesOf(waitingId));
+        var meeting = arriving.Event ?? waiting.Event;
+        if (meeting is { } done && state.LastingEvents.Contains(done))
+        {
+            return state;
+        }
+
+        return Run(
+            state,
+            arrivingId,
+            [
+                .. meeting is { } number ? [new RememberForever(number)] : Array.Empty<EventStep>(),
+                new SpeakAtHome(arrivingId, arriving.Greeting, waitingId, waiting.Reply, Courtyard),
+            ],
+            events);
+
+        HomeLines LinesOf(int characterId) => _script.HomeLines.FirstOrDefault(lines => lines.CharacterId == characterId)
+            ?? throw new InvalidOperationException(
+                $"Character {characterId} has nothing to say at home to who it loves. Run the extractor again, as the README says.");
     }
 
     /// <summary>Whether two units are near enough to talk: side by side, or one at the gate of the castle that the other guards.</summary>

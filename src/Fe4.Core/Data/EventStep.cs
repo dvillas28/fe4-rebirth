@@ -20,6 +20,7 @@ namespace Fe4.Core.Data;
 [JsonDerivedType(typeof(PayForCastles), "payForCastles")]
 [JsonDerivedType(typeof(EndChapter), "endChapter")]
 [JsonDerivedType(typeof(Speak), "speak")]
+[JsonDerivedType(typeof(SpeakAtHome), "speakAtHome")]
 [JsonDerivedType(typeof(ShowCastleName), "showCastleName")]
 [JsonDerivedType(typeof(PlayMusic), "playMusic")]
 [JsonDerivedType(typeof(ResumeMusic), "resumeMusic")]
@@ -140,6 +141,22 @@ public enum FightMoment
     Start,
     Death,
 }
+
+/// <summary>Someone arrives home and who it loves replies.</summary>
+/// <remarks>
+/// The scripts of the ROM do not have it: the rules make it from <see cref="HomeLines"/>. Both are there from the start: who
+/// arrives on the left, and who waits on the right.
+/// </remarks>
+/// <param name="ArrivingId">The number of the character.</param>
+/// <param name="Greeting">Where the ROM has it.</param>
+/// <param name="WaitingId">The number of the character.</param>
+/// <param name="Reply">Where the ROM has it.</param>
+public sealed record SpeakAtHome(
+    [property: JsonRequired] int ArrivingId,
+    [property: JsonRequired] int Greeting,
+    [property: JsonRequired] int WaitingId,
+    [property: JsonRequired] int Reply,
+    Backdrop Backdrop) : StageStep;
 
 /// <summary>A picture behind a conversation. All are raw numbers.</summary>
 /// <param name="Exit">How it goes away.</param>

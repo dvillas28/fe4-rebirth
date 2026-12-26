@@ -36,7 +36,8 @@ public sealed class DialogueExtractor(Rom japanese, Rom? english = null)
         var conversations = new Dictionary<int, Conversation>();
         var portraits = new PortraitExtractor(japanese);
         var images = new Dictionary<int, Image>();
-        foreach (var reference in References)
+        var atHome = events.HomeLines.SelectMany(lines => HomeLinesExtractor.ReferencesOf(lines.CharacterId));
+        foreach (var reference in References.Concat(atHome))
         {
             var id = japanese.Pointer(reference);
             var conversation = new Conversation(original.Read(id), translation?.Read(english!.Pointer(reference)));
@@ -54,7 +55,15 @@ public sealed class DialogueExtractor(Rom japanese, Rom? english = null)
             }
         }
 
-        var expected = Addresses(events.Opening.Concat(events.Rules.SelectMany(rule => rule.Then))).ToHashSet();
+        // These lines do not say whose face goes with them: the game puts that of each one.
+        foreach (var lines in events.HomeLines.Where(lines => !images.ContainsKey(lines.CharacterId)))
+        {
+            images.Add(lines.CharacterId, portraits.Extract(lines.CharacterId));
+        }
+
+        var expected = Addresses(events.Opening.Concat(events.Rules.SelectMany(rule => rule.Then)))
+            .Concat(events.HomeLines.SelectMany(lines => new[] { lines.Greeting, lines.Reply }))
+            .ToHashSet();
         if (!expected.SetEquals(conversations.Keys))
         {
             expected.SymmetricExceptWith(conversations.Keys);

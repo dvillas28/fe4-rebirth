@@ -78,6 +78,10 @@ public sealed class EventExtractorTests(ExtractedDataFixture fixture) : IClassFi
     }
 
     [Fact]
+    public void OnlyQuanAndEthlynHaveSomeoneAtHome() => Assert.Equal(
+        [new HomeLines(6, 0x8CF168, 0x8CF8EF, null), new HomeLines(17, 0x8CF29E, 0x8CFA2D, 5)], Events.HomeLines);
+
+    [Fact]
     public void WordsOfAFightAreSaidOnce()
     {
         var rule = Assert.Single(Events.Rules, rule => Equals(rule.When, new CharactersFought(0, Midir, null, Gerrard)));

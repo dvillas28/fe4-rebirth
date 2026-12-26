@@ -159,6 +159,7 @@ public sealed class CastlesTests
                 new EventRule(new CaptiveReturned(prisoner.Character.Id + 1000), null, [], [new Speak(3)]),
             ],
             [],
+            [],
             []);
 
         var result = Runner(script).Execute(state, new SeizeOrder(0, FoesGate));
@@ -178,6 +179,7 @@ public sealed class CastlesTests
                 new EventRule(new CaptiveReturned(state.Unit(3).Character.Id), null, [], [new Speak(3)]),
             ],
             [],
+            [],
             []);
 
         var result = Runner(script).Execute(state, new SeizeOrder(0, FoesGate));
@@ -195,6 +197,7 @@ public sealed class CastlesTests
         var script = new ChapterEvents(
             [],
             [new EventRule(new CastleSeized(null, null), null, [], [new GuardCastle(inside.Character.Id, Home)])],
+            [],
             [],
             []);
 
@@ -332,7 +335,7 @@ public sealed class CastlesTests
     [InlineData(false)]
     public void PrisonerIsNotLost(bool isPrisoner, params Skill[] skills)
     {
-        var script = new ChapterEvents([], [new EventRule(new CharacterLost(null, null), null, [], [new Speak(1)])], [], []);
+        var script = new ChapterEvents([], [new EventRule(new CharacterLost(null, null), null, [], [new Speak(1)])], [], [], []);
         var state = Battle(Unit(0, Foes, new Tile(5, 5)), Weak(skills)).WithPhase(1, Foes);
 
         var result = Runner(script, Hit).Execute(state, new AttackOrder(0, new Tile(5, 5), 0, 1));
@@ -473,7 +476,7 @@ public sealed class CastlesTests
     public void OnlyWhoComesFromOutsideSetsOffTheEventsOfTheCastle()
     {
         var script = new ChapterEvents(
-            [], [new EventRule(new HomeCastleEntered(null, Home), null, [], [new Speak(1)])], [], []);
+            [], [new EventRule(new HomeCastleEntered(null, Home), null, [], [new Speak(1)])], [], [], []);
         var fromOutside = Execute(Started(Unit(0, Player, NearHome)), new EnterCastleOrder(0, HomeGate), script);
         var guard = Started(Unit(0, Player, HomeCastle));
 
@@ -481,6 +484,74 @@ public sealed class CastlesTests
         Assert.Equal([new WentIntoCastle(0, Home), new ActionEnded(0)], Execute(guard, new EnterCastleOrder(0, HomeCastle), script).Events);
         // By going around, it comes from outside.
         Assert.Equal(new SceneShown(new Speak(1)), Execute(guard, new EnterCastleOrder(0, HomeGate), script).Events[^2]);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public void LoversTalkOnceWhenOneArrivesAndTheOtherIsInside(int arriving, int waiting)
+    {
+        var state = Started(Loving(arriving, waiting, NearHome), Inside(Loving(waiting, arriving, HomeGate), Home));
+
+        var result = Execute(state, new EnterCastleOrder(arriving, HomeGate), CoupleAtHome());
+
+        // Only the woman's lines have the number of the conversation.
+        var talk = new SpeakAtHome(90 + arriving, 10 + arriving, 90 + waiting, 20 + waiting, new Backdrop(0, 3, 2));
+        Assert.Equal([new ChapterEventStarted(), new SceneShown(talk), new ChapterEventEnded()], result.Events[^3..]);
+        Assert.Equal([5], result.State.LastingEvents);
+        // Nothing else changes.
+        var alone = Execute(state, new EnterCastleOrder(arriving, HomeGate));
+        Assert.Equal(alone.State.AllUnits, result.State.AllUnits);
+        Assert.Equal(alone.Events.Select(happened => happened.ToString()), result.Events[..^3].Select(happened => happened.ToString()));
+
+        Assert.Empty(Execute(state.WithLastingEvent(5), new EnterCastleOrder(arriving, HomeGate), CoupleAtHome()).Events.OfType<SceneShown>());
+    }
+
+    public static TheoryData<string, BattleState> LoversWhoDoNotMeet => new()
+    {
+        { "the other is outside", Started(Loving(0, 1, NearHome), Loving(1, 0, new Tile(6, 6))) },
+        { "the other guards the castle", Started(Loving(0, 1, NearHome), Loving(1, 0, HomeCastle)) },
+        { "the other is in another castle", Started(Loving(0, 1, NearHome), Inside(Loving(1, 0, FoesGate), FoesCastle)) },
+        { "the other is dead", Started(Loving(0, 1, NearHome), Inside(Loving(2, 3, HomeGate), Home)) },
+        { "the other is of another army", Started(Loving(0, 1, NearHome), Inside(Loving(1, 0, HomeGate) with { Army = Foes }, Home)) },
+        { "who arrives loves nobody", Started(Unit(0, Player, NearHome), Inside(Unit(1, Player, HomeGate), Home)) },
+    };
+
+    [Theory]
+    [MemberData(nameof(LoversWhoDoNotMeet), DisableDiscoveryEnumeration = true)]
+    public void LoversDoNotTalkIfTheyDoNotMeet(string reason, BattleState state)
+    {
+        var result = Execute(state, new EnterCastleOrder(0, HomeGate), CoupleAtHome());
+
+        Assert.True(result.Events.All(happened => happened is not SceneShown), reason);
+        Assert.Empty(result.State.LastingEvents);
+    }
+
+    [Fact]
+    public void WhoStopsGuardingDoesNotArriveForItsLover()
+    {
+        var state = Started(Loving(0, 1, HomeCastle), Inside(Loving(1, 0, HomeGate), Home));
+
+        Assert.Empty(Execute(state, new EnterCastleOrder(0, HomeCastle), CoupleAtHome()).State.LastingEvents);
+        Assert.Equal([5], Execute(state, new EnterCastleOrder(0, HomeGate), CoupleAtHome()).State.LastingEvents);
+    }
+
+    [Fact]
+    public void LoversLeaveItForLaterIfTheChapterHasSomethingToShow()
+    {
+        var state = Started(Loving(0, 1, NearHome), Inside(Loving(1, 0, HomeGate), Home));
+        var arrival = new EventRule(new HomeCastleEntered(null, Home), 3, [], [new Speak(1)]);
+
+        var shown = Execute(state, new EnterCastleOrder(0, HomeGate), CoupleAtHome(arrival));
+        Assert.Equal([new SceneShown(new Speak(1))], shown.Events.OfType<SceneShown>());
+        Assert.Empty(shown.State.LastingEvents);
+
+        // It is not the turn of those that already happened, and who only remembers something shows nothing.
+        var later = Execute(state.WithPastEvent(3), new EnterCastleOrder(0, HomeGate), CoupleAtHome(arrival));
+        Assert.Equal([5], later.State.LastingEvents);
+        var quiet = Execute(state, new EnterCastleOrder(0, HomeGate), CoupleAtHome(arrival with { Then = [new Remember(4)] }));
+        Assert.Equal([5], quiet.State.LastingEvents);
+        Assert.Equal([3, 4], quiet.State.PastEvents.Order());
     }
 
     [Fact]
@@ -581,6 +652,7 @@ public sealed class CastlesTests
             [],
             [new EventRule(new PhaseBegan(1, Foes), null, [], [new GiveItem(90, 0, 7), new PayForCastles()])],
             [],
+            [],
             []);
         var state = Started(Inside(Unit(0, Player, HomeGate), Home), Unit(1, Foes, NearFoes)).WithCastleOwner(FoesCastle, Player);
 
@@ -669,6 +741,13 @@ public sealed class CastlesTests
         var unit = Unit(1, Player, new Tile(6, 5)) with { Hp = 1 };
         return unit with { Character = unit.Character with { Skills = skills } };
     }
+
+    /// <summary>One of the player's that loves another.</summary>
+    private static BattleUnit Loving(int id, int lover, Tile tile) => Unit(id, Player, tile) with { LoverId = 90 + lover };
+
+    /// <summary>Events in which the units 0 and 1 have something to say at home. The unit 1 is the woman.</summary>
+    private static ChapterEvents CoupleAtHome(params EventRule[] rules) =>
+        new([], rules, [], [], [new HomeLines(90, 10, 20, null), new HomeLines(91, 11, 21, 5)]);
 
     private static BattleUnit Inside(BattleUnit unit, int castle) => unit with { InsideCastle = castle };
 

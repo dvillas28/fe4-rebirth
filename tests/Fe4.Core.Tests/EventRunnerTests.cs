@@ -590,7 +590,7 @@ public sealed class EventRunnerTests
     [Fact]
     public void WhoCanTalkIsWhomTheRulesLetTalk()
     {
-        var script = new ChapterEvents([], [], [], [new TalkPair(19, Hero, Brigand)]);
+        var script = new ChapterEvents([], [], [], [new TalkPair(19, Hero, Brigand)], []);
         var guest = Unit(Guest, Player, new Tile(2, 7)) with { TalkTargetId = Hero };
         var state = Started([.. Units(), guest]);
         var runner = Runner(script);
@@ -629,7 +629,7 @@ public sealed class EventRunnerTests
     private static Arrive Arrival(int character, int army, Tile tile) =>
         new(character, army, FromX: 1, FromY: 6, tile.X, tile.Y, Speed: 4, Color: 2, IsLeader: false, Ai: null);
 
-    private static ChapterEvents Script(params EventRule[] rules) => new([], rules, [], []);
+    private static ChapterEvents Script(params EventRule[] rules) => new([], rules, [], [], []);
 
     private static BattleRunner Runner(ChapterEvents script, params int[] luck) => new(
         TestData.Combat, TestData.Terrain, TestData.HolyBlood, Data.Items, new FixedNumbers(luck), EventsOf(script));

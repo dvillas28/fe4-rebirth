@@ -3,8 +3,8 @@
 
 Usage: compare_events_with_disassembly.py <disassembly folder> [extracted folder]
 
-Compares every condition, every step of every script, the changes of the map and
-the pairs that can talk. It reads the disassembly's own files, not the ROM, and
+Compares every condition, every step of every script, the changes of the map, the
+pairs that can talk and what the couples say at home. It reads the disassembly's own files, not the ROM, and
 shares nothing with the extractor on purpose. Exits with 1 if anything differs.
 """
 
@@ -13,6 +13,8 @@ import json
 import re
 import sys
 from pathlib import Path
+
+from compare_with_disassembly import Disassembly, read_destined_lovers
 
 ALWAYS = 0xFF
 ANYTHING = -1
@@ -348,8 +350,36 @@ def read_expected(source):
     opening = [
         {"step": "rememberForever", "event": source.value(flag)} for flag in re.findall(r"SET_PERMANENT_FLAG (\w+)", start)]
     opening += read_script(source, re.search(r"EVENT FlagAlways, (\w+)", start)[1])
+    rules = read_rules(source)
     return {
-        "opening": opening, "rules": read_rules(source), "mapChanges": changes, "talks": talks}
+        "opening": opening, "rules": rules, "mapChanges": changes, "talks": talks,
+        "homeLines": read_home_lines(source, rules)}
+
+
+def read_home_lines(source, rules):
+    """What those who are meant for each other say at home, if both are the player's in the chapter."""
+    def joining(steps):
+        for step in steps:
+            if step["step"] == "arrive" and step["army"] == 0:
+                yield step["characterId"]
+            yield from joining(step.get("then", []) + step.get("otherwise", []))
+
+    present = {source.value(name) for name in re.findall(r"^\s*SET_UNIT_POSITION (\w+), ChP_", source.main, re.M)}
+    present |= {character for rule in rules for character in joining(rule["then"])}
+    names = ["".join(row[:3]) for row in read_rows(source.folder / "data/character/CharacterData.csv")]
+    tables = [
+        read_rows(source.folder / path) for path in (
+            "data/dialogue/LoverHomeCastleArrivalLines.csv", "data/dialogue/LoverHomeCastleReplyLines.csv",
+            "data/character/LoverHomeCastleFlags.csv")]
+    lines = []
+    for one, other in sorted(read_destined_lovers(Disassembly(source.folder), names).items()):
+        if {one, other} <= present:
+            rows = [table[one - 1] for table in tables]
+            assert all(row[0] == names[one - 1] for row in rows)
+            greeting, reply, flag = (source.value(row[1]) for row in rows)
+            lines.append(
+                {"characterId": one, "greeting": greeting, "reply": reply} | ({} if flag == NOBODY else {"event": flag}))
+    return lines
 
 
 def compare(where, actual, expected, mismatches):

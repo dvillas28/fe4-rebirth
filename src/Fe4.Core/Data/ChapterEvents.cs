@@ -11,7 +11,9 @@ namespace Fe4.Core.Data;
 /// <param name="Rules">In the order in which the original looks at them.</param>
 /// <param name="MapChanges">What <see cref="ChangeMap"/> does, in order.</param>
 /// <param name="Talks">Who can start a conversation, apart from <see cref="WantToTalk"/>.</param>
-public sealed record ChapterEvents(EventStep[] Opening, EventRule[] Rules, MapChangeRule[] MapChanges, TalkPair[] Talks)
+/// <param name="HomeLines">Of those who can find who they love at home in this chapter.</param>
+public sealed record ChapterEvents(
+    EventStep[] Opening, EventRule[] Rules, MapChangeRule[] MapChanges, TalkPair[] Talks, HomeLines[] HomeLines)
 {
     /// <summary>The numbers of what can happen in a chapter go from 0 to this, without including it.</summary>
     public const int EventCount = 80;
@@ -58,6 +60,7 @@ public sealed record ChapterEvents(EventStep[] Opening, EventRule[] Rules, MapCh
         Require(Rules is not null, "The rules are missing.");
         Require(MapChanges is not null, "The changes of the map are missing.");
         Require(Talks is not null, "The conversations are missing.");
+        Require(HomeLines is not null, "What the couples say at home is missing.");
         ValidateSteps(Opening, chapter, "The opening");
         Require(
             Opening!.All(IsForOpening),
@@ -84,6 +87,16 @@ public sealed record ChapterEvents(EventStep[] Opening, EventRule[] Rules, MapCh
 
         Require(Talks!.All(talk => talk is not null), "A conversation is empty.");
         RequireEvents(Talks!.Select(talk => talk.Event), "A conversation");
+        Require(HomeLines!.All(lines => lines is not null), "What someone says at home is empty.");
+        Require(
+            HomeLines!.Select(lines => lines.CharacterId).Distinct().Count() == HomeLines!.Length,
+            "A character says different things at home.");
+        foreach (var lines in HomeLines!)
+        {
+            Require(
+                lines.Event is null or (>= 0 and < LastingEventCount),
+                $"Character {lines.CharacterId} has the lasting event {lines.Event}, which does not exist.");
+        }
     }
 
     private static bool IsForOpening(EventStep step) => step is StageStep or RememberForever;
@@ -197,3 +210,12 @@ public sealed record MapChangeRule([property: JsonRequired] int Event, TileChang
 /// <param name="CharacterId">Who can start it.</param>
 public sealed record TalkPair(
     [property: JsonRequired] int Event, [property: JsonRequired] int CharacterId, [property: JsonRequired] int TargetId);
+
+/// <summary>What a character says when it and who it loves meet at home.</summary>
+/// <param name="Greeting">When it arrives. Where the ROM has it.</param>
+/// <param name="Reply">When it was already there. Where the ROM has it.</param>
+/// <param name="Event">
+/// The conversation, by its number in the whole game, because each couple has it only once. Only women have it.
+/// </param>
+public sealed record HomeLines(
+    [property: JsonRequired] int CharacterId, [property: JsonRequired] int Greeting, [property: JsonRequired] int Reply, int? Event);
