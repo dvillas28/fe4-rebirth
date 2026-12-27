@@ -7,20 +7,24 @@ Microsoft.
 
 License
 
-- coreclr.dll is covered by the Microsoft .NET Library License. Its text is in
-  DotNet-Library-License.txt, as Microsoft ships it with the runtime. The
-  version on its website is at
+The files named here are in the "licenses" folder of the package.
+
+- According to Microsoft's license information for Windows, coreclr.dll is
+  covered by the Microsoft .NET Library License, and the other files of the
+  runtime in this package by the MIT License, in LICENSE.TXT:
+  https://github.com/dotnet/core/blob/main/license-information-windows.md
+- The text of the .NET Library License is in DotNet-Library-License.txt, as
+  Microsoft ships it with the runtime. The version on its website is at
   https://dotnet.microsoft.com/dotnet_library_license.htm
-- The other files of the runtime are covered by the MIT License, in LICENSE.TXT.
 - The notices of the third-party code in the runtime are in
   THIRD-PARTY-NOTICES.TXT.
 
-By using or redistributing coreclr.dll you accept the terms of the Microsoft
-.NET Library License. If you redistribute it, you must pass on terms that
-protect it at least as much. If you do not accept them, do not use or
-redistribute it: the source code of the game is available without the runtime.
-These terms apply only to that file and do not limit your rights over the game
-under the GPL.
+By using or redistributing the parts of the runtime covered by the .NET Library
+License, you accept its terms. If you redistribute them, you must pass on terms
+that protect them at least as much. If you do not accept them, do not use or
+redistribute those parts: the source code of the game is available without the
+runtime. These terms do not apply to the game or limit your rights over it under
+the GPL.
 
 Data
 

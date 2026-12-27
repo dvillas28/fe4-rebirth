@@ -214,7 +214,7 @@ The code is distributed under the [GPL-3.0](LICENSE), with an [additional permis
 | MinGW-w64 code inside `fe4spc.dll` | [ZPL-2.1](native/spc/mingw-w64.txt) |
 | Noto Sans JP font | [SIL Open Font License 1.1](game/Fonts/OFL.txt) |
 
-The packages also include Godot and .NET, both under the MIT license except for one file: in Windows, `coreclr.dll` uses the [.NET Library License](licenses/dotnet-library-license.txt), which is not free. The additional permission exists because of it, and [its notice](licenses/dotnet-windows.txt) explains what it asks for. In Linux, all of .NET is MIT. All the notices are in the `licenses` folder of each ZIP.
+The packages also include Godot and .NET, both under the MIT license except for one file: in Windows, [according to Microsoft](https://github.com/dotnet/core/blob/main/license-information-windows.md), `coreclr.dll` uses the [.NET Library License](licenses/dotnet-library-license.txt), which is not free. The additional permission exists because of it, and [its notice](licenses/dotnet-windows.txt) explains what it asks for. In Linux, all of .NET is MIT. All the notices are in the `licenses` folder of each ZIP.
 
 ## References
 

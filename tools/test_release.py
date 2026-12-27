@@ -66,6 +66,12 @@ class InspectionTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, f"Missing files .*{name}"):
                 verify(windows_package("licenses/" + name), "windows")
 
+    def test_linux_requires_the_notice(self):
+        package = io.BytesIO()
+        zipfile.ZipFile(package, "w").close()
+        with self.assertRaisesRegex(ValueError, "Missing files .*NOTICE.txt"):
+            verify(package, "linux")
+
     def test_windows_rejects_the_symbol_reader(self):
         for extra in ({SYMBOL_READER: b"x"}, {"Fe4.Game.deps.json": SYMBOL_READER.encode()}):
             with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "Unexpected Microsoft.DiaSymReader"):

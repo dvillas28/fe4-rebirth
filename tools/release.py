@@ -28,6 +28,8 @@ WINDOWS_LICENSES = {
     "licenses/dotnet-windows.txt": "DotNet-Windows.txt",
     "licenses/dotnet-library-license.txt": "DotNet-Library-License.txt",
 }
+# The runtime those two files were checked against.
+WINDOWS_RUNTIME = "10.0.16"
 # It only reads debug symbols, and its license is not free either.
 SYMBOL_READER = "Microsoft.DiaSymReader.Native.amd64.dll"
 
@@ -182,6 +184,10 @@ def build(work, commit):
             options.setdefault("configProperties", {})["System.Globalization.Invariant"] = True
             config.write_text(json.dumps(settings, indent=2))
         framework = options["includedFrameworks"][0]
+        if target == "windows" and framework["version"] != WINDOWS_RUNTIME:
+            raise ValueError(f"The Windows licenses are those of .NET {WINDOWS_RUNTIME}, not {framework['version']}. "
+                             "Compare licenses/ with the LICENSE.txt of the official Windows ZIP of that runtime and with "
+                             "Microsoft's license information, and then update WINDOWS_RUNTIME.")
         packages = Path(env.get("NUGET_PACKAGES", Path.home() / ".nuget/packages"))
         rid = "win" if target == "windows" else "linux"
         runtime = packages / f"microsoft.netcore.app.runtime.{rid}-x64" / framework["version"]
