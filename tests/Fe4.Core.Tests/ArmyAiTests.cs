@@ -46,6 +46,17 @@ public sealed class ArmyAiTests
 
     private static readonly PlanStep[] Fight = [new SetMode(2), new AttackFoes()];
 
+    [Fact]
+    public void FormationSlot31OffsetsTheDestinationEvenWithoutALeader()
+    {
+        var member = Enemy(1, 5, 5) with { Inventory = [], EquippedSlot = null, Formation = 31 };
+        var target = Foe(10, 8, 8);
+        var move = Assert.IsType<WaitOrder>(Decide(Battle(member, target), Fight));
+        Assert.Equal(new Tile(8, 5), move.Destination);
+        var ordinary = Assert.IsType<WaitOrder>(Decide(Battle(member with { Formation = 0 }, target), Fight));
+        Assert.NotEqual(move.Destination, ordinary.Destination);
+    }
+
     // Whom it attacks.
 
     [Fact]

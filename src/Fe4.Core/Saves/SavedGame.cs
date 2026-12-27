@@ -118,7 +118,7 @@ public sealed record SavedGame
         var state = new BattleState(
             start.WithTiles(ReplacedTiles.Select(tile => KeyValuePair.Create(new Tile(tile.X, tile.Y), tile.Number))),
             chapter.Armies,
-            Units.Select(unit => unit.Restore(characters, classes, items)),
+            Units.Select(RestoreUnit),
             chapter.Locations,
             OpenAreas,
             CastleOwners.ToImmutableDictionary(),
@@ -133,6 +133,22 @@ public sealed record SavedGame
         return state
             .WithSecondhandStock([.. SecondhandStock.Select(item => item.Restore(items))])
             .WithNextUnitId(NextUnitId);
+
+        BattleUnit RestoreUnit(SavedUnit saved)
+        {
+            var unit = saved.Restore(characters, classes, items);
+            // Earlier saves omitted the implicit formation slot of starting groups.
+            if (unit.Formation is null && (uint)unit.Id < chapter.StartingUnits.Length)
+            {
+                var placement = chapter.StartingUnits[unit.Id];
+                if (placement.CharacterId == unit.Character.Id && placement.Ai is not null)
+                {
+                    return unit with { Formation = BattleSetup.StartingSlot(placement) };
+                }
+            }
+
+            return unit;
+        }
     }
 
     /// <summary>Checks what would only fail later, in the middle of the battle.</summary>

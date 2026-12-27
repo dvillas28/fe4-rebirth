@@ -12,6 +12,17 @@ namespace Fe4.Extractor.Tests;
 /// </summary>
 public sealed class PrologueAiTests(ExtractedDataFixture fixture) : IClassFixture<ExtractedDataFixture>
 {
+    [Fact]
+    public void UnspecifiedGroupSlotsReachTheNextFormationPattern()
+    {
+        const int slot = 31;
+        const int offset = 0x87DCF6 + 2 * slot;
+        Assert.Equal(0, fixture.Original.Byte(offset));
+        Assert.Equal(-3, unchecked((sbyte)fixture.Original.Byte(offset + 1)));
+        var units = fixture.PrologueStart.Units.Where(unit => unit.Formation == slot);
+        Assert.Equal([new Tile(5, 13), new Tile(24, 21)], units.Select(unit => unit.Position));
+    }
+
     private const int Enemies = 1;
 
     private const int Yngvi = 1;

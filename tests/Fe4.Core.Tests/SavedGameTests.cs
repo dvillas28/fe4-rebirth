@@ -366,6 +366,18 @@ public sealed class SavedGameTests : IDisposable
         });
     }
 
+    [Fact]
+    public void RestoresAnImplicitGroupSlotOnlyForStartingUnits()
+    {
+        var chapter = Chapter with { StartingUnits = [new(2, 0, 4, Player, false, 6, null)] };
+        var state = FullState();
+        var old = Save(state.WithAllUnits(state.AllUnits.Select(unit => unit with { Formation = null })));
+        var resumed = old.Resume(Data, chapter, Map).State;
+        Assert.Equal(31, resumed.Unit(0).Formation);
+        Assert.Null(resumed.Unit(2).Formation);
+        Assert.Equal(7, Save(state).Resume(Data, chapter, Map).State.Unit(0).Formation);
+    }
+
     private ResumedGame SaveAndLoad(BattleState state)
     {
         SaveFile.Write(SavePath, Save(state));
