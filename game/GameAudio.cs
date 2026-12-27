@@ -71,6 +71,8 @@ public partial class GameAudio : Node
 
     internal AudioStreamPlayer Jingles => _jingle;
 
+    internal AudioStreamPlayer Counter => _counter;
+
     /// <summary>The voice of the menus.</summary>
     internal AudioStreamPlayer Menus => _interface;
 
@@ -266,7 +268,7 @@ public partial class GameAudio : Node
     /// <param name="names">Two at most.</param>
     internal void Walk(params ReadOnlySpan<string> names)
     {
-        // Keep each continuing walker on its own voice, even if the other one arrived first.
+        // Match by gait, not by unit. When two gaits are identical, keep the first matching voice.
         var leaving = _steps.ToList();
         _steps.Clear();
         foreach (var name in names)

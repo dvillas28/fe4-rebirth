@@ -137,10 +137,22 @@ public partial class InputCheck
         audio.StopEffects();
         Check(!audio.Letters.Playing);
 
+        var scale = Engine.TimeScale;
+        Engine.TimeScale = 1;
         audio.Count(0.5);
-        Check(audio.IsBusy);
-        await Seconds(0.6);
-        Check(!audio.IsBusy);
+        Check(audio.IsBusy && audio.Counter.VolumeLinear == 1);
+        await Frames(29);
+        Check(audio.Counter.Playing && audio.Counter.VolumeLinear is > 0 and < 1);
+        await Frames(3);
+        Check(!audio.IsBusy && !audio.Counter.Playing && audio.Counter.VolumeLinear < 0.001);
+        audio.Count(0.5);
+        Check(audio.Counter.VolumeLinear == 1);
+        await Frames(29);
+        Check(audio.Counter.VolumeLinear < 1);
+        audio.Tick();
+        Check(audio.Counter.VolumeLinear == 1);
+        audio.StopEffects();
+        Check(!audio.Counter.Playing);
 
         audio.Walk("walk", "ride");
         Check(audio.IsWalking);
@@ -152,8 +164,6 @@ public partial class InputCheck
         IEnumerable<AudioStreamPlayer> PlayingSteps() => audio.GetChildren().OfType<AudioStreamPlayer>().Where(player =>
             player.Playing && player.Bus == "Effects" && player.Stream is AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward });
 
-        var scale = Engine.TimeScale;
-        Engine.TimeScale = 1;
         await Seconds(0.12);
         foreach (var gait in new[] { "walk", "march", "ride", "gallop", "flight" })
         {
