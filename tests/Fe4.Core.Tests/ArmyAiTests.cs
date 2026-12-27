@@ -46,6 +46,17 @@ public sealed class ArmyAiTests
 
     private static readonly PlanStep[] Fight = [new SetMode(2), new AttackFoes()];
 
+    [Fact]
+    public void FormationSlot31OffsetsTheDestinationEvenWithoutALeader()
+    {
+        var member = Enemy(1, 5, 5) with { Inventory = [], EquippedSlot = null, Formation = 31 };
+        var target = Foe(10, 8, 8);
+        var move = Assert.IsType<WaitOrder>(Decide(Battle(member, target), Fight));
+        Assert.Equal(new Tile(8, 5), move.Destination);
+        var ordinary = Assert.IsType<WaitOrder>(Decide(Battle(member with { Formation = 0 }, target), Fight));
+        Assert.NotEqual(move.Destination, ordinary.Destination);
+    }
+
     // Whom it attacks.
 
     [Fact]
@@ -220,10 +231,24 @@ public sealed class ArmyAiTests
         }
     }
 
-    [Fact]
-    public void GuardGoesTowardsTheRowThatAnotherRemembered()
+    [Theory]
+    [InlineData(1, 254)]
+    [InlineData(2, 255)]
+    [InlineData(3, 0)]
+    public void FormationRowsWrapAsBytes(int row, int expected)
     {
-        var state = Battle(Enemy(1, 12, 9), Foe(10, 20, 9)).WithCastleOwner(Fort, Enemies);
+        var ai = Ai(Fight);
+        var state = Battle(Enemy(1, 5, 5) with { Formation = 31 }, Foe(10, 8, row));
+        Assert.Equal(1, ai.NextUnit(state));
+        Assert.Equal(expected, Assert.Single(ai.Memory.DestinationRows));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(31)]
+    public void GuardGoesTowardsTheRowThatAnotherRemembered(int? slot)
+    {
+        var state = Battle(Enemy(1, 12, 9) with { Formation = slot }, Foe(10, 20, 9)).WithCastleOwner(Fort, Enemies);
 
         Assert.NotEqual(DecideWith(0), DecideWith(13));
 

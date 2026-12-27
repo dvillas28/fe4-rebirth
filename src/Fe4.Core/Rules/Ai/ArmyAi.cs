@@ -362,6 +362,9 @@ public sealed class ArmyAi(
             group.Members[i].Destination = destination is not { } tile ? unit.Position
                 // The original forgets to set the row of those who guard a castle.
                 : state.IsGuarding(unit) ? unit.Position with { Y = _lastDestinationRows.GetValueOrDefault(i) }
+                // Slot 31 reads past the default pattern into the next one ($87:DD34).
+                // The prologue uses the default orientation. Coordinates wrap as bytes.
+                : unit.Formation == 31 ? tile with { Y = (tile.Y - 3) & 0xFF }
                 : tile;
             _lastDestinationRows[i] = group.Members[i].Destination.Y;
         }
