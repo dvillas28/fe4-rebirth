@@ -10,5 +10,9 @@ Para reconstruir las dos bibliotecas x64 desde Linux con g++ y MinGW-w64
 POSIX, ejecutar `bash native/spc/build.sh`. El extractor copia ambas al
 compilar. No se necesita un compilador C++ para usar el extractor.
 
+La biblioteca de Windows incluye código de arranque de MinGW-w64, bajo
+ZPL-2.1 (mingw-w64.txt), y de GCC, cuya excepción para bibliotecas de
+ejecución permite distribuirlo sin condiciones adicionales.
+
 El 25 de diciembre de 2026 se agregó a gme/Snes_Spc.h un acceso de solo
 lectura a los registros DSP para comprobar el eco tras la conversión.
