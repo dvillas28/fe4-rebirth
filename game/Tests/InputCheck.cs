@@ -117,6 +117,7 @@ public partial class InputCheck : Node
             await CheckMenuSounds();
             await CheckStepsAfterAccepting();
             await CheckEveryEvent();
+            await CheckExperience();
             await CheckDefeat();
             await CheckVictory();
             await SoundUntilTheEnd();
@@ -2092,7 +2093,7 @@ public partial class InputCheck : Node
         // The new level stays until the player has read it.
         await Seconds(5);
         Check(_map.Battle.Playback.IsWaitingForPlayer);
-        Check(TextOf<LevelWindow>().StartsWith("Sigurd  Lv 6|HP|35  +1|Strength|14|Magic|0|Skill|11  +2|"));
+        Check(TextOf<LevelWindow>().StartsWith("Sigurd  Lv 6|HP|35|+1|Strength|14|Magic|0|Skill|11|+2|"));
         _map.Battle.Playback.Hurry();
         await show;
         await Frames(2);
@@ -2105,6 +2106,193 @@ public partial class InputCheck : Node
         // Nothing is left on the screen but the last message.
         Check(TextOf<MessageWindow>() == "Chapter complete");
         Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child is MessageWindow));
+    }
+
+    /// <summary>The experience and the stats go up with their sounds, and hurrying them shows how they end.</summary>
+    private async Task CheckExperience()
+    {
+        await OpenGame();
+        // A point goes up in each frame.
+        var scale = Engine.TimeScale;
+        Engine.TimeScale = 1;
+        var state = _map.Battle.State;
+        var playback = _map.Battle.Playback;
+        var sigurd = state.Unit(0);
+        var own = sigurd.PersonalStats!;
+        var gains = new Stats(1, 0, 0, 2, 0, 0, 0, 1);
+        var better = sigurd with
+        {
+            Level = 6,
+            Experience = 20,
+            PersonalStats = own with { Hp = own.Hp + 1, Skill = own.Skill + 2, Luck = own.Luck + 1 },
+        };
+        const string Before = "Sigurd  Lv 6|HP|35|Strength|14|Magic|0|Skill|11|Speed|12|Luck|7|Defense|9|Resistance|3";
+        const string First = "Sigurd  Lv 6|HP|36|+1|Strength|14|Magic|0|Skill|11|Speed|12|Luck|7|Defense|9|Resistance|3";
+        const string Second = "Sigurd  Lv 6|HP|36|+1|Strength|14|Magic|0|Skill|13|+2|Speed|12|Luck|7|Defense|9|Resistance|3";
+        const string All = "Sigurd  Lv 6|HP|36|+1|Strength|14|Magic|0|Skill|13|+2|Speed|12|Luck|8|+1|Defense|9|Resistance|3";
+        var bars = new List<int>();
+        var levels = new List<string>();
+        var heard = new List<string>();
+        // Where the value of each stat ends.
+        var edges = new HashSet<float>();
+        // In which frame each of them came, and the counter stopped.
+        var barFrames = new List<int>();
+        var soundFrames = new List<int>();
+        var silence = 0;
+        Screens.Sound.Began += Hear;
+
+        // 70 + 50: up to 99, and again from 0.
+        var show = Show(state.With(better), new ExperienceGained(0, 50), new LevelGained(0, 6, gains));
+        await Until(() => playback.IsWaitingForPlayer);
+        await Frames(1);
+        Check(bars.SequenceEqual([.. Enumerable.Range(70, 30), .. Enumerable.Range(0, 21)]));
+        Check(levels.SequenceEqual([Before, First, Second, All]));
+        Check(heard.SequenceEqual(["exp-start 70 ", "level-up 20 ", $"stat-gain  {Before}", $"stat-gain  {First}", $"stat-gain  {Second}"]));
+        Check(edges.Count == 1);
+        // As measured in the original. What comes in a frame may be seen in the next one.
+        CheckFrames(barFrames[0], soundFrames[0], 32);
+        CheckFrames(soundFrames[0], barFrames[^1], 50);
+        CheckFrames(barFrames[^1], silence, 0);
+        CheckFrames(barFrames[^1], soundFrames[1], 50);
+        CheckFrames(soundFrames[1], soundFrames[2], 107);
+        CheckFrames(soundFrames[2], soundFrames[3], 40);
+        CheckFrames(soundFrames[3], soundFrames[4], 40);
+        playback.Hurry();
+        await show;
+
+        // Without a new level, and exactly up to one, which leaves nothing.
+        await Show(state.With(sigurd with { Experience = 42 }), new ExperienceGained(0, 12));
+        Check(bars.SequenceEqual(Enumerable.Range(30, 13)));
+        await Show(state.With(sigurd), new ExperienceGained(0, 100));
+        Check(bars.SequenceEqual([.. Enumerable.Range(0, 100), 0]));
+
+        // Hurried before it begins, and halfway. The first time it shows the end, and the second one closes it.
+        foreach (var from in new[] { 70, 85, 10 })
+        {
+            show = Show(state.With(better), new ExperienceGained(0, 50), new LevelGained(0, 6, gains));
+            await Until(() => bars.LastOrDefault(-1) == from);
+            playback.Hurry();
+            await Frames(3);
+            Check(bars[^1] == 20 && !Screens.Sound.IsBusy && levels.Count == 0);
+            Check(heard.Count == (from == 70 ? 0 : 1));
+            playback.Hurry();
+            await Until(() => levels.Count > 0);
+            Check(levels.SequenceEqual([Before]));
+            if (from != 70)
+            {
+                await Until(() => levels.Count == 2);
+            }
+
+            var gained = heard.Count(sound => sound.StartsWith("stat-gain"));
+            playback.Hurry();
+            await Frames(3);
+            Check(levels[^1] == All && playback.IsWaitingForPlayer && !show.IsCompleted);
+            Check(heard.Count(sound => sound.StartsWith("stat-gain")) == gained && !Screens.Sound.IsBusy);
+            playback.Hurry();
+            await show;
+            await Frames(2);
+            Check(TextOf<LevelWindow>() == "" && TextOf<ExperienceWindow>() == "");
+        }
+
+        // With a staff or a strike: a point of HP in each frame, and a tick in one of seven.
+        var hp = new List<string>();
+        var hurt = state.With(state.Unit(1) with { Hp = 5 });
+        var foe = state.UnitAt(new Tile(51, 14))!.Id;
+        var fighter = new FighterForecast(foe, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+        foreach (var (source, begun) in new (HealingSource, BattleEvent)[]
+            {
+                (HealingSource.Staff, new StaffUsed(0, 0, 1)),
+                (HealingSource.Strike, new FightStarted(new BattleForecast(1, fighter, fighter with { UnitId = 1 }))),
+            })
+        {
+            hp.Clear();
+            Screens.Sound.Began += HearHp;
+            GetTree().ProcessFrame += WatchHp;
+            await playback.Show([begun, new UnitHealed(1, 5, 23, source, 0)], hurt, hurt.With(hurt.Unit(1) with { Hp = 23 }));
+            GetTree().ProcessFrame -= WatchHp;
+            Screens.Sound.Began -= HearHp;
+            Check(hp.Where(text => !text.StartsWith("exp-tick")).SequenceEqual(Enumerable.Range(5, 19).Select(value => $"{value}/33")));
+            Check(hp.Where(text => text.StartsWith("exp-tick")).SequenceEqual(["exp-tick 6/33", "exp-tick 13/33", "exp-tick 20/33"]));
+        }
+
+        Screens.Sound.Began -= Hear;
+        Engine.TimeScale = scale;
+
+        string? HpShown() => _map.Interface.GetChildren().OfType<HpWindow>().SelectMany(LabelsIn).LastOrDefault()?.Text;
+
+        void WatchHp()
+        {
+            if (HpShown() is { } text && !hp.Contains(text))
+            {
+                hp.Add(text);
+            }
+        }
+
+        void HearHp(string name)
+        {
+            if (name == "exp-tick")
+            {
+                hp.Add($"{name} {HpShown()}");
+            }
+        }
+
+        async Task Show(BattleState after, params BattleEvent[] events)
+        {
+            bars.Clear();
+            levels.Clear();
+            heard.Clear();
+            barFrames.Clear();
+            soundFrames.Clear();
+            silence = 0;
+            GetTree().ProcessFrame += Watch;
+            await playback.Show(events, state, after);
+            GetTree().ProcessFrame -= Watch;
+        }
+
+        void Watch()
+        {
+            if (_map.Interface.GetChildren().OfType<ExperienceWindow>().SingleOrDefault() is { } window && bars.LastOrDefault(-1) != window.Total)
+            {
+                bars.Add(window.Total);
+                barFrames.Add(Now());
+            }
+
+            // Nothing else sounds before the new level.
+            if (heard.Count == 1 && silence == 0 && !Screens.Sound.IsBusy)
+            {
+                silence = Now();
+            }
+
+            if (TextOf<LevelWindow>() is { Length: > 0 } text && levels.LastOrDefault() != text)
+            {
+                levels.Add(text);
+            }
+
+            // The first label is the title.
+            edges.UnionWith(_map.Interface.GetChildren().OfType<LevelWindow>().SelectMany(LabelsIn).Skip(1)
+                .Where(label => char.IsAsciiDigit(label.Text.FirstOrDefault())).Select(label => label.GetGlobalRect().End.X));
+        }
+
+        void Hear(string name)
+        {
+            heard.Add($"{name} {_map.Interface.GetChildren().OfType<ExperienceWindow>().SingleOrDefault()?.Total} {TextOf<LevelWindow>()}");
+            soundFrames.Add(Now());
+        }
+
+        static int Now() => (int)Engine.GetProcessFrames();
+
+        void CheckFrames(int from, int to, int expected, [CallerLineNumber] int line = 0) =>
+            Check(Math.Abs(to - from - expected) <= 1, $"{to - from} frames, not {expected}", line);
+
+        async Task Until(Func<bool> isSo)
+        {
+            for (var i = 0; !isSo() && i < 1000; i++)
+            {
+                await Frames(1);
+            }
+
+            Check(isSo());
+        }
     }
 
     /// <summary>Lets the enemies win.</summary>
