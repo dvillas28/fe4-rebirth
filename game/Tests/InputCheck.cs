@@ -2135,6 +2135,10 @@ public partial class InputCheck : Node
         var heard = new List<string>();
         // Where the value of each stat ends.
         var edges = new HashSet<float>();
+        // In which frame each of them came, and the counter stopped.
+        var barFrames = new List<int>();
+        var soundFrames = new List<int>();
+        var silence = 0;
         Screens.Sound.Began += Hear;
 
         // 70 + 50: up to 99, and again from 0.
@@ -2145,6 +2149,14 @@ public partial class InputCheck : Node
         Check(levels.SequenceEqual([Before, First, Second, All]));
         Check(heard.SequenceEqual(["exp-start 70 ", "level-up 20 ", $"stat-gain  {Before}", $"stat-gain  {First}", $"stat-gain  {Second}"]));
         Check(edges.Count == 1);
+        // As measured in the original. What comes in a frame may be seen in the next one.
+        CheckFrames(barFrames[0], soundFrames[0], 32);
+        CheckFrames(soundFrames[0], barFrames[^1], 50);
+        CheckFrames(barFrames[^1], silence, 0);
+        CheckFrames(barFrames[^1], soundFrames[1], 50);
+        CheckFrames(soundFrames[1], soundFrames[2], 107);
+        CheckFrames(soundFrames[2], soundFrames[3], 40);
+        CheckFrames(soundFrames[3], soundFrames[4], 40);
         playback.Hurry();
         await show;
 
@@ -2182,17 +2194,26 @@ public partial class InputCheck : Node
             Check(TextOf<LevelWindow>() == "" && TextOf<ExperienceWindow>() == "");
         }
 
-        // A staff: a point of HP in each frame, and a tick in one of seven.
+        // With a staff or a strike: a point of HP in each frame, and a tick in one of seven.
         var hp = new List<string>();
-        Screens.Sound.Began += HearHp;
-        GetTree().ProcessFrame += WatchHp;
         var hurt = state.With(state.Unit(1) with { Hp = 5 });
-        await playback.Show(
-            [new StaffUsed(0, 0, 1), new UnitHealed(1, 5, 23, HealingSource.Staff, 0)], hurt, hurt.With(hurt.Unit(1) with { Hp = 23 }));
-        GetTree().ProcessFrame -= WatchHp;
-        Screens.Sound.Began -= HearHp;
-        Check(hp.Where(text => !text.StartsWith("exp-tick")).SequenceEqual(Enumerable.Range(5, 19).Select(value => $"{value}/33")));
-        Check(hp.Where(text => text.StartsWith("exp-tick")).SequenceEqual(["exp-tick 6/33", "exp-tick 13/33", "exp-tick 20/33"]));
+        var foe = state.UnitAt(new Tile(51, 14))!.Id;
+        var fighter = new FighterForecast(foe, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+        foreach (var (source, begun) in new (HealingSource, BattleEvent)[]
+            {
+                (HealingSource.Staff, new StaffUsed(0, 0, 1)),
+                (HealingSource.Strike, new FightStarted(new BattleForecast(1, fighter, fighter with { UnitId = 1 }))),
+            })
+        {
+            hp.Clear();
+            Screens.Sound.Began += HearHp;
+            GetTree().ProcessFrame += WatchHp;
+            await playback.Show([begun, new UnitHealed(1, 5, 23, source, 0)], hurt, hurt.With(hurt.Unit(1) with { Hp = 23 }));
+            GetTree().ProcessFrame -= WatchHp;
+            Screens.Sound.Began -= HearHp;
+            Check(hp.Where(text => !text.StartsWith("exp-tick")).SequenceEqual(Enumerable.Range(5, 19).Select(value => $"{value}/33")));
+            Check(hp.Where(text => text.StartsWith("exp-tick")).SequenceEqual(["exp-tick 6/33", "exp-tick 13/33", "exp-tick 20/33"]));
+        }
 
         Screens.Sound.Began -= Hear;
         Engine.TimeScale = scale;
@@ -2220,6 +2241,9 @@ public partial class InputCheck : Node
             bars.Clear();
             levels.Clear();
             heard.Clear();
+            barFrames.Clear();
+            soundFrames.Clear();
+            silence = 0;
             GetTree().ProcessFrame += Watch;
             await playback.Show(events, state, after);
             GetTree().ProcessFrame -= Watch;
@@ -2230,6 +2254,13 @@ public partial class InputCheck : Node
             if (_map.Interface.GetChildren().OfType<ExperienceWindow>().SingleOrDefault() is { } window && bars.LastOrDefault(-1) != window.Total)
             {
                 bars.Add(window.Total);
+                barFrames.Add(Now());
+            }
+
+            // Nothing else sounds before the new level.
+            if (heard.Count == 1 && silence == 0 && !Screens.Sound.IsBusy)
+            {
+                silence = Now();
             }
 
             if (TextOf<LevelWindow>() is { Length: > 0 } text && levels.LastOrDefault() != text)
@@ -2242,8 +2273,16 @@ public partial class InputCheck : Node
                 .Where(label => char.IsAsciiDigit(label.Text.FirstOrDefault())).Select(label => label.GetGlobalRect().End.X));
         }
 
-        void Hear(string name) => heard.Add(
-            $"{name} {_map.Interface.GetChildren().OfType<ExperienceWindow>().SingleOrDefault()?.Total} {TextOf<LevelWindow>()}");
+        void Hear(string name)
+        {
+            heard.Add($"{name} {_map.Interface.GetChildren().OfType<ExperienceWindow>().SingleOrDefault()?.Total} {TextOf<LevelWindow>()}");
+            soundFrames.Add(Now());
+        }
+
+        static int Now() => (int)Engine.GetProcessFrames();
+
+        void CheckFrames(int from, int to, int expected, [CallerLineNumber] int line = 0) =>
+            Check(Math.Abs(to - from - expected) <= 1, $"{to - from} frames, not {expected}", line);
 
         async Task Until(Func<bool> isSo)
         {

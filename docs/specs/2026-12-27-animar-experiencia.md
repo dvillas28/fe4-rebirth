@@ -4,7 +4,7 @@
 
 Con las animaciones en el mapa (desensamblado 6d88911,
 `engine/battle/map_battle_hud.asm` y `map_battle.asm`). Los tiempos, en cuadros
-de 1/60 s, se midieron en Mesen.
+de 1/60 s, se midieron en Mesen, salvo donde dice que son del código.
 
 1. **Experiencia.** La ventana abre con la experiencia anterior. A los 31 o 32
    cuadros empieza el sonido $0B, y desde el cuadro siguiente sube un punto por
@@ -14,10 +14,11 @@ de 1/60 s, se midieron en Mesen.
    $91.
 3. **Aumentos.** El primero sale 107 cuadros después de $91, 123 desde el aviso.
    Cada uno aparece con $23, cada 40 cuadros. Una estadística que no sube
-   agrega un cuadro.
-4. **HP al curar en el mapa.** Suben uno por cuadro, con $0D cada 7.
+   agrega un cuadro, según el código.
+4. **HP al curar en el mapa.** Suben uno por cuadro, según el código, con $0D
+   cada 7.
 
-El jugador no puede apurar nada de esto.
+En ese código no hay nada que permita apurarlo.
 
 ## Qué se eligió
 
@@ -41,7 +42,8 @@ El jugador no puede apurar nada de esto.
   ficha. Restar el aumento al total fallaría si el total está en su tope.
 - Los HP al curar con bastón suben uno por cuadro, junto con su sonido, como en el
   original. Antes se repartían en al menos 0,55 s y seguían subiendo después del
-  último sonido. La cifra sobre la unidad y el brillo duran lo mismo que antes.
+  último sonido. Vale también para los que se recuperan con un golpe, que antes
+  aparecían de una vez. La cifra sobre la unidad y el brillo duran lo mismo que antes.
 
 ## Diferencias con el original
 
