@@ -34,6 +34,12 @@ public sealed record CharacterData
     /// <summary>Item IDs the character starts with.</summary>
     public required IReadOnlyList<int> ItemIds { get; init; }
 
+    /// <summary>
+    /// The numbers of those items among the ones that exist once in the game, in the same order. Null for generic enemies,
+    /// whose items are not among them.
+    /// </summary>
+    public IReadOnlyList<int>? ItemNumbers { get; init; }
+
     /// <summary>Added to the class's base stats. Null when the character has none of its own.</summary>
     public Stats? PersonalStats { get; init; }
 
@@ -48,13 +54,22 @@ public sealed record CharacterData
 
     public int? FatherId { get; init; }
 
+    /// <summary>Whom it loves as soon as both are in the player's army, by its ID. Null for almost everyone.</summary>
+    public int? DestinedLoverId { get; init; }
+
     public int? LeadershipStars { get; init; }
 
     /// <summary>As stored in the ROM, not yet converted to gold.</summary>
     public int? RawMoney { get; init; }
 
-    /// <summary>The item an enemy drops, if any.</summary>
+    /// <summary>An item that exists once in the game and goes to who defeats this character, if any.</summary>
     public int? DropItemId { get; init; }
+
+    /// <summary>
+    /// The number of that item among the ones that exist once. Characters of different chapters can share one, and it
+    /// goes to who defeats the first.
+    /// </summary>
+    public int? DropId { get; init; }
 }
 
 public sealed record ClassData
@@ -98,10 +113,19 @@ public sealed record ItemData
     /// <summary>Only known with the English ROM.</summary>
     public string? EnglishName { get; init; }
 
+    /// <summary>What the original says that it does. Null if it says nothing.</summary>
+    public string? JapaneseDescription { get; init; }
+
+    /// <summary>The same in English. Only known with the English ROM.</summary>
+    public string? EnglishDescription { get; init; }
+
     public required EquipmentType EquipmentType { get; init; }
 
     /// <summary>Null when the item never breaks.</summary>
     public int? Durability { get; init; }
+
+    /// <summary>The item it becomes when it runs out of uses. Null for rings.</summary>
+    public int? BrokenItemId { get; init; }
 
     public required int Cost { get; init; }
 

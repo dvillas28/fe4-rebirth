@@ -7,30 +7,37 @@ public sealed class TableExtractor
 {
     private const int NoItem = 0xFF;
     private const int Unbreakable = 0xFF;
-    private const int PlayerItemsAddress = 0x83F489;
-    private const int PlayerItemCount = 140;
+    private const int WeaponTypeCount = 10;
 
     private readonly Rom _japanese;
     private readonly EnglishNameExtractor? _englishNames;
+    private readonly DescriptionExtractor _descriptions;
     private readonly OffsetTable _classNames;
     private readonly OffsetTable _classes;
     private readonly OffsetTable _characterNames;
     private readonly OffsetTable _characters;
     private readonly OffsetTable _itemNames;
     private readonly OffsetTable _items;
+    private readonly OffsetTable _brokenItems;
+    private readonly PlayerItems _playerItems;
+    private readonly IReadOnlyDictionary<int, int> _destinedLovers;
 
     /// <param name="japanese">Where every value comes from.</param>
-    /// <param name="english">Where English names come from, if given.</param>
+    /// <param name="english">Where English names and descriptions come from, if given.</param>
     public TableExtractor(Rom japanese, Rom? english = null)
     {
         _japanese = japanese;
         _englishNames = english is null ? null : new EnglishNameExtractor(english);
+        _descriptions = new DescriptionExtractor(japanese, english);
         _classNames = new OffsetTable(japanese, 0x838AB3, 72);
         _classes = new OffsetTable(japanese, 0x838F35, 72);
         _characterNames = new OffsetTable(japanese, 0x839A59, 570);
         _characters = new OffsetTable(japanese, 0x83ADF5, 569);
         _itemNames = new OffsetTable(japanese, 0x83DC12, 138);
         _items = new OffsetTable(japanese, 0x83E9D0, 138);
+        _brokenItems = new OffsetTable(japanese, 0x87E2DC, WeaponTypeCount);
+        _playerItems = new PlayerItems(japanese);
+        _destinedLovers = new LoverExtractor(japanese).ExtractDestined();
     }
 
     public GameData Extract() => new(
@@ -79,6 +86,10 @@ public sealed class TableExtractor
                 _japanese.Word(address + 0x1C) | _japanese.Byte(address + 0x1E) << 16),
             HolyBlood = ReadHolyBlood(address + 0x1F),
             ItemIds = ReadItems(address + 0x23, usesPlayerItems),
+            ItemNumbers = usesPlayerItems ? ReadItems(address + 0x23, usesPlayerItems: false) : null,
+            DestinedLoverId = _destinedLovers.TryGetValue(id, out var lover) ? lover : null,
+            DropItemId = ReadDrop(address + 0x25) is { } drop ? _playerItems.ItemOf(drop) : null,
+            DropId = ReadDrop(address + 0x25),
         };
     }
 
@@ -97,6 +108,7 @@ public sealed class TableExtractor
             GenerationId = _japanese.Byte(address + 0x07),
             Gender = Defined<Gender>(_japanese.Byte(address + 0x08)),
             ItemIds = ReadItems(address + 0x09, usesPlayerItems: true),
+            ItemNumbers = ReadItems(address + 0x09, usesPlayerItems: false),
         };
     }
 
@@ -104,7 +116,6 @@ public sealed class TableExtractor
     {
         var id = _japanese.Word(address + 0x01);
         var nameId = _japanese.Word(address + 0x03);
-        var drop = _japanese.Byte(address + 0x0C);
         return new CharacterData
         {
             Id = id,
@@ -116,7 +127,8 @@ public sealed class TableExtractor
             Level = _japanese.Byte(address + 0x07),
             LeadershipStars = _japanese.Byte(address + 0x08),
             ItemIds = ReadItems(address + 0x0A, usesPlayerItems: false),
-            DropItemId = drop == NoItem ? null : PlayerItem(drop),
+            DropItemId = ReadDrop(address + 0x0C) is { } drop ? _playerItems.ItemOf(drop) : null,
+            DropId = ReadDrop(address + 0x0C),
         };
     }
 
@@ -148,21 +160,42 @@ public sealed class TableExtractor
         var nameId = _japanese.Byte(address);
         var type = Defined<EquipmentType>(_japanese.Byte(address + 0x01));
         var durability = _japanese.Byte(address + 0x02);
+        var rank = Defined<WeaponRank>(_japanese.Byte(address + 0x07));
+        var weapon = type == EquipmentType.Ring ? null : ReadWeapon(address + 0x0A);
         return new ItemData
         {
             Id = id,
             JapaneseName = Names.Japanese(_japanese, _itemNames[nameId]),
             EnglishName = _englishNames?.OfItem(id, nameId),
+            JapaneseDescription = _descriptions.OfItem(nameId),
+            EnglishDescription = _descriptions.EnglishOfItem(id, nameId),
             EquipmentType = type,
             Durability = durability == Unbreakable ? null : durability,
+            BrokenItemId = weapon is null ? null : ReadBrokenItem(id, weapon.Type, rank),
             Cost = _japanese.Word(address + 0x03),
             StatBonusId = _japanese.Byte(address + 0x05),
             StaffEffectId = _japanese.Byte(address + 0x06),
-            Rank = Defined<WeaponRank>(_japanese.Byte(address + 0x07)),
+            Rank = rank,
             Skills = SkillBits.OfItem(_japanese.Word(address + 0x08)),
-            Weapon = type == EquipmentType.Ring ? null : ReadWeapon(address + 0x0A),
+            Weapon = weapon,
         };
     }
+
+    /// <summary>Each type has an item for the holy weapons and then one for each rank, from A to C.</summary>
+    private int ReadBrokenItem(int id, WeaponType type, WeaponRank rank)
+    {
+        if (rank == WeaponRank.None)
+        {
+            throw new RomException($"Item {id} can break, but it has no rank that tells what it becomes.");
+        }
+
+        var broken = _japanese.Byte(_brokenItems[(int)type] + (rank == WeaponRank.Holy ? 0 : (int)rank + 1));
+        return broken < _items.Count
+            ? broken
+            : throw new RomException($"Item {id} becomes the unknown item {broken} when it breaks.");
+    }
+
+    private int? ReadDrop(int address) => _japanese.Byte(address) is var drop && drop == NoItem ? null : drop;
 
     private WeaponData ReadWeapon(int address)
     {
@@ -213,17 +246,12 @@ public sealed class TableExtractor
         {
             if (item != NoItem)
             {
-                items.Add(usesPlayerItems ? PlayerItem(item) : item);
+                items.Add(usesPlayerItems ? _playerItems.ItemOf(item) : item);
             }
         }
 
         return items;
     }
-
-    /// <summary>The item behind a player item ID, counted from 1.</summary>
-    private int PlayerItem(int playerItemId) => playerItemId is >= 1 and <= PlayerItemCount
-        ? _japanese.Byte(PlayerItemsAddress + playerItemId - 1)
-        : throw new RomException($"Unknown player item {playerItemId}.");
 
     private string CharacterName(int nameId) => Names.Japanese(_japanese, _characterNames[nameId]);
 

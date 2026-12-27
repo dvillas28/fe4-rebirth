@@ -16,17 +16,27 @@ public sealed class BattleSetup(GameData data, HolyBloodData holyBlood)
 
     public BattleState Start(ChapterData chapter, BattleMap map)
     {
+        RequireMapOf(chapter, map);
+        return new BattleState(
+            map,
+            chapter.Armies,
+            chapter.StartingUnits.Select((placement, id) => Create(id, placement with { Formation = GroupSlot(placement) })),
+            chapter.Locations);
+    }
+
+    // Group entries encode an unspecified slot as $FF. Deployment keeps its low five bits.
+    // Individual arrivals have no such byte, so Create must not do this for every null.
+    internal static int? GroupSlot(UnitPlacement placement) =>
+        placement is { Ai: not null, Formation: null } ? 31 : placement.Formation;
+
+    /// <summary>Throws <see cref="InvalidDataException"/> if a map does not have the size that a chapter needs.</summary>
+    internal static void RequireMapOf(ChapterData chapter, BattleMap map)
+    {
         if (map.Width != chapter.MapWidth || map.Height != chapter.MapHeight)
         {
             throw new InvalidDataException(
                 $"The chapter needs a {chapter.MapWidth}x{chapter.MapHeight} map, but this one is {map.Width}x{map.Height}.");
         }
-
-        return new BattleState(
-            map,
-            chapter.Armies,
-            chapter.StartingUnits.Select((placement, id) => Create(id, placement)),
-            chapter.Locations);
     }
 
     /// <summary>Creates a unit with all its HP and its first usable weapon equipped.</summary>
@@ -65,16 +75,20 @@ public sealed class BattleSetup(GameData data, HolyBloodData holyBlood)
 
     private ImmutableArray<InventoryItem> InventoryOf(CharacterData character)
     {
+        var items = character.ItemIds.Select((id, place) => (Id: id, Number: character.ItemNumbers?[place]));
         // An enemy also carries what it drops, which may already be among its items.
-        var ids = character.DropItemId is { } drop && !character.ItemIds.Contains(drop)
-            ? character.ItemIds.Append(drop)
-            : character.ItemIds;
+        if (character.DropItemId is { } drop && !character.ItemIds.Contains(drop))
+        {
+            items = items.Append((drop, character.DropId));
+        }
+
         // The original only counts the uses of the player's items.
         var wearsOut = character.Kind == CharacterKind.Static;
         return
         [
-            .. ids.Select(id => Find(_items, id, "item"))
-                .Select(item => new InventoryItem(item, wearsOut ? item.Durability : null)),
+            .. items.Select(carried => (Item: Find(_items, carried.Id, "item"), carried.Number))
+                .Select(carried => new InventoryItem(
+                    carried.Item, wearsOut ? carried.Item.Durability : null, Number: carried.Number)),
         ];
     }
 

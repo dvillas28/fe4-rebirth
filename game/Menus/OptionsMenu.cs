@@ -1,0 +1,62 @@
+using Fe4.Game.Play;
+
+namespace Fe4.Game.Menus;
+
+/// <summary>What the player can change, for the title and for the map.</summary>
+public static class OptionsMenu
+{
+    private const int VolumeStep = 10;
+
+    /// <summary>
+    /// Returns the menu with what is chosen now. Choosing an option goes to its next value, and around at the end. Left and right
+    /// go to the one before or after. Each change is applied and saved at once.
+    /// </summary>
+    /// <param name="selected">The option marked at first.</param>
+    /// <param name="reopen">Shows the menu again with the option at this place marked, because its texts have changed.</param>
+    public static ChoiceMenu Create(GameSettings settings, int selected, Action<int> reopen)
+    {
+        List<Choice> choices = [];
+        Add("Forecast", settings.ForecastPlace == ForecastPlace.Side ? "At the side" : "At the bottom",
+            step => settings.ForecastPlace = Next(settings.ForecastPlace, step));
+        Add("Damage and HP left", settings.ShowsOutcome ? "On" : "Off", _ => settings.ShowsOutcome = !settings.ShowsOutcome);
+        Add("Castle", settings.CastleView == CastleView.Full ? "Full screen" : "Over the map",
+            step => settings.CastleView = Next(settings.CastleView, step));
+        Add("Text speed", settings.TextSpeed.ToString(), step => settings.TextSpeed = Next(settings.TextSpeed, step));
+        AddVolume("Music", settings.MusicVolume, volume => settings.MusicVolume = volume);
+        AddVolume("Sound effects", settings.EffectsVolume, volume => settings.EffectsVolume = volume);
+        Add("Display", settings.IsFullScreen ? "Full screen" : "Window", _ =>
+        {
+            settings.IsFullScreen = !settings.IsFullScreen;
+            // Only here: the player may have changed the window in another way.
+            settings.ApplyDisplay();
+        });
+        return new ChoiceMenu(choices, selected) { SelectionSound = "menu-switch" };
+
+        void AddVolume(string name, int volume, Action<int> change) => Add(
+            name,
+            $"{volume}%",
+            step => change(Math.Clamp(volume + step * VolumeStep, 0, GameSettings.FullVolume)),
+            () => change(volume == GameSettings.FullVolume ? 0 : Math.Min(volume + VolumeStep, GameSettings.FullVolume)));
+
+        void Add(string name, string value, Action<int> change, Action? choose = null)
+        {
+            var place = choices.Count;
+            choices.Add(new Choice(name, () => Do(choose ?? (() => change(1))), value) { Change = step => Do(() => change(step)) });
+
+            void Do(Action action)
+            {
+                action();
+                settings.ApplyVolumes();
+                settings.Save();
+                reopen(place);
+            }
+        }
+    }
+
+    private static T Next<T>(T value, int step)
+        where T : struct, Enum
+    {
+        var values = Enum.GetValues<T>();
+        return values[(Array.IndexOf(values, value) + step + values.Length) % values.Length];
+    }
+}

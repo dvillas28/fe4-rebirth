@@ -29,6 +29,7 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
         Assert.Equal([new HolyBlood(HolyBloodline.Baldr, IsMajor: true)], sigurd.HolyBlood);
         // Player item IDs are resolved: a Steel Sword and an Iron Lance.
         Assert.Equal(["はがねの剣", "てつのやり"], sigurd.ItemIds.Select(id => fixture.Data.Items[id].JapaneseName));
+        Assert.Equal(sigurd.ItemIds.Count, sigurd.ItemNumbers!.Distinct().Count());
     }
 
     [Fact]
@@ -77,6 +78,30 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
         Assert.Null(ring.Durability);
     }
 
+    [Theory]
+    [InlineData(0, 27)] // Iron sword
+    [InlineData(21, 122)] // Tyrfing
+    [InlineData(28, 39)] // Iron lance
+    [InlineData(49, 57)] // Iron bow
+    [InlineData(63, 86)] // Elfire
+    [InlineData(91, 104)] // Physic
+    [InlineData(98, 136)] // Valkyria
+    public void ItemsBecomeOthersWhenTheyBreak(int id, int broken) =>
+        Assert.Equal(broken, fixture.Data.Items[id].BrokenItemId);
+
+    [Fact]
+    public void OnlyRingsNeverBreak() => Assert.All(
+        fixture.Data.Items,
+        item => Assert.Equal(item.EquipmentType == EquipmentType.Ring, item.BrokenItemId is null));
+
+    [Theory]
+    [InlineData(288, 69, 87)] // Ishtore, with stats of his own
+    [InlineData(170, 117, 117)] // Duvall
+    [InlineData(353, 117, 117)] // Travant, with the same ring as Duvall
+    [InlineData(1, null, null)] // Sigurd
+    public void SomeCharactersDropAnItem(int id, int? item, int? drop) => Assert.Equal(
+        (item, drop), (fixture.Data.Characters[id - 1].DropItemId, fixture.Data.Characters[id - 1].DropId));
+
     [Fact]
     public void EveryReferenceExists()
     {
@@ -86,7 +111,9 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
         {
             Assert.InRange(character.ClassId, 0, data.Classes.Count - 1);
             Assert.All(character.ItemIds, id => Assert.InRange(id, 0, data.Items.Count - 1));
+            Assert.InRange(character.DropItemId ?? 0, 0, data.Items.Count - 1);
         });
+        Assert.All(data.Items, item => Assert.InRange(item.BrokenItemId ?? 0, 0, data.Items.Count - 1));
     }
 
     [Fact]
@@ -133,7 +160,7 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
         Assert.Equal(name, fixture.Data.Items[id].EnglishName);
 
     [Fact]
-    public void TheEnglishRomOnlyAddsNames()
+    public void TheEnglishRomOnlyAddsNamesAndDescriptions()
     {
         var folder = Directory.CreateTempSubdirectory("fe4-").FullName;
         var japaneseFolder = Directory.CreateTempSubdirectory("fe4-").FullName;
@@ -143,7 +170,7 @@ public class TableExtractorTests(ExtractedDataFixture fixture) : IClassFixture<E
             new GameData(
                 [.. data.Characters.Select(character => character with { EnglishName = null })],
                 [.. data.Classes.Select(unitClass => unitClass with { EnglishName = null })],
-                [.. data.Items.Select(item => item with { EnglishName = null })]).Save(folder);
+                [.. data.Items.Select(item => item with { EnglishName = null, EnglishDescription = null })]).Save(folder);
             fixture.JapaneseData.Save(japaneseFolder);
 
             foreach (var file in Directory.GetFiles(folder))

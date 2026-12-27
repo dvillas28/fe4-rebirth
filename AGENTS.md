@@ -61,7 +61,7 @@ Todo commit posterior al informe se revisa antes de integrar. Basta con revisar 
 
 # Reglas de código
 
-- Código, comentarios y commits en inglés. Documentación y tickets en español.
+- Código, comentarios, commits, `README.md` y plantillas de issues en inglés. El resto de la documentación y los tickets, en español.
 - Las advertencias del compilador son errores.
 - Las pruebas de `Fe4.Core` arman sus propios datos y corren sin ROM.
 - El azar se recibe como dependencia. Nada usa `System.Random` ni estado global.
@@ -80,8 +80,11 @@ Todo commit posterior al informe se revisa antes de integrar. Basta con revisar 
 - `dev`: integración. Las tareas entran con squash: una tarea, un commit.
 - `tipo/dan-51-nombre-en-ingles`: una sola tarea, sale de `dev`. Tipos: feat, fix, docs, refactor, test, chore.
 - Mensajes con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en inglés. El título del PR se vuelve el mensaje del squash, y su descripción termina en `Fixes DAN-51`.
+- Cada agente se incluye como coautor en todos sus commits y en el mensaje del squash: `Co-authored-by: Codex <noreply@openai.com>` o `Co-authored-by: Claude Code <noreply@anthropic.com>`. Si participaron los dos, van las dos líneas.
 - Nunca `git add .`: agregar archivos específicos y revisar `git diff --cached`.
 - Push, PR e integración en `dev`, según el [ciclo de una tarea](#ciclo-de-una-tarea). Integrar en `main` y publicar, solo cuando el usuario lo pide.
+
+El equipo no tiene memoria para dos tareas pesadas a la vez. `tools/check.sh` y las comparaciones con Mesen esperan su turno solas, y puede tomar varios minutos: no se cancelan ni se saltan. Todo lo demás que sea pesado, como exportar, correr todas las pruebas o abrir el juego o un emulador, se corre con `tools/heavy.py <comando>`.
 
 Cada tarea usa su propio worktree. Git no copia las ROMs, así que hay que enlazarlas:
 
@@ -101,13 +104,13 @@ Cuando el usuario pide publicar una:
 1. En un PR a `dev`, poner el número en `config/version` de `game/project.godot` y actualizar en el README lo que ya se puede hacer.
 2. Abrir un PR de `dev` a `main` titulado `chore: release v0.1.0` e integrarlo con merge commit cuando pase la CI. No necesita otra revisión, porque solo trae tareas ya revisadas. Después de `git fetch origin`, `git diff origin/dev origin/main` no debe mostrar nada.
 3. Crear el tag en el merge commit de ese PR, que entrega `gh pr view <número> --json mergeCommit`: `git tag -a v0.1.0 -m "v0.1.0" <commit>` y `git push origin v0.1.0`.
-4. Publicar la release con un resumen en español y la lista de PRs: `gh release create v0.1.0 --verify-tag --prerelease --title v0.1.0 --notes-file <resumen> --generate-notes`. Desde `v1.0.0` va sin `--prerelease`.
+4. Desde el commit del tag, ejecutar `tools/heavy.py python3 tools/release.py` según el README. Si termina correctamente, probar los dos ZIP verificados y adjuntarlos al publicar con un resumen en español y la lista de PRs. El resumen incluye el texto de `licenses/dotnet-windows.txt`, completo y sin traducir, porque quien descarga desde Releases no pasa por el README. Para v0.1.0, usar `gh release create v0.1.0 dist/$(git rev-parse HEAD)/FE4-{linux,windows}-x86_64.zip --verify-tag --prerelease --title v0.1.0 --notes-file <resumen> --generate-notes`. Desde `v1.0.0` va sin `--prerelease`.
 
 Un tag publicado no se mueve: si algo salió mal, se publica otra versión. Nunca se adjuntan ROMs, datos extraídos ni exportaciones de prueba, que incluyen rutas de la máquina.
 
 # Seguimiento
 
-El avance vive solo en el proyecto [FE4 Remake](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0) de Linear. En el repositorio no hay listas de pendientes ni estados.
+El avance vive solo en el proyecto [FE4 Rebirth](https://linear.app/daniel-villasenor/project/fe4-rebirth-88971e5811d0) de Linear. En el repositorio no hay listas de pendientes ni estados.
 
 - Lo que aparece fuera del alcance de un ticket va en un ticket nuevo.
 - Lo que se descarta pasa a *Canceled* con el motivo. No se borra.

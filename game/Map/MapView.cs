@@ -1,3 +1,4 @@
+using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Godot;
 
@@ -10,6 +11,9 @@ public partial class MapView : TileMapLayer
     private const int StillTiles = 0;
     private const int AnimatedTiles = 1;
     private const float TicksPerSecond = 60;
+
+    /// <summary>The place in the animation of each tile that moves.</summary>
+    private Dictionary<int, int> _animatedRows = [];
 
     /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the files are not usable.</summary>
     public void Show(MapData map, string folder)
@@ -24,22 +28,53 @@ public partial class MapView : TileMapLayer
         TileSet = tiles;
         TextureFilter = TextureFilterEnum.Nearest;
 
-        var animatedRows = animation.Tiles.Index().ToDictionary(entry => entry.Item, entry => entry.Index);
+        _animatedRows = animation.Tiles.Index().ToDictionary(entry => entry.Item, entry => entry.Index);
         Clear();
         for (var y = 0; y < map.Height; y++)
         {
             for (var x = 0; x < map.Width; x++)
             {
-                var tile = map.Tiles[y][x];
-                if (animatedRows.TryGetValue(tile, out var row))
-                {
-                    SetCell(new Vector2I(x, y), AnimatedTiles, new Vector2I(0, row));
-                }
-                else
-                {
-                    SetCell(new Vector2I(x, y), StillTiles, new Vector2I(tile % TilesPerRow, tile / TilesPerRow));
-                }
+                Put(x, y, map.Tiles[y][x]);
             }
+        }
+    }
+
+    /// <summary>Replaces some tiles.</summary>
+    public void Change(TileChange change)
+    {
+        foreach (var (x, y, number) in change.Changed)
+        {
+            Put(x, y, number);
+        }
+    }
+
+    /// <summary>Puts the tiles that a battle has changed until now.</summary>
+    public void ShowChanges(BattleMap battle)
+    {
+        foreach (var (place, number) in battle.ReplacedTiles)
+        {
+            Put(place.X, place.Y, number);
+        }
+    }
+
+    /// <summary>Puts the banner of who has a castle.</summary>
+    public void ShowBanner(LocationData castle, BattleState battle)
+    {
+        if (battle.BannerOf(castle) is { } tile)
+        {
+            Put(castle.Banner!.X, castle.Banner.Y, tile);
+        }
+    }
+
+    private void Put(int x, int y, int tile)
+    {
+        if (_animatedRows.TryGetValue(tile, out var row))
+        {
+            SetCell(new Vector2I(x, y), AnimatedTiles, new Vector2I(0, row));
+        }
+        else
+        {
+            SetCell(new Vector2I(x, y), StillTiles, new Vector2I(tile % TilesPerRow, tile / TilesPerRow));
         }
     }
 

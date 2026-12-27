@@ -48,14 +48,14 @@ public sealed partial record MapSpriteData(
         try
         {
             using var stream = File.OpenRead(path);
-            var sprites = JsonSerializer.Deserialize<MapSpriteData>(stream, JsonFormat.Options)
+            var sprites = JsonSerializer.Deserialize<MapSpriteData>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             sprites.Validate();
             return sprites;
         }
         catch (Exception error) when (error is JsonException or InvalidDataException)
         {
-            throw new InvalidDataException($"{path} does not describe the map sprites. {error.Message}", error);
+            throw new InvalidDataException($"{path} does not describe the map sprites. {error.Message} Run the extractor again, as the README says.", error);
         }
     }
 

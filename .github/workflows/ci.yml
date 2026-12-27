@@ -23,6 +23,12 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Test battle state comparison
+        run: python3 tools/test_state.py
+
+      - name: Test release inspection
+        run: python3 tools/test_release.py
+
       - name: Format
         run: dotnet format FE4.slnx --verify-no-changes
 
@@ -33,3 +39,13 @@ jobs:
       # tools/check.sh runs everything locally.
       - name: Test
         run: dotnet test --no-build
+
+  windows-audio:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet test --project tests/Fe4.Extractor.Tests

@@ -5,7 +5,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../Fe4.Core/Fe4.Core.csproj" />
+    <Compile Remove="*.cs" />
+    <Compile Include="Program.cs" />
+    <ProjectReference Include="../Fe4.Extraction/Fe4.Extraction.csproj" />
   </ItemGroup>
-
 </Project>

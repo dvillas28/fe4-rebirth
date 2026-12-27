@@ -12,9 +12,22 @@ public sealed class BattleSetupTests
     private static readonly BattleMap Map = new([[3, 3]]);
 
     [Fact]
+    public void InitialGroupKeepsTheLowFiveBitsOfTheMissingSlot()
+    {
+        var placement = new UnitPlacement(1, 0, 0, 0, false, 1, null);
+        Assert.Equal(31, Assert.Single(Start(TestData.Character(), placement).Units).Formation);
+    }
+
+    [Fact]
     public void UnitStartsAsItsCharacterAndItsPlacementSay()
     {
-        var character = TestData.Character() with { ItemIds = [Lance, Sword], Level = 4, PersonalStats = TestData.All(33) };
+        var character = TestData.Character() with
+        {
+            ItemIds = [Lance, Sword],
+            ItemNumbers = [8, 3],
+            Level = 4,
+            PersonalStats = TestData.All(33),
+        };
 
         var unit = Assert.Single(Start(character, new UnitPlacement(1, 1, 0, 0, true, 2, 3)).Units);
 
@@ -22,6 +35,7 @@ public sealed class BattleSetupTests
         Assert.Equal((true, 2, 3), (unit.IsLeader, unit.Ai, unit.Formation));
         Assert.Equal([Lance, Sword], unit.Inventory.Select(carried => carried.Item.Id));
         Assert.Equal([30, 50], unit.Inventory.Select(carried => carried.UsesLeft));
+        Assert.Equal([8, 3], unit.Inventory.Select(carried => carried.Number));
         Assert.Equal((1, Sword), (unit.EquippedSlot, unit.EquippedWeapon?.Id));
     }
 

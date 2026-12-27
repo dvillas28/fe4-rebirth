@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Checks that the game draws the prologue map, the units and the cursor exactly, in several window sizes.
+One of them leaves black bars above and below the map.
 
 Usage: check_map_view.py [folder for the pictures]
 
-Opens the game's window for a few seconds, so it needs a screen. The game saves
+Opens the game's window for a minute, so it needs a screen of 1920x1080. The game saves
 pictures of itself, and each is compared, pixel by pixel, with the same part of
 the map put together from the extracted files. Exits with 1 if any differs.
 
@@ -44,6 +45,14 @@ def draw_map(folder, changes=None):
                 picture.paste(source.crop(box), (x * TILE, y * TILE))
         frames.append(picture)
     return frames
+
+
+def first_banners():
+    """The tile of the banner of each castle in the first turn of the prologue."""
+    chapter = json.loads((ROOT / "extracted/chapters/prologue.json").read_text(encoding="utf-8"))
+    sides = {army["homeCastle"]: side for army, side in zip(chapter["armies"], chapter["armies"][0]["relations"]) if "homeCastle" in army}
+    castles = [place for place in chapter["locations"] if place["kind"] == "castle"]
+    return {(castle["banner"]["x"], castle["banner"]["y"]): castle["banner"][sides[castle["id"]]] for castle in castles}
 
 
 def view(picture, shot):
@@ -126,7 +135,7 @@ def check(folder):
     if run.returncode != 0 or not (folder / "pictures.json").exists():
         sys.exit(f"The game could not save its pictures.\n{run.stdout}{run.stderr}")
 
-    maps = draw_map(ROOT / "extracted/maps/prologue")
+    maps = draw_map(ROOT / "extracted/maps/prologue", first_banners())
     sprites = ROOT / "extracted/map-sprites"
     shots = json.loads((folder / "pictures.json").read_text(encoding="utf-8"))
     failures, frames, sizes, last = 0, set(), set(), 0
@@ -162,7 +171,11 @@ def check(folder):
             failures += 1
             print(f"{name}: {best[0]} pixels differ")
 
-    print(f"{len(shots)} pictures compared, {len(sizes)} sizes and zooms, {len(frames)} animation frames, {len(units)} pictures of the units, {failures} failures.")
+    # Pillow paints black what is out of the map, so the bars are compared too.
+    with_bars = sum(shot["top"] < 0 or shot["left"] < 0 for shot in shots)
+    if (1920, 1080, 2) not in sizes or not with_bars:
+        sys.exit("No picture shows the map with bars in full screen. Use a screen of 1920x1080.")
+    print(f"{len(shots)} pictures compared, {with_bars} with bars, {len(sizes)} sizes and zooms, {len(frames)} animation frames, {len(units)} pictures of the units, {failures} failures.")
     return 1 if failures or not shots else 0
 
 

@@ -34,7 +34,8 @@ public enum Skill
     Dance,
     Dismount,
     Charm,
-    PowerOfWill,
+    /// <summary>Taken prisoner instead of dying.</summary>
+    PrisonerOfWar,
     Nihil,
     Miracle,
     Critical,

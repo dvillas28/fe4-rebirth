@@ -19,12 +19,12 @@ public sealed class TerrainDataTests : IDisposable
     public static TheoryData<string, TerrainData> InvalidData => new()
     {
         { "terrains needs 26 terrains, but has 25", Data with { Terrains = Data.Terrains[1..] } },
-        { "terrains needs 26 terrains, but has 0", Data with { Terrains = null! } },
+        { "'terrains'", Data with { Terrains = null! } },
         { "terrains[4] is empty", Data with { Terrains = Replace(Data.Terrains, 4, null!) } },
         { "terrains[4].id is 3, which is repeated", Data with { Terrains = Replace(Data.Terrains, 4, new(3, "森")) } },
         { "terrains[4].id is 26", Data with { Terrains = Replace(Data.Terrains, 4, new(26, "森")) } },
         { "terrains[4].id is -1", Data with { Terrains = Replace(Data.Terrains, 4, new(-1, "森")) } },
-        { "terrains[4].japaneseName", Data with { Terrains = Replace(Data.Terrains, 4, new(4, null!)) } },
+        { "'japaneseName'", Data with { Terrains = Replace(Data.Terrains, 4, new(4, null!)) } },
         { "moveCosts needs 8 costs, but has 1", Data with { MoveCosts = [7] } },
         { "moveCosts[2] is 0", Data with { MoveCosts = Replace(Data.MoveCosts, 2, 0) } },
         { "moveCostIndexes needs 15 rows, but has 14", Data with { MoveCostIndexes = Data.MoveCostIndexes[1..] } },
@@ -123,4 +123,12 @@ public sealed class TerrainDataTests : IDisposable
     private static T[] Row<T>(T easy, T hard, T others) => [easy, hard, .. Enumerable.Repeat(others, 24)];
 
     private static T[] Replace<T>(T[] values, int index, T value) => [.. values[..index], value, .. values[(index + 1)..]];
+
+    [Fact]
+    public void MissingFieldIsNamed()
+    {
+        Data.Save(FilePath);
+        MissingField.Check(FilePath, json => json["terrains"]![0], "id",
+            () => TerrainData.Load(FilePath));
+    }
 }

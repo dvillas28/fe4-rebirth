@@ -13,6 +13,9 @@ public class MapFrameTests
         { 1920, 1080 },
         { 2560, 1080 },
         { 3440, 1440 },
+        { 3840, 2160 },
+        { 1920, 1020 },
+        { 2080, 1080 },
         { 1024, 768 },
         { 1366, 768 },
         { 1080, 1920 },
@@ -33,9 +36,9 @@ public class MapFrameTests
 
     [Theory]
     [MemberData(nameof(Screens))]
-    public void NothingOutsideTheMapIsEverShown(int width, int height)
+    public void NothingOutsideTheMapIsShownIfItAlwaysFills(int width, int height)
     {
-        var frame = Frame(width, height);
+        var frame = new MapFrame(64, 32, width, height, alwaysFills: true);
         foreach (var steps in new[] { 0, -100, 100, -1 })
         {
             frame.ZoomBy(steps, width, 0);
@@ -52,15 +55,125 @@ public class MapFrameTests
 
     [Theory]
     [MemberData(nameof(Screens))]
-    public void ResizingKeepsTheMapOnScreen(int width, int height)
+    public void BarsAreEqualAndAtMostOneTileWide(int width, int height)
+    {
+        var frame = Frame(width, height);
+        foreach (var steps in new[] { 0, -100, 1, 100 })
+        {
+            frame.ZoomBy(steps, width, 0);
+            foreach (var (x, y) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
+            {
+                frame.Pan(x * 1e6, y * 1e6);
+
+                AssertPlace(x, frame.Left, frame.Width, MapWidth, frame.Zoom);
+                AssertPlace(y, frame.Top, frame.Height, MapHeight, frame.Zoom);
+            }
+        }
+
+        static void AssertPlace(int direction, double start, double length, double mapLength, int zoom)
+        {
+            if (length <= mapLength)
+            {
+                Assert.Equal(direction < 0 ? 0 : mapLength - length, start, 6);
+                return;
+            }
+
+            // With an odd number of screen pixels, one side has one more.
+            var (before, after) = (-start * zoom, (start + length - mapLength) * zoom);
+            Assert.InRange(Math.Abs(before - after), 0, 1 + 1e-6);
+            Assert.InRange(Math.Max(before, after), 0, 16 * zoom);
+        }
+    }
+
+    [Theory]
+    [InlineData(1920, 1020, 2, 0)]
+    [InlineData(1920, 1080, 2, 28)]
+    [InlineData(3840, 2160, 4, 56)]
+    // One tile, and one pixel more.
+    [InlineData(1920, 1088, 2, 32)]
+    [InlineData(1920, 1089, 3, 0)]
+    // These leave more than a tile at a smaller zoom.
+    [InlineData(2560, 1440, 3, 0)]
+    [InlineData(2560, 1080, 3, 0)]
+    public void FarthestZoomLeavesNarrowBars(int width, int height, int zoom, int bar)
+    {
+        var frame = Frame(width, height);
+
+        frame.ZoomBy(-100, 0, 0);
+
+        Assert.Equal(zoom, frame.Zoom);
+        Assert.Equal(bar, Math.Max(-frame.Top * zoom, 0), 6);
+        Assert.True(frame.Left >= 0);
+    }
+
+    [Fact]
+    public void FullScreenKeepsTheZoomOfAMaximizedWindow()
+    {
+        var frame = Frame(1920, 1020);
+        frame.ZoomBy(-100, 0, 0);
+        frame.CenterOn(500, 250);
+
+        frame.Resize(1920, 1080);
+
+        Assert.Equal((2, -14, 500), (frame.Zoom, frame.Top, frame.Center.X));
+        frame.Resize(1920, 1020);
+        Assert.Equal((2, 500), (frame.Zoom, frame.Center.X));
+    }
+
+    [Fact]
+    public void BarsAreNotOnTheMap()
+    {
+        var frame = Frame(1920, 1080);
+        frame.ZoomBy(-100, 0, 0);
+
+        Assert.False(frame.IsOnMap(900, 27.9));
+        Assert.True(frame.IsOnMap(900, 28));
+        Assert.True(frame.IsOnMap(900, 1051.9));
+        Assert.False(frame.IsOnMap(900, 1052));
+        // The cursor stays on the map.
+        Assert.Equal(0, frame.TileAt(900, 0).Y);
+        Assert.Equal(1, frame.TileAt(900, 28 + 32).Y);
+        Assert.Equal(31, frame.TileAt(900, 1079).Y);
+        Assert.Equal(0, frame.NearestVisible(20, 0).Y);
+        Assert.Equal(31, frame.NearestVisible(20, 31).Y);
+    }
+
+    [Fact]
+    public void BarsCanAlsoBeAtTheSides()
+    {
+        var frame = Frame(2080, 1080);
+        frame.ZoomBy(-100, 0, 0);
+
+        Assert.Equal((2, -8, -14), (frame.Zoom, frame.Left, frame.Top));
+        Assert.False(frame.IsOnMap(15.9, 500));
+        Assert.True(frame.IsOnMap(16, 500));
+        Assert.True(frame.IsOnMap(2063.9, 500));
+        Assert.False(frame.IsOnMap(2064, 500));
+    }
+
+    [Fact]
+    public void MapWithBarsMovesOnlyTheOtherWay()
+    {
+        var frame = Frame(1920, 1080);
+        frame.ZoomBy(-100, 0, 0);
+
+        frame.Follow(0, 0);
+        Assert.Equal((0, -14), (frame.Left, frame.Top));
+        frame.Follow(63 * 16, 31 * 16);
+        Assert.Equal((MapWidth - 960, -14), (frame.Left, frame.Top));
+        frame.CenterOn(480, 0);
+        Assert.Equal((0, -14), (frame.Left, frame.Top));
+    }
+
+    [Theory]
+    [MemberData(nameof(Screens))]
+    public void ResizingKeepsTheZoomInItsLimits(int width, int height)
     {
         var frame = Frame(1280, 720);
         frame.Pan(1e6, 1e6);
 
         frame.Resize(width, height);
 
-        Assert.InRange(frame.Left, 0, MapWidth - frame.Width + 1e-6);
-        Assert.InRange(frame.Top, 0, MapHeight - frame.Height + 1e-6);
         Assert.InRange(frame.Zoom, frame.MinZoom, frame.MaxZoom);
     }
 
@@ -77,6 +190,19 @@ public class MapFrameTests
 
     [Fact]
     public void MinimizedWindowIsAccepted() => Frame(1280, 720).Resize(0, 0);
+
+    [Theory]
+    [InlineData(500, 260, 500, 260)]
+    [InlineData(0, 0, 213.33, 120)]
+    [InlineData(5000, 5000, 810.67, 392)]
+    public void CanBeCenteredButNotOutsideTheMap(double x, double y, double centerX, double centerY)
+    {
+        var frame = new MapFrame(64, 32, 1280, 720);
+
+        frame.CenterOn(x, y);
+
+        Assert.Equal((centerX, centerY), (Math.Round(frame.Center.X, 2), Math.Round(frame.Center.Y, 2)));
+    }
 
     [Fact]
     public void ZoomingKeepsWhatIsUnderTheMouse()
@@ -97,7 +223,7 @@ public class MapFrameTests
         var frame = Frame(1920, 1080);
 
         frame.ZoomBy(-100, 0, 0);
-        Assert.Equal(3, frame.Zoom);
+        Assert.Equal(2, frame.Zoom);
         frame.ZoomBy(100, 0, 0);
         Assert.Equal(8, frame.Zoom);
     }

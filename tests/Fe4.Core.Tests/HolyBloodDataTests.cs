@@ -10,13 +10,13 @@ public sealed class HolyBloodDataTests : IDisposable
 
     public static TheoryData<string, HolyBloodData> InvalidData => new()
     {
-        { "bloodlines needs 13 bloodlines, but has 0", new HolyBloodData(null!) },
+        { "'bloodlines'", new HolyBloodData(null!) },
         { "bloodlines needs 13 bloodlines, but has 12", new HolyBloodData(Data.Bloodlines[1..]) },
         { "bloodlines[0] is empty", new HolyBloodData([null!, .. Data.Bloodlines[1..]]) },
         { "bloodlines[0] is Naga, but must be Baldr", new HolyBloodData([Data.Bloodlines[1], .. Data.Bloodlines[1..]]) },
         { "bloodlines[0].holyItemId is -1", WithFirst(Data.Bloodlines[0] with { HolyItemId = -1 }) },
-        { "bloodlines[0].growths is missing", WithFirst(Data.Bloodlines[0] with { Growths = null! }) },
-        { "bloodlines[0].weaponBonus is missing", WithFirst(Data.Bloodlines[0] with { WeaponBonus = null! }) },
+        { "'growths'", WithFirst(Data.Bloodlines[0] with { Growths = null! }) },
+        { "'weaponBonus'", WithFirst(Data.Bloodlines[0] with { WeaponBonus = null! }) },
     };
 
     private string FilePath => Path.Combine(_folder, "holy-blood.json");
@@ -50,4 +50,12 @@ public sealed class HolyBloodDataTests : IDisposable
     }
 
     private static HolyBloodData WithFirst(BloodlineData first) => new([first, .. Data.Bloodlines[1..]]);
+
+    [Fact]
+    public void MissingFieldIsNamed()
+    {
+        Data.Save(FilePath);
+        MissingField.Check(FilePath, json => json["bloodlines"]![0]!["growths"], "hp",
+            () => HolyBloodData.Load(FilePath));
+    }
 }

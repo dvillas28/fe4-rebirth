@@ -6,15 +6,15 @@ Usage: compare_map_with_game.py [Japanese ROM]
 Starts a new game without a window, takes the camera over the whole map and
 compares every picture, pixel by pixel, with the same part of the map put
 together from extracted/maps/prologue. Each part is seen with every frame of
-the animation. It takes a minute or two. The banners of the
-castles are the only change to the extracted map: the game puts those of each
-owner. Exits with 1 if anything differs, or if part of the map was not seen.
+the animation. It takes a minute or two. The banners of the castles are the only
+change to the map as it starts: the game puts those of each owner, which come
+from extracted/chapters/prologue.json. Exits with 1 if anything differs, or if
+part of the map was not seen.
 
 Needs Mesen 2.1.1, Pillow and the extracted data. See README.md.
 """
 
 import json
-import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -24,39 +24,15 @@ try:
 except ImportError:
     sys.exit("Pillow is missing. Install it, for example with 'apt install python3-pil'.")
 
-from check_map_view import ROOT, different_pixels, draw_map
+from check_map_view import ROOT, different_pixels, draw_map, first_banners
 from mesen import emulator
 
 # The game darkens a border of the screen, which leaves this part with the map.
 VIEW = (8, 0, 248, 216)
 # So it never shows the outermost pixels of the map.
 BORDER = 8
-# Where the banner is, in tiles from the castle's own place.
-BANNER = (1, 2)
-# The game's table: for each look of a castle, the tiles of the banners of these sides.
-BANNER_TABLE = 0x07F00F
-BANNER_LOOKS = 3
-SIDES = ("own", "enemy", "allied", "neutral")
 # Only the map, without the units, the cursor and the windows.
 MAP_ONLY = ("--snes.hideSprites=true", "--snes.hideBgLayer2=true", "--snes.hideBgLayer3=true")
-
-
-def owners_banners(rom, tiles):
-    """The tile that each castle must have for its first owner. The extracted map has the player's everywhere."""
-    size = len(SIDES)
-    table = struct.unpack_from(f"<{BANNER_LOOKS * size}H", rom, BANNER_TABLE)
-    looks = {table[start]: table[start : start + size] for start in range(0, len(table), size)}
-    chapter = json.loads((ROOT / "extracted/chapters/prologue.json").read_text(encoding="utf-8"))
-    sides = {army["homeCastle"]: side for army, side in zip(chapter["armies"], chapter["armies"][0]["relations"]) if "homeCastle" in army}
-    banners = {}
-    for place in chapter["locations"]:
-        if place["kind"] != "castle":
-            continue
-        x, y = place["x"] + BANNER[0], place["y"] + BANNER[1]
-        if tiles[y][x] not in looks:
-            sys.exit(f"The castle at {place['x']}, {place['y']} has tile {tiles[y][x]} at {x}, {y}, which is not a banner of the player.")
-        banners[x, y] = looks[tiles[y][x]][SIDES.index(sides[place["id"]])]
-    return banners
 
 
 def compare(folder, maps, ticks):
@@ -112,7 +88,7 @@ def main():
     emulator.find_mesen()
     rom = emulator.find_japanese_rom(Path(sys.argv[1]) if len(sys.argv) == 2 else None)
     extracted = json.loads((data / "map.json").read_text(encoding="utf-8"))
-    maps = draw_map(data, owners_banners(rom, extracted["tiles"]))
+    maps = draw_map(data, first_banners())
     with tempfile.TemporaryDirectory(prefix="fe4-map-") as folder:
         emulator.run("capture_map.lua", Path(folder), rom, MAP_ONLY)
         sys.exit(1 if compare(Path(folder), maps, extracted["animation"]["ticksPerFrame"]) else 0)

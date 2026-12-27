@@ -33,14 +33,14 @@ public sealed record ChapterData(
         try
         {
             using var stream = File.OpenRead(path);
-            var chapter = JsonSerializer.Deserialize<ChapterData>(stream, JsonFormat.Options)
+            var chapter = JsonSerializer.Deserialize<ChapterData>(stream, JsonFormat.ExtractedData)
                 ?? throw new InvalidDataException("It is empty.");
             chapter.Validate();
             return chapter;
         }
         catch (Exception error) when (error is JsonException or InvalidDataException)
         {
-            throw new InvalidDataException($"{path} is not a valid chapter. {error.Message}", error);
+            throw new InvalidDataException($"{path} is not a valid chapter. {error.Message} Run the extractor again, as the README says.", error);
         }
     }
 
@@ -57,6 +57,38 @@ public sealed record ChapterData(
         {
             Require(location is not null, "A location is empty.");
             RequireOnMap(location!.X, location.Y, $"Location {location.Id}");
+            Require(location.Gold >= 0, $"Location {location.Id} has {location.Gold} gold.");
+            Require(location.Damage is not null, $"Location {location.Id} is missing 'damage'.");
+            ValidateDamage(location, location.Damage!);
+            if (location.Kind == LocationKind.Castle)
+            {
+                Require(location.JapaneseName is not null, $"Castle {location.Id} is missing 'japaneseName'.");
+                Require(location.Services is not null, $"Castle {location.Id} is missing 'services'.");
+                Require(location.Banner is not null, $"Castle {location.Id} is missing 'banner'.");
+                Require(location.TownSong is not null, $"Castle {location.Id} is missing 'townSong'.");
+            }
+            else
+            {
+                Require(location.Closed is not null, $"Village {location.Id} is missing 'closed'.");
+            }
+
+            if (location.Banner is { } banner)
+            {
+                Require(location.Kind == LocationKind.Castle, $"Location {location.Id} has a banner, but it is not a castle.");
+                RequireOnMap(banner.X, banner.Y, $"The banner of location {location.Id}");
+                Require(
+                    Enum.GetValues<Allegiance>().Select(banner.Of).All(tile => tile is >= 0 and < MapData.TileCount),
+                    $"The banner of location {location.Id} has a tile that does not exist.");
+            }
+
+            if (location.Closed is { } closed)
+            {
+                Require(location.Kind == LocationKind.Village, $"Location {location.Id} closes, but it is not a village.");
+                Require(
+                    closed.Tiles is not null && closed.Tiles.All(row => row is not null),
+                    $"The change of the map when location {location.Id} closes is empty.");
+                ValidateTiles(closed, $"The closed location {location.Id}");
+            }
         }
 
         Require(
@@ -70,10 +102,32 @@ public sealed record ChapterData(
             Require(
                 unit.Army >= 0 && unit.Army < Armies!.Length,
                 $"Character {unit.CharacterId} belongs to army {unit.Army}, which does not exist.");
+            Require(unit.Army == PlayerArmy || unit.Ai is not null, $"Character {unit.CharacterId} is missing 'ai'.");
         }
 
         var shared = StartingUnits!.GroupBy(unit => (unit.X, unit.Y)).FirstOrDefault(tile => tile.Count() > 1);
         Require(shared is null, $"Two units start at {shared?.Key}.");
+    }
+
+    private void ValidateDamage(LocationData location, TileChange[] damage)
+    {
+        var raids = location.Kind == LocationKind.Castle ? 1 : location.RaidsFor(location.Gold);
+        Require(
+            damage.Length == raids && damage.All(change => change?.Tiles is not null && change.Tiles.All(row => row is not null)),
+            $"The damage of location {location.Id} needs {raids} changes of the map, but has {damage.Length} or some are empty.");
+        foreach (var change in damage)
+        {
+            ValidateTiles(change, $"The damage of location {location.Id}");
+        }
+    }
+
+    private void ValidateTiles(TileChange change, string name)
+    {
+        foreach (var (x, y, number) in change.Changed)
+        {
+            RequireOnMap(x, y, name);
+            Require(number is >= 0 and < MapData.TileCount, $"{name} has the tile {number}, which does not exist.");
+        }
     }
 
     private void ValidateArmies()
@@ -135,13 +189,41 @@ public enum LocationKind
 /// <param name="JapaneseName">Null if the original gives it none.</param>
 /// <param name="HomeCastle">The number of a location, if it has one.</param>
 /// <param name="Relations">With each army, by its number.</param>
-public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[] Relations);
+/// <param name="EnglishName">Only known with the English ROM.</param>
+public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[] Relations, string? EnglishName = null);
 
 /// <param name="JapaneseName">Null for villages.</param>
-/// <param name="X">Of the tile a unit enters by.</param>
-public sealed record LocationData(int Id, LocationKind Kind, string? JapaneseName, int X, int Y);
+/// <param name="X">Of its tile. A castle's is where a unit stands to guard it, and a village's is where it enters.</param>
+/// <param name="Gold">What a village starts with. Whoever visits it gets it, and the enemies that raid it take it little by little.</param>
+/// <param name="Damage">
+/// How the map changes. For a village, with each raid, and the last one leaves it destroyed. For a castle, when it is
+/// destroyed. Required in extracted chapters.
+/// </param>
+/// <param name="Closed">How the map changes when someone visits a village. Null for castles.</param>
+/// <param name="Services">What the town of a castle offers. Null for villages.</param>
+/// <param name="Banner">Null for villages. Required for castles in extracted chapters.</param>
+/// <param name="TownSong">The number of the song of its town. Null for villages. Required for castles in extracted chapters.</param>
+public sealed record LocationData(
+    int Id,
+    LocationKind Kind,
+    string? JapaneseName,
+    int X,
+    int Y,
+    int Gold = 0,
+    TileChange[]? Damage = null,
+    TileChange? Closed = null,
+    TownService[]? Services = null,
+    CastleBanner? Banner = null,
+    int? TownSong = null)
+{
+    /// <summary>What a raid takes from a village.</summary>
+    public const int GoldPerRaid = 500;
+
+    /// <summary>Returns how many raids it takes to leave a village without some gold.</summary>
+    public int RaidsFor(int gold) => (gold + GoldPerRaid - 1) / GoldPerRaid;
+}
 
 /// <summary>A unit and the tile it takes.</summary>
 /// <param name="Ai">Which of its army's plans it follows, as a raw number. Null if the original gives none.</param>
-/// <param name="Formation">Its place around a leader, as a raw number. Null if it has none.</param>
+/// <param name="Formation">The raw slot. Null represents $FF in a group or an absent field for an individual arrival.</param>
 public sealed record UnitPlacement(int CharacterId, int X, int Y, int Army, bool IsLeader, int? Ai, int? Formation);

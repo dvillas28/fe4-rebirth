@@ -3,7 +3,8 @@ using Fe4.Core.Data;
 namespace Fe4.Extractor;
 
 /// <summary>Reads who is on the map of the prologue.</summary>
-public sealed class ChapterExtractor(Rom rom)
+/// <param name="english">Where the English names of the armies come from, if given.</param>
+public sealed class ChapterExtractor(Rom rom, Rom? english = null)
 {
     private const int EventBank = 0x900000;
     private const int EndOfList = 0xFFFF;
@@ -29,19 +30,28 @@ public sealed class ChapterExtractor(Rom rom)
     private const int OpeningPlacementCount = 3;
     private const int BytesPerPlacement = 7;
 
+    // By the number of the castle's name. The other songs are of other chapters.
+    private const int TownSongs = 0x8A9D79;
+    private const int TownSongCount = 46;
+    private const int GrannvaleTownSong = 0x6D;
+    private const int VerdaneTownSong = 0x88;
+
+    private readonly DamageExtractor _damage = new(rom);
+    private readonly BannerExtractor _banners = new(rom);
+    private readonly EnglishNameExtractor? _englishNames = english is null ? null : new EnglishNameExtractor(english);
     private readonly OffsetTable _armyNames = new(rom, 0x83D8E8, 55);
     private readonly OffsetTable _castleNames = new(rom, 0x83F517, 46);
 
     /// <param name="map">The prologue's.</param>
     public ChapterData ExtractPrologue(MapData map, IReadOnlyList<CharacterData> characters)
     {
-        var (armyIds, relations) = ReadScript(Pointer(Pointer(ChapterScripts) + 2));
+        var (armyIds, relations, _, _) = ReadScript(OpeningList());
         var armies = armyIds.Select((id, number) => ReadArmy(id, relations[number])).ToArray();
         var chapter = new ChapterData(
             map.Width,
             map.Height,
             armies,
-            ReadLocations(EventBank | rom.Word(Pointer(ChapterDescriptions))),
+            ReadLocations(map, EventBank | rom.Word(PrologueDescription())),
             [.. ReadOpeningPlacements(armyIds[ChapterData.PlayerArmy]), .. ReadGroup(StartingGroup)],
             ReadGroup(ArrivingGroup));
         chapter.Validate();
@@ -54,17 +64,42 @@ public sealed class ChapterExtractor(Rom rom)
             : throw new RomException($"The prologue uses character {unknown.CharacterId}, which does not exist.");
     }
 
+    /// <summary>Returns where each army of the prologue is described, in the order of their numbers.</summary>
+    internal int[] PrologueArmyAddresses() => [.. ReadScript(OpeningList()).Armies.Select(ArmyDescription)];
+
+    /// <summary>Returns the number of the event that opens the prologue.</summary>
+    internal int PrologueOpeningEvent()
+    {
+        var command = ReadScript(OpeningList()).FirstEvent;
+        return rom.Byte(command + 1) == None
+            ? rom.Word(command + 2)
+            : throw new RomException("The opening of the prologue depends on what happened before.");
+    }
+
+    /// <summary>Returns what the prologue remembers for the rest of the game before it opens.</summary>
+    internal int[] PrologueLastingEvents() => ReadScript(OpeningList()).LastingEvents;
+
+    /// <summary>Returns where the prologue says what happens in its map, and when.</summary>
+    internal int PrologueMapEvents() => rom.Pointer(rom.Pointer(ChapterScripts) + 5);
+
+    /// <summary>Returns where the lists that describe the map of the prologue are.</summary>
+    internal int PrologueDescription() => rom.Pointer(ChapterDescriptions);
+
+    private int OpeningList() => rom.Pointer(rom.Pointer(ChapterScripts) + 2);
+
     /// <summary>Runs the commands that start a chapter, up to its first event.</summary>
-    private (int[] Armies, Allegiance[][] Relations) ReadScript(int address)
+    private (int[] Armies, Allegiance[][] Relations, int[] LastingEvents, int FirstEvent) ReadScript(int address)
     {
         var armies = new SortedDictionary<int, int>();
         var pairs = new List<(int One, int Other, Allegiance Relation)>();
+        var lasting = new List<int>();
         while (true)
         {
             var command = rom.Byte(address);
             switch (command)
             {
                 case 0x36: // Remembers something for the rest of the game.
+                    lasting.Add(rom.Byte(address + 1));
                     address += 2;
                     break;
                 case 0x4B: // Loads an army.
@@ -86,7 +121,7 @@ public sealed class ChapterExtractor(Rom rom)
                     address += 6;
                     break;
                 case 0x30: // Runs an event.
-                    return (Numbered(armies), Relations(armies.Count, pairs));
+                    return (Numbered(armies), Relations(armies.Count, pairs), [.. lasting], address);
                 default:
                     throw new RomException($"The prologue starts with the unknown command ${command:X2}.");
             }
@@ -129,12 +164,13 @@ public sealed class ChapterExtractor(Rom rom)
             ? new ArmyData(
                 name == None ? null : Names.Japanese(rom, _armyNames[name]),
                 homes.Length == 0 ? null : homes[0],
-                relations)
+                relations,
+                name == None ? null : _englishNames?.OfArmy(id, name))
             : throw new RomException($"Army {id} starts with {homes.Length} castles instead of one.");
     }
 
     private int ArmyDescription(int id) => id < ArmyDescriptionCount
-        ? Pointer(ArmyDescriptions + id * 3)
+        ? rom.Pointer(ArmyDescriptions + id * 3)
         : throw new RomException($"The prologue has the unknown army {id}.");
 
     /// <summary>Reads a list of words in the bank of the events. Zero stands for no list.</summary>
@@ -154,7 +190,7 @@ public sealed class ChapterExtractor(Rom rom)
         return [.. values];
     }
 
-    private LocationData[] ReadLocations(int address) =>
+    private LocationData[] ReadLocations(MapData map, int address) =>
     [
         .. Enumerable.Range(0, rom.Byte(address)).Select(i =>
         {
@@ -167,12 +203,53 @@ public sealed class ChapterExtractor(Rom rom)
                     LocationKind.Castle,
                     Names.Japanese(rom, _castleNames[rom.Byte(location + 1)]),
                     x,
-                    y),
-                VillageType => new LocationData(rom.Byte(location), LocationKind.Village, null, x, y),
+                    y,
+                    GoldOf(CastleType),
+                    _damage.OfCastle(x, y),
+                    Services: ReadServices(location),
+                    Banner: _banners.Extract(map, x, y),
+                    TownSong: ReadTownSong(rom.Byte(location + 1))),
+                VillageType => new LocationData(
+                    rom.Byte(location),
+                    LocationKind.Village,
+                    null,
+                    x,
+                    y,
+                    GoldOf(VillageType),
+                    _damage.OfVillage(rom.Byte(location), x, y),
+                    _damage.OfClosedVillage(x, y)),
                 var type => throw new RomException($"Location {i} of the prologue has the unknown type {type}."),
             };
         }),
     ];
+
+    /// <param name="castleName">The number of the castle's name. A castle keeps its song in every chapter.</param>
+    private int ReadTownSong(int castleName)
+    {
+        var song = castleName < TownSongCount
+            ? rom.Word(TownSongs + castleName * 2)
+            : throw new RomException($"The name of castle {castleName} has no song for its town.");
+        return song is GrannvaleTownSong or VerdaneTownSong
+            ? song
+            : throw new RomException($"The town of the castle with the name {castleName} has the song ${song:X2}, which is not extracted yet.");
+    }
+
+    private TownService[] ReadServices(int castle)
+    {
+        var bits = rom.Byte(castle + 5);
+        var services = Enum.GetValues<TownService>().Where(service => (bits & (int)service) != 0).ToArray();
+        if (services.Sum(service => (int)service) != bits)
+        {
+            throw new RomException($"Castle {rom.Byte(castle)} of the prologue has unknown services: ${bits:X2}.");
+        }
+
+        // No castle of the prologue has an item shop.
+        return rom.Word(castle + 6) == 0
+            ? services
+            : throw new RomException($"Castle {rom.Byte(castle)} of the prologue has a list of items for sale, which is not read yet.");
+    }
+
+    private int GoldOf(int locationType) => rom.Word(DamageExtractor.TypeAddress(rom, locationType));
 
     private UnitPlacement[] ReadOpeningPlacements(int playerArmy)
     {
@@ -223,6 +300,4 @@ public sealed class ChapterExtractor(Rom rom)
 
         return [.. units];
     }
-
-    private int Pointer(int address) => rom.Word(address) | rom.Byte(address + 2) << 16;
 }

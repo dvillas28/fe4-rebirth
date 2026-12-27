@@ -1,8 +1,8 @@
-# FE4 Remake
+# FE4 Rebirth
 
-Remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) para jugarlo en equipos actuales, a partir de la ROM de cada jugador.
+FE4 Rebirth es un remake de *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) para jugarlo en equipos actuales, a partir de la ROM de cada jugador.
 
-Este documento dice **qué** es el producto. El avance vive en [Linear](https://linear.app/daniel-villasenor/project/fe4-remake-88971e5811d0), y el detalle de cada funcionalidad, en `docs/specs/`.
+Este documento dice **qué** es el producto. El avance vive en [Linear](https://linear.app/daniel-villasenor/project/fe4-rebirth-88971e5811d0), y el detalle de cada funcionalidad, en `docs/specs/`.
 
 ## Alcance
 
@@ -19,6 +19,10 @@ Este documento dice **qué** es el producto. El avance vive en [Linear](https://
 | 2026-12-23 | Godot con C#. |
 | 2026-12-23 | Las reglas son fieles al original. Todo cambio de balance o comodidad es opcional y viene apagado. |
 | 2026-12-23 | Los datos salen de la ROM japonesa 1.0; el texto en inglés, de la ROM con Project Naga. |
+| 2026-12-25 | Cargar una partida no cambia nada de lo que viene después. Para eso se guarda lo que la IA recuerda entre fases, que el original olvida al cargar. |
+| 2026-12-25 | El código se publica con la licencia GPL-3.0. |
+| 2026-12-26 | El juego se llama FE4 Rebirth. |
+| 2026-12-26 | La GPL-3.0 lleva un permiso adicional para distribuir el juego con el .NET de Windows, que no es del todo libre. El texto está en [NOTICE](NOTICE). |
 
 ## Fidelidad
 
@@ -37,4 +41,3 @@ No se reproducen la lentitud de la consola ni la protección anticopia, que alte
 
 - Estilo visual: mapa 2D con luces o terreno 3D (DAN-70).
 - Cómo se convierte la música (DAN-64).
-- Nombre definitivo y licencia del proyecto.

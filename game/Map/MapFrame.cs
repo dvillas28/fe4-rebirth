@@ -13,16 +13,22 @@ public sealed class MapFrame
     private const int FewestTilesHigh = 8;
     private const int FollowMargin = 3 * TileSize;
 
+    // What the screen can show past each side of the map.
+    private const int WidestBar = TileSize;
+
     private readonly int _mapWidth;
     private readonly int _mapHeight;
+    private readonly int _widestBar;
     private double _left;
     private double _top;
     private int _screenWidth;
     private int _screenHeight;
 
     /// <summary>Starts at the middle of the map, about as close as the original.</summary>
-    public MapFrame(int widthInTiles, int heightInTiles, int screenWidth, int screenHeight)
+    /// <param name="alwaysFills">Whether the map must leave no bars, even if it cannot be seen from as far.</param>
+    public MapFrame(int widthInTiles, int heightInTiles, int screenWidth, int screenHeight, bool alwaysFills = false)
     {
+        _widestBar = alwaysFills ? 0 : WidestBar;
         _mapWidth = widthInTiles * TileSize;
         _mapHeight = heightInTiles * TileSize;
         SetScreen(screenWidth, screenHeight);
@@ -33,8 +39,10 @@ public sealed class MapFrame
     /// <summary>Screen pixels for each pixel of the map.</summary>
     public int Zoom { get; private set; }
 
-    /// <summary>The farthest at which the map still fills the screen.</summary>
-    public int MinZoom => Math.Max(DivideUp(_screenWidth, _mapWidth), DivideUp(_screenHeight, _mapHeight));
+    /// <summary>The farthest at which the map fills the screen, or leaves only a narrow bar at each side.</summary>
+    public int MinZoom => Math.Max(
+        DivideUp(_screenWidth, _mapWidth + 2 * _widestBar),
+        DivideUp(_screenHeight, _mapHeight + 2 * _widestBar));
 
     public int MaxZoom => Math.Max(MinZoom, _screenHeight / (FewestTilesHigh * TileSize));
 
@@ -42,20 +50,25 @@ public sealed class MapFrame
 
     public double Height => (double)_screenHeight / Zoom;
 
-    /// <summary>The map's position at the left of the screen, on a whole screen pixel.</summary>
+    /// <summary>The map's position at the left of the screen, on a whole screen pixel. Negative if there is a bar.</summary>
     public double Left => Math.Round(_left * Zoom) / Zoom;
 
-    /// <summary>The map's position at the top of the screen, on a whole screen pixel.</summary>
+    /// <summary>The map's position at the top of the screen, on a whole screen pixel. Negative if there is a bar.</summary>
     public double Top => Math.Round(_top * Zoom) / Zoom;
+
+    /// <summary>What is in the middle of the screen, in pixels of the map.</summary>
+    public (double X, double Y) Center => (_left + Width / 2, _top + Height / 2);
+
+    /// <summary>Puts a point of the map in the middle of the screen, or as near as the edges of the map let it.</summary>
+    public void CenterOn(double x, double y) => MoveTo(x - Width / 2, y - Height / 2);
 
     /// <summary>Keeps the same center after the window changes.</summary>
     public void Resize(int screenWidth, int screenHeight)
     {
-        var centerX = _left + Width / 2;
-        var centerY = _top + Height / 2;
+        var (x, y) = Center;
         SetScreen(screenWidth, screenHeight);
         Zoom = Math.Clamp(Zoom, MinZoom, MaxZoom);
-        MoveTo(centerX - Width / 2, centerY - Height / 2);
+        CenterOn(x, y);
     }
 
     /// <summary>Moves by a distance on the map.</summary>
@@ -74,6 +87,11 @@ public sealed class MapFrame
     /// <param name="x">The tile's left side, in pixels of the map.</param>
     /// <param name="y">The tile's top side, in pixels of the map.</param>
     public void Follow(double x, double y) => MoveTo(Follow(_left, Width, x), Follow(_top, Height, y));
+
+    /// <summary>Whether a point of the screen is on the map, and not on a bar.</summary>
+    public bool IsOnMap(double screenX, double screenY) =>
+        Left + screenX / Zoom is var x && x >= 0 && x < _mapWidth
+        && Top + screenY / Zoom is var y && y >= 0 && y < _mapHeight;
 
     /// <summary>The tile under a point of the screen, or the nearest one.</summary>
     public (int X, int Y) TileAt(double screenX, double screenY) => (
@@ -115,7 +133,11 @@ public sealed class MapFrame
 
     private void MoveTo(double left, double top)
     {
-        _left = Math.Clamp(left, 0, _mapWidth - Width);
-        _top = Math.Clamp(top, 0, _mapHeight - Height);
+        _left = Place(left, Width, _mapWidth);
+        _top = Place(top, Height, _mapHeight);
     }
+
+    /// <summary>Stops at the edges of the map. If the screen shows more than the map, the map goes in the middle.</summary>
+    private static double Place(double start, double length, int mapLength) =>
+        length > mapLength ? (mapLength - length) / 2 : Math.Clamp(start, 0, mapLength - length);
 }

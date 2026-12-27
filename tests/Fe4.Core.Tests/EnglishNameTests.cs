@@ -31,10 +31,24 @@ public sealed class EnglishNameTests : IDisposable
         Assert.Equal(name, Assert.Single(loaded.Items).EnglishName);
     }
 
+    [Theory]
+    [InlineData("説明", "Attacks again.")]
+    [InlineData("説明", null)]
+    [InlineData(null, null)]
+    public void DescriptionsAreSavedOnlyWhenKnown(string? japanese, string? english)
+    {
+        var item = Item(null) with { JapaneseDescription = japanese, EnglishDescription = english };
+        new GameData([], [], [item]).Save(_folder);
+
+        var loaded = Assert.Single(GameData.Load(_folder).Items);
+        Assert.Equal((japanese, english), (loaded.JapaneseDescription, loaded.EnglishDescription));
+    }
+
     private static CharacterData Character(string? englishName) => new()
     {
         Id = 1,
         Kind = CharacterKind.Enemy,
+        LeadershipStars = 0,
         JapaneseName = "人",
         EnglishName = englishName,
         ClassId = 0,
@@ -51,7 +65,7 @@ public sealed class EnglishNameTests : IDisposable
         PromotionLevel = 0,
         BaseStats = new Stats(0, 0, 0, 0, 0, 0, 0, 0),
         Growths = new Stats(0, 0, 0, 0, 0, 0, 0, 0),
-        WeaponRanks = new Dictionary<WeaponType, WeaponRank>(),
+        WeaponRanks = TestData.Class().WeaponRanks,
         Movement = 0,
         MovementType = default,
         TerrainAvoidTable = 0,

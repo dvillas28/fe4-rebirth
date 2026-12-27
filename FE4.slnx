@@ -6,11 +6,15 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Fe4.Core/Fe4.Core.csproj" />
+    <Project Path="src/Fe4.Extraction/Fe4.Extraction.csproj" />
     <Project Path="src/Fe4.Extractor/Fe4.Extractor.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Fe4.Core.Tests/Fe4.Core.Tests.csproj" />
     <Project Path="tests/Fe4.Extractor.Tests/Fe4.Extractor.Tests.csproj" />
     <Project Path="tests/Fe4.Game.Tests/Fe4.Game.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/BattleReplay/BattleReplay.csproj" />
   </Folder>
 </Solution>

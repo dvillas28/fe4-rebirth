@@ -21,11 +21,12 @@ GENDERS = {"GenderMale": "male", "GenderFemale": "female", "Genderless": "none"}
 
 # Names this project spells differently from the disassembly.
 RENAMED = {
-    "poW": "powerOfWill",
+    "poW": "prisonerOfWar",
     "unused3": "unused",
     "odo": "od",
     "thord": "thrud",
     "helEffect": "hel",
+    "greatShield": "pavise",
 }
 
 
@@ -103,9 +104,26 @@ def compare_classes(source, classes, result):
             result.check(f"{name} name", extracted["japaneseName"], names[name])
 
 
+def one_space(text):
+    """The disassembly keeps the spaces that pad each line."""
+    return re.sub("　+", "　", text).strip("　")
+
+
 def compare_items(source, items, result):
     header, rows = source.table("data/item/ItemData.csv")
     names = source.names("ItemNames")
+    texts = source.names("ItemDescriptions")
+    descriptions = {
+        row[0].removesuffix("Description"): one_space(texts[re.search(r"\.(\w+)", row[1])[1]])
+        for row in source.table("data/item/ItemDescriptionOffsets.csv")[1]}
+    item_ids = {row[0] or row[1]: index for index, row in enumerate(rows)}
+    broken_rows = {row[0]: dict(zip(("Holy", "A", "B", "C"), (item_ids[item] for item in row[1:])))
+                   for row in source.table("data/item/BrokenWeaponData.csv")[1]}
+    # Each type points to a row, and two of them share one.
+    broken_items = {
+        "WeaponType" + row[0].removeprefix("BrokenWeapon"):
+            broken_rows[re.search(r"\.(\w+)BrokenWeaponDataEntry", row[1])[1]]
+        for row in source.table("data/item/BrokenWeaponOffsets.csv")[1]}
     result.check("item count", len(items), len(rows))
     for row, extracted in zip(rows, items):
         name, fields = row[0] or row[1], dict(zip(header[2:], row[2:]))
@@ -121,11 +139,16 @@ def compare_items(source, items, result):
         label = fields["Name"].removesuffix("Name")
         if label in names:
             result.check(f"{name} name", extracted["japaneseName"], names[label])
+        result.check(f"{name} description", extracted.get("japaneseDescription"), descriptions[label] or None)
         if not fields["WeaponType"]:
+            result.check(f"{name} does not break", "brokenItemId" in extracted, False)
             result.check(f"{name} is no weapon", "weapon" in extracted, False)
             continue
 
         weapon = extracted["weapon"]
+        rank = fields["WeaponRank"].removeprefix("WeaponRank")
+        result.check(
+            f"{name} broken", extracted["brokenItemId"], broken_items[fields["WeaponType"]][rank])
         result.check(f"{name} weapon type", weapon["type"], ours(fields["WeaponType"].removeprefix("WeaponType")))
         for field in ("Might", "Accuracy", "Weight", "MinRange", "MaxRange"):
             result.check(f"{name} {field}", weapon[ours(field)], source.number(fields[field]))
@@ -138,13 +161,37 @@ def compare_items(source, items, result):
             f"{name} effectiveness", sum(1 << TARGETS.index(target) for target in weapon["effectiveAgainst"]), expected)
 
 
+def compare_skill_descriptions(source, data, result):
+    pointers = (source.folder / "engine/menus/status_screen/names.asm").read_text(encoding="utf-8")
+    table = pointers.split("      aSkillDescriptionPointers ;", 1)[1].split(".endsection", 1)[0]
+    names = re.findall(r"^\s*\.long (?:0|aSkillDescription(\w+))$", table, re.M)
+    strings = dict(re.findall(
+        r'^strSkillDescription(\w+) = "(.*?)\\n"',
+        (source.folder / "text/menutext/strings/StatusScreen.asm").read_text(encoding="utf-8"), re.M))
+    expected = {ours(name): one_space(strings[name]) for name in names if name}
+    extracted = {row["skill"]: row["japanese"] for row in data["skills"]}
+    result.check("described skills", list(extracted), list(expected))
+    result.check("every description has a skill", len(expected), len(strings))
+    for skill, text in expected.items():
+        result.check(f"{skill} description", extracted.get(skill), text)
+
+
+def read_destined_lovers(source, names):
+    """Who loves whom from the start, in both directions. The table marks it with -2."""
+    men, rows = source.table("data/character/Gen1LoveBases.csv")
+    pairs = [(row[0], man) for row in rows for man, love in zip(men[1:], row[1:]) if love == "-2"]
+    return {names.index(one) + 1: names.index(other) + 1 for pair in pairs for one, other in (pair, pair[::-1])}
+
+
 def compare_characters(source, characters, result):
     header, rows = source.table("data/character/CharacterData.csv")
     names = source.names("CharacterNames")
     class_ids = {row[0]: index for index, row in enumerate(source.table("data/class/ClassData.csv")[1])}
     item_ids = {row[0] or row[1]: index for index, row in enumerate(source.table("data/item/ItemData.csv")[1])}
     player_items = {row[0]: item_ids[row[1]] for row in source.table("data/item/PlayerItemTable.csv")[1]}
+    drops = {row[0]: index for index, row in enumerate(source.table("data/item/PlayerItemTable.csv")[1], start=1)}
     result.check("character count", len(characters), len(rows))
+    lovers = read_destined_lovers(source, [row[0] or row[1] or row[2] for row in rows])
     for row, extracted in zip(rows, characters):
         name, fields = row[0] or row[1] or row[2], dict(zip(header[3:], row[3:]))
         kind = fields["Type"].removeprefix("UnitType")
@@ -153,9 +200,12 @@ def compare_characters(source, characters, result):
         result.check(f"{name} kind", extracted["kind"], KINDS[kind])
         result.check(f"{name} ID", extracted["id"], source.number(fields["CharacterID"]))
         result.check(f"{name} class", extracted["classId"], class_ids[fields["Class"]])
+        result.check(f"{name} destined lover", extracted.get("destinedLoverId"), lovers.get(extracted["id"]))
         result.check(f"{name} level", extracted["level"], source.number(fields["Level"]))
         result.check(f"{name} gender", extracted["gender"], GENDERS[fields["Gender"]])
         result.check(f"{name} items", extracted["itemIds"], [items[item] for item in equipment if item != "NoItem"])
+        numbers = [drops[item] for item in equipment if item != "NoItem"] if items is player_items else None
+        result.check(f"{name} item numbers", extracted.get("itemNumbers"), numbers)
         label = fields["CharacterName"].removesuffix("Name")
         if label in names:
             result.check(f"{name} name", extracted["japaneseName"], names[label])
@@ -163,7 +213,10 @@ def compare_characters(source, characters, result):
             result.check(f"{name} stars", extracted["leadershipStars"], source.number(fields["LeadershipStars"]))
         if kind == "Enemy":
             result.check(f"{name} drop", extracted.get("dropItemId"), player_items.get(fields["Drops"]))
+            result.check(f"{name} drop number", extracted.get("dropId"), drops.get(fields["Drops"]))
         if kind in ("Static", "Holy"):
+            result.check(f"{name} unique item", extracted.get("dropItemId"), player_items.get(fields["UniqueEquipment"]))
+            result.check(f"{name} unique item number", extracted.get("dropId"), drops.get(fields["UniqueEquipment"]))
             compare_full_character(source, name, fields, extracted, result)
 
 
@@ -192,7 +245,8 @@ def main():
     source = Disassembly(Path(sys.argv[1]))
     extracted = Path(sys.argv[2] if len(sys.argv) == 3 else "extracted")
     result = Comparison()
-    for name, compare in (("classes", compare_classes), ("items", compare_items), ("characters", compare_characters)):
+    for name, compare in (("classes", compare_classes), ("items", compare_items), ("characters", compare_characters),
+                          ("skills", compare_skill_descriptions)):
         compare(source, json.loads((extracted / f"{name}.json").read_text(encoding="utf-8")), result)
 
     print(*result.mismatches, sep="\n", end="\n" if result.mismatches else "")

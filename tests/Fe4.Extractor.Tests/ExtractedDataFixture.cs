@@ -1,4 +1,7 @@
+using Fe4.Core;
+using Fe4.Core.Battle;
 using Fe4.Core.Data;
+using Fe4.Core.Rules;
 
 namespace Fe4.Extractor.Tests;
 
@@ -6,12 +9,27 @@ namespace Fe4.Extractor.Tests;
 public sealed class ExtractedDataFixture
 {
     private readonly GameData? _data;
+    private readonly Rom? _original;
+    private readonly Rom? _translation;
     private readonly GameData? _japaneseData;
     private readonly MapExtractor? _maps;
     private readonly ExtractedMapSprites? _mapSprites;
     private readonly ChapterExtractor? _chapters;
+    private readonly PlanExtractor? _plans;
+    private readonly EventExtractor? _events;
     private readonly TerrainData? _terrain;
     private readonly HolyBloodData? _holyBlood;
+    private readonly CombatData? _combat;
+    private readonly CastleSeatData? _castleSeats;
+
+    public Rom Original
+    {
+        get
+        {
+            Assert.SkipWhen(_original is null, "Missing Japanese ROM. See README.");
+            return _original;
+        }
+    }
 
     public ExtractedDataFixture()
     {
@@ -28,6 +46,8 @@ public sealed class ExtractedDataFixture
             .ToList();
         var japanese = roms.Find(rom => rom.Sha1 == SupportedRoms.JapaneseSha1);
         var english = roms.Find(rom => rom.Sha1 == SupportedRoms.ProjectNagaSha1);
+        _original = japanese;
+        _translation = english;
         if (japanese is not null && english is not null)
         {
             _data = new TableExtractor(japanese, english).Extract();
@@ -36,12 +56,66 @@ public sealed class ExtractedDataFixture
         _japaneseData = japanese is null ? null : new TableExtractor(japanese).Extract();
         _maps = japanese is null ? null : new MapExtractor(japanese);
         _mapSprites = japanese is null ? null : new MapSpriteExtractor(japanese).Extract();
-        _chapters = japanese is null ? null : new ChapterExtractor(japanese);
+        _chapters = japanese is null ? null : new ChapterExtractor(japanese, english);
+        _plans = japanese is null ? null : new PlanExtractor(japanese, _chapters!);
+        _events = japanese is null ? null : new EventExtractor(japanese, _chapters!);
         _terrain = japanese is null ? null : new TerrainExtractor(japanese).Extract();
         _holyBlood = japanese is null ? null : new HolyBloodExtractor(japanese, _japaneseData!.Items).Extract();
+        _combat = japanese is null ? null : new CombatExtractor(japanese, _japaneseData!).Extract();
+        _castleSeats = japanese is null ? null : new CastleSeatExtractor(japanese).Extract();
+    }
+
+    public ExtractedDialogue PrologueDialogue(bool translated, ChapterEvents? events = null)
+    {
+        Assert.SkipWhen(_original is null || translated && _translation is null, "Missing ROMs. See README.");
+        var data = translated ? Data : JapaneseData;
+        var chapter = Chapters.ExtractPrologue(Maps.Extract(chapter: 0).Data, data.Characters);
+        events ??= new EventExtractor(_original, Chapters).ExtractPrologue(chapter, data);
+        return new DialogueExtractor(_original, translated ? _translation : null).ExtractPrologue(events);
+    }
+
+    public ExtractedNarration PrologueNarration(bool translated)
+    {
+        Assert.SkipWhen(_original is null || (translated && _translation is null), "Missing ROMs. See README.");
+        return new NarrationExtractor(_original, translated ? _translation : null).ExtractPrologue();
+    }
+
+    public SkillDescriptions SkillDescriptions(bool translated)
+    {
+        Assert.SkipWhen(_original is null || (translated && _translation is null), "Missing ROMs. See README.");
+        return new DescriptionExtractor(_original, translated ? _translation : null).OfSkills();
     }
 
     public ChapterData Prologue => Chapters.ExtractPrologue(Maps.Extract(chapter: 0).Data, Data.Characters);
+
+    public PlanData ProloguePlans
+    {
+        get
+        {
+            Assert.SkipWhen(_plans is null, "Needs the Japanese ROM in the repository's root.");
+            return _plans.ExtractPrologue(Prologue);
+        }
+    }
+
+    public ChapterEvents PrologueEvents
+    {
+        get
+        {
+            Assert.SkipWhen(_events is null, "Needs the Japanese ROM in the repository's root.");
+            return _events.ExtractPrologue(Prologue, Data);
+        }
+    }
+
+    /// <summary>The prologue before its first turn.</summary>
+    public BattleState PrologueStart =>
+        new BattleSetup(Data, HolyBlood).Start(Prologue, BattleMap.From(Maps.Extract(chapter: 0).Data));
+
+    public EventRunner PrologueEventRunner =>
+        new(PrologueEvents, Prologue, new BattleSetup(Data, HolyBlood), Terrain, HolyBlood, Data.Items);
+
+    /// <summary>The rules of the prologue, with its events.</summary>
+    public BattleRunner PrologueRunner(IRandomNumbers luck) =>
+        new(Combat, Terrain, HolyBlood, Data.Items, luck, PrologueEventRunner);
 
     public ChapterExtractor Chapters
     {
@@ -104,6 +178,26 @@ public sealed class ExtractedDataFixture
         {
             Assert.SkipWhen(_holyBlood is null, "Needs the Japanese ROM in the repository's root.");
             return _holyBlood;
+        }
+    }
+
+    public CombatData Combat
+    {
+        get
+        {
+            Assert.SkipWhen(_combat is null, "Needs the Japanese ROM in the repository's root.");
+            return _combat;
+        }
+    }
+
+    public ExtractedBackdrops Backdrops => new BackdropExtractor(Original).Extract();
+
+    public CastleSeatData CastleSeats
+    {
+        get
+        {
+            Assert.SkipWhen(_castleSeats is null, "Needs the Japanese ROM in the repository's root.");
+            return _castleSeats;
         }
     }
 }

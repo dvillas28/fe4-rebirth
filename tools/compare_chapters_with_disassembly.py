@@ -63,13 +63,65 @@ def read_expected(source):
     for number, army in armies.items():
         army["relations"] = table[number]
 
+    # The castles have no gold, and the disassembly calls the villages' kind by its name.
+    types = (source / "engine/map/locations.asm").read_text(encoding="utf-8")
+    gold = {
+        kind: int(re.search(rf"^\s*a{kind}LocationTypeData ;.*?\.structEventLocationType (\d+),", types, re.S | re.M)[1])
+        for kind in ("Castle", "Village")
+    }
+
+    def read_tiles(label):
+        """The rows of tiles after a label. The first line is their size."""
+        lines = re.search(rf"^\s*{label} ;.*\n\s*\.byte (\d+), (\d+)\s*\n((?:\s*\.word .*\n)+)", types, re.M)
+        rows = [
+            [None if word == "$FFFF" else int(word[1:], 16) for word in re.findall(r"\$\w+", line)]
+            for line in lines[3].splitlines()
+        ]
+        assert [len(rows)] + [len(row) for row in rows] == [int(lines[2])] + [int(lines[1])] * len(rows), label
+        return rows
+
+    def read_damage(kind, number):
+        labels = [f"a{kind}DestroyedTileData"]
+        if kind == "Village":
+            # Four orders, and nine states in each. Their labels count the raids.
+            labels = [f"aVillageDestroyedPattern{number % 4 + 1}State{raid}Tiles" for raid in range(1, 10)] + labels
+        return [read_tiles(label) for label in labels]
+
+    with open(source / "gfx/maps/acChapterMapPrologueLayout.csv", encoding="utf-8") as file:
+        layout = [[int(cell, 16) % 1024 for cell in row] for row in csv.reader(file)]
+
+    def read_banner(x, y):
+        """The tiles that show who has a castle. A tile of its wall, one above and two to the left, tells its look."""
+        look = {0x50: 1, 0x53: 2, 0x56: 3}[layout[y - 1][x - 2]]
+        lines = re.search(rf"^\s*aCastle{look}BannerTileIndexes ;.*\n\s*((?:\s*\.word \$\w+\n){{4}})", types, re.M)[1]
+        tiles = [int(word, 16) for word in re.findall(r"\$(\w+)", lines)]
+        return {"x": x, "y": y} | dict(zip(("own", "enemy", "allied", "neutral"), tiles))
+
+    # The comment on each line of the table says which castle it is for.
+    courtyard = (source / "engine/castle/courtyard.asm").read_text(encoding="utf-8")
+    song_numbers = dict(re.findall(r"^\s*(SONG_CASTLE_TOWN_\w+)\s*= \$(\w+)", (source / "include/Sound.h").read_text(encoding="utf-8"), re.M))
+    town_songs = {
+        castle: int(song_numbers[song], 16) for song, castle in re.findall(r"\.word (SONG_CASTLE_TOWN_\w+)\s*; (\w+)", courtyard)
+    }
+
     locations = []
-    pattern = r"\.structChapter(Castle|Village)LocationEntry (\w+),(?: (\w+),)? \[(\d+), (\d+)\]"
-    for kind, name, title, x, y in re.findall(pattern, script):
+    pattern = r"\.structChapter(Castle|Village)LocationEntry (\w+),(?: (\w+),)? \[(\d+), (\d+)\](?:, ([^,\n]+),)?"
+    for kind, name, title, x, y, facilities in re.findall(pattern, script):
         location = {"id": location_ids[name], "kind": kind.lower()}
         if title:
             location["japaneseName"] = castle_names[title.removesuffix("Name")]
-        locations.append(location | {"x": int(x), "y": int(y)})
+        locations.append(location | {"x": int(x), "y": int(y), "gold": gold[kind]})
+        # It starts one tile above and to the left.
+        locations[-1]["damage"] = [
+            {"x": int(x) - 1, "y": int(y) - 1, "tiles": tiles} for tiles in read_damage(kind, location["id"])
+        ]
+        if kind == "Castle":
+            names = re.findall(r"CastleFacility(\w+)", facilities)
+            locations[-1]["services"] = sorted(name[0].lower() + name[1:] for name in names)
+            locations[-1]["banner"] = read_banner(int(x) + 1, int(y) + 2)
+            locations[-1]["townSong"] = town_songs[title.removesuffix("Name")]
+        if kind == "Village":
+            locations[-1]["closed"] = {"x": int(x) - 1, "y": int(y) - 1, "tiles": read_tiles("aVillageClosedTiles")}
 
     def number(text):
         return int(text.replace("$", "0x"), 0)
@@ -119,6 +171,9 @@ def main():
         sys.exit(__doc__)
     extracted = Path(sys.argv[2] if len(sys.argv) == 3 else "extracted")
     actual = json.loads((extracted / "chapters/prologue.json").read_text(encoding="utf-8"))
+    # The disassembly has no English names. compare_english_names.py compares them.
+    for army in actual["armies"]:
+        army.pop("englishName", None)
     mismatches = []
     count = compare("prologue", actual, read_expected(Path(sys.argv[1])), mismatches)
     print(*mismatches, sep="\n", end="\n" if mismatches else "")

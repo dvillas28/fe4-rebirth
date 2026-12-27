@@ -18,6 +18,7 @@ public sealed class BattleRunnerTests
     private static readonly Tile Castle = new(5, 1);
     private static readonly Tile Gate = new(5, 3);
     private static readonly Tile Field = new(1, 1);
+    private static readonly LocationData Village = new(1, LocationKind.Village, null, 1, 3, 5000);
 
     private static readonly ArmyData[] Armies =
     [
@@ -404,6 +405,16 @@ public sealed class BattleRunnerTests
     }
 
     [Fact]
+    public void MiracleEndsWithTheTurn()
+    {
+        var runner = Runner();
+        var state = Started(Unit() with { IsMiracleReady = true });
+
+        Assert.True(runner.Execute(state, new EndPhaseOrder()).State.Unit(0).IsMiracleReady);
+        Assert.False(NextTurn(runner, state).State.Unit(0).IsMiracleReady);
+    }
+
+    [Fact]
     public void CaptiveDoesNotHeal() => Assert.Equal(
         10, AfterPhase(Unit(0, Player, Church) with { Hp = 10, Gold = 1000, Status = UnitStatus.Captive }).Hp);
 
@@ -426,7 +437,7 @@ public sealed class BattleRunnerTests
     }
 
     private static BattleRunner Runner(params int[] luck) =>
-        new(TestData.Terrain, TestData.HolyBlood, new FixedNumbers(luck));
+        new(TestData.Combat, TestData.Terrain, TestData.HolyBlood, [], new FixedNumbers(luck));
 
     private static BattleUnit Unit(int id = 0, int army = Player, Tile? position = null) => TestData.Unit(id) with
     {
@@ -438,6 +449,112 @@ public sealed class BattleRunnerTests
 
     private static BattleUnit WithSkill(BattleUnit unit, Skill skill) =>
         unit with { Character = unit.Character with { Skills = [.. unit.Character.Skills, skill] } };
+
+    [Fact]
+    public void RaidTakesGoldUntilTheVillageIsDestroyed()
+    {
+        var state = Battle(Unit(1, Foes, Field)).WithPhase(turn: 1, army: Foes).WithGoldLeft(Village.Id, 700);
+        var raid = new RaidOrder(1, new Tile(Village.X, Village.Y));
+
+        var first = Runner().Execute(state, raid);
+
+        Assert.Equal([new VillageRaided(1, Village.Id, GoldLost: 500, GoldLeft: 200), new ActionEnded(1)], first.Events.Skip(1));
+        Assert.Empty(first.State.DestroyedLocations);
+
+        var second = Runner().Execute(first.State.With(first.State.Unit(1) with { HasActed = false }), raid);
+
+        Assert.Equal(
+            [new VillageRaided(1, Village.Id, GoldLost: 200, GoldLeft: 0), new LocationDestroyed(Village.Id), new ActionEnded(1)],
+            second.Events);
+        Assert.Equal([Village.Id], second.State.DestroyedLocations);
+        var third = second.State.With(second.State.Unit(1) with { HasActed = false });
+        Assert.Contains("no open village", Assert.Throws<InvalidOrderException>(() => Runner().Execute(third, raid)).Message);
+    }
+
+    [Fact]
+    public void EachRaidAndTheLossOfACastleChangeTheMap()
+    {
+        const int Ruins = 19;
+        // The tile 1 is plains and the tile 2, ruins.
+        var terrains = new int[MapData.TileCount];
+        (terrains[1], terrains[2]) = (Plains, Ruins);
+        var tiles = Enumerable.Range(0, 5).Select(_ => Enumerable.Repeat(1, 7).ToArray()).ToArray();
+        var map = BattleMap.From(new MapData(7, 5, tiles, tiles, terrains, new TileAnimation(1, 1, [])));
+        TileChange first = new(0, 2, [[2, null]]), last = new(0, 2, [[2, 2]]), castle = new(4, 0, [[2]]);
+        var state = new BattleState(
+            map,
+            [Armies[0] with { HomeCastle = null }, .. Armies[1..]],
+            [Unit(1, Foes, new Tile(4, 3))],
+            [
+                Village with { Gold = 1000, Damage = [first, last] },
+                new LocationData(0, LocationKind.Castle, "城", Castle.X, Castle.Y, Damage: [castle]),
+            ]).WithCastleOwner(0, Player).WithPhase(1, Foes);
+        var raid = new RaidOrder(1, new Tile(Village.X, Village.Y));
+
+        var result = Runner().Execute(state, raid);
+        Assert.Contains(new MapChanged(first), result.Events);
+        Assert.Equal((Ruins, Plains), TerrainsOf(result.State));
+
+        result = Runner().Execute(Rested(result.State), raid);
+        Assert.Contains(new MapChanged(last), result.Events);
+        Assert.Equal((Ruins, Ruins), TerrainsOf(result.State));
+
+        result = Runner().Execute(Rested(result.State), new SeizeOrder(1, Gate));
+        Assert.Contains(new MapChanged(castle), result.Events);
+        Assert.Equal(Ruins, result.State.Map.TerrainAt(new Tile(4, 0)));
+
+        static BattleState Rested(BattleState state) => state.With(state.Unit(1) with { HasActed = false });
+        static (int, int) TerrainsOf(BattleState state) =>
+            (state.Map.TerrainAt(new Tile(0, 2)), state.Map.TerrainAt(new Tile(1, 2)));
+    }
+
+    [Fact]
+    public void PlayersUnitsDoNotRaid()
+    {
+        var error = Assert.Throws<InvalidOrderException>(
+            () => Runner().Execute(Started(Unit()), new RaidOrder(0, new Tile(Village.X, Village.Y))));
+
+        Assert.Contains("do not raid", error.Message);
+    }
+
+    [Fact]
+    public void ArmyTakesAnEmptyCastle()
+    {
+        var foe = Unit(1, Foes, new Tile(5, 2)) with { Position = new Tile(4, 3) };
+
+        var result = Runner().Execute(Battle(foe).WithPhase(turn: 1, army: Foes), new SeizeOrder(1, Gate));
+
+        Assert.Equal([new CastleTaken(1, 0, Foes), new ActionEnded(1), new BattleEnded(BattleOutcome.Lost)], result.Events.Skip(1));
+        Assert.Equal((Foes, Gate), (result.State.CastleOwners[0], result.State.Unit(1).Position));
+        // It is the player's home, whose loss ends the game.
+        Assert.Empty(result.State.DestroyedLocations);
+        Assert.Equal(BattleOutcome.Lost, result.State.Outcome);
+        var error = Assert.Throws<InvalidOrderException>(() => Runner().Execute(result.State, new EndPhaseOrder()));
+        Assert.Contains("already ended", error.Message);
+    }
+
+    [Fact]
+    public void PlayersOtherCastlesAreDestroyedWhenTheyAreTaken()
+    {
+        ArmyData[] armies = [Armies[0] with { HomeCastle = null }, .. Armies[1..]];
+        var state = new BattleState(
+            Battle().Map, armies, [Unit(1, Foes, new Tile(4, 3))], Battle().Locations).WithCastleOwner(0, Player).WithPhase(1, Foes);
+
+        var result = Runner().Execute(state, new SeizeOrder(1, Gate));
+
+        Assert.Contains(new LocationDestroyed(0), result.Events);
+        Assert.Equal([0], result.State.DestroyedLocations);
+    }
+
+    [Fact]
+    public void CastleWithAGuardCannotBeTaken()
+    {
+        var state = Battle(Unit(0, Player, Castle), Unit(1, Foes, new Tile(4, 3))).WithPhase(turn: 1, army: Foes);
+
+        var error = Assert.Throws<InvalidOrderException>(() => Runner().Execute(state, new SeizeOrder(1, Gate)));
+
+        Assert.Contains("without a guard", error.Message);
+    }
 
     private static BattleState Started(params BattleUnit[] units) => Battle(units).WithPhase(turn: 1, army: Player);
 
@@ -451,14 +568,6 @@ public sealed class BattleRunnerTests
             new BattleMap(terrain),
             Armies,
             units,
-            [new LocationData(0, LocationKind.Castle, "城", Castle.X, Castle.Y)]);
-    }
-
-    /// <summary>Gives the numbers it is told, and fails if a rule asks for more.</summary>
-    private sealed class FixedNumbers(int[] numbers) : IRandomNumbers
-    {
-        private readonly Queue<int> _numbers = new(numbers);
-
-        public int Next() => _numbers.Dequeue();
+            [new LocationData(0, LocationKind.Castle, "城", Castle.X, Castle.Y), Village]);
     }
 }

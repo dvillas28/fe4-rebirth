@@ -1,0 +1,234 @@
+using Godot;
+
+namespace Fe4.Game.Play;
+
+/// <param name="Detail">Smaller, at the end of the line.</param>
+/// <param name="Problem">Why it cannot be chosen, or null if it can.</param>
+/// <param name="Note">Why there is less to do with it than with the others, or null if there is not.</param>
+/// <param name="OpenSheet">Shows the sheet of the unit it is about, if it is about one.</param>
+public sealed record Choice(
+    string Text, Action Choose, string? Detail = null, string? Problem = null, string? Note = null, Action? OpenSheet = null)
+{
+    public bool IsEnabled => Problem is null;
+
+    /// <summary>What left, with -1, and right, with 1, do to the detail. Null if it is not something to change.</summary>
+    public Action<int>? Change { get; init; }
+
+    /// <summary>What to say of it below the list.</summary>
+    public string? Reason => Problem ?? Note;
+}
+
+/// <summary>A list to choose from, with the buttons or the mouse.</summary>
+public partial class ChoiceMenu : GameWindow
+{
+    // As many as fit in the lowest screen, with room for the reason.
+    private const int VisibleRows = 14;
+
+    // Enough for what the options say, so that the arrows do not move when it changes.
+    private const int ChangeableWidth = 130;
+
+    private readonly List<(PanelContainer Row, StyleBoxFlat Style)> _rows = [];
+    private readonly IReadOnlyList<Choice> _choices;
+    private readonly Label? _problem;
+    private readonly VBoxContainer _list = new();
+    private readonly ScrollContainer? _scroll;
+
+    /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
+    private ChoiceMenu() => _choices = [];
+
+    /// <param name="choices">At least one. Below them it tells the reason of the marked one, if any has one.</param>
+    /// <param name="selected">The one marked at first.</param>
+    /// <param name="question">What to say above them, or null for nothing.</param>
+    /// <param name="above">More to show above them, or null for nothing.</param>
+    public ChoiceMenu(IReadOnlyList<Choice> choices, int selected = 0, string? question = null, Control? above = null)
+        : base(null)
+    {
+        _choices = choices;
+        CustomMinimumSize = new Vector2(180, 0);
+        Lines.AddThemeConstantOverride("separation", 0);
+        _list.AddThemeConstantOverride("separation", 0);
+        if (question is not null)
+        {
+            Lines.AddChild(Text(question, color: ProblemColor));
+        }
+
+        if (above is not null)
+        {
+            Lines.AddChild(above);
+        }
+
+        for (var i = 0; i < choices.Count; i++)
+        {
+            AddRow(i);
+        }
+
+        if (choices.Count > VisibleRows)
+        {
+            _scroll = Scrolling(_list);
+            _scroll.CustomMinimumSize = new Vector2(0, VisibleRows * _rows[0].Row.GetCombinedMinimumSize().Y);
+            Lines.AddChild(_scroll);
+        }
+        else
+        {
+            Lines.AddChild(_list);
+        }
+
+        if (choices.Any(choice => choice.Reason is not null))
+        {
+            _problem = Text(" ", color: ProblemColor);
+            // A fallback font can change both dimensions. Reserve enough space for every reason.
+            var size = Vector2.Zero;
+            foreach (var choice in choices)
+            {
+                if (choice.Reason is { } reason)
+                {
+                    size = size.Max(LabelText.FontFor(reason).GetStringSize(reason, fontSize: SmallText));
+                }
+            }
+
+            _problem.CustomMinimumSize = size;
+            Lines.AddChild(_problem);
+        }
+
+        Select(selected);
+    }
+
+    /// <summary>Tells that another one is marked.</summary>
+    public event Action? Changed;
+
+    internal string CursorSound { get; set; } = "menu-cursor";
+
+    internal string SelectionSound { get; init; } = "accept";
+
+    public int Selected { get; private set; }
+
+    /// <summary>Whether the marked one is a unit, and not something to do.</summary>
+    public bool IsOfUnits => _choices[Selected].OpenSheet is not null;
+
+    public string SelectedText => _choices[Selected].Text;
+
+    /// <summary>Whether another menu came out of this one. The mouse then marks nothing here, but it can still choose.</summary>
+    public bool IsBehind { get; set; }
+
+    /// <summary>Does nothing if it cannot be chosen.</summary>
+    public void Choose()
+    {
+        if (_choices[Selected].IsEnabled)
+        {
+            this.Sound(SelectionSound);
+            _choices[Selected].Choose();
+        }
+    }
+
+    /// <summary>Changes the marked one, back with -1 and on with 1. Does nothing if it is not something to change.</summary>
+    public void Change(int step)
+    {
+        if (_choices[Selected] is { IsEnabled: true, Change: { } change })
+        {
+            this.Sound(SelectionSound);
+            change(step);
+        }
+    }
+
+    /// <summary>Does nothing if the marked one is not about a unit.</summary>
+    public void OpenSheet() => _choices[Selected].OpenSheet?.Invoke();
+
+    /// <summary>Marks the next choice, down with 1 and up with -1, and around at the ends.</summary>
+    public void Move(int step) => Select(Mathf.PosMod(Selected + step, _choices.Count));
+
+    private void AddRow(int index)
+    {
+        var choice = _choices[index];
+        var style = new StyleBoxFlat { BgColor = Colors.Transparent };
+        style.SetCornerRadiusAll(4);
+        style.ContentMarginLeft = style.ContentMarginRight = 12;
+        style.ContentMarginTop = style.ContentMarginBottom = 4;
+        var row = new PanelContainer();
+        row.AddThemeStyleboxOverride("panel", style);
+        var line = Pair(choice.Text, choice.Detail ?? "", Dim);
+        if (choice.Change is not null)
+        {
+            AddArrows(index, line);
+        }
+
+        line.Modulate = choice.Reason is null ? Colors.White : new Color(1, 1, 1, 0.4f);
+        row.AddChild(line);
+        row.GuiInput += input => ReadMouse(index, row, input);
+        _list.AddChild(row);
+        _rows.Add((row, style));
+    }
+
+    /// <summary>Puts the detail between two arrows for the mouse.</summary>
+    private void AddArrows(int index, HBoxContainer line)
+    {
+        var value = line.GetChild<Label>(1);
+        value.CustomMinimumSize = new Vector2(ChangeableWidth, 0);
+        value.HorizontalAlignment = HorizontalAlignment.Center;
+        line.RemoveChild(value);
+        var box = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+        box.AddThemeConstantOverride("separation", 0);
+        box.AddChild(Arrow("‹", -1));
+        box.AddChild(value);
+        box.AddChild(Arrow("›", 1));
+        line.AddChild(box);
+
+        Label Arrow(string text, int step)
+        {
+            // The row still has to know that the mouse is over it.
+            var arrow = Text(text);
+            (arrow.MouseFilter, arrow.CustomMinimumSize) = (MouseFilterEnum.Pass, new Vector2(32, 0));
+            arrow.HorizontalAlignment = HorizontalAlignment.Center;
+            arrow.GuiInput += input =>
+            {
+                if (IsClick(input))
+                {
+                    arrow.AcceptEvent();
+                    Select(index);
+                    Change(step);
+                }
+            };
+            return arrow;
+        }
+    }
+
+    private void ReadMouse(int index, PanelContainer row, InputEvent input)
+    {
+        if (input is InputEventMouseMotion && index != Selected && !IsBehind)
+        {
+            Select(index);
+        }
+        else if (IsClick(input))
+        {
+            row.AcceptEvent();
+            Select(index);
+            Choose();
+        }
+    }
+
+    /// <summary>Marks a choice by its place in the list.</summary>
+    public void Select(int index)
+    {
+        if (index != Selected)
+        {
+            this.Sound(CursorSound);
+        }
+
+        Selected = index;
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            _rows[i].Style.BgColor = i == index ? Highlight : Colors.Transparent;
+        }
+
+        if (_scroll is not null)
+        {
+            ShowRow(_scroll, () => Selected);
+        }
+
+        if (_problem is not null)
+        {
+            _problem.SetGameText(_choices[index].Reason ?? " ");
+        }
+
+        Changed?.Invoke();
+    }
+}

@@ -30,6 +30,23 @@ internal static class TestData
         ],
         [new int[TerrainData.TerrainCount], new int[TerrainData.TerrainCount]]);
 
+    /// <summary>The class 0 has no weakness and the class 1 has them all. Each leadership star is worth 5.</summary>
+    public static readonly CombatData Combat = new(
+        [[], Enum.GetValues<Effectiveness>()],
+        [
+            .. Enum.GetValues<WeaponType>().Select(type => type switch
+            {
+                WeaponType.Sword => new[] { WeaponType.Lance },
+                WeaponType.Lance => [WeaponType.Axe],
+                WeaponType.Fire => [WeaponType.Thunder, WeaponType.Light],
+                _ => [],
+            }),
+        ],
+        [0, 5, 10, 15, 20, 25],
+        [[11, 12]],
+        [[21, 22, 23]],
+        new CriticalBonuses(Sibling: 15, Lover: 25, TriangleAttack: 60));
+
     public static Stats All(int value) => new(value, value, value, value, value, value, value, value);
 
     public static int HolyItemOf(HolyBloodline bloodline) => 100 + (int)bloodline;

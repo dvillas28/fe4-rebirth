@@ -32,10 +32,11 @@ It has no licence. Learn the format from it and write your own code, names and c
 - `OffsetTable` reads lists of offsets counted from the start of the list. Check where a new table counts from before using it.
 - Characters are numbered from 1; classes and items from 0. `$FF` usually means none.
 - Player units store player item IDs, which must be resolved to items. Enemies store item IDs directly.
-- Japanese names are Shift-JIS. English names use the encoding in `Names.cs`; the names in menus are pictures, which `MenuLabelReader` reads.
+- Japanese names are Shift-JIS. English names use the encoding in `Names.cs`; the names and descriptions in menus are pictures, which `MenuLabelReader` reads.
 
 ## 3. Write it
 
+- If existing installations need new or corrected output, increment `FormatVersion` in `src/Fe4.Extraction/DataInstallation.cs`. Test that the exported game requests the ROMs again with the previous version installed.
 - Records go in `src/Fe4.Core/Data`, and each extractor in its own class.
 - Name what is understood. Keep what is not as a raw number, and say so in its comment.
 - Throw `RomException` on any value outside the known set.
@@ -43,11 +44,11 @@ It has no licence. Learn the format from it and write your own code, names and c
 
 ## 4. Prove it
 
-`tools/compare_english_names.py` compares English names with the English ROM, as the disassembly has none. Keep this comparison independent of the extractor.
+`tools/compare_english_names.py` compares English names and descriptions with the English ROM, as the disassembly has none. Keep this comparison independent of the extractor.
 
 1. Add tests against the ROM for a few known values, and for the save and load round trip.
-2. Compare **every** value with the disassembly. `tools/compare_with_disassembly.py` does it for characters, classes and items, `tools/compare_maps_with_disassembly.py` for maps and their graphics, `tools/compare_sprites_with_disassembly.py` for map sprites and the cursor, `tools/compare_chapters_with_disassembly.py` for armies, locations and units, `tools/compare_terrain_with_disassembly.py` for terrains, and `tools/compare_holy_blood_with_disassembly.py` for holy blood: extend them. They must not share code with the extractor.
-3. For graphics, also compare the picture with the game in an emulator.
+2. Compare **every** value with the disassembly. `tools/compare_with_disassembly.py` does it for characters, classes, items and the descriptions of skills, `tools/compare_maps_with_disassembly.py` for maps and their graphics, `tools/compare_sprites_with_disassembly.py` for map sprites and the cursor, `tools/compare_chapters_with_disassembly.py` for armies, locations and units, `tools/compare_plans_with_disassembly.py` for what the armies want to do, `tools/compare_events_with_disassembly.py` for the events and their scenes, `tools/compare_dialogue_with_disassembly.py` for dialogue scripts and portraits, `tools/compare_narration_with_disassembly.py` for the narration over the world map and its portraits, `tools/compare_backdrops_with_disassembly.py` for the pictures behind conversations, `tools/compare_terrain_with_disassembly.py` for terrains, `tools/compare_holy_blood_with_disassembly.py` for holy blood, `tools/compare_combat_with_disassembly.py` for the tables of combat, `tools/compare_audio_with_disassembly.py` for prologue and menu PCM (independent input files, shared SPC renderer), and `tools/compare_castle_seats_with_disassembly.py` for the seats of the castle: extend them. They must not share code with the extractor.
+3. For graphics, also compare the picture with the game in an emulator. For dialogue portraits run `python3 tools/compare_portraits_with_game.py`, for the pictures behind them, `python3 tools/compare_backdrops_with_game.py`, and for the narration and its portraits, `python3 tools/compare_narration_with_game.py`.
 4. Run `tools/check.sh`.
 
 Report how many values were compared and every mismatch. A mismatch is explained, never dropped from the comparison.

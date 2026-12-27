@@ -1,79 +1,113 @@
+using Fe4.Core.Battle;
 using Fe4.Core.Data;
-using Fe4.Core.Rules;
 using Godot;
 
 namespace Fe4.Game.Map;
 
-/// <summary>A unit on the map, standing on its tile.</summary>
+/// <summary>A unit on the map, standing on its tile or walking.</summary>
 public partial class MapUnit : Node2D
 {
     // The upper half of a tall sprite covers every other unit, whatever their order.
     private const int UpperHalfZ = 1;
 
     private readonly List<Sprite2D> _parts = [];
-    private readonly int _frameSize;
+    private readonly MapUnitLook _look = null!;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
-    private MapUnit()
-    {
-        Character = null!;
-        Class = null!;
-    }
+    private MapUnit() => Unit = null!;
 
-    /// <param name="picture">Of its sprite, with the player's colors.</param>
-    /// <param name="colors">Puts those of its side.</param>
-    public MapUnit(
-        Vector2I tile,
-        CharacterData character,
-        ClassData unitClass,
-        MapSpriteCell cell,
-        bool isTall,
-        Texture2D picture,
-        Material colors)
+    public MapUnit(BattleUnit unit, MapUnitLook look)
     {
-        Tile = tile;
-        Character = character;
-        Class = unitClass;
-        MaxHp = UnitStats.MaxHp(character, unitClass);
-        Hp = MaxHp;
-        Position = tile * MapFrame.TileSize;
-
-        _frameSize = cell.Size;
-        var parts = isTall ? 2 : 1;
-        var size = new Vector2(cell.Size, cell.Size / parts);
+        _look = look;
+        var parts = look.IsTall ? 2 : 1;
         for (var i = 0; i < parts; i++)
         {
             var part = new Sprite2D
             {
-                Texture = picture,
-                Material = colors,
+                Texture = look.Picture,
                 Centered = false,
-                Position = new Vector2(cell.X, cell.Y + i * size.Y),
                 RegionEnabled = true,
-                RegionRect = new Rect2(0, i * size.Y, size),
-                ZIndex = isTall && i == 0 ? UpperHalfZ : 0,
+                ZIndex = look.IsTall && i == 0 ? UpperHalfZ : 0,
             };
             _parts.Add(part);
             AddChild(part);
         }
+
+        ShowCell(0, 0, Vector2.Zero);
+        Unit = unit;
+        Update(unit);
     }
 
-    public Vector2I Tile { get; }
+    /// <summary>As the map shows it, which may be a while behind the battle.</summary>
+    public BattleUnit Unit { get; private set; }
 
-    public CharacterData Character { get; }
+    /// <summary>The tile where it is drawn. A unit that has moved but not acted yet is not on it for the rules.</summary>
+    public Vector2I Tile { get; private set; }
 
-    public ClassData Class { get; }
+    public bool IsWalking { get; private set; }
 
-    public int Hp { get; }
+    /// <summary>Whether it has the colors of those asleep and of the player's that have acted.</summary>
+    public bool IsGray { get; private set; }
 
-    public int MaxHp { get; }
+    /// <summary>Puts it as the battle has it.</summary>
+    public void Update(BattleUnit unit)
+    {
+        Unit = unit;
+        IsGray = unit.Status == UnitStatus.Sleep || (unit.Army == ChapterData.PlayerArmy && unit.HasActed);
+        foreach (var part in _parts)
+        {
+            part.Material = IsGray ? _look.Gray : _look.Colors;
+        }
 
+        PlaceAt(new Vector2I(unit.Position.X, unit.Position.Y));
+    }
+
+    /// <summary>Stands on a tile.</summary>
+    public void PlaceAt(Vector2I tile)
+    {
+        Tile = tile;
+        Position = tile * MapFrame.TileSize;
+        IsWalking = false;
+    }
+
+    /// <param name="position">In pixels of the map.</param>
+    /// <param name="facing">0 for left, 1 for right, 2 for up and 3 for down.</param>
+    /// <param name="frame">A column of the row with the unit walking.</param>
+    public void WalkAt(Vector2 position, int facing, int frame)
+    {
+        IsWalking = true;
+        Position = position;
+        var offset = _look.WalkOffsets is { } offsets
+            ? new Vector2(offsets.X[facing][frame], offsets.Y[facing][frame])
+            : Vector2.Zero;
+        ShowCell(frame, 1 + facing, offset);
+    }
+
+    /// <summary>Does nothing if it is walking.</summary>
     /// <param name="frame">A column of the row with the unit standing.</param>
     public void ShowFrame(int frame)
     {
-        foreach (var part in _parts)
+        if (!IsWalking)
         {
-            part.RegionRect = part.RegionRect with { Position = new Vector2(frame * _frameSize, part.RegionRect.Position.Y) };
+            ShowCell(frame, 0, Vector2.Zero);
+        }
+    }
+
+    private void ShowCell(int column, int row, Vector2 offset)
+    {
+        var cell = _look.Cell;
+        var size = new Vector2(cell.Size, cell.Size / _parts.Count);
+        for (var i = 0; i < _parts.Count; i++)
+        {
+            _parts[i].Position = new Vector2(cell.X, cell.Y + i * size.Y) + offset;
+            _parts[i].RegionRect = new Rect2(column * cell.Size, row * cell.Size + i * size.Y, size);
         }
     }
 }
+
+/// <summary>What is needed to draw a unit.</summary>
+/// <param name="Picture">Of its sprite, with the player's colors.</param>
+/// <param name="Colors">Puts those of its side.</param>
+/// <param name="Gray">Puts those of who cannot act.</param>
+public sealed record MapUnitLook(
+    MapSpriteCell Cell, bool IsTall, Texture2D Picture, Material Colors, Material Gray, MapSpriteWalkOffsets? WalkOffsets);
