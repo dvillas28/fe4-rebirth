@@ -2,6 +2,28 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-27. Sonidos del mapa (DAN-154)
+
+**Caso.** Final del menú, llegada de las unidades y conquista de un castillo.
+
+**Pasos.** Capturar en Godot a 60 cuadros por segundo aceptar, confirmar,
+abrir menú y mover el cursor. Reproducir cada tipo de paso durante 1,05 s
+y detenerlo. Comparar el aviso de conquista sobre la música del mapa en
+Mesen y en Godot, antes y después. Probar también el salto del aviso.
+
+**Esperado.** El mezclador conserva el final de los sonidos, la marcha
+termina sin picos y la música deja oír el aviso.
+
+**Obtenido.** A los 1,05 s la marcha pesada ya estaba entre pisadas.
+Ambas grabaciones conservan el pico de 754 de la última pisada. El valor
+de 4 al final de la segunda corresponde a un residuo posterior. Al parar
+la marcha en los cuadros 30 y 56, los picos de los últimos 101 cuadros
+de audio hasta el silencio pasaron de 473 a 2 y de 432 a 6. El autor
+confirmó que ya no oye chasquidos en los menús ni en los pasos de Arden.
+Aprobó el volumen y la duración con salto del aviso. Se activó
+la orden del aviso en el primer turno de Mesen. La prueba de la ventana
+en el juego usa eventos de conquista en la escena de pruebas de Godot.
+
 ## 2026-12-27: la experiencia y los niveles se ven subir (DAN-155)
 
 **Caso:** la barra y los aumentos siguen los tiempos del original, y al autor le gusta cómo se ven.

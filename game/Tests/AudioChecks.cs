@@ -128,15 +128,33 @@ public partial class InputCheck
         await Seconds(1.2);
         Check(audio.Song == "victory");
 
+        audio.Interface("menu-open");
+        var menu = (AudioStreamWav)audio.Menus.Stream;
+        Check(menu.Data.AsSpan()[^2048..].IndexOfAnyExcept((byte)0) < 0, "the mixer needs silence after the last menu sample");
+
         audio.Letter();
         Check(audio.Letters.Playing);
         audio.StopEffects();
         Check(!audio.Letters.Playing);
 
+        var scale = Engine.TimeScale;
+        Engine.TimeScale = 1;
+        // Start on a fresh frame so the first tween update also runs at normal speed.
+        await Frames(2);
         audio.Count(0.5);
-        Check(audio.IsBusy);
-        await Seconds(0.6);
-        Check(!audio.IsBusy);
+        Check(audio.IsBusy && audio.Counter.VolumeLinear == 1);
+        await Frames(29);
+        Check(audio.Counter.Playing && audio.Counter.VolumeLinear is > 0 and < 1);
+        await Frames(3);
+        Check(!audio.IsBusy && !audio.Counter.Playing && audio.Counter.VolumeLinear < 0.001);
+        audio.Count(0.5);
+        Check(audio.Counter.VolumeLinear == 1);
+        await Frames(29);
+        Check(audio.Counter.VolumeLinear < 1);
+        audio.Tick();
+        Check(audio.Counter.VolumeLinear == 1);
+        audio.StopEffects();
+        Check(!audio.Counter.Playing);
 
         audio.Walk("walk", "ride");
         Check(audio.IsWalking);
@@ -144,6 +162,46 @@ public partial class InputCheck
         Check(audio.IsWalking);
         audio.Walk();
         Check(!audio.IsWalking);
+
+        IEnumerable<AudioStreamPlayer> PlayingSteps() => audio.GetChildren().OfType<AudioStreamPlayer>().Where(player =>
+            player.Playing && player.Bus == "Effects" && player.Stream is AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward });
+
+        await Seconds(0.12);
+        foreach (var gait in new[] { "walk", "march", "ride", "gallop", "flight" })
+        {
+            audio.Walk(gait);
+            var step = PlayingSteps().Single();
+            var loop = (AudioStreamWav)step.Stream;
+            var pcm = loop.Data;
+            Check(pcm.Length == (loop.LoopEnd + 1) * 4 && pcm.AsSpan(^4).SequenceEqual(pcm.AsSpan(loop.LoopBegin * 4, 4)),
+                "missing wrap sample for " + gait);
+            audio.Walk();
+            Check(step.Playing && !audio.IsWalking);
+            await Frames(2);
+            Check(step.Playing && step.VolumeLinear < 1);
+            audio.Walk(gait);
+            await Seconds(0.12);
+            Check(!step.Playing && step.VolumeLinear < 0.001 && audio.IsWalking, "a previous release stopped the next " + gait);
+            audio.Walk();
+            await Seconds(0.12);
+        }
+
+        audio.Walk("march");
+        var march = PlayingSteps().Single();
+        audio.Walk("march", "ride");
+        var ride = PlayingSteps().Single(player => player != march);
+        audio.Walk("ride");
+        await Frames(2);
+        Check(march.Playing && march.VolumeLinear < 1 && ride.Playing && ride.VolumeLinear == 1);
+        await Seconds(0.12);
+        Check(!march.Playing && march.VolumeLinear < 0.001 && ride.Playing);
+        audio.StopEffects();
+        Check(ride.Playing && !audio.IsWalking);
+        await Frames(2);
+        Check(ride.Playing && ride.VolumeLinear < 1);
+        await Seconds(0.12);
+        Check(!ride.Playing && ride.VolumeLinear < 0.001);
+        Engine.TimeScale = scale;
 
         // The user's volume is that of the buses, and nothing here changes it.
         Check(Enumerable.Range(0, AudioServer.BusCount).All(bus => AudioServer.GetBusVolumeDb(bus) == 0));
@@ -364,7 +422,19 @@ public partial class InputCheck
         ChapterEventStarted started = new();
         ChapterEventEnded ended = new();
         await Show("edain-event castle-taken", new CastleTaken(0, 1, 0), started, new SceneShown(new PlaySound(0x6A)), ended);
-        await Show("castle-taken", new CastleTaken(0, 1, 0));
+        var previousScale = Engine.TimeScale;
+        Engine.TimeScale = 1;
+        var notice = await ListenToMusic(() => Show("castle-taken", new CastleTaken(0, 1, 0)));
+        Engine.TimeScale = previousScale;
+        Check(notice.Count is >= 365 and <= 368, $"castle notice lasted {notice.Count} frames");
+        Check(notice.Skip(60).Take(240).All(frame => Mathf.IsEqualApprox(frame.Level, 0.2, 0.01)));
+        var skipped = _map.Battle.Playback.Show([new CastleTaken(0, 1, 0)], state, state);
+        await Frames(40);
+        Check(!skipped.IsCompleted && Screens.Sound.IsQuiet);
+        _map.Battle.Playback.Hurry();
+        await skipped;
+        await Seconds(0.6);
+        Check(!Screens.Sound.IsQuiet && !Screens.Sound.Jingles.Playing && IsVolume(1));
         await Show("", new CastleTaken(null, 1, 1));
         await Show("edain-event", new CastleTaken(null, 1, 1), started, new SceneShown(new PlaySound(0x6A)), ended);
 
