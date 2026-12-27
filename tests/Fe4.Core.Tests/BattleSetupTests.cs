@@ -12,6 +12,13 @@ public sealed class BattleSetupTests
     private static readonly BattleMap Map = new([[3, 3]]);
 
     [Fact]
+    public void InitialGroupKeepsTheLowFiveBitsOfTheMissingSlot()
+    {
+        var placement = new UnitPlacement(1, 0, 0, 0, false, 1, null);
+        Assert.Equal(31, Assert.Single(Start(TestData.Character(), placement).Units).Formation);
+    }
+
+    [Fact]
     public void UnitStartsAsItsCharacterAndItsPlacementSay()
     {
         var character = TestData.Character() with

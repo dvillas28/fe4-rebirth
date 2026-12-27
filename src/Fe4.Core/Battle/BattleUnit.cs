@@ -79,7 +79,7 @@ public sealed record BattleUnit
     /// <summary>Which of its army's plans it follows, as a raw number. Null if the original gives none.</summary>
     public int? Ai { get; init; }
 
-    /// <summary>Its place around a leader, as a raw number. Null if it has none.</summary>
+    /// <summary>The effective deployment slot. Group entries with an unspecified slot use 31. Individual arrivals can have no slot.</summary>
     public int? Formation { get; init; }
 
     /// <summary>The ID of the character it is in love with. Null if there is none.</summary>

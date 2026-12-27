@@ -20,13 +20,13 @@ public sealed class BattleSetup(GameData data, HolyBloodData holyBlood)
         return new BattleState(
             map,
             chapter.Armies,
-            chapter.StartingUnits.Select((placement, id) => Create(id, placement with { Formation = StartingSlot(placement) })),
+            chapter.StartingUnits.Select((placement, id) => Create(id, placement with { Formation = GroupSlot(placement) })),
             chapter.Locations);
     }
 
     // Group entries encode an unspecified slot as $FF. Deployment keeps its low five bits.
     // Individual arrivals have no such byte, so Create must not do this for every null.
-    internal static int? StartingSlot(UnitPlacement placement) =>
+    internal static int? GroupSlot(UnitPlacement placement) =>
         placement is { Ai: not null, Formation: null } ? 31 : placement.Formation;
 
     /// <summary>Throws <see cref="InvalidDataException"/> if a map does not have the size that a chapter needs.</summary>

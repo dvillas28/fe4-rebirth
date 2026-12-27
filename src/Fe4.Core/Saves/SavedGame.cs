@@ -143,7 +143,7 @@ public sealed record SavedGame
                 var placement = chapter.StartingUnits[unit.Id];
                 if (placement.CharacterId == unit.Character.Id && placement.Ai is not null)
                 {
-                    return unit with { Formation = BattleSetup.StartingSlot(placement) };
+                    return unit with { Formation = BattleSetup.GroupSlot(placement) };
                 }
             }
 
@@ -176,9 +176,9 @@ public sealed record SavedGame
         Require(
             ReplacedTiles.All(tile => tile.Number is >= 0 and < MapData.TileCount), "It has a tile that does not exist.");
         Require(
-            Ai.DestinationRows.All(row => row >= 0 && row < chapter.MapHeight)
+            Ai.DestinationRows.All(row => row is >= byte.MinValue and <= byte.MaxValue)
                 && Ai.AttackTerrain is >= 0 and < TerrainData.TerrainCount,
-            "What the enemies remember is not on the map.");
+            "What the enemies remember has an invalid row byte or terrain.");
         Require(Units.All(unit => unit.Id < NextUnitId), $"The next unit cannot have the number {NextUnitId}.");
         Require(
             LeaderlessGroups.All(group => group.Army >= 0 && group.Army < chapter.Armies.Length),

@@ -127,6 +127,15 @@ public sealed class SavedGameTests : IDisposable
     }
 
     [Fact]
+    public void WrappedFormationRowsSurviveSavingAndLoading()
+    {
+        var memory = new AiMemory([253, 254, 255, 0], 0);
+        SaveFile.Write(SavePath, Save(FullState()) with { Ai = memory });
+        var resumed = SaveFile.Read(SavePath).Resume(Data, Chapter, Map);
+        Assert.Equal(memory.DestinationRows, resumed.Ai.DestinationRows);
+    }
+
+    [Fact]
     public void KeepsTheLuckAndWhatTheEnemiesRemember()
     {
         var luck = RandomNumbers.AtPowerOn();
@@ -262,7 +271,7 @@ public sealed class SavedGameTests : IDisposable
             ("inside castle 2", saved with { Units = [saved.Units[0] with { InsideCastle = Village }] }),
             ("The next unit", saved with { NextUnitId = 1 }),
             ("55", saved with { LuckTable = [1] }),
-            ("remember", saved with { Ai = new AiMemory([5], 0) }),
+            ("remember", saved with { Ai = new AiMemory([256], 0) }),
             ("villages", saved with { GoldLeft = [] }),
             ("The turn 1000", saved with { Turn = 1000 }),
             ("The turn 0", saved with { Turn = 0 }),

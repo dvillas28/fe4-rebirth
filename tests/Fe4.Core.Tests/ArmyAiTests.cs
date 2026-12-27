@@ -231,10 +231,24 @@ public sealed class ArmyAiTests
         }
     }
 
-    [Fact]
-    public void GuardGoesTowardsTheRowThatAnotherRemembered()
+    [Theory]
+    [InlineData(1, 254)]
+    [InlineData(2, 255)]
+    [InlineData(3, 0)]
+    public void FormationRowsWrapAsBytes(int row, int expected)
     {
-        var state = Battle(Enemy(1, 12, 9), Foe(10, 20, 9)).WithCastleOwner(Fort, Enemies);
+        var ai = Ai(Fight);
+        var state = Battle(Enemy(1, 5, 5) with { Formation = 31 }, Foe(10, 8, row));
+        Assert.Equal(1, ai.NextUnit(state));
+        Assert.Equal(expected, Assert.Single(ai.Memory.DestinationRows));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(31)]
+    public void GuardGoesTowardsTheRowThatAnotherRemembered(int? slot)
+    {
+        var state = Battle(Enemy(1, 12, 9) with { Formation = slot }, Foe(10, 20, 9)).WithCastleOwner(Fort, Enemies);
 
         Assert.NotEqual(DecideWith(0), DecideWith(13));
 

@@ -11,3 +11,5 @@
    con datos de Godot aislados.
 
 4. En SavedGameTests reanudar una partida anterior con el puesto implícito y comprobar que no se altera el de las llegadas ni un puesto explícito.
+5. Comprobar filas envueltas y guardia en ArmyAiTests, guardado y carga de
+   253 a 255 en SavedGameTests y entradas de grupo en EventRunnerTests.
