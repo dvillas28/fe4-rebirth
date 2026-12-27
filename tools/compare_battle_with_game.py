@@ -42,6 +42,14 @@ ORDERS = (
     "end",
     "seize 33 25 33 25",
     "end",
+    "wait 33 25 28 19",
+    "end",
+    "talk 28 19 26 9 26 8",
+    "end",
+    "wait 26 9 32 3",
+    "end",
+    "wait 32 3 35 3",
+    "end",
 )
 
 
