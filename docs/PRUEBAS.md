@@ -15,7 +15,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Esperado:** los mismos valores que el original después de cada orden. Equipar no gasta la acción ni impide guardar.
 
-**Obtenido:** lo esperado. La ruta corta da 5062 valores iguales tras 11 órdenes, y en la primera fase enemiga Sigurd gasta la lanza y no la espada. El prólogo completo da 21320 iguales y termina con la victoria. `InputCheck` pasó sus 3505 comprobaciones. En las capturas, *Equip* está debajo de *Wait*, la lista compara cada arma con la equipada y la elegida queda primera.
+**Obtenido:** lo esperado. La ruta corta da 5062 valores iguales tras 11 órdenes, y en la primera fase enemiga Sigurd gasta la lanza y no la espada. El prólogo completo da 21320 iguales y termina con la victoria. `InputCheck` pasó sus 3556 comprobaciones. En las capturas, *Equip* está debajo de *Wait*, la lista compara cada arma con la equipada y la elegida queda primera.
 
 **Límites:** en Mesen no se probó el menú que obliga a entrar o guardar después de pelear en la puerta propia, porque en el prólogo solo Sigurd empieza con dos armas y él tiene segundo movimiento. Tampoco una unidad silenciada. En los dos casos la regla sale del desensamblado y la cubren pruebas propias.
 
