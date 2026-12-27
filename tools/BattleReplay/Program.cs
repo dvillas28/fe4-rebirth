@@ -36,7 +36,8 @@ foreach (var command in File.ReadLines(args[3]))
     catch (Exception error)
     {
         // The error may come from the phase of another army, so its trace says where to look.
-        Console.Error.WriteLine($"Order {step + 1}, '{command}', failed in Core. {error}");
+        Console.Error.WriteLine($"Order {step + 1}, '{command}', failed in Core. "
+            + $"If the order is not legal, correct ORDERS in tools/compare_battle_with_game.py. {error}");
         return 1;
     }
 

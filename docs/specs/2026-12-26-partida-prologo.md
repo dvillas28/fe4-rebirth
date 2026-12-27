@@ -47,9 +47,10 @@ parte del repositorio. No se cambió la ruta para evitar una diferencia.
 
 - Quedan fuera proteger o visitar un castillo, comprar, vender, reparar, retirar
   del depósito y dar oro.
-- No se compara lo que hay en el depósito, las victorias de cada unidad o arma, los
-  estados alterados, el movimiento restante, quién ya actuó, el oro que queda en las
-  aldeas ni las casillas del mapa que cambian.
+- Solo se comparan los valores que nombra este spec. Entre otros, quedan fuera lo que
+  hay en el depósito, las victorias de cada unidad o arma, los estados alterados, el
+  movimiento restante, quién ya actuó, las aldeas ya visitadas y el oro que les queda,
+  los eventos ya ocurridos y las casillas del mapa que cambian.
 - El pago por los castillos corre, pero da 0: al ganar, Evans había recuperado
   Yngvi. Un pago mayor que 0 no se compara.
 - Es una sola partida. No prueba las reglas que en ella no ocurren.
