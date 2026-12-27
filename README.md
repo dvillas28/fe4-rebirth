@@ -7,7 +7,7 @@
 A remake of *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) in Godot with C#.
 It is a fan project, not affiliated with Nintendo or Intelligent Systems.
 
-For now you can play the prologue until you win it: move your units, attack, visit villages, seize castles, enter, leave and defend your own, use the services of the town, give gold, talk, and see the sheet of each unit. Enemies act and reinforcements arrive as in the original. Conversations and events are shown in English or Japanese, and you can skip them. There are four slots for saved games, and the title screen lets you continue or delete them. When you win, the game tells you where to send feedback.
+For now you can play the prologue until you win it: move your units, attack, change weapons, visit villages, seize castles, enter, leave and defend your own, use the services of the town, give gold, talk, and see the sheet of each unit. Enemies act and reinforcements arrive as in the original. Conversations and events are shown in English or Japanese, and you can skip them. There are four slots for saved games, and the title screen lets you continue or delete them. When you win, the game tells you where to send feedback.
 
 ## How to play
 
