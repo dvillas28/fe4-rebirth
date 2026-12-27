@@ -2,6 +2,23 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-27: equipar otra arma sin atacar (DAN-153)
+
+**Caso:** una unidad cambia de arma desde su menú, la conserva al deshacer el movimiento y responde con ella en la fase enemiga, igual que en el original.
+
+**Pasos**
+
+1. `python3 tools/compare_battle_with_game.py --equip --check-diagnostic`. En Mesen y en Core, Sigurd se equipa la lanza tras moverse y deshace, ataca con la espada, vuelve a la lanza en su segundo movimiento, deshace, espera y recibe la fase enemiga. Después cambia de arma en la puerta del castillo, en el menú que confirma la guardia y en el puesto de guardia.
+2. `python3 tools/compare_battle_with_game.py --check-diagnostic`, el prólogo completo.
+3. `InputCheck`, con mouse, teclado y control: cambiar el arma, deshacer, el aviso al salir, guardar, cargar y recibir la fase enemiga. Solo con teclado: el segundo movimiento, la puerta, el puesto de guardia y guardar desde adentro.
+4. Capturas en 1280 × 720 del menú y de la lista, con un script temporal y una carpeta de usuario aislada.
+
+**Esperado:** los mismos valores que el original después de cada orden. Equipar no gasta la acción ni impide guardar.
+
+**Obtenido:** lo esperado. La ruta corta da 5062 valores iguales tras 11 órdenes, y en la primera fase enemiga Sigurd gasta la lanza y no la espada. El prólogo completo da 21320 iguales y termina con la victoria. `InputCheck` pasó sus 3505 comprobaciones. En las capturas, *Equip* está debajo de *Wait*, la lista compara cada arma con la equipada y la elegida queda primera.
+
+**Límites:** en Mesen no se probó el menú que obliga a entrar o guardar después de pelear en la puerta propia, porque en el prólogo solo Sigurd empieza con dos armas y él tiene segundo movimiento. Tampoco una unidad silenciada. En los dos casos la regla sale del desensamblado y la cubren pruebas propias.
+
 ## 2026-12-27: la espada del emblema (DAN-147)
 
 **Caso:** la espada se ve recta en el README y en el título, con la guarda original completa.

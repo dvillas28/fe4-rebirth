@@ -1,15 +1,17 @@
 import unittest
 
 from mesen.orders import validate_orders
-from mesen.state import first_difference, read_state, verify_checkpoints, verify_victory
+from mesen.state import first_difference, read_state, verify_answer, verify_checkpoints, verify_victory
 
 
 class StateTests(unittest.TestCase):
     def test_order_format(self):
         validate_orders(["wait 61 12 61 13", "attack 60 13 51 13 0 51 14", "assault 13 15 5 15 2 5 13",
                          "heal 61 14 52 13 1 51 13", "wait 52 13 52 13 1", "enter 59 12 60 12", "store 2 0",
-                         "visit 49 8 49 7", "talk 28 19 26 9 26 8", "seize 5 15 5 15", "end"])
-        for order in ("wait 1 2 3", "wait 64 0 0 0", "attack 0 0 0 0 0 1 32", "attack 0 0 0 0 7 1 1", "end extra"):
+                         "visit 49 8 49 7", "talk 28 19 26 9 26 8", "seize 5 15 5 15", "end",
+                         "equip 60 13 57 13 1", "guard 52 13 60 12 1", "sortie 60 10 60 14"])
+        for order in ("wait 1 2 3", "wait 64 0 0 0", "attack 0 0 0 0 0 1 32", "attack 0 0 0 0 7 1 1", "end extra",
+                      "equip 0 0 0 0", "equip 0 0 0 0 7", "guard 0 0 0 0", "sortie 0 0 0 32"):
             with self.assertRaisesRegex(ValueError, "Order 2"):
                 validate_orders(["end", order])
 
@@ -37,6 +39,13 @@ class StateTests(unittest.TestCase):
         del state[2, "game", "won"]
         with self.assertRaisesRegex(ValueError, "victory at order 2"):
             verify_victory(state, 2)
+
+    def test_answer_only_with_the_equipped_weapon(self):
+        state = {(step, "1@60,13", f"uses-{slot}"): 50 for step in (1, 2) for slot in (0, 1)}
+        verify_answer(state | {(2, "1@60,13", "uses-1"): 48}, ["wait", "end"])
+        for changed in ({}, {(2, "1@60,13", "uses-0"): 49}, {(2, "1@60,13", "uses-0"): 49, (2, "1@60,13", "uses-1"): 49}):
+            with self.assertRaisesRegex(ValueError, "Order 2"):
+                verify_answer(state | changed, ["wait", "end"])
 
     def test_first_changed_order(self):
         original = read_state(["10 game position 7", "2 ally-1 hp 31"])

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
 
@@ -41,6 +42,23 @@ public static class Equipment
         }
 
         return HasRankFor(unit, item, weapon, holyBlood);
+    }
+
+    /// <summary>
+    /// Returns the places in the inventory of the weapons among which a unit can choose which one to have equipped, with the one it
+    /// has first. As in the original, there are none if it can only use one, and a silenced unit cannot equip magic.
+    /// </summary>
+    public static ImmutableArray<int> ChoicesOf(BattleUnit unit, HolyBloodData holyBlood)
+    {
+        ImmutableArray<int> slots =
+        [
+            .. Enumerable.Range(0, unit.Inventory.Length)
+                .Where(slot => unit.Inventory[slot].Item is var item
+                    && CanEquip(unit, item, holyBlood)
+                    && IsUseful(unit, item, holyBlood))
+                .OrderByDescending(slot => slot == unit.EquippedSlot),
+        ];
+        return slots.Length > 1 ? slots : [];
     }
 
     /// <summary>

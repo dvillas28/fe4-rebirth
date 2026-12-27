@@ -100,6 +100,9 @@ public sealed class BattleSession
     /// <summary>Whether a unit has a staff with which it can heal now.</summary>
     public bool CanHeal(BattleUnit unit) => !Healing.StavesOf(unit, _holyBlood).IsEmpty;
 
+    /// <summary>See <see cref="Equipment.ChoicesOf"/>.</summary>
+    public IReadOnlyList<int> WeaponsToEquip(int unitId) => Equipment.ChoicesOf(State.Unit(unitId), _holyBlood);
+
     /// <summary>See <see cref="Healing.ChoicesInside"/>.</summary>
     public IReadOnlyList<HealChoice> HealsInside(BattleUnit unit) => Healing.ChoicesInside(State, unit, _holyBlood);
 

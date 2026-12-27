@@ -128,12 +128,22 @@ local replay = coroutine.create(function()
     end
   end
   -- The menu of a unit has built these lists: how many inventory slots there are, and the slots, from 1.
-  local attackSlots, assaultSlots = 0x2000, 0x2010
+  local attackSlots, assaultSlots, equipSlots = 0x2000, 0x2010, 0x2020
   local function rowOf(list, slot)
     for row = 0, byte(list) - 1 do
       if byte(list + 1 + row) == slot + 1 then return row end
     end
     error(string.format("The menu does not offer the weapon in slot %d", slot))
+  end
+  -- Only the animation comes after it, and going back into the castle for who guards it. The menu goes around.
+  local function equip(slot, isGuarding)
+    assert(byte(equipSlots) > 1, "The unit has no other weapon to equip")
+    for i = 1, isGuarding and 3 or 2 do tap("up") end
+    tap("a", 90)
+    for i = 1, rowOf(equipSlots, slot) do tap("down") end
+    tap("a", 120)
+    assert(word(0x57E) == slot + 1, string.format("Slot %d chosen instead of %d", word(0x57E) - 1, slot))
+    assert(word(0x522) ~= 0, "The menu did not open again")
   end
   local pending
   record()
@@ -165,7 +175,23 @@ local replay = coroutine.create(function()
     else
       local action, sx, sy, tx, ty = line:match("^(%a+) (%d+) (%d+) (%d+) (%d+)")
       assert(sx, "Unsupported order")
-      if pending then
+      if action == "equip" then
+        -- It ends by undoing the move, so the record tells whether the weapon stays.
+        assert(not pending or pending == sx .. "," .. sy, "Expected an order from " .. (pending or ""))
+        if not pending then
+          move(tonumber(sx), tonumber(sy))
+          tap("a", 120)
+        end
+        -- Who guards a castle gets the menu at once.
+        local isGuarding = word(0x522) ~= 0
+        if not isGuarding then
+          move(tonumber(tx), tonumber(ty))
+          tap("a", 250)
+        end
+        equip(tonumber(line:match("(%d)$")), isGuarding)
+        tap("b", 200)
+        assert(word(0x522) == 0, "The menu did not close")
+      elseif pending then
         assert(action == "wait" and pending == sx .. "," .. sy, "Expected wait from " .. pending)
         -- lMapMenuListHead is empty while the original waits for the second move.
         if word(0x522) == 0 then
@@ -181,9 +207,16 @@ local replay = coroutine.create(function()
       else
         move(tonumber(sx), tonumber(sy))
         tap("a", 70)
+        if action == "sortie" then tap("a", 200) end
         move(tonumber(tx), tonumber(ty))
         tap("a", 250)
-        if action == "enter" then
+        if action == "guard" then
+          -- Going in comes first, and it guards when it waits in its place.
+          tap("down")
+          tap("a", 250)
+          equip(tonumber(line:match("(%d)$")), false)
+          tap("a", 120)
+        elseif action == "enter" then
           tap("a", 300)
         elseif action == "visit" or action == "seize" or action == "talk" then
           if action == "seize" then

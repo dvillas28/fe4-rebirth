@@ -617,12 +617,38 @@ public partial class BattleControl : Node
             choices.Add(new Choice("Give", () => OpenGifts(targets)));
         }
 
+        AddEquip(choices, _destination, () =>
+        {
+            // What it can attack comes in another order with another weapon.
+            _choices = _session.ChoicesOf(_unitId, _goesOut);
+            OpenUnitMenu();
+        });
         if (isGuarding)
         {
             choices.AddRange(actions);
         }
 
         OpenMenu(new ChoiceMenu(choices), VectorOf(_destination), UndoMove, attacks, TargetsOf(heals));
+    }
+
+    /// <summary>Adds changing the weapon, if the unit has more than one to choose from.</summary>
+    /// <param name="tile">Where the unit is shown, which the battle may not know yet.</param>
+    /// <param name="reopen">Opens the menu of those choices again, whether it changes or not.</param>
+    private void AddEquip(List<Choice> choices, Tile tile, Action reopen)
+    {
+        if (_session.WeaponsToEquip(_unitId) is not { Count: > 0 } slots)
+        {
+            return;
+        }
+
+        choices.Add(new Choice("Equip", () => OpenWeapons(slots, tile, Equip, reopen)));
+
+        void Equip(int slot)
+        {
+            // It is an order of its own, so, as in the original, undoing the move does not give the other weapon back.
+            _session.Execute(new EquipOrder(_unitId, slot));
+            reopen();
+        }
     }
 
     /// <summary>Asks with whom the unit talks, with the cursor on each one.</summary>
@@ -790,7 +816,9 @@ public partial class BattleControl : Node
     {
         var post = gate with { Y = gate.Y - BattleState.GateDistance };
         _map.Units.Of(_unitId).PlaceAt(VectorOf(post));
-        OpenMenu(new ChoiceMenu([new Choice("Wait", Confirm)]), VectorOf(post), goBack);
+        List<Choice> choices = [new Choice("Wait", Confirm)];
+        AddEquip(choices, post, () => ConfirmGuard(order, gate, goBack));
+        OpenMenu(new ChoiceMenu(choices), VectorOf(post), goBack);
 
         void Confirm()
         {
@@ -1042,19 +1070,31 @@ public partial class BattleControl : Node
         }
     }
 
-    private void OpenWeapons(IReadOnlyList<AttackChoice> attacks)
+    /// <summary>Asks with which weapon to attack.</summary>
+    private void OpenWeapons(IReadOnlyList<AttackChoice> attacks) => OpenWeapons(
+        [.. attacks.Select(attack => attack.Slot).Distinct()],
+        _destination,
+        slot => OpenForecast([.. attacks.Where(attack => attack.Slot == slot)], 0, isDirect: false, OpenUnitMenu),
+        OpenUnitMenu,
+        attacks);
+
+    /// <summary>Opens a list of weapons, with what each one gives the unit.</summary>
+    /// <param name="slots">Their places in the inventory. They are compared with the first one.</param>
+    /// <param name="tile">Where the unit is shown.</param>
+    /// <param name="attacks">See <see cref="OpenMenu"/>.</param>
+    private void OpenWeapons(
+        IReadOnlyList<int> slots, Tile tile, Action<int> choose, Action goBack, IReadOnlyList<AttackChoice>? attacks = null)
     {
-        var slots = attacks.Select(attack => attack.Slot).Distinct().ToArray();
         var menu = new ChoiceMenu(
         [
             .. slots.Select(slot => new Choice(
                 Names.Of(Unit.Inventory[slot].Item),
-                () => OpenForecast([.. attacks.Where(attack => attack.Slot == slot)], 0, isDirect: false, OpenUnitMenu),
+                () => choose(slot),
                 Unit.Inventory[slot].UsesLeft?.ToString())),
         ]);
-        OpenMenu(menu, VectorOf(_destination), OpenUnitMenu, attacks);
+        OpenMenu(menu, VectorOf(tile), goBack, attacks);
 
-        var there = _session.With(_unitId, _destination);
+        var there = _session.With(_unitId, tile);
         var numbers = slots.Select(slot => _session.Forecaster.WeaponNumbersOf(there, _unitId, slot)).ToArray();
         var window = new WeaponWindow { CustomMinimumSize = new Vector2(menu.Size.X, 0) };
         _weaponWindow = window;

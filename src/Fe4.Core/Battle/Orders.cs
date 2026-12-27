@@ -91,6 +91,13 @@ public sealed record GiveGoldOrder(int UnitId, Tile Destination, int TargetId) :
 /// <param name="Slot">The place in its inventory of the staff, counted from 0.</param>
 public sealed record HealOrder(int UnitId, Tile Destination, int Slot, int TargetId) : Order;
 
+/// <summary>
+/// Makes one of the player's units equip another weapon where it is. It does not end its action, and it can be given any number of
+/// times, also during Canto and at the gate of the home castle.
+/// </summary>
+/// <param name="Slot">The place in its inventory of the weapon, counted from 0. See <see cref="Rules.Equipment.ChoicesOf"/>.</param>
+public sealed record EquipOrder(int UnitId, int Slot) : Order;
+
 /// <summary>Gives the turn to the next army.</summary>
 public sealed record EndPhaseOrder : Order;
 
