@@ -2,20 +2,6 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
-## 2026-12-27: la guarda simétrica y la hoja completa (DAN-164)
-
-**Caso:** los dos brazos de la guarda del emblema se ven simétricos, y la hoja no se adelgaza entre las letras.
-
-**Pasos**
-
-1. Comparar píxel a píxel, en color y transparencia, `docs/assets/fe4-rebirth.png` con el de `dev`.
-2. Reducir ese PNG a 660 píxeles con Lanczos y compararlo con `game/Menus/emblem.png`.
-3. Con los datos extraídos y el proyecto compilado e importado, ejecutar `XDG_DATA_HOME="$dir" tools/heavy.py godot --path game --resolution 1280x720 --write-movie "$dir/title.png" --quit-after 6` con una carpeta temporal en `dir`. Revisar el emblema en el sexto cuadro.
-4. El autor revisa la imagen.
-
-**Esperado:** solo cambian la guarda y los tramos de la hoja entre las letras. El título muestra la misma imagen, sin recortes.
-
-**Obtenido:** cambian 38.828 píxeles, todos en la guarda, el hueco entre la F y la E, y el hueco de la E. La reducción coincide con `emblem.png`. En el título se ven completas la guarda, la hoja, las letras y la punta. El autor aprobó la imagen.
 ## 2026-12-27: los avisos de un evento salen al terminar (DAN-162)
 
 **Caso:** el aviso del objeto que entrega un evento, y el del oro de una aldea, salen después de la conversación, igual que en el original.
@@ -45,6 +31,21 @@ Con Arvis, el aviso espera a que cargue la música de la fase, que suena baja mi
 - El original deja el aviso del objeto 148 cuadros, unos 2,5 segundos, y el del oro 181, unos 3. Aquí los dos duran 0,9 segundos, como antes. Por eso, en la aldea de (28, 30) el sonido del oro corta el del objeto.
 - El original solo puede saltar la conversación. Saltar el evento completo es propio de este juego.
 - No se escuchó el resultado: la prueba revisa qué sonido y qué canción suenan, y que la música baje y vuelva.
+
+## 2026-12-27: la guarda simétrica y la hoja completa (DAN-164)
+
+**Caso:** los dos brazos de la guarda del emblema se ven simétricos, y la hoja no se adelgaza entre las letras.
+
+**Pasos**
+
+1. Comparar píxel a píxel, en color y transparencia, `docs/assets/fe4-rebirth.png` con el de `dev`.
+2. Reducir ese PNG a 660 píxeles con Lanczos y compararlo con `game/Menus/emblem.png`.
+3. Con los datos extraídos y el proyecto compilado e importado, ejecutar `XDG_DATA_HOME="$dir" tools/heavy.py godot --path game --resolution 1280x720 --write-movie "$dir/title.png" --quit-after 6` con una carpeta temporal en `dir`. Revisar el emblema en el sexto cuadro.
+4. El autor revisa la imagen.
+
+**Esperado:** solo cambian la guarda y los tramos de la hoja entre las letras. El título muestra la misma imagen, sin recortes.
+
+**Obtenido:** cambian 38.828 píxeles, todos en la guarda, el hueco entre la F y la E, y el hueco de la E. La reducción coincide con `emblem.png`. En el título se ven completas la guarda, la hoja, las letras y la punta. El autor aprobó la imagen.
 
 ## 2026-12-27: equipar otra arma sin atacar (DAN-153)
 
