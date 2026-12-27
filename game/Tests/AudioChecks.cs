@@ -149,22 +149,47 @@ public partial class InputCheck
         audio.Walk();
         Check(!audio.IsWalking);
 
+        IEnumerable<AudioStreamPlayer> PlayingSteps() => audio.GetChildren().OfType<AudioStreamPlayer>().Where(player =>
+            player.Playing && player.Bus == "Effects" && player.Stream is AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward });
+
+        var scale = Engine.TimeScale;
+        Engine.TimeScale = 1;
         await Seconds(0.12);
         foreach (var gait in new[] { "walk", "march", "ride", "gallop", "flight" })
         {
             audio.Walk(gait);
-            var step = audio.GetChildren().OfType<AudioStreamPlayer>().Single(player =>
-                player.Playing && player.Bus == "Effects" && player.Stream is AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward });
+            var step = PlayingSteps().Single();
             var loop = (AudioStreamWav)step.Stream;
             var pcm = loop.Data;
             Check(pcm.Length == (loop.LoopEnd + 1) * 4 && pcm.AsSpan(^4).SequenceEqual(pcm.AsSpan(loop.LoopBegin * 4, 4)),
                 "missing wrap sample for " + gait);
             audio.Walk();
+            Check(step.Playing && !audio.IsWalking);
+            await Frames(2);
+            Check(step.Playing && step.VolumeLinear < 1);
             audio.Walk(gait);
             await Seconds(0.12);
-            Check(audio.IsWalking, "a previous release stopped the next " + gait);
+            Check(!step.Playing && step.VolumeLinear < 0.001 && audio.IsWalking, "a previous release stopped the next " + gait);
             audio.Walk();
+            await Seconds(0.12);
         }
+
+        audio.Walk("march");
+        var march = PlayingSteps().Single();
+        audio.Walk("march", "ride");
+        var ride = PlayingSteps().Single(player => player != march);
+        audio.Walk("ride");
+        await Frames(2);
+        Check(march.Playing && march.VolumeLinear < 1 && ride.Playing && ride.VolumeLinear == 1);
+        await Seconds(0.12);
+        Check(!march.Playing && march.VolumeLinear < 0.001 && ride.Playing);
+        audio.StopEffects();
+        Check(ride.Playing && !audio.IsWalking);
+        await Frames(2);
+        Check(ride.Playing && ride.VolumeLinear < 1);
+        await Seconds(0.12);
+        Check(!ride.Playing && ride.VolumeLinear < 0.001);
+        Engine.TimeScale = scale;
 
         // The user's volume is that of the buses, and nothing here changes it.
         Check(Enumerable.Range(0, AudioServer.BusCount).All(bus => AudioServer.GetBusVolumeDb(bus) == 0));

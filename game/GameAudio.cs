@@ -36,8 +36,8 @@ public partial class GameAudio : Node
     private readonly AudioStreamPlayer _letters = new() { Bus = "Effects" };
     private readonly AudioStreamPlayer[] _effects = [.. Enumerable.Range(0, EffectVoices).Select(_ => new AudioStreamPlayer { Bus = "Effects" })];
     // As in the original, two of those who walk are heard at once.
-    private readonly AudioStreamPlayer[] _steps = [new() { Bus = "Effects" }, new() { Bus = "Effects" }];
-    private readonly Tween?[] _stepReleases = new Tween?[2];
+    private readonly List<AudioStreamPlayer> _steps = [];
+    private readonly List<AudioStreamPlayer> _stepVoices = [];
     private Tween? _fade;
     private Tween? _count;
     private int _nextEffect;
@@ -50,7 +50,7 @@ public partial class GameAudio : Node
 
     public GameAudio()
     {
-        foreach (var voice in (AudioStreamPlayer[])[_music, _interface, _jingle, _counter, _letters, .. _effects, .. _steps])
+        foreach (var voice in (AudioStreamPlayer[])[_music, _interface, _jingle, _counter, _letters, .. _effects])
         {
             AddChild(voice);
             // Godot pauses a voice that leaves the tree, and a stop that comes right after may be lost (godotengine/godot#125785).
@@ -60,7 +60,7 @@ public partial class GameAudio : Node
         _jingle.Finished += Raise;
     }
 
-    internal bool IsWalking => _steps.Where((_, index) => _stepReleases[index] is null).Any(voice => voice.Playing);
+    internal bool IsWalking => _steps.Count != 0;
 
     internal bool IsQuiet { get; private set; }
 
@@ -198,7 +198,8 @@ public partial class GameAudio : Node
     internal void StopEffects()
     {
         _count?.Kill();
-        foreach (var voice in (AudioStreamPlayer[])[_jingle, _counter, _letters, .. _effects, .. _steps])
+        Walk();
+        foreach (var voice in (AudioStreamPlayer[])[_jingle, _counter, _letters, .. _effects])
         {
             voice.Stop();
         }
@@ -228,9 +229,13 @@ public partial class GameAudio : Node
     internal void Count(double seconds)
     {
         _count?.Kill();
+        _counter.VolumeLinear = 1;
         Begin(_counter, "exp-start");
         _count = CreateTween();
-        _count.TweenInterval(seconds);
+        // Finish within the time allotted to the counter, including for a single point.
+        var release = Math.Min(seconds, 0.035);
+        _count.TweenInterval(seconds - release);
+        _count.TweenProperty(_counter, "volume_linear", 0.0, release);
         _count.TweenCallback(Callable.From(_counter.Stop));
     }
 
@@ -238,6 +243,7 @@ public partial class GameAudio : Node
     internal void Tick()
     {
         _count?.Kill();
+        _counter.VolumeLinear = 1;
         Begin(_counter, "exp-tick");
     }
 
@@ -260,27 +266,43 @@ public partial class GameAudio : Node
     /// <param name="names">Two at most.</param>
     internal void Walk(params ReadOnlySpan<string> names)
     {
-        for (var i = 0; i < _steps.Length; i++)
+        // Keep each continuing walker on its own voice, even if the other one arrived first.
+        var leaving = _steps.ToList();
+        _steps.Clear();
+        foreach (var name in names)
         {
-            var voice = _steps[i];
-            if (i >= names.Length)
+            var clip = Clip(name);
+            var voice = leaving.Find(player => player.Stream == clip);
+            if (voice is not null)
             {
-                if (voice.Playing && _stepReleases[i] is null)
+                leaving.Remove(voice);
+            }
+            else
+            {
+                // A previous gait may still be fading out. Reuse it only after the mixer has stopped it.
+                voice = _stepVoices.Find(player => !player.Playing);
+                if (voice is null)
                 {
-                    // A stop can land on the attack of the next footfall. Give the mixer time to reach silence.
-                    var release = _stepReleases[i] = CreateTween();
-                    release.TweenProperty(voice, "volume_linear", 0.0, 0.035);
-                    release.TweenInterval(0.025);
-                    release.TweenCallback(Callable.From(voice.Stop));
+                    voice = new AudioStreamPlayer { Bus = "Effects" };
+                    AddChild(voice);
+                    voice.TreeExiting += voice.Stop;
+                    _stepVoices.Add(voice);
                 }
-            }
-            else if (_stepReleases[i] is not null || !voice.Playing || voice.Stream != Clip(names[i]))
-            {
-                _stepReleases[i]?.Kill();
-                _stepReleases[i] = null;
+
                 voice.VolumeLinear = 1;
-                Start(voice, names[i]);
+                Start(voice, name);
             }
+
+            _steps.Add(voice);
+        }
+
+        foreach (var voice in leaving)
+        {
+            // A stop can land on the attack of the next footfall. Give the mixer time to reach silence.
+            var release = CreateTween();
+            release.TweenProperty(voice, "volume_linear", 0.0, 0.035);
+            release.TweenInterval(0.025);
+            release.TweenCallback(Callable.From(voice.Stop));
         }
     }
 

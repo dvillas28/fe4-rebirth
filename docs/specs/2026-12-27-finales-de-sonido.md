@@ -27,7 +27,9 @@ Godot 4.8 (6b1d9928d, AudioStreamPlaybackWAV::mix) puede leer el
 cuadro de índice LoopEnd y continuar por LoopBegin + 1. El archivo
 terminaba justo antes de ese índice. En una captura walk alcanzó 24291
 en el cuadro 39596 de salida, frente a un pico de 5164 en la fuente.
-El pico no aparece siempre. Se duplica el primer cuadro del bucle en
+Esa primera captura se sobrescribió al repetir la prueba. En el par
+guardado a 1,05 s ambas versiones alcanzan 5181 y el paso ya está en
+silencio al llegar. Ese par por sí solo no demuestra la mejora. Se duplica el primer cuadro del bucle en
 ese índice sin alargar el período. En la captura corregida walk alcanzó
 5181 tras remuestrear a 44,1 kHz. Se aplica también a los temas en bucle.
 
@@ -35,8 +37,21 @@ Los cinco bucles pueden detenerse en cualquier punto del paso. Cambiar la
 unión del bucle no resuelve una parada intermedia. Esperar al final del
 período añadiría hasta 336 ms de marcha. Al llegar, el juego deja de
 contar la unidad como caminante, baja el volumen durante 35 ms y espera
-25 ms antes de detener la voz. Si la misma voz vuelve a usarse, se
-cancela la parada y se recupera el volumen.
+25 ms antes de detener la voz. Al adelantar se usa el mismo fundido.
+Cada unidad que sigue caminando conserva su voz. Se reutilizan las voces
+que ya terminaron el fundido.
+
+Al detener walk en el cuadro 41, la amplitud máxima de los últimos 101
+cuadros con señal pasó de 80 a 9. No siempre disminuye esa medida. En
+march, a los 41 cuadros, pasó de 111 a 760 al coincidir el fundido con
+otro ataque. La prueba del juego comprueba que la voz llega a volumen
+cero antes de detenerse, también al adelantar y al separarse dos unidades.
+
+Para exp-start se midieron paradas en los cuadros 15, 30, 41 y 56.
+Los picos finales fueron 396, 451, 336 y 403. En una sonda con el mismo
+fundido de los pasos fueron 13, 22, 19 y 20. En el juego el fundido
+ocupa los últimos 35 ms de la cuenta, o su duración si es más corta,
+para respetar el tiempo que pide la animación.
 
 ## Castillo
 
@@ -59,3 +74,7 @@ mapa porque sigue oyéndose en la consola. La música se carga de forma
 síncrona en Godot. El aviso del jugador con sonido dura 366/60 segundos
 en vez de 0,9 y se puede adelantar. Se conservan las excepciones del
 último castillo y de las conquistas enemigas.
+
+En el original, adelantar resta 60 cuadros una sola vez. El autor aprobó
+el salto completo del juego, que cierra la ventana y corta el aviso al
+instante, con recuperación del volumen del mapa.
