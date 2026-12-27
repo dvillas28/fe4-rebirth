@@ -1,12 +1,15 @@
 """Synthetic checks for desktop package inspection. No ROM or Godot required."""
 import hashlib
 import io
+import json
+from pathlib import Path
 import struct
 import subprocess
+import tempfile
 import unittest
 import zipfile
 
-from release import inspect_bytes, inspect_name, inspect_pack, verify
+from release import SYMBOL_READER, inspect_bytes, inspect_name, inspect_pack, remove_symbol_reader, verify
 
 
 def pack(content):
@@ -14,6 +17,23 @@ def pack(content):
     header = struct.pack("<4s5I2Q", b"GDPC", 4, 4, 8, 0, 2, 40, 40 + len(content))
     index = struct.pack("<II", 1, len(name)) + name
     return header + content + index + struct.pack("<QQ16sI", 0, len(content), hashlib.md5(content).digest(), 0)
+
+
+def windows_package(missing=None, **extra):
+    folder = "data_Fe4.Game_windows_x86_64/"
+    files = {name: b"x" for name in ("FE4.exe", *(folder + name for name in (
+        "coreclr.dll", "hostfxr.dll", "fe4spc.dll", "Fe4.Game.dll", "Fe4.Core.dll", "Fe4.Extraction.dll",
+        "GodotSharp.dll", "Fe4.Game.runtimeconfig.json", "Fe4.Game.deps.json")), *("licenses/" + name for name in (
+            "GPL-3.0.txt", "NOTICE.txt", "LGPL-2.1.txt", "MinGW-w64.txt", "OFL.txt", "Audio.md", "Godot.txt",
+            "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT", "DotNet-Windows.txt", "DotNet-Library-License.txt")))}
+    files["FE4.pck"] = pack(b"safe")
+    files.update({folder + name: data for name, data in extra.items()})
+    files.pop(missing, None)
+    package = io.BytesIO()
+    with zipfile.ZipFile(package, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    return package
 
 
 class InspectionTests(unittest.TestCase):
@@ -39,6 +59,35 @@ class InspectionTests(unittest.TestCase):
                              b'{"runtimeOptions":{"configProperties":{}}}')
         with self.assertRaisesRegex(ValueError, "invariant globalization"):
             verify(package, "linux")
+
+    def test_windows_requires_the_dotnet_notices(self):
+        verify(windows_package(), "windows")
+        for name in ("NOTICE.txt", "DotNet-Windows.txt", "DotNet-Library-License.txt"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, f"Missing files .*{name}"):
+                verify(windows_package("licenses/" + name), "windows")
+
+    def test_linux_requires_the_notice(self):
+        package = io.BytesIO()
+        zipfile.ZipFile(package, "w").close()
+        with self.assertRaisesRegex(ValueError, "Missing files .*NOTICE.txt"):
+            verify(package, "linux")
+
+    def test_windows_rejects_the_symbol_reader(self):
+        for extra in ({SYMBOL_READER: b"x"}, {"Fe4.Game.deps.json": SYMBOL_READER.encode()}):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "Unexpected Microsoft.DiaSymReader"):
+                verify(windows_package(**extra), "windows")
+
+    def test_remove_symbol_reader(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / SYMBOL_READER).write_bytes(b"x")
+            native = {SYMBOL_READER: {}, "coreclr.dll": {}}
+            (folder / "Fe4.Game.deps.json").write_text(json.dumps(
+                {"targets": {"net10.0": {"runtime": {"native": native}, "Fe4.Core": {}}}}))
+            remove_symbol_reader(folder)
+            self.assertFalse((folder / SYMBOL_READER).exists())
+            deps = json.loads((folder / "Fe4.Game.deps.json").read_text())
+            self.assertEqual(deps["targets"]["net10.0"], {"runtime": {"native": {"coreclr.dll": {}}}, "Fe4.Core": {}})
 
     def test_compressed_resource(self):
         # Split the path across frames so a scan of the compressed bytes cannot find it.

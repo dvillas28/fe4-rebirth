@@ -1,0 +1,34 @@
+Microsoft .NET runtime in the Windows package of FE4 Rebirth
+
+This package includes the Microsoft .NET runtime, unmodified except that
+Microsoft.DiaSymReader.Native.amd64.dll is left out. It is not part of the
+material licensed under the GPL. FE4 Rebirth is not made or endorsed by
+Microsoft.
+
+License
+
+The files named here are in the "licenses" folder of the package.
+
+- According to Microsoft's license information for Windows, coreclr.dll is
+  covered by the Microsoft .NET Library License, and the other files of the
+  runtime in this package by the MIT License, in LICENSE.TXT:
+  https://github.com/dotnet/core/blob/main/license-information-windows.md
+- The text of the .NET Library License is in DotNet-Library-License.txt, as
+  Microsoft ships it with the runtime. The version on its website is at
+  https://dotnet.microsoft.com/dotnet_library_license.htm
+- The notices of the third-party code in the runtime are in
+  THIRD-PARTY-NOTICES.TXT.
+
+By using or redistributing the parts of the runtime covered by the .NET Library
+License, you accept its terms. If you redistribute them, you must pass on terms
+that protect them at least as much. If you do not accept them, do not use or
+redistribute those parts: the source code of the game is available without the
+runtime. These terms do not apply to the game or limit your rights over it under
+the GPL.
+
+Data
+
+If the game crashes, the runtime can add details of the failure to the report of
+Windows Error Reporting. Windows may send that report to Microsoft, depending on
+your Windows settings. The game itself does not collect or send any data.
+Microsoft privacy statement: https://go.microsoft.com/fwlink/?LinkID=824704

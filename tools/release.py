@@ -17,11 +17,35 @@ TARGETS = {
     "windows": ("Windows", "FE4.exe", "windows", "coreclr.dll", "hostfxr.dll", "fe4spc.dll"),
 }
 LICENSES = {
+    "NOTICE": "NOTICE.txt",
     "LICENSE": "GPL-3.0.txt",
     "native/spc/gme/license.txt": "LGPL-2.1.txt",
     "native/spc/mingw-w64.txt": "MinGW-w64.txt",
     "game/Fonts/OFL.txt": "OFL.txt",
 }
+# On Windows, coreclr.dll is not under the MIT license of the NuGet package.
+WINDOWS_LICENSES = {
+    "licenses/dotnet-windows.txt": "DotNet-Windows.txt",
+    "licenses/dotnet-library-license.txt": "DotNet-Library-License.txt",
+}
+# The runtime those two files were checked against.
+WINDOWS_RUNTIME = "10.0.16"
+# It only reads debug symbols, and its license is not free either.
+SYMBOL_READER = "Microsoft.DiaSymReader.Native.amd64.dll"
+
+
+def licenses_for(target):
+    return {**LICENSES, **WINDOWS_LICENSES} if target == "windows" else LICENSES
+
+
+def remove_symbol_reader(folder):
+    (folder / SYMBOL_READER).unlink(missing_ok=True)
+    path = folder / "Fe4.Game.deps.json"
+    deps = json.loads(path.read_text())
+    for libraries in deps["targets"].values():
+        for library in libraries.values():
+            library.get("native", {}).pop(SYMBOL_READER, None)
+    path.write_text(json.dumps(deps, indent=2))
 
 
 def inspect_bytes(name, data):
@@ -85,9 +109,10 @@ def verify(path, target):
     folder = f"data_Fe4.Game_{platform}_x86_64/"
     with zipfile.ZipFile(path) as archive:
         required = {binary, "FE4.pck", *("licenses/" + n for n in
-                    [*LICENSES.values(), "Audio.md", "Godot.txt", "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"])}
+                    [*licenses_for(target).values(), "Audio.md", "Godot.txt", "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"])}
         required.update(folder + n for n in [*native, "Fe4.Game.dll", "Fe4.Core.dll",
-                        "Fe4.Extraction.dll", "GodotSharp.dll", "Fe4.Game.runtimeconfig.json"])
+                        "Fe4.Extraction.dll", "GodotSharp.dll", "Fe4.Game.runtimeconfig.json",
+                        "Fe4.Game.deps.json"])
         for entry in archive.infolist():
             name = entry.filename
             inspect_name(name)
@@ -95,6 +120,8 @@ def verify(path, target):
             inspect_bytes(name, data)
             if data:
                 required.discard(name)
+            if SYMBOL_READER in name or (name.endswith(".deps.json") and SYMBOL_READER.encode() in data):
+                raise ValueError(f"Unexpected {SYMBOL_READER} in {name}. Rebuild with tools/release.py.")
             if target == "linux" and name == folder + "Fe4.Game.runtimeconfig.json":
                 props = json.loads(data)["runtimeOptions"]["configProperties"]
                 if props.get("System.Globalization.Invariant") is not True:
@@ -137,7 +164,7 @@ def build(work, commit):
         godot("--export-release", preset + " x86_64", str(out / binary))
         licenses = out / "licenses"
         licenses.mkdir()
-        for source, name in LICENSES.items():
+        for source, name in licenses_for(target).items():
             shutil.copyfile(src / source, licenses / name)
         source_url = f"https://github.com/dvillas28/fe4-rebirth/tree/{commit}"
         (licenses / "Audio.md").write_text(
@@ -146,7 +173,10 @@ def build(work, commit):
             f"[Código de esta versión]({source_url}) y [fuentes de audio e instrucciones de "
             f"compilación]({source_url}/native/spc).\n", encoding="utf-8")
         shutil.copyfile(work / "Godot.txt", licenses / "Godot.txt")
-        config = out / f"data_Fe4.Game_{platform}_x86_64/Fe4.Game.runtimeconfig.json"
+        folder = out / f"data_Fe4.Game_{platform}_x86_64"
+        if target == "windows":
+            remove_symbol_reader(folder)
+        config = folder / "Fe4.Game.runtimeconfig.json"
         settings = json.loads(config.read_text())
         options = settings["runtimeOptions"]
         if target == "linux":
@@ -154,6 +184,10 @@ def build(work, commit):
             options.setdefault("configProperties", {})["System.Globalization.Invariant"] = True
             config.write_text(json.dumps(settings, indent=2))
         framework = options["includedFrameworks"][0]
+        if target == "windows" and framework["version"] != WINDOWS_RUNTIME:
+            raise ValueError(f"The Windows licenses are those of .NET {WINDOWS_RUNTIME}, not {framework['version']}. "
+                             "Compare licenses/ with the LICENSE.txt of the official Windows ZIP of that runtime and with "
+                             "Microsoft's license information, and then update WINDOWS_RUNTIME.")
         packages = Path(env.get("NUGET_PACKAGES", Path.home() / ".nuget/packages"))
         rid = "win" if target == "windows" else "linux"
         runtime = packages / f"microsoft.netcore.app.runtime.{rid}-x64" / framework["version"]

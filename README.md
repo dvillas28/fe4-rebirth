@@ -29,7 +29,7 @@ This project does not include ROMs or say where to find them. When it extracts t
 All versions are in [Releases](https://github.com/dvillas28/fe4-rebirth/releases). The ones you can play without building the game come with two files; `v0.1.0` does not have them.
 
 - **Linux:** download `FE4-linux-x86_64.zip`, extract all of it into a new folder and run `./FE4.x86_64`.
-- **Windows:** download `FE4-windows-x86_64.zip`, extract all of it into a new folder and open `FE4.exe`. The program is not signed, so Windows may show a warning before it opens.
+- **Windows:** download `FE4-windows-x86_64.zip`, extract all of it into a new folder and open `FE4.exe`. The program is not signed, so Windows may show a warning before it opens. It includes a part of Microsoft .NET with [its own license](licenses/dotnet-library-license.txt), which you accept by using it; see [the notice](licenses/dotnet-windows.txt).
 
 If the version you want does not have those files, you can [build the game](#development).
 
@@ -206,7 +206,7 @@ The Linux ZIP uses the invariant globalization mode of .NET, to start without IC
 
 ## License
 
-The code is distributed under the [GPL-3.0](LICENSE). It does not cover the original game, which belongs to its owners. These parts have their own license:
+The code is distributed under the [GPL-3.0](LICENSE), with an [additional permission](NOTICE) to distribute the game together with the .NET runtime for Windows. Neither covers the original game, which belongs to its owners. These parts have their own license:
 
 | Part | License |
 | --- | --- |
@@ -214,7 +214,7 @@ The code is distributed under the [GPL-3.0](LICENSE). It does not cover the orig
 | MinGW-w64 code inside `fe4spc.dll` | [ZPL-2.1](native/spc/mingw-w64.txt) |
 | Noto Sans JP font | [SIL Open Font License 1.1](game/Fonts/OFL.txt) |
 
-The packages also include Godot and .NET. Their notices are in the `licenses` folder of each ZIP.
+The packages also include Godot and .NET, both under the MIT license except for one file: in Windows, [according to Microsoft](https://github.com/dotnet/core/blob/main/license-information-windows.md), `coreclr.dll` uses the [.NET Library License](licenses/dotnet-library-license.txt), which is not free. The additional permission exists because of it, and [its notice](licenses/dotnet-windows.txt) explains what it asks for. In Linux, all of .NET is MIT. All the notices are in the `licenses` folder of each ZIP.
 
 ## References
 
