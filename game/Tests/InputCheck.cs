@@ -2093,7 +2093,7 @@ public partial class InputCheck : Node
         // The new level stays until the player has read it.
         await Seconds(5);
         Check(_map.Battle.Playback.IsWaitingForPlayer);
-        Check(TextOf<LevelWindow>().StartsWith("Sigurd  Lv 6|HP|35  +1|Strength|14|Magic|0|Skill|11  +2|"));
+        Check(TextOf<LevelWindow>().StartsWith("Sigurd  Lv 6|HP|35|+1|Strength|14|Magic|0|Skill|11|+2|"));
         _map.Battle.Playback.Hurry();
         await show;
         await Frames(2);
@@ -2127,12 +2127,14 @@ public partial class InputCheck : Node
             PersonalStats = own with { Hp = own.Hp + 1, Skill = own.Skill + 2, Luck = own.Luck + 1 },
         };
         const string Before = "Sigurd  Lv 6|HP|35|Strength|14|Magic|0|Skill|11|Speed|12|Luck|7|Defense|9|Resistance|3";
-        const string First = "Sigurd  Lv 6|HP|36  +1|Strength|14|Magic|0|Skill|11|Speed|12|Luck|7|Defense|9|Resistance|3";
-        const string Second = "Sigurd  Lv 6|HP|36  +1|Strength|14|Magic|0|Skill|13  +2|Speed|12|Luck|7|Defense|9|Resistance|3";
-        const string All = "Sigurd  Lv 6|HP|36  +1|Strength|14|Magic|0|Skill|13  +2|Speed|12|Luck|8  +1|Defense|9|Resistance|3";
+        const string First = "Sigurd  Lv 6|HP|36|+1|Strength|14|Magic|0|Skill|11|Speed|12|Luck|7|Defense|9|Resistance|3";
+        const string Second = "Sigurd  Lv 6|HP|36|+1|Strength|14|Magic|0|Skill|13|+2|Speed|12|Luck|7|Defense|9|Resistance|3";
+        const string All = "Sigurd  Lv 6|HP|36|+1|Strength|14|Magic|0|Skill|13|+2|Speed|12|Luck|8|+1|Defense|9|Resistance|3";
         var bars = new List<int>();
         var levels = new List<string>();
         var heard = new List<string>();
+        // Where the value of each stat ends.
+        var edges = new HashSet<float>();
         Screens.Sound.Began += Hear;
 
         // 70 + 50: up to 99, and again from 0.
@@ -2142,6 +2144,7 @@ public partial class InputCheck : Node
         Check(bars.SequenceEqual([.. Enumerable.Range(70, 30), .. Enumerable.Range(0, 21)]));
         Check(levels.SequenceEqual([Before, First, Second, All]));
         Check(heard.SequenceEqual(["exp-start 70 ", "level-up 20 ", $"stat-gain  {Before}", $"stat-gain  {First}", $"stat-gain  {Second}"]));
+        Check(edges.Count == 1);
         playback.Hurry();
         await show;
 
@@ -2179,8 +2182,38 @@ public partial class InputCheck : Node
             Check(TextOf<LevelWindow>() == "" && TextOf<ExperienceWindow>() == "");
         }
 
+        // A staff: a point of HP in each frame, and a tick in one of seven.
+        var hp = new List<string>();
+        Screens.Sound.Began += HearHp;
+        GetTree().ProcessFrame += WatchHp;
+        var hurt = state.With(state.Unit(1) with { Hp = 5 });
+        await playback.Show(
+            [new StaffUsed(0, 0, 1), new UnitHealed(1, 5, 23, HealingSource.Staff, 0)], hurt, hurt.With(hurt.Unit(1) with { Hp = 23 }));
+        GetTree().ProcessFrame -= WatchHp;
+        Screens.Sound.Began -= HearHp;
+        Check(hp.Where(text => !text.StartsWith("exp-tick")).SequenceEqual(Enumerable.Range(5, 19).Select(value => $"{value}/33")));
+        Check(hp.Where(text => text.StartsWith("exp-tick")).SequenceEqual(["exp-tick 6/33", "exp-tick 13/33", "exp-tick 20/33"]));
+
         Screens.Sound.Began -= Hear;
         Engine.TimeScale = scale;
+
+        string? HpShown() => _map.Interface.GetChildren().OfType<HpWindow>().SelectMany(LabelsIn).LastOrDefault()?.Text;
+
+        void WatchHp()
+        {
+            if (HpShown() is { } text && !hp.Contains(text))
+            {
+                hp.Add(text);
+            }
+        }
+
+        void HearHp(string name)
+        {
+            if (name == "exp-tick")
+            {
+                hp.Add($"{name} {HpShown()}");
+            }
+        }
 
         async Task Show(BattleState after, params BattleEvent[] events)
         {
@@ -2203,6 +2236,10 @@ public partial class InputCheck : Node
             {
                 levels.Add(text);
             }
+
+            // The first label is the title.
+            edges.UnionWith(_map.Interface.GetChildren().OfType<LevelWindow>().SelectMany(LabelsIn).Skip(1)
+                .Where(label => char.IsAsciiDigit(label.Text.FirstOrDefault())).Select(label => label.GetGlobalRect().End.X));
         }
 
         void Hear(string name) => heard.Add(

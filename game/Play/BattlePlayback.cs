@@ -545,9 +545,9 @@ public partial class BattlePlayback : Node
         void Show(double progress)
         {
             // The first point goes up with the first tick.
-            var points = 1 + (int)Math.Round(progress * seconds * 60) / framesPerPoint;
-            window?.Set(healed.HpBefore + Math.Min(points, amount));
-            if (played < ticks && progress * seconds >= played * HealTickTime && !IsCut)
+            var frame = (int)Math.Round(progress * seconds * 60);
+            window?.Set(healed.HpBefore + Math.Min(1 + frame / framesPerPoint, amount));
+            if (played < ticks && frame >= played * FramesPerTick && !IsCut)
             {
                 Audio?.Tick();
                 played++;

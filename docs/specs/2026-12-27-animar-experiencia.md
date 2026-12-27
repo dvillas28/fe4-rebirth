@@ -30,7 +30,8 @@ El jugador no puede apurar nada de esto.
 - La ventana de experiencia dura 82 cuadros más uno por punto: 1,9 s con 30
   puntos y 3 s con 100, el máximo. Antes duraba 0,9 s.
 - La de nivel abre con el nivel nuevo, que es el aviso, y las estadísticas
-  anteriores. Cada una cambia cuando suena. Espera a que el jugador la cierre,
+  anteriores. Cada una cambia cuando suena, y su valor no se mueve de lugar: el
+  espacio del aumento está reservado desde el principio. Espera a que el jugador la cierre,
   como antes.
 - **Apurar** muestra de inmediato el resultado final y corta el sonido. Apurar
   otra vez cierra la ventana. En la de nivel, la segunda vez es siempre
@@ -38,7 +39,9 @@ El jugador no puede apurar nada de esto.
 - **Saltar un evento** cierra todo de inmediato, como antes.
 - El valor anterior de cada estadística se calcula con las mismas reglas de la
   ficha. Restar el aumento al total fallaría si el total está en su tope.
-- Los HP al curar suben con su sonido. Antes tardaban siempre 0,55 s.
+- Los HP al curar con bastón suben uno por cuadro, junto con su sonido, como en el
+  original. Antes se repartían en al menos 0,55 s y seguían subiendo después del
+  último sonido. La cifra sobre la unidad y el brillo duran lo mismo que antes.
 
 ## Diferencias con el original
 

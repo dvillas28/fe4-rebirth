@@ -2,6 +2,33 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-27: la experiencia y los niveles se ven subir (DAN-155)
+
+**Caso:** la barra y los aumentos siguen los tiempos del original, y al autor le gusta cómo se ven.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, repetir la ruta de `tools/compare_battle_with_game.py` hasta la primera subida de nivel, con un script temporal. Cambia la opción de animación a *mapa* y anota en qué cuadro suena cada efecto, cambia la barra y se dibuja cada aumento.
+2. Grabar el juego con `--write-movie` y una escena temporal con sucesos de ejemplo: +23 de experiencia, y después +45, que pasa de 100 y sube a nivel 6 con cuatro aumentos. Revisar las imágenes.
+3. El autor ve el video.
+
+**Esperado:** los mismos tiempos entre la barra o los aumentos y sus sonidos, y la aprobación del autor.
+
+**Obtenido**
+
+| En el original | Cuadros |
+| --- | --- |
+| De abrir la ventana al sonido, en 6 ganancias | 32 en cinco y 31 en una |
+| Cada punto, desde el cuadro que sigue al sonido | 1 |
+| Del final del sonido a cerrar | 50 |
+| Curar con bastón: entre un sonido de los HP y el siguiente | 7 |
+| De la música del nivel al primer aumento | 107 |
+| Entre los tres primeros aumentos | 40 y 43 |
+
+El juego usa 32, 1, 50, 7, 107 y 40. La ventana se ve como antes, salvo que los valores dejan lugar para el aumento y no se mueven cuando aparece. El autor aprobó la duración del original y que se apure en dos pasos.
+
+**Límites:** solo se midió una subida de nivel. El video que vio el autor es anterior a reservar el lugar del aumento, y no muestra una curación. Los HP al curar se comprobaron cuadro a cuadro en `InputCheck`.
+
 ## 2026-12-27: la espada del emblema (DAN-147)
 
 **Caso:** la espada se ve recta en el README y en el título, con la guarda original completa.

@@ -77,7 +77,11 @@ public partial class LevelWindow : GameWindow
 {
     private static readonly Color GainColor = new(0.48f, 0.88f, 0.54f);
 
-    private readonly List<(Label Label, string Text)> _gains = [];
+    // Room for what a stat goes up, so that its value stays in place when that appears.
+    private const int GainWidth = 22;
+    private const int GainSeparation = 9;
+
+    private readonly List<(Label Value, Label Gain, int NewValue, int Points)> _gains = [];
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private LevelWindow()
@@ -92,11 +96,22 @@ public partial class LevelWindow : GameWindow
         Lines.AddChild(Text($"{name}  Lv {level}", LargeText));
         foreach (var row in rows)
         {
-            var line = Pair(row.Name, $"{row.Before}");
+            var stat = Text(row.Name);
+            stat.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var value = Text($"{row.Before}");
+            var gain = Text("");
+            gain.CustomMinimumSize = new Vector2(GainWidth, 0);
+            var line = new HBoxContainer();
+            line.AddThemeConstantOverride("separation", GainSeparation);
+            foreach (var label in new[] { stat, value, gain })
+            {
+                line.AddChild(label);
+            }
+
             Lines.AddChild(line);
             if (row.Gain > 0)
             {
-                _gains.Add((line.GetChild<Label>(-1), $"{row.Value}  +{row.Gain}"));
+                _gains.Add((value, gain, row.Value, row.Gain));
             }
         }
     }
@@ -108,9 +123,11 @@ public partial class LevelWindow : GameWindow
     /// <param name="index">Among those that went up, from 0.</param>
     public void ShowGain(int index)
     {
-        var (label, text) = _gains[index];
-        label.Text = text;
-        label.AddThemeColorOverride("font_color", GainColor);
+        var (value, gain, newValue, points) = _gains[index];
+        value.Text = $"{newValue}";
+        gain.Text = $"+{points}";
+        value.AddThemeColorOverride("font_color", GainColor);
+        gain.AddThemeColorOverride("font_color", GainColor);
     }
 }
 
