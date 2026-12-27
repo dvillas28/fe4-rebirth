@@ -35,7 +35,8 @@ foreach (var command in File.ReadLines(args[3]))
     }
     catch (Exception error)
     {
-        Console.Error.WriteLine($"Order {step + 1}, '{command}', cannot be played in Core. Check the route. {error.Message}");
+        // The error may come from the phase of another army, so its trace says where to look.
+        Console.Error.WriteLine($"Order {step + 1}, '{command}', failed in Core. {error}");
         return 1;
     }
 
@@ -51,12 +52,14 @@ void Play(string command)
     Tile At(int i) => new(int.Parse(parts[i]), int.Parse(parts[i + 1]));
     int Actor(int i) => state.UnitAt(At(i))?.Id
         ?? throw new ArgumentException($"There is no unit at ({At(i).X}, {At(i).Y}).");
+    int Inside(int character) => state.UnitsInside.FirstOrDefault(unit => unit.Character.Id == character)?.Id
+        ?? throw new ArgumentException($"Character {character} is not inside a castle.");
     Order order = parts switch
     {
         ["wait", _, _, _, _] or ["wait", _, _, _, _, _] => new WaitOrder(Actor(1), At(3)),
         ["attack", _, _, _, _, _, _, _] => new AttackOrder(Actor(1), At(3), int.Parse(parts[5]), Actor(6)),
         ["heal", _, _, _, _, _, _, _] => new HealOrder(Actor(1), At(3), int.Parse(parts[5]), Actor(6)),
-        ["store", var character, var index] => new StoreItemOrder(state.UnitsInside.Single(u => u.Character.Id == int.Parse(character)).Id, int.Parse(index)),
+        ["store", var character, var index] => new StoreItemOrder(Inside(int.Parse(character)), int.Parse(index)),
         ["seize", _, _, _, _] => new SeizeOrder(Actor(1), At(3)),
         ["talk", _, _, _, _, _, _] => new TalkOrder(Actor(1), At(3), Actor(5)),
         ["assault", _, _, _, _, _, _, _] => new AttackOrder(Actor(1), At(3), int.Parse(parts[5]), Actor(6), true),
