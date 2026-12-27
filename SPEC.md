@@ -22,6 +22,7 @@ Este documento dice **qué** es el producto. El avance vive en [Linear](https://
 | 2026-12-25 | Cargar una partida no cambia nada de lo que viene después. Para eso se guarda lo que la IA recuerda entre fases, que el original olvida al cargar. |
 | 2026-12-25 | El código se publica con la licencia GPL-3.0. |
 | 2026-12-26 | El juego se llama FE4 Rebirth. |
+| 2026-12-26 | La GPL-3.0 lleva un permiso adicional para distribuir el juego con el .NET de Windows, que no es del todo libre. El texto está en [NOTICE](NOTICE). |
 
 ## Fidelidad
 
