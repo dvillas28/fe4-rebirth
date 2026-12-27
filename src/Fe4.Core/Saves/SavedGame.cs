@@ -118,7 +118,7 @@ public sealed record SavedGame
         var state = new BattleState(
             start.WithTiles(ReplacedTiles.Select(tile => KeyValuePair.Create(new Tile(tile.X, tile.Y), tile.Number))),
             chapter.Armies,
-            Units.Select(unit => unit.Restore(characters, classes, items)),
+            Units.Select(RestoreUnit),
             chapter.Locations,
             OpenAreas,
             CastleOwners.ToImmutableDictionary(),
@@ -133,6 +133,22 @@ public sealed record SavedGame
         return state
             .WithSecondhandStock([.. SecondhandStock.Select(item => item.Restore(items))])
             .WithNextUnitId(NextUnitId);
+
+        BattleUnit RestoreUnit(SavedUnit saved)
+        {
+            var unit = saved.Restore(characters, classes, items);
+            // Earlier saves omitted the implicit formation slot of starting groups.
+            if (unit.Formation is null && (uint)unit.Id < chapter.StartingUnits.Length)
+            {
+                var placement = chapter.StartingUnits[unit.Id];
+                if (placement.CharacterId == unit.Character.Id && placement.Ai is not null)
+                {
+                    return unit with { Formation = BattleSetup.GroupSlot(placement) };
+                }
+            }
+
+            return unit;
+        }
     }
 
     /// <summary>Checks what would only fail later, in the middle of the battle.</summary>
@@ -160,9 +176,9 @@ public sealed record SavedGame
         Require(
             ReplacedTiles.All(tile => tile.Number is >= 0 and < MapData.TileCount), "It has a tile that does not exist.");
         Require(
-            Ai.DestinationRows.All(row => row >= 0 && row < chapter.MapHeight)
+            Ai.DestinationRows.All(row => row is >= byte.MinValue and <= byte.MaxValue)
                 && Ai.AttackTerrain is >= 0 and < TerrainData.TerrainCount,
-            "What the enemies remember is not on the map.");
+            "What the enemies remember has an invalid row byte or terrain.");
         Require(Units.All(unit => unit.Id < NextUnitId), $"The next unit cannot have the number {NextUnitId}.");
         Require(
             LeaderlessGroups.All(group => group.Army >= 0 && group.Army < chapter.Armies.Length),

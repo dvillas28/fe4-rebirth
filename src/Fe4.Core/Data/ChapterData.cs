@@ -225,5 +225,5 @@ public sealed record LocationData(
 
 /// <summary>A unit and the tile it takes.</summary>
 /// <param name="Ai">Which of its army's plans it follows, as a raw number. Null if the original gives none.</param>
-/// <param name="Formation">Its place around a leader, as a raw number. Null if it has none.</param>
+/// <param name="Formation">The raw slot. Null represents $FF in a group or an absent field for an individual arrival.</param>
 public sealed record UnitPlacement(int CharacterId, int X, int Y, int Army, bool IsLeader, int? Ai, int? Formation);

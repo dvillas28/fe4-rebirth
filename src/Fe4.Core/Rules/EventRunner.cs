@@ -26,7 +26,7 @@ public sealed class EventRunner(
     private const int UnpaidCastles = 2;
 
     private readonly ChapterEvents _script = script;
-    private readonly UnitPlacement[] _group = chapter.ArrivingUnits;
+    private readonly UnitPlacement[] _group = [.. chapter.ArrivingUnits.Select(unit => unit with { Formation = BattleSetup.GroupSlot(unit) })];
     private readonly BattleSetup _setup = setup;
     private readonly TerrainData _terrain = terrain;
     private readonly HolyBloodData _holyBlood = holyBlood;

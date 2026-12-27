@@ -326,6 +326,7 @@ public sealed class EventRunnerTests
             [(7, (1, 1)), (5, null), (6, null)],
             result.Events.OfType<UnitArrived>().Select(
                 arrival => (arrival.Unit.Id, arrival.Walk is { } walk ? (walk.FromX, walk.FromY) : ((int, int)?)null)));
+        Assert.All(result.State.Units.Skip(2), unit => Assert.Equal(31, unit.Formation));
         Assert.Equal(8, result.State.NextUnitId);
     }
 
