@@ -25,8 +25,8 @@ no ese caso exacto.
 
 | Qué | Cómo |
 | --- | --- |
-| La partida completa | `python3 tools/compare_battle_with_game.py --check-diagnostic`, desde una partida nueva y en el commit que se revisa |
-| Lector, ruta, victoria y diagnóstico | `python3 tools/test_state.py` |
+| La partida completa y el diagnóstico | `python3 tools/compare_battle_with_game.py --check-diagnostic`, desde una partida nueva y en el commit que se revisa |
+| Lector, formato de las órdenes, victoria y mensaje de la primera diferencia | `python3 tools/test_state.py` |
 | Todo lo demás | `tools/check.sh` con `XDG_DATA_HOME` propio, sin pruebas omitidas |
 
 El comando, la cobertura y los límites están en `README.md`.

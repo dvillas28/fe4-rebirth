@@ -16,6 +16,7 @@ end, emu.callbackType.exec, 0x8483B8)
 local log = assert(io.open(OUTPUT .. "original.txt", "w"))
 local step = 0
 local won = false
+local current = "start"
 local function record()
   local function write(unit, field, value)
     log:write(step, " ", unit, " ", field, " ", value, "\n")
@@ -132,13 +133,14 @@ local replay = coroutine.create(function()
     for row = 0, byte(list) - 1 do
       if byte(list + 1 + row) == slot + 1 then return row end
     end
-    error(string.format("Order %d: the menu does not offer the weapon in slot %d", step, slot))
+    error(string.format("The menu does not offer the weapon in slot %d", slot))
   end
   local pending
   record()
   pause(20)
   for line in io.lines(OUTPUT .. "orders.txt") do
     step = step + 1
+    current = line
     local before = turn()
     if line == "store 2 0" then
       move(60, 12)
@@ -162,7 +164,7 @@ local replay = coroutine.create(function()
       pause(180)
     else
       local action, sx, sy, tx, ty = line:match("^(%a+) (%d+) (%d+) (%d+) (%d+)")
-      assert(sx, "Unsupported order: " .. line)
+      assert(sx, "Unsupported order")
       if pending then
         assert(action == "wait" and pending == sx .. "," .. sy, "Expected wait from " .. pending)
         -- lMapMenuListHead is empty while the original waits for the second move.
@@ -205,7 +207,7 @@ local replay = coroutine.create(function()
           end
           tap("a", action == "heal" and 80 or 65)
           assert(action == "heal" or word(0x57E) == slot + 1,
-              string.format("Order %d: slot %d chosen instead of %d", step, word(0x57E) - 1, slot))
+              string.format("Slot %d chosen instead of %d", word(0x57E) - 1, slot))
           local cx, cy = cursor()
           for i = 1, 12 do
             if cx == tonumber(targetX) and cy == tonumber(targetY) then break end
@@ -213,7 +215,7 @@ local replay = coroutine.create(function()
             cx, cy = cursor()
           end
           assert(cx == tonumber(targetX) and cy == tonumber(targetY),
-              string.format("Order %d: check target %d,%d for %s", step, cx, cy, line))
+              string.format("Target at %d,%d. Check the target tile", cx, cy))
           tap("a", action == "heal" and 80 or 65)
           if action == "assault" then
             pause(210)
@@ -232,7 +234,7 @@ local replay = coroutine.create(function()
     -- The victory was recorded when it happened.
     if won then break end
     pause(50)
-    assert(pending or ready(), "Check the menu after order " .. step .. ": " .. line)
+    assert(pending or ready(), "The map did not come back. Check the menu")
     record()
   end
   log:close()
@@ -241,5 +243,5 @@ end)
 
 onMapFrame(function()
   local ok, message = coroutine.resume(replay)
-  assert(ok, message)
+  assert(ok, string.format("Order %d, '%s', cannot be played in Mesen. %s", step, current, message))
 end)

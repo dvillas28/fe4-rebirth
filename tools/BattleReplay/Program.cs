@@ -29,9 +29,28 @@ var insideAtTheEnd = new Dictionary<int, int>();
 Record();
 foreach (var command in File.ReadLines(args[3]))
 {
+    try
+    {
+        Play(command);
+    }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine($"Order {step + 1}, '{command}', cannot be played in Core. Check the route. {error.Message}");
+        return 1;
+    }
+
+    step++;
+    Record();
+}
+
+return 0;
+
+void Play(string command)
+{
     var parts = command.Split(' ');
     Tile At(int i) => new(int.Parse(parts[i]), int.Parse(parts[i + 1]));
-    int Actor(int i) => state.Units.Single(u => u.Position == At(i)).Id;
+    int Actor(int i) => state.UnitAt(At(i))?.Id
+        ?? throw new ArgumentException($"There is no unit at ({At(i).X}, {At(i).Y}).");
     Order order = parts switch
     {
         ["wait", _, _, _, _] or ["wait", _, _, _, _, _] => new WaitOrder(Actor(1), At(3)),
@@ -44,7 +63,7 @@ foreach (var command in File.ReadLines(args[3]))
         ["enter", _, _, _, _] => new EnterCastleOrder(Actor(1), At(3)),
         ["visit", _, _, _, _] => new VisitVillageOrder(Actor(1), At(3)),
         ["end"] => new EndPhaseOrder(),
-        _ => throw new ArgumentException($"Invalid order {step + 1}: {command}. Check the action and its arguments."),
+        _ => throw new ArgumentException("The action or its arguments are not valid."),
     };
     var result = runner.Execute(state, order);
     state = result.State;
@@ -66,9 +85,6 @@ foreach (var command in File.ReadLines(args[3]))
 
         state = runner.Execute(state, next ?? new EndPhaseOrder()).State;
     }
-
-    step++;
-    Record();
 }
 
 void Record()
@@ -93,9 +109,9 @@ void Record()
         var tile = unit.Position;
         names.TryAdd(unit.Id, $"{unit.Character.Id}@{tile.X},{tile.Y}");
         var name = names[unit.Id];
-        if (unit.InsideCastle is not null || insideAtTheEnd.ContainsKey(unit.Character.Id))
+        if ((insideAtTheEnd.TryGetValue(unit.Character.Id, out var last) ? last : unit.InsideCastle) is int castle)
         {
-            Write(name, "castle", unit.InsideCastle ?? insideAtTheEnd[unit.Character.Id]);
+            Write(name, "castle", castle);
         }
         else
         {

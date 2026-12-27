@@ -5,8 +5,10 @@ from mesen.state import first_difference, read_state, verify_checkpoints, verify
 
 
 class StateTests(unittest.TestCase):
-    def test_shared_route(self):
-        validate_orders(["wait 61 12 61 13", "attack 60 13 51 13 0 51 14", "assault 13 15 5 15 2 5 13", "end"])
+    def test_order_format(self):
+        validate_orders(["wait 61 12 61 13", "attack 60 13 51 13 0 51 14", "assault 13 15 5 15 2 5 13",
+                         "heal 61 14 52 13 1 51 13", "wait 52 13 52 13 1", "enter 59 12 60 12", "store 2 0",
+                         "visit 49 8 49 7", "talk 28 19 26 9 26 8", "seize 5 15 5 15", "end"])
         for order in ("wait 1 2 3", "wait 64 0 0 0", "attack 0 0 0 0 0 1 32", "attack 0 0 0 0 7 1 1", "end extra"):
             with self.assertRaisesRegex(ValueError, "Order 2"):
                 validate_orders(["end", order])

@@ -30,9 +30,10 @@ cosas, al entrar en la rutina que guarda los turnos ($81:B2AA en el desensamblad
 La escena mete a las unidades del jugador en Chalphy. Core no cambia su posición,
 porque la batalla ya terminó, y lo informa como un paso de la escena
 (`GoIntoCastle`), que la pantalla usa para ocultarlas. La comparación toma el
-castillo de ese aviso. No es una diferencia ignorada: si Core no avisara de una
-unidad, o avisara de otro castillo, la comparación fallaría. El capítulo 1 tendrá
-que aplicar ese cambio al empezar.
+castillo de ese aviso. No es una diferencia ignorada: un aviso con otro castillo
+hace fallar la comparación, y también que falte el de una unidad que estaba fuera
+(en esta partida, Sigurd y Arden). Si falta el de una que ya estaba en Chalphy, no se
+nota. Aplicar ese cambio al empezar el capítulo 1 queda en DAN-151.
 
 ## La ruta
 
@@ -46,8 +47,9 @@ parte del repositorio. No se cambió la ruta para evitar una diferencia.
 
 - Quedan fuera proteger o visitar un castillo, comprar, vender, reparar, retirar
   del depósito y dar oro.
-- No se compara lo que hay en el depósito, el oro que queda en las aldeas ni las
-  casillas del mapa que cambian.
+- No se compara lo que hay en el depósito, las victorias de cada unidad o arma, los
+  estados alterados, el movimiento restante, quién ya actuó, el oro que queda en las
+  aldeas ni las casillas del mapa que cambian.
 - El pago por los castillos corre, pero da 0: al ganar, Evans había recuperado
   Yngvi. Un pago mayor que 0 no se compara.
 - Es una sola partida. No prueba las reglas que en ella no ocurren.
