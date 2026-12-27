@@ -12,12 +12,15 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 2. Linux: abrir el ZIP sin ventana, en un entorno donde no se ven .NET, Godot ni la carpeta del usuario.
 3. Windows: lo mismo con el Wine de Proton Experimental, con un prefijo nuevo. El ICU de Wine está incompleto y detiene a .NET, así que se usó `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`, que no hace falta en Windows.
 4. Quitar de un ZIP real cada aviso nuevo y verificarlo otra vez.
+5. Windows real, hecho por el usuario el 2026-12-27 con el ZIP del commit `4c37a00`: comprobar en PowerShell que no reconoce el comando `dotnet`, extraer el ZIP en una carpeta nueva y abrir `FE4.exe`.
 
 **Esperado:** ambos cargan la pantalla para elegir las ROMs y terminan sin errores. La verificación falla sin cada aviso.
 
 **Obtenido:** lo esperado. Los archivos nativos son iguales byte a byte, salvo el que se quita.
 
-**Límites:** Wine no es Windows. Falta abrirlo en un equipo con Windows y sin .NET.
+El usuario informó que en su equipo con Windows no existe el comando `dotnet` y que el juego se abrió correctamente.
+
+**Límites:** la prueba en Windows se hizo en un solo equipo y no se anotó su versión.
 
 ## 2026-12-26: cerrar mientras suena algo (DAN-135)
 
