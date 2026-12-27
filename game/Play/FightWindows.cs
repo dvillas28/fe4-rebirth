@@ -47,44 +47,70 @@ public partial class HpWindow : GameWindow
 /// <summary>The experience that a unit gains.</summary>
 public partial class ExperienceWindow : GameWindow
 {
+    /// <summary>What a level takes.</summary>
+    public const int PerLevel = 100;
+
+    private readonly ProgressBar _bar = null!;
+
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private ExperienceWindow()
     {
     }
 
-    /// <param name="total">What it has now towards the next level.</param>
+    /// <param name="total">What it had towards the next level.</param>
     public ExperienceWindow(string name, int gained, int total)
         : base(Allegiance.Own)
     {
         CustomMinimumSize = new Vector2(300, 0);
         Lines.AddChild(Pair($"{name}  EXP", $"+{gained}"));
-        var bar = HpWindow.Bar(100, new Color(1, 0.89f, 0.48f));
-        bar.Value = total;
-        Lines.AddChild(bar);
+        Lines.AddChild(_bar = HpWindow.Bar(PerLevel, new Color(1, 0.89f, 0.48f)));
+        Set(total);
     }
+
+    public int Total => (int)_bar.Value;
+
+    public void Set(int total) => _bar.Value = total;
 }
 
 /// <summary>What a unit gains with a level.</summary>
 public partial class LevelWindow : GameWindow
 {
-    private static readonly Color Gain = new(0.48f, 0.88f, 0.54f);
+    private static readonly Color GainColor = new(0.48f, 0.88f, 0.54f);
+
+    private readonly List<(Label Label, string Text)> _gains = [];
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private LevelWindow()
     {
     }
 
-    /// <param name="rows">Each stat as it is now, with what it went up.</param>
-    public LevelWindow(string name, int level, IEnumerable<(string Name, int Value, int Gain)> rows)
+    /// <param name="rows">Each stat as it was and as it is now, with what it went up. It shows what it was until <see cref="ShowGain"/>.</param>
+    public LevelWindow(string name, int level, IEnumerable<(string Name, int Before, int Value, int Gain)> rows)
         : base(Allegiance.Own)
     {
         CustomMinimumSize = new Vector2(320, 0);
         Lines.AddChild(Text($"{name}  Lv {level}", LargeText));
         foreach (var row in rows)
         {
-            Lines.AddChild(
-                row.Gain > 0 ? Pair(row.Name, $"{row.Value}  +{row.Gain}", Gain) : Pair(row.Name, $"{row.Value}"));
+            var line = Pair(row.Name, $"{row.Before}");
+            Lines.AddChild(line);
+            if (row.Gain > 0)
+            {
+                _gains.Add((line.GetChild<Label>(-1), $"{row.Value}  +{row.Gain}"));
+            }
         }
+    }
+
+    /// <summary>How many stats went up.</summary>
+    public int Gains => _gains.Count;
+
+    /// <summary>Shows what a stat went up.</summary>
+    /// <param name="index">Among those that went up, from 0.</param>
+    public void ShowGain(int index)
+    {
+        var (label, text) = _gains[index];
+        label.Text = text;
+        label.AddThemeColorOverride("font_color", GainColor);
     }
 }
 

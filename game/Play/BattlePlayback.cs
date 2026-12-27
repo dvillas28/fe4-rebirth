@@ -19,15 +19,16 @@ public partial class BattlePlayback : Node
     private const double EndTime = 2;
     private const double StrikeTime = 0.55;
     private const double HealedTime = 0.35;
-    private const double ExperienceTime = 0.9;
     private const double FadeTime = 0.35;
 
-    // How long the original takes, in 60 frames per second: for a point of experience, between ticks of the HP, until the
-    // first stat of a new level, and for each stat.
+    // How long the original takes, in 60 frames per second: until the experience begins to go up, for each of its points and
+    // until its window closes, between ticks of the HP, from the jingle of a new level to its first stat, and for each stat.
+    private const double ExperienceStartTime = 32.0 / 60;
     private const double ExperiencePointTime = 1.0 / 60;
+    private const double ExperienceEndTime = 50.0 / 60;
     private const int FramesPerTick = 7;
     private const double HealTickTime = FramesPerTick / 60.0;
-    private const double FirstGainTime = 123.0 / 60;
+    private const double FirstGainTime = 107.0 / 60;
     private const double GainTime = 40.0 / 60;
 
     private static readonly Color Healed = new(0.48f, 0.88f, 0.54f);
@@ -163,7 +164,6 @@ public partial class BattlePlayback : Node
                     break;
                 case UnitHealed healed:
                     units[healed.UnitId] = units[healed.UnitId] with { Hp = healed.HpAfter };
-                    _hpWindows.GetValueOrDefault(healed.UnitId)?.Set(healed.HpAfter);
                     LookAt(healed.UnitId);
                     var recovered = healed.HpAfter - healed.HpBefore;
                     if (healed.Source == HealingSource.Cured)
@@ -179,9 +179,8 @@ public partial class BattlePlayback : Node
                     }
 
                     // In the original, the HP go up in every frame in a fight, and in one of three at the beginning of a turn.
-                    var ticks = TicksIn(healed.Source == HealingSource.Strike ? recovered : (recovered - 1) * 3 + 1);
-                    var seconds = Math.Max(StrikeTime, ticks * HealTickTime);
-                    await ShowOver(healed.UnitId, $"+{recovered}", Healed, Tick(ticks, seconds), seconds);
+                    var (count, seconds) = CountHp(healed, healed.Source == HealingSource.Strike ? 1 : 3);
+                    await ShowOver(healed.UnitId, $"+{recovered}", Healed, count, seconds);
                     break;
                 case GoldStolen stolen:
                     // As in the original, it tells who began the fight, not who is the player's.
@@ -521,38 +520,39 @@ public partial class BattlePlayback : Node
             return;
         }
 
-        var ticks = TicksIn(amount);
-        var seconds = Math.Max(StrikeTime, ticks * HealTickTime);
-        var tick = Tick(ticks, seconds);
-        var window = _hpWindows[healed.UnitId];
+        var (count, seconds) = CountHp(healed, framesPerPoint: 1);
         var glow = new HealGlow();
         _map.Units.Of(healed.UnitId).AddChild(glow);
         await ShowOver(healed.UnitId, $"+{amount}", Healed, progress =>
         {
-            var hp = healed.HpBefore + (int)Math.Round(amount * progress);
-            tick(progress);
-            window.Set(hp);
+            count(progress);
             glow.ShowAt((float)progress);
         }, seconds);
         glow.QueueFree();
         await Wait(HealedTime);
     }
 
-    private static int TicksIn(int frames) => (frames + FramesPerTick - 1) / FramesPerTick;
-
-    /// <summary>Returns what makes the HP tick while they go up, for <see cref="ShowOver"/>.</summary>
-    /// <param name="seconds">What the whole takes.</param>
-    private Action<double> Tick(int times, double seconds)
+    /// <summary>Returns what makes the HP go up and tick, for <see cref="ShowOver"/>, and how many seconds the whole takes.</summary>
+    private (Action<double> Show, double Seconds) CountHp(UnitHealed healed, int framesPerPoint)
     {
+        var amount = healed.HpAfter - healed.HpBefore;
+        var ticks = ((amount - 1) * framesPerPoint + FramesPerTick) / FramesPerTick;
+        var seconds = Math.Max(StrikeTime, ticks * HealTickTime);
+        var window = _hpWindows.GetValueOrDefault(healed.UnitId);
         var played = 0;
-        return progress =>
+        return (Show, seconds);
+
+        void Show(double progress)
         {
-            if (played < times && progress * seconds >= played * HealTickTime && !IsCut)
+            // The first point goes up with the first tick.
+            var points = 1 + (int)Math.Round(progress * seconds * 60) / framesPerPoint;
+            window?.Set(healed.HpBefore + Math.Min(points, amount));
+            if (played < ticks && progress * seconds >= played * HealTickTime && !IsCut)
             {
                 Audio?.Tick();
                 played++;
             }
-        };
+        }
     }
 
     private async Task ShowStrike(Struck struck, Dictionary<int, BattleUnit> units)
@@ -662,15 +662,35 @@ public partial class BattlePlayback : Node
         AddMessage(text, side);
     }
 
+    /// <summary>Hurrying it shows the result at once, and hurrying it again closes it.</summary>
     private async Task ShowExperience(ExperienceGained gained, BattleState after)
     {
         EndFight();
         var unit = after.Unit(gained.UnitId);
-        var window = new ExperienceWindow(Names.Of(unit), gained.Amount, unit.Experience);
-        Audio?.Count(Math.Min(gained.Amount * ExperiencePointTime, ExperienceTime));
-        await ShowAtBottom(window, ExperienceTime);
+        // With a new level it began again from 0, and at most once.
+        var before = (unit.Experience - gained.Amount + ExperienceWindow.PerLevel) % ExperienceWindow.PerLevel;
+        var window = new ExperienceWindow(Names.Of(unit), gained.Amount, before);
+        PlaceAtBottom(window);
+        await Wait(ExperienceStartTime);
+        if (!IsCut)
+        {
+            Audio?.Count(gained.Amount * ExperiencePointTime);
+        }
+
+        var (passed, points) = (0.0, 0);
+        while (points < gained.Amount && !IsCut)
+        {
+            passed += await NextFrame();
+            points = Math.Min((int)Math.Round(passed / ExperiencePointTime), gained.Amount);
+            window.Set((before + points) % ExperienceWindow.PerLevel);
+        }
+
+        window.Set(unit.Experience);
+        await Wait(ExperienceEndTime);
+        window.QueueFree();
     }
 
+    /// <summary>It stays until the player closes it. Hurrying it before the last stat goes up shows them all.</summary>
     private async Task ShowLevel(LevelGained level, BattleState after)
     {
         var unit = after.Unit(level.UnitId);
@@ -679,21 +699,26 @@ public partial class BattlePlayback : Node
         _map.Interface.AddChild(window);
         window.PlaceAt((window.GetViewportRect().Size - window.GetCombinedMinimumSize()) / 2);
         _isHurried = false;
-        IsWaitingForPlayer = true;
-        // The stats are all there from the beginning, but each one that went up still has its sound.
-        var gains = level.Gains;
-        var left = new[] { gains.Hp, gains.Strength, gains.Magic, gains.Skill, gains.Speed, gains.Defense, gains.Resistance, gains.Luck }
-            .Count(gain => gain > 0);
-        var untilNext = FirstGainTime;
-        while (!IsCut)
+        for (var i = 0; i < window.Gains; i++)
         {
-            untilNext -= await NextFrame();
-            if (left > 0 && untilNext <= 0 && !IsCut)
+            if (!IsCut)
+            {
+                await Wait(i == 0 ? FirstGainTime : GainTime);
+            }
+
+            if (!IsCut)
             {
                 Audio?.Play("stat-gain");
-                left--;
-                untilNext += GainTime;
             }
+
+            window.ShowGain(i);
+        }
+
+        _isHurried = false;
+        IsWaitingForPlayer = true;
+        while (!IsCut)
+        {
+            await NextFrame();
         }
 
         IsWaitingForPlayer = false;
@@ -717,14 +742,12 @@ public partial class BattlePlayback : Node
         return window;
     }
 
-    private async Task ShowAtBottom(GameWindow window, double seconds)
+    private void PlaceAtBottom(GameWindow window)
     {
         _map.Interface.AddChild(window);
         var size = window.GetCombinedMinimumSize();
         var screen = window.GetViewportRect().Size;
         window.PlaceAt(new Vector2((screen.X - size.X) / 2, screen.Y - size.Y - 60));
-        await Wait(seconds);
-        window.QueueFree();
     }
 
     /// <summary>Shows a word that rises next to a unit, where it does not cover who it fights with.</summary>

@@ -95,8 +95,8 @@ datos.
 - La música recupera su volumen cuando termina el aviso, no cuando se cierra la
   ventana: aquí los mensajes se cierran solos y duran menos que su sonido. Si en ese
   tiempo cambia la canción, la nueva empieza baja.
-- La ventana de nivel muestra todos los atributos desde el principio, pero cada uno
-  suena a su tiempo. Si se cierra antes, no suenan los que faltan.
+- Al apurar la ventana de nivel no suenan los atributos que faltan. Cómo se animan
+  esa ventana y la de experiencia está en [otro spec](2026-12-27-animar-experiencia.md).
 - Al curarse al empezar el turno, el efecto y la cuenta de los HP suenan a la vez, no
   uno tras otro, para no alargar el comienzo del turno. El primer tick siempre suena
   al empezar la cuenta; en el original, desde la segunda curación puede atrasarse
