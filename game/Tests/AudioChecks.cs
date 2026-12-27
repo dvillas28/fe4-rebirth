@@ -128,6 +128,10 @@ public partial class InputCheck
         await Seconds(1.2);
         Check(audio.Song == "victory");
 
+        audio.Interface("menu-open");
+        var menu = (AudioStreamWav)audio.Menus.Stream;
+        Check(menu.Data.AsSpan()[^2048..].IndexOfAnyExcept((byte)0) < 0, "the mixer needs silence after the last menu sample");
+
         audio.Letter();
         Check(audio.Letters.Playing);
         audio.StopEffects();
@@ -144,6 +148,16 @@ public partial class InputCheck
         Check(audio.IsWalking);
         audio.Walk();
         Check(!audio.IsWalking);
+
+        foreach (var gait in new[] { "walk", "march", "ride", "gallop", "flight" })
+        {
+            audio.Walk(gait);
+            audio.Walk();
+            audio.Walk(gait);
+            await Seconds(0.12);
+            Check(audio.IsWalking, "a previous release stopped the next " + gait);
+            audio.Walk();
+        }
 
         // The user's volume is that of the buses, and nothing here changes it.
         Check(Enumerable.Range(0, AudioServer.BusCount).All(bus => AudioServer.GetBusVolumeDb(bus) == 0));

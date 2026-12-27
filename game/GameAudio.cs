@@ -37,6 +37,7 @@ public partial class GameAudio : Node
     private readonly AudioStreamPlayer[] _effects = [.. Enumerable.Range(0, EffectVoices).Select(_ => new AudioStreamPlayer { Bus = "Effects" })];
     // As in the original, two of those who walk are heard at once.
     private readonly AudioStreamPlayer[] _steps = [new() { Bus = "Effects" }, new() { Bus = "Effects" }];
+    private readonly Tween?[] _stepReleases = new Tween?[2];
     private Tween? _fade;
     private Tween? _count;
     private int _nextEffect;
@@ -59,7 +60,7 @@ public partial class GameAudio : Node
         _jingle.Finished += Raise;
     }
 
-    internal bool IsWalking => _steps.Any(voice => voice.Playing);
+    internal bool IsWalking => _steps.Where((_, index) => _stepReleases[index] is null).Any(voice => voice.Playing);
 
     internal bool IsQuiet { get; private set; }
 
@@ -128,6 +129,13 @@ public partial class GameAudio : Node
             {
                 // WaveWriter ends the file at the inclusive smpl endpoint. Godot needs the next frame.
                 clip.LoopEnd = (int)Math.Round(clip.GetLength() * clip.MixRate);
+            }
+            else
+            {
+                // Godot can discard the tail near a 512-frame mix boundary. Let it end in silence.
+                var data = clip.Data;
+                Array.Resize(ref data, data.Length + 512 * 4);
+                clip.Data = data;
             }
 
             _clips.Add(name, clip);
@@ -254,10 +262,20 @@ public partial class GameAudio : Node
             var voice = _steps[i];
             if (i >= names.Length)
             {
-                voice.Stop();
+                if (voice.Playing && _stepReleases[i] is null)
+                {
+                    // A stop can land on the attack of the next footfall. Give the mixer time to reach silence.
+                    var release = _stepReleases[i] = CreateTween();
+                    release.TweenProperty(voice, "volume_linear", 0.0, 0.035);
+                    release.TweenInterval(0.025);
+                    release.TweenCallback(Callable.From(voice.Stop));
+                }
             }
-            else if (!voice.Playing || voice.Stream != Clip(names[i]))
+            else if (_stepReleases[i] is not null || !voice.Playing || voice.Stream != Clip(names[i]))
             {
+                _stepReleases[i]?.Kill();
+                _stepReleases[i] = null;
+                voice.VolumeLinear = 1;
                 Start(voice, names[i]);
             }
         }
