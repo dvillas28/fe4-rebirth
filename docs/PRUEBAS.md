@@ -16,11 +16,9 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Esperado:** ambos cargan la pantalla para elegir las ROMs y terminan sin errores. La verificación falla sin cada aviso.
 
-**Obtenido:** lo esperado. Los archivos nativos son iguales byte a byte, salvo el que se quita.
+**Obtenido:** lo esperado en los pasos 1 a 4. Los archivos nativos son iguales byte a byte, salvo el que se quita. En el paso 5, el usuario informó que en su equipo con Windows no existe el comando `dotnet` y que el juego se abrió correctamente.
 
-El usuario informó que en su equipo con Windows no existe el comando `dotnet` y que el juego se abrió correctamente.
-
-**Límites:** la prueba en Windows se hizo en un solo equipo y no se anotó su versión.
+**Límites:** la prueba en Windows se hizo en un solo equipo. No se anotó su versión, qué pantalla apareció ni cómo cerró el juego.
 
 ## 2026-12-26: cerrar mientras suena algo (DAN-135)
 

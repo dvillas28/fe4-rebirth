@@ -37,7 +37,7 @@ La GPL pide entregar el código de todo el programa bajo sus términos. Las bibl
 | Exigencia | Cómo se cumple |
 | --- | --- |
 | Distribuirlo dentro de un programa con función propia, no suelto | Va dentro del juego. |
-| Que quien lo use o redistribuya acepte términos que lo protejan igual | Aviso y licencia en el ZIP, y aviso en el README junto a la descarga. No se pide aceptar con un botón: que baste con esto es una interpretación, igual a la de la propia licencia, que se acepta al usar el software. |
+| Que quien lo use o redistribuya acepte términos que lo protejan igual | Aviso y licencia en el ZIP, y aviso en el README junto a la descarga y en las notas de cada versión. No se pide aceptar con un botón: que baste con esto es una interpretación, igual a la de la propia licencia, que se acepta al usar el software. |
 | Mostrar el aviso de copyright del programa | `NOTICE` y propiedades de `FE4.exe`. |
 | No usar marcas de Microsoft como si respaldara el juego | El aviso dice que no lo respalda. |
 | No someterlo a una licencia que obligue a entregar su código o a dejar modificarlo | El permiso lo deja fuera de la GPL y se distribuye sin cambios. |
