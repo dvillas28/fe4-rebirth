@@ -1,9 +1,16 @@
 import unittest
 
+from mesen.orders import validate_orders
 from mesen.state import first_difference, read_state
 
 
 class StateTests(unittest.TestCase):
+    def test_shared_route(self):
+        validate_orders(["wait 61 12 61 13", "attack 60 13 51 13 0 51 14", "end"])
+        for order in ("wait 1 2 3", "wait 64 0 0 0", "attack 0 0 0 0 0 1 32", "end extra"):
+            with self.assertRaisesRegex(ValueError, "Order 2"):
+                validate_orders(["end", order])
+
     def test_first_changed_order(self):
         original = read_state(["10 game position 7", "2 ally-1 hp 31"])
         replay = read_state(["2 ally-1 hp 30", "10 game position 8"])

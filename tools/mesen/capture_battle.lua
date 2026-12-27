@@ -39,6 +39,13 @@ local function record(step)
       write(name, "army", word(0x477B + slot))
       write(name, "hp", byte(word(unit + 1) + 13))
       write(name, "exp", enemy and 0 or byte(word(unit + 4) + 13))
+      if not enemy then
+        local stats = word(unit + 4)
+        local fields = {"max-hp", "strength", "magic", "skill", "speed", "defense", "resistance", "luck"}
+        for index, field in ipairs(fields) do write(name, field, byte(stats + index - 1)) end
+        write(name, "level", byte(stats + 9))
+        write(name, "gold", word(stats + 11))
+      end
       local inventory = word(unit + 13)
       for index = 0, byte(inventory + 1) - 1 do
         local item = byte(inventory + 5 + index)
@@ -52,39 +59,91 @@ local function record(step)
   log:flush()
 end
 
-local orders = {}
-for line in io.lines(OUTPUT .. "orders.txt") do
-  assert(line == "end", "Unsupported order: " .. line)
-  orders[#orders + 1] = line
+local function ready()
+  return army() == 0 and word(0x302) == 0x12 and word(0x304) == 7
+      and word(0x171A) == 0 and word(0x522) == 0
 end
--- Move off the lord, open the map menu, wrap to the last entry and confirm.
-local actions = { [20] = "right", [60] = "a", [120] = "up", [160] = "a" }
-local elapsed, step, idle = 0, 0, 0
-onMapFrame(function()
-  if elapsed == 0 then record(step) end
-  local button = actions[elapsed]
-  if elapsed > 200 then
-    -- Map step 7 accepts player orders after the events and healing.
-    if army() == 0 and turn() == step + 2 and word(0x302) == 0x12
-        and word(0x304) == 7 and word(0x171A) == 0 and word(0x522) == 0 then
-      idle = idle + 1
-      if idle == 50 then
-        step = step + 1
-        if step == #orders then
-          record(step)
-          log:close()
-          finish()
-          return
-        end
-        elapsed, idle = -1, 0
-      end
-    else
-      idle = 0
-      if elapsed % 40 == 0 then button = "start" end
-      if elapsed % 40 == 20 then button = army() == 0 and "b" or "a" end
-    end
+
+local replay = coroutine.create(function()
+  local function pause(frames)
+    for i = 1, frames do coroutine.yield() end
   end
-  if button then press({[button] = true}) elseif elapsed % 10 == 4 then press({}) end
-  assert(elapsed < 12000, "Turn did not finish. Check the menu inputs for turn " .. turn())
-  elapsed = elapsed + 1
+  local function tap(button, frames)
+    press({[button] = true})
+    pause(4)
+    press({})
+    pause((frames or 30) - 4)
+  end
+  local function cursor()
+    return (word(0x768) + word(0x598)) // 16, (word(0x76a) + word(0x59a)) // 16
+  end
+  local function move(tx, ty)
+    for attempt = 1, 110 do
+      local x, y = cursor()
+      if x == tx and y == ty then return end
+      if x ~= tx then
+        tap(tx > x and "right" or "left", 20)
+      else
+        tap(ty > y and "down" or "up", 20)
+      end
+    end
+    local x, y = cursor()
+    error(string.format("Cursor at %d,%d instead of %d,%d", x, y, tx, ty))
+  end
+  local pending
+  local step = 0
+  record(step)
+  pause(20)
+  for line in io.lines(OUTPUT .. "orders.txt") do
+    step = step + 1
+    local before = turn()
+    if line == "end" then
+      move(62, 13)
+      tap("a", 60)
+      tap("up", 40)
+      tap("a", 60)
+      for i = 1, 300 do
+        if ready() and turn() == before + 1 then break end
+        tap("start", 20)
+        tap(army() == 0 and "b" or "a", 20)
+      end
+      assert(turn() == before + 1, "Turn did not advance")
+      pause(180)
+    else
+      local action, sx, sy, tx, ty = line:match("^(%a+) (%d+) (%d+) (%d+) (%d+)")
+      assert(sx, "Unsupported order: " .. line)
+      if pending then
+        assert(action == "wait" and sx == tx and sy == ty and pending == sx .. "," .. sy,
+            "Expected wait at " .. pending)
+        if word(0x522) == 0 then tap("a", 90) end
+        -- Talk can precede Wait. The optional row is zero-based.
+        if line:match("^wait %d+ %d+ %d+ %d+ 1$") then tap("down") end
+        tap("a", 120)
+        pending = nil
+      else
+        move(tonumber(sx), tonumber(sy))
+        tap("a", 70)
+        move(tonumber(tx), tonumber(ty))
+        tap("a", 250)
+        if action == "heal" or action == "attack" then
+          -- First available weapon/staff, then the highlighted target.
+          for i = 1, 3 do tap("a", action == "heal" and 80 or 65) end
+          pause(action == "heal" and 1200 or 1700)
+          pending = tx .. "," .. ty
+        else
+          tap("a", 120)
+        end
+      end
+    end
+    pause(50)
+    assert(pending or ready(), "Check the menu after order " .. step .. ": " .. line)
+    record(step)
+  end
+  log:close()
+  finish()
+end)
+
+onMapFrame(function()
+  local ok, message = coroutine.resume(replay)
+  assert(ok, message)
 end)

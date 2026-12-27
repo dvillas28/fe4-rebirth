@@ -25,12 +25,18 @@ var names = new Dictionary<int, string>();
 using var log = File.CreateText(args[2]);
 var step = 0;
 Record();
-foreach (var command in args.Skip(3))
+foreach (var command in File.ReadLines(args[3]))
 {
-    Order order = command switch
+    var parts = command.Split(' ');
+    Tile At(int i) => new(int.Parse(parts[i]), int.Parse(parts[i + 1]));
+    int Actor(int i) => state.Units.Single(u => u.Position == At(i)).Id;
+    Order order = parts switch
     {
-        "end" => new EndPhaseOrder(),
-        _ => throw new ArgumentException($"Unknown order {command}. Use end."),
+        ["wait", _, _, _, _] or ["wait", _, _, _, _, _] => new WaitOrder(Actor(1), At(3)),
+        ["attack", _, _, _, _, _, _, _] => new AttackOrder(Actor(1), At(3), int.Parse(parts[5]), Actor(6)),
+        ["heal", _, _, _, _, _, _, _] => new HealOrder(Actor(1), At(3), int.Parse(parts[5]), Actor(6)),
+        ["end"] => new EndPhaseOrder(),
+        _ => throw new ArgumentException($"Invalid order {step + 1}: {command}. Check the action and its arguments."),
     };
     state = runner.Execute(state, order).State;
     while (state.ActiveArmy != ChapterData.PlayerArmy && state.Outcome == BattleOutcome.Undecided)
@@ -70,6 +76,19 @@ void Record()
         Write(name, "hp", unit.Hp);
         Write(name, "exp", unit.Experience);
         Write(name, "army", unit.Army);
+        if (unit.PersonalStats is { } stats)
+        {
+            Write(name, "level", unit.Level);
+            Write(name, "gold", unit.Gold);
+            Write(name, "max-hp", stats.Hp);
+            Write(name, "strength", stats.Strength);
+            Write(name, "magic", stats.Magic);
+            Write(name, "skill", stats.Skill);
+            Write(name, "speed", stats.Speed);
+            Write(name, "defense", stats.Defense);
+            Write(name, "resistance", stats.Resistance);
+            Write(name, "luck", stats.Luck);
+        }
         for (var i = 0; i < unit.Inventory.Length; i++)
         {
             Write(name, $"uses-{i}", unit.Inventory[i].UsesLeft ?? -1);
