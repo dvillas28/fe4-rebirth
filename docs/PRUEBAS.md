@@ -2,6 +2,20 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-27: la espada del emblema (DAN-147)
+
+**Caso:** la espada se ve recta en el README y en el título, con la guarda original completa.
+
+**Pasos**
+
+1. Trazar una recta por la gema (260, 281) y la punta (1112, 1196) en una copia del PNG de 1254 × 1254. Comparar la guarda con la del logo anterior, desplazada 111 píxeles hacia la izquierda.
+2. Ver el emblema a 200 y 310 píxeles sobre fondos claro y oscuro.
+3. Con los datos extraídos y el proyecto compilado e importado, ejecutar `XDG_DATA_HOME="$dir" tools/heavy.py godot --path game --resolution 1280x720 --write-movie "$dir/title.png" --quit-after 6` con una carpeta temporal en `dir`. Revisar el emblema en el sexto cuadro.
+
+**Esperado:** el eje cruza el pomo, la gema y la hoja. Se ven los dos extremos de la guarda, las letras y la punta sin recortes.
+
+**Obtenido:** el eje cruza los tres elementos. Los 61.901 píxeles opacos del recorte de la guarda coinciden con los originales. A ambos tamaños y en el título de Godot se ven la guarda completa, las letras y la punta.
+
 ## 2026-12-26: el ZIP arranca sin DiaSymReader (DAN-144)
 
 **Caso:** los dos ZIP arrancan sin .NET instalado, y el de Windows ya no trae `Microsoft.DiaSymReader.Native.amd64.dll`.
