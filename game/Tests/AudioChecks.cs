@@ -139,6 +139,8 @@ public partial class InputCheck
 
         var scale = Engine.TimeScale;
         Engine.TimeScale = 1;
+        // Start on a fresh frame so the first tween update also runs at normal speed.
+        await Frames(2);
         audio.Count(0.5);
         Check(audio.IsBusy && audio.Counter.VolumeLinear == 1);
         await Frames(29);
