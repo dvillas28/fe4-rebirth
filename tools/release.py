@@ -40,7 +40,6 @@ def remove_symbol_reader(folder):
     (folder / SYMBOL_READER).unlink(missing_ok=True)
     path = folder / "Fe4.Game.deps.json"
     deps = json.loads(path.read_text())
-    # .NET does not start if a file listed here is missing.
     for libraries in deps["targets"].values():
         for library in libraries.values():
             library.get("native", {}).pop(SYMBOL_READER, None)

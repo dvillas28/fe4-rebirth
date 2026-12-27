@@ -2,6 +2,23 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-26: el ZIP arranca sin DiaSymReader (DAN-144)
+
+**Caso:** los dos ZIP arrancan sin .NET instalado, y el de Windows ya no trae `Microsoft.DiaSymReader.Native.amd64.dll`.
+
+**Pasos**
+
+1. `tools/heavy.py python3 tools/release.py`. Comparar los archivos nativos de .NET del ZIP de Windows con los del paquete de NuGet.
+2. Linux: abrir el ZIP sin ventana, en un entorno donde no se ven .NET, Godot ni la carpeta del usuario.
+3. Windows: lo mismo con el Wine de Proton Experimental, con un prefijo nuevo. El ICU de Wine está incompleto y detiene a .NET, así que se usó `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`, que no hace falta en Windows.
+4. Quitar de un ZIP real cada aviso nuevo y verificarlo otra vez.
+
+**Esperado:** ambos cargan la pantalla para elegir las ROMs y terminan sin errores. La verificación falla sin cada aviso.
+
+**Obtenido:** lo esperado. Los archivos nativos son iguales byte a byte, salvo el que se quita.
+
+**Límites:** Wine no es Windows. Falta abrirlo en un equipo con Windows y sin .NET.
+
 ## 2026-12-26: cerrar mientras suena algo (DAN-135)
 
 **Caso:** al cerrar justo después de *Continue* y de abrir el menú del mapa, Godot no avisa de sonidos sin liberar.
