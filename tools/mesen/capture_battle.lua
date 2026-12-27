@@ -14,12 +14,15 @@ emu.addMemoryCallback(function()
   names[word(0x56F)] = nil
 end, emu.callbackType.exec, 0x8483B8)
 local log = assert(io.open(OUTPUT .. "original.txt", "w"))
-local function record(step)
+local step = 0
+local won = false
+local function record()
   local function write(unit, field, value)
     log:write(step, " ", unit, " ", field, " ", value, "\n")
   end
   write("game", "turn", turn())
   write("game", "army", army())
+  write("game", "won", won and 1 or 0)
   for id = 0, 2 do write("game", "owner-" .. id, byte(0x4E45 + id) & 7) end
   write("game", "position", word(0x4A2))
   for i = 0, 54 do write("game", "rng-" .. i, byte(0x46B + i)) end
@@ -63,7 +66,8 @@ local function record(step)
     end
   end
   for slot = 0, 142, 2 do
-    if word(0x438B + slot) & 0x80 ~= 0 then
+    -- rlDeleteUnit clears the pointer at once, but the state only after the event.
+    if word(0x438B + slot) & 0x80 ~= 0 and word(0x46EB + slot) ~= 0 then
       observe(word(0x46EB + slot), slot, word(0x441B + slot), word(0x44AB + slot))
     end
   end
@@ -75,6 +79,14 @@ local function record(step)
   names = alive
   log:flush()
 end
+
+-- rlSaveChapterTurncount is the last thing that the chapter does. It is only
+-- called when the player wins, after the gold for the castles and before the
+-- turn is erased and the original asks to save.
+emu.addMemoryCallback(function()
+  won = true
+  record()
+end, emu.callbackType.exec, 0x81B2AA)
 
 local function ready()
   return army() == 0 and word(0x302) == 0x12 and word(0x304) == 7
@@ -107,9 +119,23 @@ local replay = coroutine.create(function()
     local x, y = cursor()
     error(string.format("Cursor at %d,%d instead of %d,%d", x, y, tx, ty))
   end
+  local function unitAt(x, y)
+    for slot = 0, 142, 2 do
+      if word(0x438B + slot) & 0x80 ~= 0 and word(0x441B + slot) == x and word(0x44AB + slot) == y then
+        return word(0x46EB + slot)
+      end
+    end
+  end
+  -- The menu of a unit has built these lists: how many inventory slots there are, and the slots, from 1.
+  local attackSlots, assaultSlots = 0x2000, 0x2010
+  local function rowOf(list, slot)
+    for row = 0, byte(list) - 1 do
+      if byte(list + 1 + row) == slot + 1 then return row end
+    end
+    error(string.format("Order %d: the menu does not offer the weapon in slot %d", step, slot))
+  end
   local pending
-  local step = 0
-  record(step)
+  record()
   pause(20)
   for line in io.lines(OUTPUT .. "orders.txt") do
     step = step + 1
@@ -120,7 +146,10 @@ local replay = coroutine.create(function()
       for i, key in ipairs({"down","a","a","right","right","a","a","a","a","b","b","b","b","b","b"}) do tap(key, 120) end
       assert(ready(), "Return to map after storage")
     elseif line == "end" then
-      move(62, 13)
+      -- The map menu only opens on a tile without units.
+      local row = 13
+      while unitAt(62, row) do row = row - 1 end
+      move(62, row)
       tap("a", 60)
       tap("up", 40)
       tap("a", 60)
@@ -135,9 +164,14 @@ local replay = coroutine.create(function()
       local action, sx, sy, tx, ty = line:match("^(%a+) (%d+) (%d+) (%d+) (%d+)")
       assert(sx, "Unsupported order: " .. line)
       if pending then
-        assert(action == "wait" and sx == tx and sy == ty and pending == sx .. "," .. sy,
-            "Expected wait at " .. pending)
-        if word(0x522) == 0 then tap("a", 90) end
+        assert(action == "wait" and pending == sx .. "," .. sy, "Expected wait from " .. pending)
+        -- lMapMenuListHead is empty while the original waits for the second move.
+        if word(0x522) == 0 then
+          move(tonumber(tx), tonumber(ty))
+          tap("a", sx == tx and sy == ty and 90 or 250)
+        else
+          assert(sx == tx and sy == ty, "No movement left at " .. pending)
+        end
         -- Talk can precede Wait. The optional row is zero-based.
         if line:match("^wait %d+ %d+ %d+ %d+ 1$") then tap("down") end
         tap("a", 120)
@@ -150,19 +184,34 @@ local replay = coroutine.create(function()
         if action == "enter" then
           tap("a", 300)
         elseif action == "visit" or action == "seize" or action == "talk" then
-          if action == "seize" then tap("down") end
+          if action == "seize" then
+            -- The attack and the assault come first, if there is anyone to attack.
+            for _, list in ipairs({attackSlots, assaultSlots}) do
+              if byte(list) ~= 0 then tap("down") end
+            end
+          end
           tap("a", 100)
           if action == "talk" then tap("a", 70) end
-          for i = 1, 80 do
-            if ready() then break end
+          for i = 1, 400 do
+            if won or ready() then break end
             tap("start", 40)
           end
         elseif action == "heal" or action == "attack" or action == "assault" then
-
-          -- First available weapon/staff, then the highlighted target.
-          for i = 1, 2 do tap("a", action == "heal" and 80 or 65) end
-          local targetX, targetY = line:match(" (%d+) (%d+)$")
+          -- The weapon or staff, and then the target. wSelectedInventorySlot counts from 1.
+          local slot, targetX, targetY = line:match(" (%d) (%d+) (%d+)$")
+          tap("a", action == "heal" and 80 or 65)
+          if action ~= "heal" then
+            for i = 1, rowOf(action == "attack" and attackSlots or assaultSlots, tonumber(slot)) do tap("down") end
+          end
+          tap("a", action == "heal" and 80 or 65)
+          assert(action == "heal" or word(0x57E) == slot + 1,
+              string.format("Order %d: slot %d chosen instead of %d", step, word(0x57E) - 1, slot))
           local cx, cy = cursor()
+          for i = 1, 12 do
+            if cx == tonumber(targetX) and cy == tonumber(targetY) then break end
+            tap("right")
+            cx, cy = cursor()
+          end
           assert(cx == tonumber(targetX) and cy == tonumber(targetY),
               string.format("Order %d: check target %d,%d for %s", step, cx, cy, line))
           tap("a", action == "heal" and 80 or 65)
@@ -180,9 +229,11 @@ local replay = coroutine.create(function()
         end
       end
     end
+    -- The victory was recorded when it happened.
+    if won then break end
     pause(50)
     assert(pending or ready(), "Check the menu after order " .. step .. ": " .. line)
-    record(step)
+    record()
   end
   log:close()
   finish()

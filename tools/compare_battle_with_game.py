@@ -1,4 +1,4 @@
-"""Replay prologue orders, comparing each player decision with Mesen."""
+"""Replay the whole prologue, comparing each player decision with Mesen."""
 
 import argparse
 import subprocess
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from mesen import emulator
 from mesen.orders import validate_orders
-from mesen.state import first_difference, read_state, verify_checkpoints
+from mesen.state import first_difference, read_state, verify_checkpoints, verify_victory
 
 ROOT = emulator.ROOT
 ORDERS = (
@@ -50,6 +50,24 @@ ORDERS = (
     "end",
     "wait 32 3 35 3",
     "end",
+    "attack 35 3 26 4 0 26 5",
+    "wait 26 4 26 5",
+    "end",
+    "attack 26 5 24 6 0 25 6",
+    "wait 24 6 23 9",
+    "end",
+    "wait 23 9 15 11",
+    "end",
+    "attack 15 11 14 16 0 14 15",
+    "wait 14 16 16 17",
+    "end",
+    "attack 16 17 14 15 2 15 15",
+    "wait 14 15 13 15",
+    "end",
+    "assault 13 15 5 15 2 5 13",
+    "wait 5 15 5 15",
+    "end",
+    "seize 5 15 5 15",
 )
 
 
@@ -68,8 +86,11 @@ def replay(folder, original):
 
 
 def check_diagnostic(original, actual):
-    key = next(key for key in actual if key[0] == 1 and key[2] == "hp")
-    step, unit, field = key
+    # An HP that the first attack changed, not one that was already there.
+    step = next(i for i, order in enumerate(ORDERS, 1) if order.startswith("attack"))
+    key = next(key for key in actual if key[0] == step and key[2] == "hp"
+               and actual[key] != actual.get((step - 1, *key[1:])))
+    _, unit, field = key
     changed = actual.copy()
     changed[key] -= 1
     message = first_difference(original, changed)
@@ -83,7 +104,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path, nargs="?")
     parser.add_argument("--check-diagnostic", action="store_true",
-                        help="also change one HP value in a copy of the replay and verify the diagnostic")
+                        help="also change an HP left by an attack in a copy of the replay and verify the diagnostic")
     args = parser.parse_args()
     validate_orders(ORDERS)
     if not (ROOT / "extracted/chapters/prologue.json").is_file():
@@ -91,11 +112,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix="fe4-battle-") as directory:
         folder = Path(directory)
         (folder / "orders.txt").write_text("\n".join(ORDERS) + "\n")
-        emulator.run("capture_battle.lua", folder, emulator.find_japanese_rom(args.rom), seconds=2400)
+        emulator.run("capture_battle.lua", folder, emulator.find_japanese_rom(args.rom), seconds=3600)
         original = read_state((folder / "original.txt").read_text().splitlines())
         actual = replay(folder, original)
         if difference := first_difference(original, actual):
             sys.exit(difference)
+        verify_victory(original, len(ORDERS))
         changes = verify_checkpoints(original, ORDERS)
         if not changes:
             sys.exit("No random table regeneration observed. Extend the route.")

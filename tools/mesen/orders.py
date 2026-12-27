@@ -12,7 +12,7 @@ def validate_orders(orders):
                 tiles = [(x, y), (dx, dy)]
             case ["talk", x, y, dx, dy, tx, ty]:
                 tiles = [(x, y), (dx, dy), (tx, ty)]
-            case ["attack" | "assault", x, y, dx, dy, "0", tx, ty] | ["heal", x, y, dx, dy, "1", tx, ty]:
+            case ["attack" | "assault", x, y, dx, dy, "0" | "1" | "2" | "3" | "4" | "5" | "6", tx, ty] | ["heal", x, y, dx, dy, "1", tx, ty]:
                 tiles = [(x, y), (dx, dy), (tx, ty)]
             case _:
                 raise ValueError(f"Order {step}: check action, slot and arguments in {line!r}.")

@@ -45,3 +45,10 @@ def verify_checkpoints(state, orders):
             raise ValueError(f"Order {step}: incomplete random table. Check both recorders.")
         tables.append(table)
     return sum(before != after for before, after in zip(tables, tables[1:]))
+
+
+def verify_victory(state, last):
+    """The battle must be won by the last order, and not before."""
+    won = [state.get((step, "game", "won")) for step in range(last + 1)]
+    if won != [0] * last + [1]:
+        raise ValueError(f"Expected the victory at order {last}, got {won}. Check that the route takes Evans.")

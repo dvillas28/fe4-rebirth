@@ -24,6 +24,8 @@ var state = runner.Begin(setup.Start(chapter, BattleMap.From(map))).State;
 var names = new Dictionary<int, string>();
 using var log = File.CreateText(args[2]);
 var step = 0;
+// The last scene only shows who goes into the castle, because the battle is over. The original also moves them.
+var insideAtTheEnd = new Dictionary<int, int>();
 Record();
 foreach (var command in File.ReadLines(args[3]))
 {
@@ -44,7 +46,16 @@ foreach (var command in File.ReadLines(args[3]))
         ["end"] => new EndPhaseOrder(),
         _ => throw new ArgumentException($"Invalid order {step + 1}: {command}. Check the action and its arguments."),
     };
-    state = runner.Execute(state, order).State;
+    var result = runner.Execute(state, order);
+    state = result.State;
+    if (state.Outcome != BattleOutcome.Undecided)
+    {
+        foreach (var enter in result.Events.OfType<SceneShown>().Select(shown => shown.Step).OfType<GoIntoCastle>())
+        {
+            insideAtTheEnd[enter.CharacterId] = enter.Castle;
+        }
+    }
+
     while (state.ActiveArmy != ChapterData.PlayerArmy && state.Outcome == BattleOutcome.Undecided)
     {
         Order? next = null;
@@ -65,6 +76,7 @@ void Record()
     void Write(string unit, string field, int value) => log.WriteLine($"{step} {unit} {field} {value}");
     Write("game", "turn", state.Turn);
     Write("game", "army", state.ActiveArmy);
+    Write("game", "won", state.Outcome == BattleOutcome.Won ? 1 : 0);
     foreach (var castle in state.Locations.Where(place => place.Kind == LocationKind.Castle))
     {
         Write("game", $"owner-{castle.Id}", state.CastleOwners.GetValueOrDefault(castle.Id, 7));
@@ -81,9 +93,9 @@ void Record()
         var tile = unit.Position;
         names.TryAdd(unit.Id, $"{unit.Character.Id}@{tile.X},{tile.Y}");
         var name = names[unit.Id];
-        if (unit.InsideCastle is int castle)
+        if (unit.InsideCastle is not null || insideAtTheEnd.ContainsKey(unit.Character.Id))
         {
-            Write(name, "castle", castle);
+            Write(name, "castle", unit.InsideCastle ?? insideAtTheEnd[unit.Character.Id]);
         }
         else
         {
