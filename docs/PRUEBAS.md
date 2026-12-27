@@ -2,6 +2,24 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-27. Sonidos del mapa (DAN-154)
+
+**Caso.** Final del menú, llegada de las unidades y conquista de un castillo.
+
+**Pasos.** Capturar en Godot a 60 cuadros por segundo aceptar, confirmar,
+abrir menú y mover el cursor. Reproducir cada tipo de paso durante 1,05 s
+y detenerlo. Comparar el aviso de conquista sobre la música del mapa en
+Mesen y en Godot, antes y después. Probar también el salto del aviso.
+
+**Esperado.** El mezclador conserva el final de los sonidos, la marcha
+termina sin picos y la música deja oír el aviso.
+
+**Obtenido.** En las capturas del mezclador, la marcha pesada pasó de un
+pico de 754 a 4 en los últimos 101 cuadros de audio con señal. El autor
+escuchó el aviso y aprobó el volumen y la duración con salto. Se activó
+la orden del aviso en el primer turno de Mesen. La prueba de la ventana
+en el juego usa eventos de conquista en la escena de pruebas de Godot.
+
 ## 2026-12-27: la espada del emblema (DAN-147)
 
 **Caso:** la espada se ve recta en el README y en el título, con la guarda original completa.

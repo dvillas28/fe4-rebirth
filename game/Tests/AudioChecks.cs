@@ -149,9 +149,16 @@ public partial class InputCheck
         audio.Walk();
         Check(!audio.IsWalking);
 
+        await Seconds(0.12);
         foreach (var gait in new[] { "walk", "march", "ride", "gallop", "flight" })
         {
             audio.Walk(gait);
+            var step = audio.GetChildren().OfType<AudioStreamPlayer>().Single(player =>
+                player.Playing && player.Bus == "Effects" && player.Stream is AudioStreamWav { LoopMode: AudioStreamWav.LoopModeEnum.Forward });
+            var loop = (AudioStreamWav)step.Stream;
+            var pcm = loop.Data;
+            Check(pcm.Length == (loop.LoopEnd + 1) * 4 && pcm.AsSpan(^4).SequenceEqual(pcm.AsSpan(loop.LoopBegin * 4, 4)),
+                "missing wrap sample for " + gait);
             audio.Walk();
             audio.Walk(gait);
             await Seconds(0.12);
@@ -378,7 +385,19 @@ public partial class InputCheck
         ChapterEventStarted started = new();
         ChapterEventEnded ended = new();
         await Show("edain-event castle-taken", new CastleTaken(0, 1, 0), started, new SceneShown(new PlaySound(0x6A)), ended);
-        await Show("castle-taken", new CastleTaken(0, 1, 0));
+        var previousScale = Engine.TimeScale;
+        Engine.TimeScale = 1;
+        var notice = await ListenToMusic(() => Show("castle-taken", new CastleTaken(0, 1, 0)));
+        Engine.TimeScale = previousScale;
+        Check(notice.Count is >= 365 and <= 368, $"castle notice lasted {notice.Count} frames");
+        Check(notice.Skip(60).Take(240).All(frame => Mathf.IsEqualApprox(frame.Level, 0.2, 0.01)));
+        var skipped = _map.Battle.Playback.Show([new CastleTaken(0, 1, 0)], state, state);
+        await Frames(40);
+        Check(!skipped.IsCompleted && Screens.Sound.IsQuiet);
+        _map.Battle.Playback.Hurry();
+        await skipped;
+        await Seconds(0.6);
+        Check(!Screens.Sound.IsQuiet && !Screens.Sound.Jingles.Playing && IsVolume(1));
         await Show("", new CastleTaken(null, 1, 1));
         await Show("edain-event", new CastleTaken(null, 1, 1), started, new SceneShown(new PlaySound(0x6A)), ended);
 

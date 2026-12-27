@@ -125,19 +125,22 @@ public partial class GameAudio : Node
         {
             var path = FileOf(name);
             clip = AudioStreamWav.LoadFromFile(path) ?? throw new InvalidDataException($"Cannot play {path}. Run the extractor again.");
+            var data = clip.Data;
             if (clip.LoopMode != AudioStreamWav.LoopModeEnum.Disabled)
             {
-                // WaveWriter ends the file at the inclusive smpl endpoint. Godot needs the next frame.
-                clip.LoopEnd = (int)Math.Round(clip.GetLength() * clip.MixRate);
+                // Godot 4.8 may decode through LoopEnd before wrapping to LoopBegin + 1.
+                // Supply that frame without changing the period written by WaveWriter.
+                clip.LoopEnd = data.Length / 4;
+                Array.Resize(ref data, data.Length + 4);
+                data.AsSpan(clip.LoopBegin * 4, 4).CopyTo(data.AsSpan(^4));
             }
             else
             {
                 // Godot can discard the tail near a 512-frame mix boundary. Let it end in silence.
-                var data = clip.Data;
                 Array.Resize(ref data, data.Length + 512 * 4);
-                clip.Data = data;
             }
 
+            clip.Data = data;
             _clips.Add(name, clip);
         }
 
