@@ -114,7 +114,7 @@ tools/heavy.py <command>    # run something heavy when no other heavy task is ru
 # Compare what the game draws with the extracted map (opens the window for a few seconds; needs Pillow)
 python3 tools/check_map_view.py
 
-# Compare two turns of the prologue and check how differences are reported (needs Mesen)
+# Play the whole prologue in the original and in Core, and compare them after each order (needs Mesen, takes about 15 minutes)
 python3 tools/compare_battle_with_game.py --check-diagnostic [Japanese ROM]
 
 # Compare the map, the portraits, the backdrops of the conversations and the narration with the original game (they need Mesen and Pillow)
@@ -159,9 +159,17 @@ Some comparisons open the Japanese ROM in the Mesen 2.1.1 emulator, without a wi
 
 The ROM is taken from the root of the repository unless you give another one. Mesen uses a temporary configuration folder, so it does not change yours. The captures are temporary too.
 
-The comparison of turns starts a game and chooses "end turn" twice without moving anyone. It compares the beginning and each return to the player, after the phases of the other armies and the events. Core only receives the initial table of random numbers and its index. Both sides record the turn, army, position, HP, experience, uses per slot (−1 if it does not wear out) and all the random numbers. For enemies of type 3, the record uses two constants, because they have no experience of their own and their items do not wear out. The 0 for experience and the −1 for uses count as compared fields, although they are not read from memory. Each unit is identified by its character and the first tile where it was seen, to tell repeated enemies apart. The first difference ends the command with an error. If everything matches, `--check-diagnostic` takes one HP away in a copy of the last record of Core and checks the message. The records are deleted at the end.
+The comparison of the battle plays the whole prologue, from a new game to the capture of Evans, with the same orders on both sides. It takes about 15 minutes, almost all of it in Mesen, which goes through the menus with the pad and never writes to the memory of the game. It compares the beginning and the state after each order. After *End turn*, that is when the player has the control again, once the other armies and the events are done, so an enemy phase counts as one step.
 
-The sequence is in `ORDERS`, in `tools/compare_battle_with_game.py`. For now it only accepts `end`. To add another order, translate it to buttons and recognize when it ends in `tools/mesen/capture_battle.lua`, and build the matching order in `tools/BattleReplay/Program.cs`.
+Core only receives the initial table of random numbers and its index. Both sides record the turn, the army, whether the battle is won, the owner of each castle, all the random numbers and, for each unit, its position or the castle it is in, army, HP, experience, equipped weapon, and items with their uses in order. The player's units and the characters with their own stats also have level, stats and gold. A unit that only one side has is a difference, so losses and arrivals are compared too. For units whose data is fixed in the ROM, the record uses two constants, because they have no experience and their items do not wear out: the 0 for experience and the −1 for uses count as compared values, although they are not read from memory. Each unit is identified by its character and the first tile where it was seen, to tell repeated enemies apart.
+
+The last record is taken when the original ends the chapter, after its last scene. That scene sends the player's units home. Core reports it only as something to show, and the comparison takes the castle from there.
+
+The first difference ends the command with an error. If everything matches, `--check-diagnostic` changes an HP left by an attack in a copy of the last record of Core and checks the message. The records are deleted at the end.
+
+The route is in `ORDERS`, in `tools/compare_battle_with_game.py`. Except for `end` and `store`, each order has an action, the tile of the unit, its destination and, if it needs them, the place of the item in the inventory (from 0) and the tile of the target. After an attack or a staff, `wait` ends the action, with a second move if the unit has one; a last `1` says that *Wait* is the second row of the menu. `store` has the number of the character and the place of the item. The route includes moving, attacking with several weapons, attacking a castle from its gate, healing with a staff, visiting a village, entering the home castle, leaving an item in the depot, talking, taking castles and ending the turn. It does not include guarding or visiting a castle, buying, selling, repairing, taking something from the depot or giving gold. Only the values listed above are compared. Among others, these are left out: what the depot holds, the wins of each unit or weapon, ailments, the movement left, who has already acted, the villages already visited and the gold left in them, the events that already happened and the map tiles that change. The payment for the castles at the end is 0 in this route, because Evans took Jungby back.
+
+To add another kind of order, check it in `tools/mesen/orders.py`, translate it to buttons and recognize when it ends in `tools/mesen/capture_battle.lua`, and build the matching order in `tools/BattleReplay/Program.cs`.
 
 For another comparison, add a Lua script in `tools/mesen/` and run it with `run`, from `tools/mesen/emulator.py`. `start_game.lua` already starts a game and reaches the first turn of the prologue; it also explains what the script can use.
 
