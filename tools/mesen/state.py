@@ -52,3 +52,11 @@ def verify_victory(state, last):
     won = [state.get((step, "game", "won")) for step in range(last + 1)]
     if won != [0] * last + [1]:
         raise ValueError(f"Expected the victory at order {last}, got {won}. Check that the route takes Evans.")
+
+
+def verify_answer(state, orders):
+    """The first enemy phase must wear out the weapon that Sigurd equipped after attacking, and not the other."""
+    step = orders.index("end") + 1
+    sword, lance = ([state.get((at, "1@60,13", f"uses-{slot}")) for at in (step - 1, step)] for slot in (0, 1))
+    if None in sword + lance or sword[0] != sword[1] or lance[0] <= lance[1]:
+        raise ValueError(f"Order {step}: Sigurd should only use the lance, got sword {sword} and lance {lance}. Check the route.")

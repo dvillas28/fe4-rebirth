@@ -63,6 +63,7 @@ public sealed class BattleRunner(
             GiveGoldOrder give => GiveGold(state, give, events),
             HealOrder heal => Heal(state, heal, events),
             TalkOrder talk => Talk(state, talk, events),
+            EquipOrder equip => Equip(state, equip),
             EndPhaseOrder => EndPhase(state, events),
             _ => throw new NotSupportedException($"There are no rules for {order.GetType().Name}."),
         };
@@ -76,7 +77,8 @@ public sealed class BattleRunner(
         {
             Require(
                 (order is EnterCastleOrder enter && enter.UnitId == stopped.Id)
-                    || (order is GuardCastleOrder guard && guard.UnitId == stopped.Id),
+                    || (order is GuardCastleOrder guard && guard.UnitId == stopped.Id)
+                    || (order is EquipOrder equip && equip.UnitId == stopped.Id),
                 $"Unit {stopped.Id} is at the gate of its army's home castle and must go in or guard it first.");
         }
         else if (state.Units.FirstOrDefault(unit => unit.CantoMovement is not null) is { } pending)
@@ -96,6 +98,7 @@ public sealed class BattleRunner(
                 StoreItemOrder store => store.UnitId,
                 TakeStoredItemOrder take => take.UnitId,
                 GiveGoldOrder give => give.UnitId,
+                EquipOrder equip => equip.UnitId,
                 _ => null,
             };
             Require(
@@ -470,6 +473,26 @@ public sealed class BattleRunner(
 
         events.Add(new ActionEnded(healer.Id));
         return after.With(Rest(healer));
+    }
+
+    /// <summary>There is nothing to show, and the unit has not acted yet. It stays as it is if it already had that weapon.</summary>
+    private BattleState Equip(BattleState state, EquipOrder order)
+    {
+        var unit = FindActor(state, order.UnitId);
+        Require(
+            unit.Army == ChapterData.PlayerArmy,
+            $"Unit {unit.Id} is not the player's, and only the player's units choose a weapon without attacking.");
+        // The original asks once it goes out, or takes the place of the guard.
+        Require(
+            unit.InsideCastle is not { } home
+                || Castles.GoOut(state, unit) is not null
+                || state.GuardOf(state.Locations.Single(place => place.Id == home)) is null,
+            $"Unit {unit.Id} is inside a castle and can neither go out nor guard it, because both places are taken.");
+        Require(
+            Equipment.ChoicesOf(unit, holyBlood).Contains(order.Slot),
+            $"Unit {unit.Id} cannot equip what it has in place {order.Slot}. It must be a weapon that it can use now, and it needs "
+            + "another one to choose from.");
+        return order.Slot == unit.EquippedSlot ? state : state.With(unit with { EquippedSlot = order.Slot });
     }
 
     private BattleState Take(BattleState state, BattleUnit unit, LocationData castle, List<BattleEvent> events)

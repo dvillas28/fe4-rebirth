@@ -66,10 +66,19 @@ void Play(string command)
         ["assault", _, _, _, _, _, _, _] => new AttackOrder(Actor(1), At(3), int.Parse(parts[5]), Actor(6), true),
         ["enter", _, _, _, _] => new EnterCastleOrder(Actor(1), At(3)),
         ["visit", _, _, _, _] => new VisitVillageOrder(Actor(1), At(3)),
+        // The original walks to the second tile, equips there and undoes the move.
+        ["equip" or "guard", _, _, _, _, var slot] => new EquipOrder(Actor(1), int.Parse(slot)),
+        ["sortie", _, _, _, _] => new WaitOrder(Actor(1), At(3)),
         ["end"] => new EndPhaseOrder(),
         _ => throw new ArgumentException("The action or its arguments are not valid."),
     };
     var result = runner.Execute(state, order);
+    if (parts is ["guard", ..])
+    {
+        // The original only guards after the weapon is chosen, from the place of the guard.
+        result = runner.Execute(result.State, new GuardCastleOrder(Actor(1), At(3)));
+    }
+
     state = result.State;
     if (state.Outcome != BattleOutcome.Undecided)
     {

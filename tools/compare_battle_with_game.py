@@ -1,4 +1,4 @@
-"""Replay the whole prologue, comparing each player decision with Mesen."""
+"""Replay the whole prologue, or a short route that changes weapons, comparing each player decision with Mesen."""
 
 import argparse
 import subprocess
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from mesen import emulator
 from mesen.orders import validate_orders
-from mesen.state import first_difference, read_state, verify_checkpoints, verify_victory
+from mesen.state import first_difference, read_state, verify_answer, verify_checkpoints, verify_victory
 
 ROOT = emulator.ROOT
 ORDERS = (
@@ -69,6 +69,21 @@ ORDERS = (
     "end",
     "seize 5 15 5 15",
 )
+# Each "equip" undoes the move afterwards. Sigurd is the only one who starts with two weapons. The first turn ends with him next
+# to the enemies and the lance equipped, though he attacked with the sword.
+EQUIP_ORDERS = (
+    "equip 60 13 57 13 1",
+    "attack 60 13 51 13 0 51 14",
+    "equip 51 13 52 13 1",
+    "wait 51 13 52 13",
+    "end",
+    "equip 52 13 60 12 0",
+    "sortie 60 10 60 14",
+    "guard 52 13 60 12 1",
+    "end",
+    "equip 60 10 60 10 0",
+    "end",
+)
 
 
 def replay(folder, original):
@@ -85,9 +100,9 @@ def replay(folder, original):
     return read_state(output.read_text().splitlines())
 
 
-def check_diagnostic(original, actual):
+def check_diagnostic(original, actual, orders):
     # An HP that the first attack changed, not one that was already there.
-    step = next(i for i, order in enumerate(ORDERS, 1) if order.startswith("attack"))
+    step = next(i for i, order in enumerate(orders, 1) if order.startswith("attack"))
     key = next(key for key in actual if key[0] == step and key[2] == "hp"
                and actual[key] != actual.get((step - 1, *key[1:])))
     _, unit, field = key
@@ -105,26 +120,31 @@ def main():
     parser.add_argument("rom", type=Path, nargs="?")
     parser.add_argument("--check-diagnostic", action="store_true",
                         help="also change an HP left by an attack in a copy of the replay and verify the diagnostic")
+    parser.add_argument("--equip", action="store_true", help="play the short route that changes weapons instead")
     args = parser.parse_args()
-    validate_orders(ORDERS)
+    orders = EQUIP_ORDERS if args.equip else ORDERS
+    validate_orders(orders)
     if not (ROOT / "extracted/chapters/prologue.json").is_file():
         sys.exit("Missing prologue data. Run the extractor as described in README.md.")
     with tempfile.TemporaryDirectory(prefix="fe4-battle-") as directory:
         folder = Path(directory)
-        (folder / "orders.txt").write_text("\n".join(ORDERS) + "\n")
+        (folder / "orders.txt").write_text("\n".join(orders) + "\n")
         emulator.run("capture_battle.lua", folder, emulator.find_japanese_rom(args.rom), seconds=3600)
         original = read_state((folder / "original.txt").read_text().splitlines())
         actual = replay(folder, original)
         if difference := first_difference(original, actual):
             sys.exit(difference)
-        verify_victory(original, len(ORDERS))
-        changes = verify_checkpoints(original, ORDERS)
-        if not changes:
+        changes = verify_checkpoints(original, orders)
+        if args.equip:
+            verify_answer(original, orders)
+        else:
+            verify_victory(original, len(orders))
+        if not changes and not args.equip:
             sys.exit("No random table regeneration observed. Extend the route.")
         print(f"{len(actual)} matching values, {changes} checkpoints with a changed random table.")
         if args.check_diagnostic:
-            check_diagnostic(original, actual)
-        for step in range(len(ORDERS) + 1):
+            check_diagnostic(original, actual, orders)
+        for step in range(len(orders) + 1):
             print(f"Order {step}: turn {original[step, 'game', 'turn']}, "
                   f"{sum(key[0] == step for key in original)} matching values.")
 

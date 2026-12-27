@@ -60,6 +60,7 @@ public partial class InputCheck : Node
                 await CheckGifts(device);
                 await CheckTalks(device);
                 await CheckHealing(device);
+                await CheckEquipping(device);
                 await CheckSheet(device);
             }
 
@@ -82,6 +83,7 @@ public partial class InputCheck : Node
             await CheckClicksOnTargets();
             await CheckSheetKeys();
             await CheckHomeGate();
+            await CheckEquippingElsewhere();
             await CheckJumps();
 
             await CheckRoute();
@@ -431,7 +433,7 @@ public partial class InputCheck : Node
         Check(_map.Battle.Step == BattleStep.Moving);
         await device.Choose(new Vector2I(52, 13));
         await UntilReady();
-        Check(MenuText == "Wait");
+        Check(MenuText == "Wait|Equip");
         await device.ChooseOption("Wait");
         await UntilReady();
         Check(_map.Battle.State.Unit(0) is { Position: { X: 52, Y: 13 }, HasActed: true });
@@ -498,7 +500,7 @@ public partial class InputCheck : Node
         await UntilReady();
         Check(_map.Units.Of(0).Tile == new Vector2I(52, 14));
         Check(_map.Battle.State.Unit(0).Position == new Tile(60, 13));
-        Check(MenuText == "Attack|Wait");
+        Check(MenuText == "Attack|Wait|Equip");
         var menu = _map.Interface.GetChildren().OfType<ChoiceMenu>().Single(window => window.Visible);
         Check(!menu.GetGlobalRect().Intersects(_map.PlaceOf(Barbarian)) && !menu.GetGlobalRect().Intersects(_map.PlaceOf(new Vector2I(52, 14))));
         await keyboard.ChooseOption("Attack");
@@ -507,7 +509,7 @@ public partial class InputCheck : Node
         Check(TextOf<WeaponWindow>() == "Might|26 ▲|Hit|102|Avoid|27 ▼");
         // Back from the list, the unit stays where it went.
         await keyboard.Back();
-        Check(MenuText == "Attack|Wait" && _map.Units.Of(0).Tile == new Vector2I(52, 14));
+        Check(MenuText == "Attack|Wait|Equip" && _map.Units.Of(0).Tile == new Vector2I(52, 14));
         await keyboard.ChooseOption("Attack");
         await Tap(PhysicalKey(Key.Down));
         await keyboard.Accept();
@@ -515,7 +517,7 @@ public partial class InputCheck : Node
         Check(ForecastText.Contains("Hit|53|") && ForecastText.Contains("Iron lance|HP|35|Might|26|"));
         // One step back is the menu, as in the original.
         await keyboard.Back();
-        Check(MenuText == "Attack|Wait");
+        Check(MenuText == "Attack|Wait|Equip");
         await keyboard.ChooseOption("Attack");
         await keyboard.ChooseOption("Steel sword");
         Check(ForecastText.Contains("Hit|0|"));
@@ -590,7 +592,7 @@ public partial class InputCheck : Node
         await keyboard.Accept();
         await UntilReady();
         await keyboard.Back();
-        Check(MenuText == "Wait");
+        Check(MenuText == "Wait|Equip");
         await keyboard.Back();
         Check(_map.Battle.Step == BattleStep.Moving);
         await keyboard.Choose(new Vector2I(50, 13));
@@ -881,7 +883,7 @@ public partial class InputCheck : Node
         await device.Choose(VectorOf(gate) + Vector2I.Down);
         await device.Choose(VectorOf(gate));
         await UntilReady();
-        Check(MenuText == "Seize|Wait");
+        Check(MenuText == "Seize|Wait|Equip");
         await device.ChooseOption("Seize");
         HashSet<int> before = [];
         for (var i = 0; _map.Units.Has(foe.Id) && i < 1000; i++)
@@ -1991,7 +1993,7 @@ public partial class InputCheck : Node
             await device.Choose(tile);
             await device.Choose(HomeGate);
             await UntilReady();
-            Check(MenuText == "Enter|Guard");
+            Check(MenuText == (tile == Sigurd ? "Enter|Guard|Equip" : "Enter|Guard"));
             await device.ChooseOption("Enter");
             await UntilReady();
         }
