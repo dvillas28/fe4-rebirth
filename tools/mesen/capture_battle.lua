@@ -20,39 +20,56 @@ local function record(step)
   end
   write("game", "turn", turn())
   write("game", "army", army())
+  for id = 0, 2 do write("game", "owner-" .. id, byte(0x4E45 + id) & 7) end
   write("game", "position", word(0x4A2))
   for i = 0, 54 do write("game", "rng-" .. i, byte(0x46B + i)) end
 
   local alive = {}
-  for slot = 0, 142, 2 do
-    if word(0x438B + slot) & 0x80 ~= 0 then
-      local unit = word(0x46EB + slot)
-      local x, y = word(0x441B + slot), word(0x44AB + slot)
-      local enemy = byte(unit) == 3
-      local id = emu.readWord(pointer(unit + (enemy and 10 or 7)), memory)
-      -- Keep the first tile to distinguish multiple copies of a generic enemy.
-      local previous = names[unit]
-      local name = previous and previous.id == id and previous.name or string.format("%d@%d,%d", id, x, y)
-      alive[unit] = {id = id, name = name}
+  local function observe(unit, slot, x, y)
+    local kind = byte(unit)
+    local enemy = kind == 3
+    local fixed = kind == 2 or enemy
+    local id = emu.readWord(pointer(unit + (enemy and 10 or 7)), memory)
+    -- Keep the first tile to distinguish multiple copies of a generic enemy.
+    local previous = names[unit]
+    local name = previous and previous.id == id and previous.name or string.format("%d@%d,%d", id, x, y)
+    alive[unit] = {id = id, name = name}
+    if slot then
       write(name, "x", x)
       write(name, "y", y)
       write(name, "army", word(0x477B + slot))
-      write(name, "hp", byte(word(unit + 1) + 13))
-      write(name, "exp", enemy and 0 or byte(word(unit + 4) + 13))
-      if not enemy then
-        local stats = word(unit + 4)
-        local fields = {"max-hp", "strength", "magic", "skill", "speed", "defense", "resistance", "luck"}
-        for index, field in ipairs(fields) do write(name, field, byte(stats + index - 1)) end
-        write(name, "level", byte(stats + 9))
-        write(name, "gold", word(stats + 11))
-      end
-      local inventory = word(unit + 13)
-      for index = 0, byte(inventory + 1) - 1 do
-        local item = byte(inventory + 5 + index)
-        -- rsGetRAMStructOffset uses one-based indices. The four-byte header
-        -- starts at 3D87. Durability is byte 1 of each six-byte entry.
-        write(name, "uses-" .. index, enemy and -1 or byte(0x3D8C + 6 * (item - 1)))
-      end
+    else
+      write(name, "castle", byte(word(unit + 1) + 5))
+      write(name, "army", byte(word(unit + 1) + 6))
+    end
+    write(name, "hp", byte(word(unit + 1) + 13))
+    write(name, "exp", fixed and 0 or byte(word(unit + 4) + 13))
+    if not enemy then
+      -- Type 2 has immutable stats in ROM. Its constant data starts at +13.
+      local stats = fixed and pointer(unit + 7) - 12 or pointer(unit + 4)
+      local fields = {"max-hp", "strength", "magic", "skill", "speed", "defense", "resistance", "luck"}
+      for index, field in ipairs(fields) do write(name, field, emu.read(stats + index - 1, memory)) end
+      write(name, "level", emu.read(stats + 9, memory))
+      write(name, "gold", fixed and byte(word(unit + 1) + 14) * 100 or emu.readWord(stats + 11, memory))
+    end
+    local inventory = word(unit + 13)
+    write(name, "equipped", byte(inventory))
+    for index = 0, byte(inventory + 1) - 1 do
+      local item = byte(inventory + 5 + index)
+      -- rsGetRAMStructOffset uses one-based indices. The four-byte header
+      -- starts at 3D87. Durability is byte 1 of each six-byte entry.
+      write(name, "item-" .. index, fixed and item or byte(0x3D8B + 6 * (item - 1)))
+      write(name, "uses-" .. index, fixed and -1 or byte(0x3D8C + 6 * (item - 1)))
+    end
+  end
+  for slot = 0, 142, 2 do
+    if word(0x438B + slot) & 0x80 ~= 0 then
+      observe(word(0x46EB + slot), slot, word(0x441B + slot), word(0x44AB + slot))
+    end
+  end
+  for unit in pairs(names) do
+    if not alive[unit] and byte(unit) < 2 and word(word(unit + 1)) & 0x8200 == 0 then
+      observe(unit)
     end
   end
   names = alive
@@ -97,7 +114,12 @@ local replay = coroutine.create(function()
   for line in io.lines(OUTPUT .. "orders.txt") do
     step = step + 1
     local before = turn()
-    if line == "end" then
+    if line == "store 2 0" then
+      move(60, 12)
+      tap("a", 200)
+      for i, key in ipairs({"down","a","a","right","right","a","a","a","a","b","b","b","b","b","b"}) do tap(key, 120) end
+      assert(ready(), "Return to map after storage")
+    elseif line == "end" then
       move(62, 13)
       tap("a", 60)
       tap("up", 40)
@@ -125,10 +147,33 @@ local replay = coroutine.create(function()
         tap("a", 70)
         move(tonumber(tx), tonumber(ty))
         tap("a", 250)
-        if action == "heal" or action == "attack" then
+        if action == "enter" then
+          tap("a", 300)
+        elseif action == "visit" or action == "seize" or action == "talk" then
+          if action == "seize" then tap("down") end
+          tap("a", 100)
+          if action == "talk" then tap("a", 70) end
+          for i = 1, 80 do
+            if ready() then break end
+            tap("start", 40)
+          end
+        elseif action == "heal" or action == "attack" or action == "assault" then
+
           -- First available weapon/staff, then the highlighted target.
-          for i = 1, 3 do tap("a", action == "heal" and 80 or 65) end
-          pause(action == "heal" and 1200 or 1700)
+          for i = 1, 2 do tap("a", action == "heal" and 80 or 65) end
+          local targetX, targetY = line:match(" (%d+) (%d+)$")
+          local cx, cy = cursor()
+          assert(cx == tonumber(targetX) and cy == tonumber(targetY),
+              string.format("Order %d: check target %d,%d for %s", step, cx, cy, line))
+          tap("a", action == "heal" and 80 or 65)
+          if action == "assault" then
+            pause(210)
+            tap("start", 120)
+            tap("a", 80)
+            pause(1800)
+          else
+            pause(action == "heal" and 1200 or 1700)
+          end
           pending = tx .. "," .. ty
         else
           tap("a", 120)

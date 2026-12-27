@@ -6,11 +6,13 @@ def validate_orders(orders):
         raise ValueError("Empty route. Provide at least one player order.")
     for step, line in enumerate(orders, 1):
         match line.split(" "):
-            case ["end"]:
+            case ["end"] | ["store", "2", "0"]:
                 continue
-            case ["wait", x, y, dx, dy] | ["wait", x, y, dx, dy, "1"]:
+            case ["wait" | "enter" | "visit" | "seize", x, y, dx, dy] | ["wait", x, y, dx, dy, "1"]:
                 tiles = [(x, y), (dx, dy)]
-            case ["attack", x, y, dx, dy, "0", tx, ty] | ["heal", x, y, dx, dy, "1", tx, ty]:
+            case ["talk", x, y, dx, dy, tx, ty]:
+                tiles = [(x, y), (dx, dy), (tx, ty)]
+            case ["attack" | "assault", x, y, dx, dy, "0", tx, ty] | ["heal", x, y, dx, dy, "1", tx, ty]:
                 tiles = [(x, y), (dx, dy), (tx, ty)]
             case _:
                 raise ValueError(f"Order {step}: check action, slot and arguments in {line!r}.")

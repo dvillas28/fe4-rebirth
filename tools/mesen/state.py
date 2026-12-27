@@ -26,3 +26,22 @@ def first_difference(expected, actual):
             order, unit, field = key
             return f"Order {order}, unit {unit}, field {field}: expected {left}, got {right}"
     return None
+
+
+def verify_checkpoints(state, orders):
+    """Reject missing observations even when both drivers stopped at the same step."""
+    turns = 1
+    tables = []
+    steps = {step for step, _, _ in state}
+    if steps != set(range(len(orders) + 1)):
+        raise ValueError(f"Expected checkpoints 0 through {len(orders)}. Check both replay drivers.")
+    for step in range(len(orders) + 1):
+        if step and orders[step - 1] == "end":
+            turns += 1
+        if state.get((step, "game", "turn")) != turns:
+            raise ValueError(f"Order {step}: expected turn {turns}. Check when control returned.")
+        table = tuple(state.get((step, "game", f"rng-{i}")) for i in range(55))
+        if None in table:
+            raise ValueError(f"Order {step}: incomplete random table. Check both recorders.")
+        tables.append(table)
+    return sum(before != after for before, after in zip(tables, tables[1:]))

@@ -35,6 +35,12 @@ foreach (var command in File.ReadLines(args[3]))
         ["wait", _, _, _, _] or ["wait", _, _, _, _, _] => new WaitOrder(Actor(1), At(3)),
         ["attack", _, _, _, _, _, _, _] => new AttackOrder(Actor(1), At(3), int.Parse(parts[5]), Actor(6)),
         ["heal", _, _, _, _, _, _, _] => new HealOrder(Actor(1), At(3), int.Parse(parts[5]), Actor(6)),
+        ["store", var character, var index] => new StoreItemOrder(state.UnitsInside.Single(u => u.Character.Id == int.Parse(character)).Id, int.Parse(index)),
+        ["seize", _, _, _, _] => new SeizeOrder(Actor(1), At(3)),
+        ["talk", _, _, _, _, _, _] => new TalkOrder(Actor(1), At(3), Actor(5)),
+        ["assault", _, _, _, _, _, _, _] => new AttackOrder(Actor(1), At(3), int.Parse(parts[5]), Actor(6), true),
+        ["enter", _, _, _, _] => new EnterCastleOrder(Actor(1), At(3)),
+        ["visit", _, _, _, _] => new VisitVillageOrder(Actor(1), At(3)),
         ["end"] => new EndPhaseOrder(),
         _ => throw new ArgumentException($"Invalid order {step + 1}: {command}. Check the action and its arguments."),
     };
@@ -59,6 +65,10 @@ void Record()
     void Write(string unit, string field, int value) => log.WriteLine($"{step} {unit} {field} {value}");
     Write("game", "turn", state.Turn);
     Write("game", "army", state.ActiveArmy);
+    foreach (var castle in state.Locations.Where(place => place.Kind == LocationKind.Castle))
+    {
+        Write("game", $"owner-{castle.Id}", state.CastleOwners.GetValueOrDefault(castle.Id, 7));
+    }
     var luck = random.State;
     Write("game", "position", luck.Position);
     for (var i = 0; i < luck.Table.Length; i++)
@@ -71,8 +81,15 @@ void Record()
         var tile = unit.Position;
         names.TryAdd(unit.Id, $"{unit.Character.Id}@{tile.X},{tile.Y}");
         var name = names[unit.Id];
-        Write(name, "x", tile.X);
-        Write(name, "y", tile.Y);
+        if (unit.InsideCastle is int castle)
+        {
+            Write(name, "castle", castle);
+        }
+        else
+        {
+            Write(name, "x", tile.X);
+            Write(name, "y", tile.Y);
+        }
         Write(name, "hp", unit.Hp);
         Write(name, "exp", unit.Experience);
         Write(name, "army", unit.Army);
@@ -89,8 +106,10 @@ void Record()
             Write(name, "resistance", stats.Resistance);
             Write(name, "luck", stats.Luck);
         }
+        Write(name, "equipped", unit.EquippedSlot is int slot ? 0x80 >> slot : 0);
         for (var i = 0; i < unit.Inventory.Length; i++)
         {
+            Write(name, $"item-{i}", unit.Inventory[i].Item.Id);
             Write(name, $"uses-{i}", unit.Inventory[i].UsesLeft ?? -1);
         }
     }

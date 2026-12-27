@@ -8,22 +8,40 @@ from pathlib import Path
 
 from mesen import emulator
 from mesen.orders import validate_orders
-from mesen.state import first_difference, read_state
+from mesen.state import first_difference, read_state, verify_checkpoints
 
 ROOT = emulator.ROOT
 ORDERS = (
+    "enter 59 12 60 12",
     "wait 61 12 61 13",
     "attack 60 13 51 13 0 51 14",
     "wait 51 13 51 13",
     "end",
+    "store 2 0",
     "end",
     "heal 61 14 52 13 1 51 13",
     "wait 52 13 52 13 1",
     "attack 51 13 52 16 0 52 17",
     "wait 52 16 52 16",
     "end",
-    "attack 52 16 50 19 0 49 19",
-    "wait 50 19 50 19",
+    "attack 52 16 49 8 0 49 7",
+    "wait 49 8 49 8",
+    "end",
+    "visit 49 8 49 7",
+    "end",
+    "wait 49 7 46 15",
+    "end",
+    "attack 46 15 38 19 0 37 19",
+    "wait 38 19 38 19",
+    "end",
+    "attack 38 19 35 25 0 34 25",
+    "wait 35 25 35 25",
+    "end",
+    "assault 35 25 33 25 0 33 23",
+    "wait 33 25 33 25",
+    "end",
+    "seize 33 25 33 25",
+    "end",
 )
 
 
@@ -42,7 +60,7 @@ def replay(folder, original):
 
 
 def check_diagnostic(original, actual):
-    key = next(key for key in actual if key[0] == len(ORDERS) and key[2] == "hp")
+    key = next(key for key in actual if key[0] == 1 and key[2] == "hp")
     step, unit, field = key
     changed = actual.copy()
     changed[key] -= 1
@@ -65,11 +83,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix="fe4-battle-") as directory:
         folder = Path(directory)
         (folder / "orders.txt").write_text("\n".join(ORDERS) + "\n")
-        emulator.run("capture_battle.lua", folder, emulator.find_japanese_rom(args.rom), seconds=1200)
+        emulator.run("capture_battle.lua", folder, emulator.find_japanese_rom(args.rom), seconds=2400)
         original = read_state((folder / "original.txt").read_text().splitlines())
         actual = replay(folder, original)
         if difference := first_difference(original, actual):
             sys.exit(difference)
+        changes = verify_checkpoints(original, ORDERS)
+        if not changes:
+            sys.exit("No random table regeneration observed. Extend the route.")
+        print(f"{len(actual)} matching values, {changes} checkpoints with a changed random table.")
         if args.check_diagnostic:
             check_diagnostic(original, actual)
         for step in range(len(ORDERS) + 1):
