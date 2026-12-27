@@ -201,18 +201,39 @@ public sealed class BattleSession
 
     public int SpeedOf(BattleUnit unit) => UnitStats.Speed(unit, _holyBlood).Total;
 
-    /// <summary>Returns each stat of a unit, in the original's order, with what it has just gained.</summary>
-    public IEnumerable<(string Name, int Value, int Gain)> StatsOf(BattleUnit unit, Stats gains) =>
-    [
-        ("HP", UnitStats.MaxHp(unit), gains.Hp),
-        ("Strength", UnitStats.Strength(unit, _holyBlood).Total, gains.Strength),
-        ("Magic", UnitStats.Magic(unit, _holyBlood).Total, gains.Magic),
-        ("Skill", UnitStats.Skill(unit, _holyBlood).Total, gains.Skill),
-        ("Speed", UnitStats.Speed(unit, _holyBlood).Total, gains.Speed),
-        ("Luck", UnitStats.Luck(unit) ?? 0, gains.Luck),
-        ("Defense", UnitStats.Defense(unit, _holyBlood).Total, gains.Defense),
-        ("Resistance", UnitStats.Resistance(unit, _holyBlood).Total, gains.Resistance),
-    ];
+    /// <summary>Returns each stat of a unit, in the original's order, as it was before a level and as it is now.</summary>
+    /// <param name="unit">With what the level gave it.</param>
+    public IEnumerable<(string Name, int Before, int Value, int Gain)> StatsOf(BattleUnit unit, Stats gains)
+    {
+        var own = unit.PersonalStats
+            ?? throw new InvalidOperationException($"Unit {unit.Id} gained a level without stats of its own. Check who the rules give experience to.");
+        // Some have a limit, so what is shown may not go up as much as what the unit has.
+        var before = unit with
+        {
+            PersonalStats = new Stats(
+                own.Hp - gains.Hp,
+                own.Strength - gains.Strength,
+                own.Magic - gains.Magic,
+                own.Skill - gains.Skill,
+                own.Speed - gains.Speed,
+                own.Defense - gains.Defense,
+                own.Resistance - gains.Resistance,
+                own.Luck - gains.Luck),
+        };
+        return
+        [
+            Row("HP", UnitStats.MaxHp, gains.Hp),
+            Row("Strength", one => UnitStats.Strength(one, _holyBlood).Total, gains.Strength),
+            Row("Magic", one => UnitStats.Magic(one, _holyBlood).Total, gains.Magic),
+            Row("Skill", one => UnitStats.Skill(one, _holyBlood).Total, gains.Skill),
+            Row("Speed", one => UnitStats.Speed(one, _holyBlood).Total, gains.Speed),
+            Row("Luck", one => UnitStats.Luck(one) ?? 0, gains.Luck),
+            Row("Defense", one => UnitStats.Defense(one, _holyBlood).Total, gains.Defense),
+            Row("Resistance", one => UnitStats.Resistance(one, _holyBlood).Total, gains.Resistance),
+        ];
+
+        (string, int, int, int) Row(string name, Func<BattleUnit, int> valueOf, int gain) => (name, valueOf(before), valueOf(unit), gain);
+    }
 
     private IReadOnlyList<BattleEvent> Keep(OrderResult result)
     {
