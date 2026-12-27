@@ -15,7 +15,8 @@ Las rutas son de `engine/`, en 2bf7b75.
   cuando el evento la retoma.
 - **Avisos.** Subir de nivel, obtener algo, perder oro o un arma y el oro de una
   aldea bajan la música con $F7 y la suben con $E8 al cerrar la ventana. La de
-  experiencia y la de castillo tomado no la bajan.
+  experiencia no la baja. Para el castillo se midió la atenuación en el
+  [DSP](2026-12-27-finales-de-sonido.md) aunque no se envíe $F7.
 - **Castillos.** La ventana de castillo tomado, con su sonido, es solo para el
   jugador (`rlQueueSeizePopupRelocation`, map/map_sprites.asm) y espera a que
   termine el evento de esa toma (`rlMapStep`, map/map_step.asm).

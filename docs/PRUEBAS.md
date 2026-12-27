@@ -15,9 +15,31 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Esperado:** los mismos valores que el original después de cada orden. Equipar no gasta la acción ni impide guardar.
 
-**Obtenido:** lo esperado. La ruta corta da 5062 valores iguales tras 11 órdenes, y en la primera fase enemiga Sigurd gasta la lanza y no la espada. El prólogo completo da 21320 iguales y termina con la victoria. `InputCheck` pasó sus 3556 comprobaciones. En las capturas, *Equip* está debajo de *Wait*, la lista compara cada arma con la equipada y la elegida queda primera.
+**Obtenido:** lo esperado. La ruta corta da 5062 valores iguales tras 11 órdenes, y en la primera fase enemiga Sigurd gasta la lanza y no la espada. El prólogo completo da 21320 iguales y termina con la victoria. `InputCheck` pasó sin fallos. En las capturas, *Equip* está debajo de *Wait*, la lista compara cada arma con la equipada y la elegida queda primera.
 
 **Límites:** en Mesen no se probó el menú que obliga a entrar o guardar después de pelear en la puerta propia, porque en el prólogo solo Sigurd empieza con dos armas y él tiene segundo movimiento. Tampoco una unidad silenciada. En los dos casos la regla sale del desensamblado y la cubren pruebas propias.
+
+## 2026-12-27. Sonidos del mapa (DAN-154)
+
+**Caso.** Final del menú, llegada de las unidades y conquista de un castillo.
+
+**Pasos.** Capturar en Godot a 60 cuadros por segundo aceptar, confirmar,
+abrir menú y mover el cursor. Reproducir cada tipo de paso durante 1,05 s
+y detenerlo. Comparar el aviso de conquista sobre la música del mapa en
+Mesen y en Godot, antes y después. Probar también el salto del aviso.
+
+**Esperado.** El mezclador conserva el final de los sonidos, la marcha
+termina sin picos y la música deja oír el aviso.
+
+**Obtenido.** A los 1,05 s la marcha pesada ya estaba entre pisadas.
+Ambas grabaciones conservan el pico de 754 de la última pisada. El valor
+de 4 al final de la segunda corresponde a un residuo posterior. Al parar
+la marcha en los cuadros 30 y 56, los picos de los últimos 101 cuadros
+de audio hasta el silencio pasaron de 473 a 2 y de 432 a 6. El autor
+confirmó que ya no oye chasquidos en los menús ni en los pasos de Arden.
+Aprobó el volumen y la duración con salto del aviso. Se activó
+la orden del aviso en el primer turno de Mesen. La prueba de la ventana
+en el juego usa eventos de conquista en la escena de pruebas de Godot.
 
 ## 2026-12-27: la experiencia y los niveles se ven subir (DAN-155)
 

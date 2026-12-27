@@ -350,13 +350,14 @@ public partial class BattlePlayback : Node
         Task ShowCastleTaken(CastleTaken taken)
         {
             // The original has it only for the player's castles.
-            if (taken.Army == ChapterData.PlayerArmy && events[^1] is not BattleEnded)
+            var announce = taken.Army == ChapterData.PlayerArmy && events[^1] is not BattleEnded;
+            if (announce)
             {
-                Audio?.Play("castle-taken");
+                Audio?.Jingle("castle-taken");
             }
 
             var text = taken.UnitId is { } taker ? $"{Names.Of(units[taker])} took a castle" : "A castle was taken";
-            return ShowMessage(text, SideOf(after, taken.Army));
+            return ShowMessage(text, SideOf(after, taken.Army), announce ? 366.0 / 60 : MessageTime);
         }
 
         void ChangeBanner()
@@ -726,10 +727,10 @@ public partial class BattlePlayback : Node
     }
 
     /// <param name="side">Paints the window with its color.</param>
-    public async Task ShowMessage(string text, Allegiance? side = null)
+    public async Task ShowMessage(string text, Allegiance? side = null, double seconds = MessageTime)
     {
         var window = AddMessage(text, side);
-        await Wait(MessageTime);
+        await Wait(seconds);
         window.QueueFree();
     }
 

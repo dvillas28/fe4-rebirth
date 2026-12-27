@@ -98,8 +98,8 @@ de la unidad de acción. No es la coordenada de la unidad. Véanse
 engine/map/map_actions.asm y engine/battle/map_battle.asm. Los avisos de
 combate bajan la música con $F7 y la restauran con $E8. En
 engine/map/popups.asm la ventana del oro de una aldea envía $F7 antes
-de $94 y $E8 al cerrar. La ventana de castillo tomado ($95) mantiene
-el volumen. El archivo exp-start
+de $94 y $E8 al cerrar. El aviso de castillo tomado ($95) atenúa la música sin $F7. Véase
+[la medición del DSP](2026-12-27-finales-de-sonido.md). El archivo exp-start
 contiene tres segundos sin bucle. Detenerlo con $0C al acabar la cuenta,
 que avanza una unidad por cuadro hasta un máximo de 100. La orden de
 salida de la IA se incluye por rsRelocateSortieFromCastle, sin afirmar
