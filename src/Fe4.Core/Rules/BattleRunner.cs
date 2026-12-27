@@ -482,6 +482,12 @@ public sealed class BattleRunner(
         Require(
             unit.Army == ChapterData.PlayerArmy,
             $"Unit {unit.Id} is not the player's, and only the player's units choose a weapon without attacking.");
+        // The original asks once it goes out, or takes the place of the guard.
+        Require(
+            unit.InsideCastle is not { } home
+                || Castles.GoOut(state, unit) is not null
+                || state.GuardOf(state.Locations.Single(place => place.Id == home)) is null,
+            $"Unit {unit.Id} is inside a castle and can neither go out nor guard it, because both places are taken.");
         Require(
             Equipment.ChoicesOf(unit, holyBlood).Contains(order.Slot),
             $"Unit {unit.Id} cannot equip what it has in place {order.Slot}. It must be a weapon that it can use now, and it needs "

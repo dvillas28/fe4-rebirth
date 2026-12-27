@@ -35,8 +35,8 @@ Desensamblado `6d88911`: `docs/guide/10-menus-over-the-map.md`, `engine/menus/un
 - `EquipOrder(UnitId, Slot)` solo vale para una unidad del jugador que puede actuar, con un arma de esa lista.
   Se acepta durante `Canto` y en la puerta del castillo propio. No produce eventos: no hay nada que mostrar.
 - Elegir el arma que ya tiene deja la misma partida, así que no aparece el aviso al salir.
-- También se acepta dentro del castillo. El original la ofrece al salir o al guardar desde adentro. Como
-  esos pasos se pueden deshacer y el arma se conserva, el resultado es el mismo.
+- Dentro del castillo se acepta si la unidad puede salir o guardar. El original la ofrece después de uno de esos
+  pasos. Como se pueden deshacer y el arma se conserva, el resultado es el mismo.
 - El menú de la unidad y el que confirma la guardia agregan *Equip*. Usa la misma lista que atacar, con ataque,
   acierto y evasión comparados con el arma equipada.
 

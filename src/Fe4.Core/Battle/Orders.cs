@@ -93,7 +93,7 @@ public sealed record HealOrder(int UnitId, Tile Destination, int Slot, int Targe
 
 /// <summary>
 /// Makes one of the player's units equip another weapon where it is. It does not end its action, and it can be given any number of
-/// times, also during Canto and at the gate of the home castle.
+/// times, also during Canto and at the gate of the home castle. One that is inside must be able to go out or to guard.
 /// </summary>
 /// <param name="Slot">The place in its inventory of the weapon, counted from 0. See <see cref="Rules.Equipment.ChoicesOf"/>.</param>
 public sealed record EquipOrder(int UnitId, int Slot) : Order;

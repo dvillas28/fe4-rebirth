@@ -57,8 +57,25 @@ public partial class InputCheck
         await GoToBattle();
         Check(EquippedBy(0) == 1);
 
-        // He answers the enemies with it.
+        // The weapons to attack with follow the change too.
         await device.Choose(Sigurd);
+        await device.Choose(new Vector2I(52, 14));
+        await UntilReady();
+        foreach (var (chosen, weapons) in new[]
+            {
+                ("Steel sword", "Steel sword|50|Iron lance|50"), ("Iron lance", "Iron lance|50|Steel sword|50"),
+            })
+        {
+            await device.ChooseOption("Equip");
+            await device.ChooseOption(chosen);
+            await device.ChooseOption("Attack");
+            Check(MenuText == weapons);
+            await device.Back();
+        }
+
+        await device.Back();
+
+        // He answers the enemies with it.
         await device.Choose(near);
         await UntilReady();
         await device.ChooseOption("Wait");

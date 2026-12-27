@@ -115,6 +115,11 @@ public sealed class EquipOrderTests
 
         Assert.Equal(guard with { EquippedSlot = 1 }, Execute(state, new EquipOrder(0, 1)).State.Unit(0));
         Assert.Equal(inside with { EquippedSlot = 1 }, Execute(state, new EquipOrder(1, 1)).State.Unit(1));
+
+        // With someone at the gate it can still guard, but not if someone already does.
+        var atGate = Unit(2, Player, Gate, Sword);
+        Assert.Equal(1, Execute(Started(inside, atGate), new EquipOrder(1, 1)).State.Unit(1).EquippedSlot);
+        AssertInvalid("both places are taken", Started(guard, inside, atGate), new EquipOrder(1, 1));
     }
 
     [Fact]
