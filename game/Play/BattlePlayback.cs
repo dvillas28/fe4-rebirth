@@ -87,6 +87,9 @@ public partial class BattlePlayback : Node
         var shown = before;
         CastleTaken? withOldBanner = null;
         CastleTaken? withoutMessage = null;
+        // As in the original, what an event gives and the gold of a village are told once the event is over, the items first.
+        List<ItemObtained> given = [];
+        VillageClosed? unpaid = null;
         var isLeaving = false;
         for (var i = 0; i < events.Count; i++)
         {
@@ -115,6 +118,18 @@ public partial class BattlePlayback : Node
                     break;
                 case ChapterEventEnded:
                     await Scene.End();
+                    foreach (var gift in given)
+                    {
+                        await ShowItem(gift);
+                    }
+
+                    given.Clear();
+                    if (unpaid is not null)
+                    {
+                        await ShowGold(unpaid);
+                        unpaid = null;
+                    }
+
                     if (withoutMessage is not null && events.ElementAtOrDefault(i + 1) is not ChapterEventStarted)
                     {
                         await ShowCastleTaken(withoutMessage);
@@ -209,23 +224,27 @@ public partial class BattlePlayback : Node
                 case LevelGained level:
                     await ShowLevel(level, after);
                     break;
+                case ItemObtained item when Scene.IsInEvent:
+                    given.Add(item);
+                    break;
                 case ItemObtained item:
-                    Audio?.Jingle("obtained");
-                    await ShowMessage($"Got {Names.Of(item.Item)}");
+                    await ShowItem(item);
                     break;
                 case VillageRaided raided:
                     Audio?.Play(raided.GoldLeft == 0 ? "destroyed" : "raid");
                     LookAt(raided.UnitId);
                     await ShowMessage($"{Names.Of(units[raided.UnitId])} raided a village and took {raided.GoldLost} gold");
                     break;
-                case GoldGiven given:
+                case GoldGiven gold:
                     await ShowMessage(
-                        $"{Names.Of(units[given.UnitId])} gave {given.Amount} gold to {Names.Of(units[given.TargetId])}");
+                        $"{Names.Of(units[gold.UnitId])} gave {gold.Amount} gold to {Names.Of(units[gold.TargetId])}");
+                    break;
+                case VillageClosed visited when events.Skip(i + 1)
+                    .SkipWhile(other => other is MapChanged or ActionEnded).FirstOrDefault() is ChapterEventStarted:
+                    unpaid = visited;
                     break;
                 case VillageClosed visited:
-                    Audio?.Jingle("village-gold");
-                    LookAt(visited.UnitId);
-                    await ShowMessage($"{Names.Of(units[visited.UnitId])} received {visited.Gold} gold");
+                    await ShowGold(visited);
                     break;
                 case CastleTaken taken:
                     var castle = after.Locations.Single(place => place.Id == taken.Castle);
@@ -346,6 +365,19 @@ public partial class BattlePlayback : Node
 
         bool HasWon() => _army == ChapterData.PlayerArmy && after.Outcome == BattleOutcome.Undecided
             && events.Any(other => other is UnitDefeated or UnitLeft) && GameAudio.IsWon(after);
+
+        Task ShowItem(ItemObtained item)
+        {
+            Audio?.Jingle("obtained");
+            return ShowMessage($"Got {Names.Of(item.Item)}");
+        }
+
+        Task ShowGold(VillageClosed visited)
+        {
+            Audio?.Jingle("village-gold");
+            LookAt(visited.UnitId);
+            return ShowMessage($"{Names.Of(units[visited.UnitId])} received {visited.Gold} gold");
+        }
 
         Task ShowCastleTaken(CastleTaken taken)
         {
