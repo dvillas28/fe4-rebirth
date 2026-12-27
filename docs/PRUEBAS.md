@@ -2,6 +2,36 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
 
+## 2026-12-27: los avisos de un evento salen al terminar (DAN-162)
+
+**Caso:** el aviso del objeto que entrega un evento, y el del oro de una aldea, salen después de la conversación, igual que en el original.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, seguir la ruta de `tools/compare_battle_with_game.py` hasta que llega Arvis. En una partida Sigurd le habla; en otra espera en (27, 10) y Arvis le habla en su fase. Las conversaciones se saltan con Start.
+2. En una partida nueva, poner a Sigurd en (28, 28), que es lo único que se cambia en la memoria, y visitar la aldea de (28, 30).
+3. Con un script temporal, anotar el cuadro en que se entrega el objeto, en que empieza y termina el evento, y en que se abre y se cierra cada aviso, sin tocar botones mientras hay uno.
+4. `InputCheck`: `CheckNotices` juega los mismos tres casos y la aldea de (49, 7), viendo el evento y saltándolo.
+
+**Esperado:** el mismo orden en los dos.
+
+**Obtenido:** lo esperado. Cuadros del original, contados desde que se entrega el objeto o, en la aldea de (49, 7), desde que empieza el evento:
+
+| Caso | Termina el evento | Aviso del objeto | Aviso del oro |
+| --- | --- | --- | --- |
+| Sigurd habla con Arvis | 266 | 308 a 456 | |
+| Arvis habla con Sigurd | 277 | 316 a 464 | |
+| Aldea de (28, 30) | 136 | 136 a 284 | 287 a 468 |
+| Aldea de (49, 7) | 134 | | 136 a 317 |
+
+Con Arvis, el aviso espera a que cargue la música de la fase, que suena baja mientras dura.
+
+**Límites**
+
+- El original deja el aviso del objeto 148 cuadros, unos 2,5 segundos, y el del oro 181, unos 3. Aquí los dos duran 0,9 segundos, como antes. Por eso, en la aldea de (28, 30) el sonido del oro corta el del objeto.
+- El original solo puede saltar la conversación. Saltar el evento completo es propio de este juego.
+- No se escuchó el resultado: la prueba revisa qué sonido y qué canción suenan, y que la música baje y vuelva.
+
 ## 2026-12-27: la guarda simétrica y la hoja completa (DAN-164)
 
 **Caso:** los dos brazos de la guarda del emblema se ven simétricos, y la hoja no se adelgaza entre las letras.
