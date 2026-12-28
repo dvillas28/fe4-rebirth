@@ -9,16 +9,17 @@ python3 tools/check_map_view.py
 # Play the whole prologue in the original and in Core, and compare them after each order (needs Mesen, takes about 15 minutes)
 python3 tools/compare_battle_with_game.py --check-diagnostic [Japanese ROM]
 
-# Compare the map, the portraits, the backdrops of the conversations and the narration with the original game (they need Mesen and Pillow)
+# Compare the map, the portraits, the backdrops of the conversations, the narration and the windows with the original game (they need Mesen and Pillow)
 python3 tools/compare_map_with_game.py [Japanese ROM]
 python3 tools/compare_portraits_with_game.py
 python3 tools/compare_backdrops_with_game.py
 python3 tools/compare_narration_with_game.py
+python3 tools/compare_windows_with_game.py [--english]
 
 # Compare the English names and descriptions with the labels and texts of the English ROM
 python3 tools/compare_english_names.py <English ROM>
 
-# Compare the extracted data with the disassembly (maps, sprites and backdrops need Pillow)
+# Compare the extracted data with the disassembly (maps, sprites, backdrops and windows need Pillow)
 python3 tools/compare_audio_with_disassembly.py <disassembly folder>
 python3 tools/compare_with_disassembly.py <disassembly folder>
 python3 tools/compare_maps_with_disassembly.py <disassembly folder>
@@ -30,6 +31,7 @@ python3 tools/compare_events_with_disassembly.py <disassembly folder>
 python3 tools/compare_dialogue_with_disassembly.py <disassembly folder>
 python3 tools/compare_narration_with_disassembly.py <disassembly folder>
 python3 tools/compare_backdrops_with_disassembly.py <disassembly folder>
+python3 tools/compare_windows_with_disassembly.py <disassembly folder>
 python3 tools/compare_terrain_with_disassembly.py <disassembly folder>
 python3 tools/compare_holy_blood_with_disassembly.py <disassembly folder>
 python3 tools/compare_combat_with_disassembly.py <disassembly folder>
@@ -58,5 +60,7 @@ The route is in `ORDERS`, in `tools/compare_battle_with_game.py`. Except for `en
 With `--equip` it plays a short route instead, `EQUIP_ORDERS`, which changes weapons without attacking. `equip` moves the unit, equips the weapon in that place of the inventory and undoes the move, so the record shows that the weapon stays. `guard` does it in the menu that opens before guarding the castle, and `sortie` takes out who guards it. This route does not reach the end of the chapter.
 
 To add another kind of order, check it in `tools/mesen/orders.py`, translate it to buttons and recognize when it ends in `tools/mesen/capture_battle.lua`, and build the matching order in `tools/BattleReplay/Program.cs`.
+
+The comparison of the windows opens them without letters or sprites, builds the same ones with the extracted pictures, colors and shades, and compares every pixel. It changes two values in the memory of the game: the experience of the unit, so that it goes up a level, and the option that shows a fight on the map. With `--part` it opens only some of them, and with `--keep` it leaves the captures in a folder, which must be outside the repository.
 
 For another comparison, add a Lua script in `tools/mesen/` and run it with `run`, from `tools/mesen/emulator.py`. `start_game.lua` already starts a game and reaches the first turn of the prologue; it also explains what the script can use.
