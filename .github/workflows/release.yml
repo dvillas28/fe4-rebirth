@@ -88,6 +88,7 @@ jobs:
           mkdir "$RUNNER_TEMP/bin"
           ln -s "$RUNNER_TEMP"/godot/*/Godot_*.x86_64 "$RUNNER_TEMP/bin/godot"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          mkdir -p ~/.local/share/godot/export_templates
           unzip -q -j "$RUNNER_TEMP/templates.zip" templates/version.txt templates/linux_release.x86_64 \
             templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe \
             -d ~/.local/share/godot/export_templates/4.8.stable.mono
