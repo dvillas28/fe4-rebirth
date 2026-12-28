@@ -41,8 +41,13 @@ public sealed class IconExtractorTests(ExtractedDataFixture fixture) : IClassFix
     }
 
     [Fact]
-    public void EachTypeOfWeaponHasAnIcon() => Assert.All(
-        Enum.GetValues<WeaponType>(), type => Assert.True(HasPixels(fixture.Icons.Sheets["weapon-types"], (int)type)));
+    public void EachTypeOfWeaponHasAnIcon()
+    {
+        // Outside of Assert.All, which would count a skipped test as a failure.
+        var sheet = fixture.Icons.Sheets["weapon-types"];
+
+        Assert.All(Enum.GetValues<WeaponType>(), type => Assert.True(HasPixels(sheet, (int)type)));
+    }
 
     [Theory]
     [InlineData(0x8BBED5, "item 0")]
