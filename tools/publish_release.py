@@ -6,7 +6,8 @@
 
 "plan" says whether that version still has to be published, and checks its summary. "publish" creates the
 release as a draft, which has no tag, and publishes it only once it is complete. GitHub creates the tag in
-that last step, so a failure before it leaves nothing that prevents another attempt.
+that last step, so a failure before it leaves nothing that prevents another attempt. If GitHub does not
+answer in that step, it looks at whether the release is there.
 """
 import hashlib
 import json
@@ -22,6 +23,8 @@ PACKAGES = ("FE4-linux-x86_64.zip", "FE4-windows-x86_64.zip")
 NOT_PLAYABLE = "<!-- pre-release -->"
 # Only its own drafts are deleted, never one that a person is writing.
 AUTHOR = "github-actions[bot]"
+# To see the new release after publishing it, 3 seconds apart.
+ATTEMPTS = 20
 
 
 def gh(*args, data=None):
@@ -46,10 +49,11 @@ def read_summary(root, tag):
     if not path.is_file():
         raise ValueError(f"Missing docs/releases/{tag}.md. Write there, in Spanish, what this version brings.")
     text = path.read_text(encoding="utf-8")
-    summary = text.replace(NOT_PLAYABLE, "").strip()
+    lines = text.splitlines()
+    summary = "\n".join(line for line in lines if line.strip() != NOT_PLAYABLE).strip()
     if not summary:
         raise ValueError(f"docs/releases/{tag}.md is empty. Write there, in Spanish, what this version brings.")
-    return summary, NOT_PLAYABLE in text
+    return summary, any(line.strip() == NOT_PLAYABLE for line in lines)
 
 
 def notes(root, summary):
@@ -67,6 +71,22 @@ def own_drafts(repository, tag):
     pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repository}/releases?per_page=100"))
     return [release for page in pages for release in page
             if release["tag_name"] == tag and release["draft"] and release["author"]["login"] == AUTHOR]
+
+
+def wait_until_published(repository, tag, draft):
+    """The commit of the new tag. GitHub may publish and still not answer, or give the old answer for a while."""
+    problem = "it still answers with the draft"
+    for attempt in range(ATTEMPTS):
+        if attempt:
+            time.sleep(3)
+        try:
+            commit = tagged_commit(repository, tag)
+            if commit and not json.loads(gh("api", draft))["draft"]:
+                return commit
+        except RuntimeError as error:
+            problem = str(error)
+    raise ValueError(f"GitHub did not confirm that {tag} was published: {problem}. Look at the releases, and run this job "
+                     "again if it is not there. If it is, running it again changes nothing.")
 
 
 def say(message):
@@ -114,13 +134,11 @@ def publish(root, repository, commit, folder):
     if tagged_commit(repository, tag):
         raise ValueError(f"Someone created the tag {tag} meanwhile. Nothing was published.")
     # The only step that others can see. It creates the tag.
-    gh("api", "-X", "PATCH", draft, data={"draft": False})
-    for _ in range(10):
-        # Reading right after writing can still give the old answer.
-        if tagged := tagged_commit(repository, tag):
-            break
-        time.sleep(2)
-    if tagged != commit:
+    try:
+        gh("api", "-X", "PATCH", draft, data={"draft": False})
+    except RuntimeError as error:
+        print(f"{error}\nChecking whether it was published anyway.")
+    if wait_until_published(repository, tag, draft) != commit:
         raise ValueError(f"The tag {tag} is not in {commit}. Check the release by hand.")
     say(f"Published https://github.com/{repository}/releases/tag/{tag} from {commit}.")
 

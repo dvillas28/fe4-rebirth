@@ -7,11 +7,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - docs/releases/**
-      - game/export_presets.cfg
-      - game/project.godot
-      - game/GameWindow.cs
-      - game/Main.*
-      - game/RomSetup.cs
+      - game/**
       - global.json
       - licenses/**
       - native/**

@@ -105,7 +105,7 @@ Cuando el usuario pide publicar una:
 
 1. En un PR a `dev`, poner el número en `config/version` de `game/project.godot`, escribir el resumen en español en `docs/releases/v0.4.0.md` y actualizar en el README lo que ya se puede hacer. El resumen lleva la línea `<!-- pre-release -->` solo si la versión no se puede jugar.
 2. Abrir un PR de `dev` a `main` titulado `chore: release v0.4.0` e integrarlo con merge commit cuando pasen la CI y *Release*, que arma los dos ZIP y los abre en Linux y en Windows. No necesita otra revisión, porque solo trae tareas ya revisadas. Después de `git fetch origin`, `git diff origin/dev origin/main` no debe mostrar nada.
-3. Esperar a que *Release* termine en `main`. Vuelve a armar y a probar los ZIP, y solo entonces crea el tag en el merge commit y publica la versión con el resumen, el aviso de .NET, la lista de PRs y los ZIP. Si falla, no queda ningún tag: se corrige la causa y se vuelve a ejecutar. Los detalles están en [docs/guide/releases.md](docs/guide/releases.md).
+3. Esperar a que *Release* termine en `main`. Vuelve a armar y a probar los ZIP, y solo entonces crea el tag en el merge commit y publica la versión con el resumen, el aviso de .NET, la lista de PRs y los ZIP. Si falla antes de publicar, no queda ningún tag: se corrige la causa y se vuelve a ejecutar. Si GitHub publica pero no lo confirma, el error lo dice, y volver a ejecutar no publica dos veces. Los detalles están en [docs/guide/releases.md](docs/guide/releases.md).
 
 Si el número ya tiene tag, *Release* no publica nada y lo dice. Así se puede llevar solo documentación a `main`.
 

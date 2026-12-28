@@ -17,7 +17,7 @@ class GitHub:
     """Its tags and releases, and the call that must fail, if any."""
 
     def __init__(self):
-        self.tags, self.releases, self.fail, self.calls = {}, [], None, []
+        self.tags, self.releases, self.fail, self.calls, self.unavailable = {}, [], None, [], 0
 
     def draft(self, tag, author=AUTHOR, assets=(), **fields):
         self.releases.append({"id": len(self.calls) + 100, "tag_name": tag, "draft": True, "prerelease": False,
@@ -25,6 +25,9 @@ class GitHub:
 
     def __call__(self, *args, data=None):
         self.calls.append(args)
+        if self.unavailable:
+            self.unavailable -= 1
+            raise RuntimeError("HTTP 503")
         if "matching-refs" in args[-1]:
             # GitHub answers with every tag that starts like this one.
             start = "refs/tags/" + args[-1].rsplit("/", 1)[1]
@@ -51,6 +54,9 @@ class GitHub:
         else:
             release.update(data)
             self.tags.setdefault("refs/tags/" + release["tag_name"], release["target"])
+            self.unavailable = {"slow": 3, "down": 1000}.get(self.fail, 0)
+            if self.fail in ("answer", "slow", "down"):
+                raise RuntimeError("the connection was lost")
         return ""
 
 
@@ -68,7 +74,7 @@ class PublishTests(unittest.TestCase):
         for name in PACKAGES:
             (self.root / "packages" / name).write_bytes(name.encode())
         self.github = GitHub()
-        for patch in (mock.patch.object(publish_release, "gh", self.github), mock.patch("builtins.print"),
+        for patch in (mock.patch("time.sleep"), mock.patch.object(publish_release, "gh", self.github), mock.patch("builtins.print"),
                       mock.patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": ""})):
             patch.start()
             self.addCleanup(patch.stop)
@@ -119,6 +125,24 @@ class PublishTests(unittest.TestCase):
                 self.assertEqual(self.github.tags, {"refs/tags/v0.4.0": "abc"})
                 self.assertEqual([release["draft"] for release in self.github.releases], [False])
 
+    def test_published_without_an_answer(self):
+        for failure in ("answer", "slow"):
+            with self.subTest(failure=failure):
+                self.github.__init__()
+                self.github.fail = failure
+                self.publish()
+                self.assertEqual(self.github.tags, {"refs/tags/v0.4.0": "abc"})
+                self.assertFalse(self.github.releases[0]["draft"])
+
+    def test_published_but_never_confirmed(self):
+        self.github.fail = "down"
+        with self.assertRaisesRegex(ValueError, "did not confirm"):
+            self.publish()
+        self.github.unavailable = 0
+        self.publish("other")
+        self.assertEqual(self.github.tags, {"refs/tags/v0.4.0": "abc"})
+        self.assertEqual(len(self.github.releases), 1)
+
     def test_drafts_of_people_are_kept(self):
         self.github.draft("v0.4.0", author="someone")
         self.github.draft("v0.5.0")
@@ -142,6 +166,13 @@ class PublishTests(unittest.TestCase):
         self.publish()
         self.assertTrue(self.github.releases[0]["prerelease"])
         self.assertTrue(self.github.releases[0]["body"].startswith("Solo se ve el mapa.\n"))
+
+    def test_mention_of_the_mark_is_text(self):
+        text = f"Ya se puede jugar. Quitamos la marca `{NOT_PLAYABLE}`."
+        self.summary.write_text(text, encoding="utf-8")
+        self.publish()
+        self.assertFalse(self.github.releases[0]["prerelease"])
+        self.assertTrue(self.github.releases[0]["body"].startswith(text))
 
     def test_summary_is_required(self):
         self.summary.write_text(NOT_PLAYABLE, encoding="utf-8")

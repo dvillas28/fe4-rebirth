@@ -26,7 +26,7 @@ On Linux, with the build dependencies, Python 3, tar and zstd, use the Godot 4.8
 
 From the commit to be distributed, run `tools/heavy.py python3 tools/release.py`. It exports HEAD in a clean folder, without local changes or ROMs. The command checks both ZIP files and leaves them in `dist/<commit>/`. If that folder already exists, move it before running it again. Keep the ZIP files complete, with their licenses. The build paths of AccessKit and GodotSharp, from the servers of Godot, can appear in the official templates.
 
-To check that a package opens, run `tools/heavy.py python3 tools/open_package.py dist/<commit>/FE4-linux-x86_64.zip screen.png`, or the Windows ZIP on Windows. It extracts the package into a new folder, opens it with a new profile and compares its window with `tools/rom_screen.png`, the screen that asks for the ROMs.
+To check that a package opens, run `tools/heavy.py python3 tools/open_package.py dist/<commit>/FE4-linux-x86_64.zip screen.png` on Linux, or `python tools/open_package.py FE4-windows-x86_64.zip screen.png` on Windows. It extracts the package into a new folder, opens it with a new profile and compares its window with `tools/rom_screen.png`, the screen that asks for the ROMs.
 
 The Linux ZIP uses the invariant globalization mode of .NET, to start without ICU. The dates of the saved games already use that format. To repeat the rejection tests without ROMs, run `python3 tools/test_release.py`.
 
@@ -38,9 +38,9 @@ The Linux ZIP uses the invariant globalization mode of .NET, to start without IC
 2. It opens each package on a Linux and a Windows server, after removing their .NET, and checks the screen. Then it breaks the package in three ways and checks that each one is refused.
 3. It creates the release as a draft, with the summary of `docs/releases/vX.Y.Z.md`, the .NET notice, the list of pull requests and both ZIP files. It publishes the draft only when the files in it are the ones that were tested. GitHub creates the tag in that last step.
 
-Only the last job can write in the repository, and it does not run in pull requests. A pull request that changes the version, the ROM screen or these tools does the first two steps.
+Only the last job can write in the repository, and it does not run in pull requests. A pull request that changes `game` or these tools does the first two steps.
 
-If it fails, there is no tag. For a temporary failure, use *Re-run failed jobs* in the run: the next attempt deletes the draft that the workflow left. Otherwise, fix the cause in a pull request to `dev` and bring it to `main` with the same number.
+If it fails before publishing, there is no tag. If GitHub publishes but does not answer, the job looks for the release for about a minute, and says so if it cannot confirm it. Running it again is safe in both cases. For a temporary failure, use *Re-run failed jobs* in the run: the next attempt deletes the draft that the workflow left. Otherwise, fix the cause in a pull request to `dev` and bring it to `main` with the same number.
 
 If the ROM screen changes on purpose, download `screen-linux` and `screen-windows` from the run, look at them, and replace `tools/rom_screen.png` with one of them.
 

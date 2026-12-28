@@ -109,7 +109,11 @@ def open_game(folder, profile, screenshot):
     except subprocess.TimeoutExpired:
         raise ValueError(f"The game was still open after {SECONDS} seconds, without recording {FRAMES} frames.") from None
     finally:
-        print(log.read_text(encoding="utf-8", errors="replace"), flush=True)
+        # The folders are temporary, and nobody needs to see where they are.
+        text = log.read_text(encoding="utf-8", errors="replace")
+        for path, name in ((profile, "<profile>"), (folder, "<game>")):
+            text = text.replace(str(path), name).replace(path.as_posix(), name)
+        print(text, flush=True)
         recorded = sorted(frames.glob("*.png"))
         if recorded:
             shutil.copyfile(recorded[-1], screenshot)
