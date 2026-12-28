@@ -2,6 +2,59 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-28: los avisos de combate y del castillo siguen al original (DAN-175)
+
+**Caso:** los avisos de lo que deja un combate salen al terminar, después de la experiencia, duran lo mismo que en el original y no se pueden apurar. El del castillo tomado se apura una sola vez, sin cortar su sonido, y en el mando también sirven X, Y y Start.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa y las animaciones de combate apagadas, llevar a Sigurd a atacar en (51, 14). Al terminar la pelea, guardar el estado y escribir en la memoria qué dejó: un objeto, oro ganado, oro perdido, un arma rota o los cuatro. Con un script temporal, anotar los cuadros en que se abre cada ventana, suena y se cierra. Repetirlo pulsando sin parar A, B, X, Y y Start.
+2. Repetir la pelea sin tocar el resultado: Sigurd empieza con 99 de experiencia y un solo uso en la espada, sube de nivel y la rompe.
+3. En otra partida, visitar la aldea de (28, 30) con Sigurd puesto en (28, 28), y cambiar la ventana del oro por la del castillo justo antes de que el original la cree. Medirla sin botones, con cada botón, con varias pulsaciones, con A mantenido y con una pulsación tardía.
+4. En la revisión del PR, en Mesen, activar el robo de Sigurd en un combate que él empieza y fijar los impactos, la vida y el oro, y dejar que el original calcule los robos y las caídas. Para el total que no cabe se escribieron antes 50 000 en el acumulador, y para la música ya baja, su marca. Los importes se leyeron en la memoria. Repetirlo con dos robos seguidos, con robos de los dos lados, con la caída de cada uno y con más oro del que cabe.
+5. `InputCheck`: `CheckFightNotices` mide cada aviso, los cuatro seguidos, tras subir de nivel, en dos combates, cuando ataca un enemigo, con robos repetidos y cuando alguien cae. También rompe una espada en un combate real mientras se pulsa cada botón, y en otro en que Sigurd sube de nivel, como en el paso 2. `CheckCastleNotice` toma un castillo de verdad y apura el aviso con ratón, teclado y mando.
+
+**Esperado:** los mismos cuadros en los dos, con dos de margen, y ningún sonido cortado.
+
+**Obtenido:** lo esperado. Cuadros del original, desde que se crea la ventana hasta que empieza a cerrarse:
+
+| Aviso | Primero del combate | Si la música ya bajó |
+| --- | --- | --- |
+| Oro que gana el bando del jugador | 134 | 118 |
+| Objeto | 134 | 118 |
+| Oro que le roban al bando del jugador | 150 | 134 |
+| Arma rota | 150 | 134 |
+
+La diferencia son los 16 cuadros en que la ventana espera, abierta, mientras baja la música. Pasa una vez por combate, y la subida de nivel también cuenta. Entre un aviso y el siguiente hay 8 cuadros. Ningún botón cambia estas duraciones. Los avisos salen en este orden: oro ganado, oro perdido, objeto y arma rota.
+
+Los dos robos se midieron también con un enemigo atacando, durante la revisión del PR: el aviso sigue siendo de ganancia o de pérdida según el bando del jugador, no según quién ataca.
+
+Los robos del paso 4:
+
+| Caso | Avisos y cuadros |
+| --- | --- |
+| Sigurd roba 5000 dos veces | Uno de 10 000: 134, o 118 si la música ya bajó |
+| Roban los dos, y si cae el enemigo | Ganancia, 134, y pérdida, 134 |
+| Roban los dos y cae Sigurd | Solo la pérdida, 150 |
+| Solo roba Sigurd y cae | Ninguno |
+| Con 50 000 escritos en el acumulador, Sigurd roba 25 500 | Uno de 9964: el total no cabe |
+
+| Botón en el aviso del castillo | Cuadros |
+| --- | --- |
+| Ninguno, Select, L, R o arriba | 366 |
+| A, B, X, Y o Start, a los 10 cuadros | 306 |
+| A varias veces, o mantenido | 306 |
+| A a los 340 cuadros | 340 |
+
+**Límites**
+
+- En Mesen se escribió en la memoria lo que dejaba el combate, salvo en los pasos 2 y 4, y el aviso del castillo se abrió sin tomar uno. Las ventanas y sus esperas son las del original.
+- El bastón que se rompe al curar usa la misma duración que el arma rota. En el desensamblado comparten el mismo código, pero no se midió. Está en DAN-177, con la espera antes del sonido de subir de nivel.
+- Si en un combate se roban más de 65 535 de oro, el original muestra un total equivocado, como en el último caso del paso 4. Aquí se muestra el correcto, por decisión del autor.
+- El aviso del castillo que toma un enemigo y el del que termina el capítulo no cambian: duran 0,9 segundos y se cierran al pulsar.
+- El sonido de la pérdida dura más que su aviso y sigue después. Si viene otro aviso, corta el final, como en el original.
+- No se escuchó el resultado: la prueba revisa qué suena y si se corta. El mando se probó con eventos simulados.
+
 ## 2026-12-28: cambiar de arma en el pronóstico con el flujo clásico (DAN-156)
 
 **Caso:** al elegir *Attack*, el arma y el enemigo, el pronóstico permite cambiar de arma y de enemigo sin volver al menú.

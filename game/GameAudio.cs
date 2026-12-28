@@ -223,9 +223,12 @@ public partial class GameAudio : Node
     /// <summary>Plays a jingle over the music, which is lower until it ends.</summary>
     internal void Jingle(string name)
     {
-        Lower(UnderJingle);
+        LowerForJingle();
         Begin(_jingle, name);
     }
+
+    /// <summary>Lowers the music for a jingle that is about to begin.</summary>
+    internal void LowerForJingle() => Lower(UnderJingle);
 
     /// <summary>Plays the counter of the experience for some time.</summary>
     internal void Count(double seconds)

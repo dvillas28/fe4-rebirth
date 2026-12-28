@@ -11,6 +11,7 @@ The game shows them in *Controls*, on the title screen and in the map menu.
 | Action | Mouse | Keyboard | Controller |
 | --- | --- | --- | --- |
 | Choose, accept or speed up what is shown | Left click | Enter, Space or Z | A |
+| Shorten the notice of what an event or a village gives, or of a castle you take | Left or right click | Enter, Space, Z, Esc, Backspace or X | A, B, X, Y or Start |
 | Continue a conversation, or show the rest of the text at once | Left click | Enter, Space or Z | A |
 | Skip the conversation | *Skip* | M | Start |
 | Skip the whole event | *Skip event* | F | Back |
@@ -29,6 +30,8 @@ The game shows them in *Controls*, on the title screen and in the map menu.
 | Zoom in and out | Wheel | + and - | RT and LT |
 
 The buttons are those of an Xbox controller.
+
+As in the original, those notices get one second shorter, only once, and those of a fight (an item, stolen gold or a broken weapon) cannot be shortened.
 
 There are two ways to attack, both always available:
 
