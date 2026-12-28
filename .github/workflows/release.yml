@@ -140,6 +140,11 @@ jobs:
             ! command -v "$program" || { echo "$program is still installed."; exit 1; }
           done
 
+      - name: Make room for the window, which is wider than the desktop of the server
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
       - name: Open the package
         run: |
           mkdir screen
