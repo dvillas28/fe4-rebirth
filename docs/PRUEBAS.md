@@ -39,6 +39,7 @@ Los dos robos se midieron también con un enemigo atacando, durante la revisión
 
 - En Mesen se escribió en la memoria lo que dejaba el combate, salvo en el paso 2, y el aviso del castillo se abrió sin tomar uno. Las ventanas y sus esperas son las del original.
 - El bastón que se rompe al curar usa la misma duración que el arma rota. En el desensamblado comparten el mismo código, pero no se midió. Está en DAN-177, con la espera antes del sonido de subir de nivel.
+- Si en un combate se roban más de 65 535 de oro, el original muestra un total equivocado, porque el número no cabe. Aquí se muestra el correcto, por decisión del autor.
 - El aviso del castillo que toma un enemigo y el del que termina el capítulo no cambian: duran 0,9 segundos y se cierran al pulsar.
 - El sonido de la pérdida dura más que su aviso y sigue después. Si viene otro aviso, corta el final, como en el original.
 - No se escuchó el resultado: la prueba revisa qué suena y si se corta. El mando se probó con eventos simulados.
