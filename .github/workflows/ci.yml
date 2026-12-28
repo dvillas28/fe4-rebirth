@@ -26,8 +26,11 @@ jobs:
       - name: Test battle state comparison
         run: python3 tools/test_state.py
 
-      - name: Test release inspection
-        run: python3 tools/test_release.py
+      - name: Test the release tools
+        run: |
+          python3 tools/test_release.py
+          python3 tools/test_open_package.py
+          python3 tools/test_publish_release.py
 
       - name: Format
         run: dotnet format FE4.slnx --verify-no-changes
