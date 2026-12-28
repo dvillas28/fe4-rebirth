@@ -10,10 +10,10 @@ Los datos quedan en `extracted/windows` y `extracted/icons`. Los formatos están
 
 | Dónde | Ventanas | Gráficos |
 | --- | --- | --- |
-| Mapa | terreno, unidad, menús, objetos, armas, pronóstico, avisos (oro, objeto, castillo tomado, nombre de castillo), guardar | `menu`, `menu-side`, `terrain`, `unit`, `unit-tail` |
+| Mapa | terreno, unidad, menús, objetos, armas, pronóstico, avisos de los eventos (oro, objeto, castillo tomado, nombre de castillo), guardar | `menu`, `menu-side`, `terrain`, `unit`, `unit-tail` |
 | Cambio de fase | franja con el emblema del ejército | `phase`, `emblem` |
 | Diálogo sobre el mapa y conversaciones | los dos cuadros de texto y sus colas | `dialogue`, `dialogue-tail-up`, `dialogue-tail-down` |
-| Combate en el mapa | una ventana de HP por combatiente, y experiencia | `fight`, `experience`, `gauge-empty`, `gauge-full` |
+| Combate en el mapa | una ventana de HP por combatiente, experiencia, y avisos de lo que deja (objeto, oro ganado o robado, arma rota) | `fight`, `experience`, `gauge-empty`, `gauge-full` |
 | Combate a pantalla completa | estado de cada uno, experiencia, subida de nivel, mensaje | `scene-left`, `scene-right`, `scene-experience`, `scene-level`, `scene-message`, `emblem` |
 | Opciones | pantalla completa | `options` |
 | Comunes | mano, flecha de «sigue», objetos, habilidades, tipos de arma, opciones, evasión y curación del terreno | `extracted/icons` |
@@ -76,10 +76,15 @@ En los PNG, lo que rodea al patrón es el margen (`margin`), de 16 píxeles. El 
 | Menú del mapa | 9 × 16, o 9 × 14 sin *Guardar* | (4, 6) |
 | Menú de la unidad | 9 de ancho, el alto según las órdenes | columna 4 o 19 |
 | Lista de armas y sus datos | 16 × 6 y 11 × 10 | (2, 9) y (19, 4) |
-| Pronóstico | 10 × 19 el rival; 4 × 10 el atacante, encima | |
+| Pronóstico | 10 × 19 el rival, o 10 × 13 si se usa un bastón; 4 × 10 el atacante, encima | |
 | HP en el mapa | 12 × 4 cada una | lado a lado |
 | Experiencia en el mapa | 22 × 3 tras un combate, 12 × 3 tras otra acción | |
-| Avisos | 4 filas, el ancho según el texto | el nombre del castillo, en la fila 7 |
+| Descripción de un objeto | 10 × 11 | |
+| Elegir la animación | 9 × 10 y 7 × 6 | |
+| Usar un objeto | 9 × 6 | |
+| Inventario lleno | 14 × 16 y 14 × 8 | |
+| Avisos de los eventos, con marco de menú | 4 filas, el ancho según el texto | el nombre del castillo, en la fila 7 |
+| Avisos de un combate en el mapa, con el marco de la experiencia | 4 filas, el ancho según el texto | fila 13, o junto a las ventanas de HP si siguen abiertas |
 | Diálogo | 30 × 8 visibles | filas 1 y 19 en el mapa; 1 y 20 en las conversaciones |
 | Fase | franja desde la línea 88, con el emblema de 24 × 32 en (120, 96) | |
 | Guardar | 13 × 6 | |
@@ -106,18 +111,20 @@ No están en ningún gráfico. La consola le resta un valor al rojo, al verde y 
 | `castle-name` | 32 | 0 a 14 | 15 pasos, en el código |
 | `fight` | 32 | 0 a 11 | 48 líneas en 20 pasos, en el código; empieza una línea antes de la ventana y sigue después de ella |
 | `experience` | 24 | 0 a 9 | 10 pasos, en el código |
+| `fight-notice` | 32 | 0 a 15 | 16 pasos, en el código (`$85/DAF6`) |
 | `options` | 224 | 0 a 9 | tabla `$80/E98E` |
 | `scene-status` | 80 | 0 a 12 | tabla `$98/ABFC` |
 | `scene-level` | 80 | 0 a 12 | la misma, una línea antes. Ese corrimiento se midió en Mesen; no se encontró su causa en el código |
 | `scene-experience` | 32 | 0 a 8 | tabla `$98/AC4C` |
 
-Los menús, el pronóstico, el terreno, la unidad y los diálogos no tienen sombra.
+`castle-name` es solo del nombre del castillo: los demás avisos de los eventos, los menús, el pronóstico, el terreno, la unidad y los diálogos no tienen sombra.
 
 La franja de fase es la única que mezcla: cada píxel es la mitad del color de la franja y la mitad del mapa.
 
 ### Barras y animaciones
 
 - La barra de HP tiene dos puntas y seis baldosas entre ellas. Se llena en 60 pasos: 6 por cada punta y 8 por cada baldosa. Cuando baja usa otros colores (`falling`): los cuatro últimos de la primera paleta del mapa.
+- La de experiencia usa las mismas puntas con once baldosas, es decir, 100 pasos.
 - Los avisos se abren desde 4 baldosas de ancho. Los diálogos se despliegan en 8 pasos.
 
 La flecha que pide un botón parpadea entre dos dibujos. En el mapa usa la paleta de los sprites (`$8C/9D00`). En las conversaciones con fondo, ocho colores de `$8C/9700` y los ocho últimos del cuadro de diálogo. Son `next` y `next-conversation`.
@@ -138,7 +145,7 @@ Con el **juego en Mesen** se comparan, píxel a píxel y con las dos ROMs:
 
 - terreno fuera de un castillo, en uno propio y en uno aliado; unidad propia y enemiga con su cola;
 - menú del mapa, menú de la unidad, lista de armas con sus datos, y las dos ventanas del pronóstico;
-- HP de Sigurd y de un soldado de Evans en el mapa, y experiencia;
+- HP de Sigurd y de un soldado de Evans en el mapa, experiencia, y el aviso del arma que se rompe;
 - franja de la fase enemiga con el emblema de Evans;
 - cuadros de diálogo del mapa con sus colas, los de la primera conversación, y el nombre del castillo;
 - estado, experiencia, subida de nivel y mensaje del combate a pantalla completa;
@@ -150,7 +157,8 @@ Con el **juego en Mesen** se comparan, píxel a píxel y con las dos ROMs:
 - los colores que ninguna de esas ventanas usa: terreno enemigo y neutral, unidad aliada y neutral, fases propia, aliada y neutral, siete de los nueve colores de combate y doce emblemas;
 - las barras de HP, que se ocultan junto con las letras;
 - los demás iconos de objetos y tipos de arma, el icono de curación, las habilidades *Holy* y *Darkness*, que ese menú no lista, y la opción de la IA enemiga;
-- los avisos de oro, objeto y castillo tomado, y la ventana de guardar. Usan el marco de los menús, que sí se comparó, pero su tamaño y lugar salen solo de leer el código;
+- los avisos de los eventos y la ventana de guardar. Usan el marco de los menús, que sí se comparó, pero su tamaño y lugar salen solo de leer el código;
+- los avisos de objeto y de oro tras un combate, que abren la misma ventana que el del arma rota;
 - las animaciones de apertura.
 
 La primera versión daba los iconos de habilidades con otra paleta (`$DE/0160` en vez de `$DE/00C0`). El comparador del desensamblado tenía el mismo error, y lo encontró la comparación con el juego.

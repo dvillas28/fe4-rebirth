@@ -105,6 +105,9 @@ function parts.map()
   pause(60)
   shoot("enemy-unit", MAP_WINDOWS)
   goToFight()
+  -- The weapon breaks in the fight. Its number in the list of the army is from 1.
+  local weapon = byte(word(unitAt(51, 13) + 13) + 5)
+  poke(0x3D8C + 6 * (weapon - 1), 1)
   shoot("unit-menu", MAP_WINDOWS)
   tap("a", 65)
   shoot("weapons", MAP_WINDOWS)
@@ -116,7 +119,15 @@ function parts.map()
   waitFor("experience", "select", function() return tile(5, 13) == 0x340 and tile(26, 15) == 0x342 end)
   pause(20)
   shoot("experience", MAP_WINDOWS)
-  pause(500)
+  waitFor("notice", "select", function()
+    -- Its width depends on the text.
+    for column = 0, 15 do
+      if tile(column, 13) == 0x340 and tile(column, 16) == 0x340 then return true end
+    end
+  end)
+  pause(60)
+  shoot("fight-notice", MAP_WINDOWS)
+  pause(300)
   tap("a", 120)
   tap("a", 120)
   move(54, 13)

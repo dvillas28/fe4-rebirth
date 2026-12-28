@@ -412,6 +412,8 @@ public sealed class WindowExtractor(Rom rom)
                 // It starts one line above the window, and is longer than it.
                 new("fight", Shade(lines: 48, steps: 20)[1..33]),
                 new("experience", Shade(lines: 24, steps: 10)),
+                // What a fight on the map leaves: an item, gold or a broken weapon, in the window of the experience.
+                new("fight-notice", Shade(lines: 32, steps: 16)),
                 new("options", [.. options]),
                 new("scene-status", scene),
                 // The original starts it one line before the window, and the last value stays.

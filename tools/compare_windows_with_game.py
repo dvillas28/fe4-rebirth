@@ -182,6 +182,7 @@ class Comparison:
             name = f"fight-{self.data['armies'][army]['fight']}"
             self.check(screen, name, darken(load(WINDOWS, name), shade), left * TILE, top * TILE)
         self.check_kind(Screen(folder, "experience"), "experience", "experience-plain", "experience")
+        self.check_kind(Screen(folder, "fight-notice"), "experience", "experience-plain", "fight-notice")
         self.check_phase(folder, "before-phase", "enemy-phase", "enemy")
         self.find(Screen(folder, "scene-message"), "scene-message", load(WINDOWS, "scene-message-plain"), 8 * TILE)
         self.check_dialogue(Screen(folder, "dialogue"))

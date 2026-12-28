@@ -50,6 +50,7 @@ public sealed class WindowExtractorTests(ExtractedDataFixture fixture) : IClassF
     [InlineData("castle-name", 32, 14)]
     [InlineData("fight", 32, 11)]
     [InlineData("experience", 24, 9)]
+    [InlineData("fight-notice", 32, 15)]
     [InlineData("options", 224, 9)]
     [InlineData("scene-status", 80, 12)]
     [InlineData("scene-level", 80, 12)]

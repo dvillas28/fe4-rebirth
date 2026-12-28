@@ -61,6 +61,6 @@ With `--equip` it plays a short route instead, `EQUIP_ORDERS`, which changes wea
 
 To add another kind of order, check it in `tools/mesen/orders.py`, translate it to buttons and recognize when it ends in `tools/mesen/capture_battle.lua`, and build the matching order in `tools/BattleReplay/Program.cs`.
 
-The comparison of the windows opens them without letters or sprites, builds the same ones with the extracted pictures, colors and shades, and compares every pixel. It changes two values in the memory of the game: the experience of the unit, so that it goes up a level, and the option that shows a fight on the map. With `--part` it opens only some of them, and with `--keep` it leaves the captures in a folder, which must be outside the repository.
+The comparison of the windows opens them without letters or sprites, builds the same ones with the extracted pictures, colors and shades, and compares every pixel. It changes three values in the memory of the game: the experience of the unit, so that it goes up a level, the uses of its weapon, so that it breaks, and the option that shows a fight on the map. With `--part` it opens only some of them, and with `--keep` it leaves the captures in a folder, which must be outside the repository.
 
 For another comparison, add a Lua script in `tools/mesen/` and run it with `run`, from `tools/mesen/emulator.py`. `start_game.lua` already starts a game and reaches the first turn of the prologue; it also explains what the script can use.
