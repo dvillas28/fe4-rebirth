@@ -15,7 +15,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ("FE4-linux-x86_64.zip", "FE4-windows-x86_64.zip")
@@ -24,8 +24,10 @@ NOT_PLAYABLE = "<!-- pre-release -->"
 AUTHOR = "github-actions[bot]"
 
 
-def gh(*args):
-    result = subprocess.run(["gh", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+def gh(*args, data=None):
+    if data is not None:
+        args += ("--input", "-")
+    result = subprocess.run(["gh", *args], input=None if data is None else json.dumps(data), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if result.returncode:
         raise RuntimeError(f"gh {' '.join(args[:3])} failed: {result.stderr.strip()}")
     return result.stdout
@@ -61,13 +63,10 @@ def tagged_commit(repository, tag):
     return next((ref["object"]["sha"] for ref in refs if ref["ref"] == f"refs/tags/{tag}"), None)
 
 
-def releases(repository, tag):
-    pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repository}/releases?per_page=100"))
-    return [release for page in pages for release in page if release["tag_name"] == tag]
-
-
 def own_drafts(repository, tag):
-    return [release for release in releases(repository, tag) if release["draft"] and release["author"]["login"] == AUTHOR]
+    pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repository}/releases?per_page=100"))
+    return [release for page in pages for release in page
+            if release["tag_name"] == tag and release["draft"] and release["author"]["login"] == AUTHOR]
 
 
 def say(message):
@@ -100,24 +99,28 @@ def publish(root, repository, commit, folder):
     for draft in own_drafts(repository, tag):
         print(f"Deleting the draft {draft['id']} of an attempt that did not finish.")
         gh("api", "-X", "DELETE", f"repos/{repository}/releases/{draft['id']}")
-    with tempfile.TemporaryDirectory() as temp:
-        text = Path(temp, "notes.md")
-        text.write_text(notes(root, summary), encoding="utf-8")
-        gh("release", "create", tag, *map(str, packages), "--repo", repository, "--draft", "--target", commit, "--title", tag,
-           "--notes-file", str(text), "--generate-notes", *(["--prerelease"] if prerelease else []))
+    # From here on it goes by its number, because the list of releases can take a while to show a new draft.
+    fields = {"tag_name": tag, "target_commitish": commit, "name": tag, "body": notes(root, summary), "draft": True,
+              "prerelease": prerelease, "generate_release_notes": True}
+    draft = f"repos/{repository}/releases/{json.loads(gh('api', '-X', 'POST', f'repos/{repository}/releases', data=fields))['id']}"
+    for path in packages:
+        gh("api", "-X", "POST", f"https://uploads.github.com/{draft}/assets?name={path.name}", "-H", "Content-Type: application/zip",
+           "--input", str(path))
 
-    drafts = own_drafts(repository, tag)
-    if len(drafts) != 1:
-        raise ValueError(f"There are {len(drafts)} drafts of {tag}, not 1. Run the workflow again.")
-    uploaded = {asset["name"]: asset["digest"] for asset in drafts[0]["assets"] if asset["state"] == "uploaded"}
+    uploaded = {asset["name"]: asset["digest"] for asset in json.loads(gh("api", draft))["assets"] if asset["state"] == "uploaded"}
     if uploaded != digests:
         raise ValueError(f"The draft of {tag} does not have the packages that were tested. Run the workflow again.")
     # With a tag that someone created meanwhile, GitHub would publish the release on it.
     if tagged_commit(repository, tag):
         raise ValueError(f"Someone created the tag {tag} meanwhile. Nothing was published.")
     # The only step that others can see. It creates the tag.
-    gh("api", "-X", "PATCH", f"repos/{repository}/releases/{drafts[0]['id']}", "-F", "draft=false")
-    if tagged_commit(repository, tag) != commit:
+    gh("api", "-X", "PATCH", draft, data={"draft": False})
+    for _ in range(10):
+        # Reading right after writing can still give the old answer.
+        if tagged := tagged_commit(repository, tag):
+            break
+        time.sleep(2)
+    if tagged != commit:
         raise ValueError(f"The tag {tag} is not in {commit}. Check the release by hand.")
     say(f"Published https://github.com/{repository}/releases/tag/{tag} from {commit}.")
 

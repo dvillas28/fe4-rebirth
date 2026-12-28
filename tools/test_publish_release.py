@@ -23,7 +23,7 @@ class GitHub:
         self.releases.append({"id": len(self.calls) + 100, "tag_name": tag, "draft": True, "prerelease": False,
                               "author": {"login": author}, "assets": list(assets), **fields})
 
-    def __call__(self, *args):
+    def __call__(self, *args, data=None):
         self.calls.append(args)
         if "matching-refs" in args[-1]:
             # GitHub answers with every tag that starts like this one.
@@ -31,27 +31,25 @@ class GitHub:
             return json.dumps([{"ref": ref, "object": {"sha": sha}} for ref, sha in self.tags.items() if ref.startswith(start)])
         if "--paginate" in args:
             return json.dumps([self.releases[:1], self.releases[1:]])
-        if args[:2] == ("release", "create"):
-            options = dict(zip(args, args[1:]))
-            files = [Path(name) for name in args if name.endswith(".zip")]
-            assets = [{"name": path.name, "state": "uploaded", "digest": "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()}
-                      for path in files]
-            if self.fail == "upload":
-                assets.pop()
-            if self.fail == "corrupt":
-                assets[0]["digest"] = "sha256:0"
-            self.draft(args[2], assets=assets, target=options["--target"], prerelease="--prerelease" in args,
-                       body=Path(options["--notes-file"]).read_text(encoding="utf-8"))
-            if self.fail == "upload":
-                raise RuntimeError("the connection was lost")
-            return ""
-        release = next(release for release in self.releases if args[3].endswith(f"/{release['id']}"))
-        if args[2] == "DELETE":
+        method, path = args[2:4] if args[1] == "-X" else ("GET", args[1])
+        if method == "POST" and path == f"repos/{REPOSITORY}/releases":
+            self.draft(data["tag_name"], target=data["target_commitish"], prerelease=data["prerelease"], body=data["body"])
+            return json.dumps(self.releases[-1])
+        release = next(release for release in self.releases if f"/{release['id']}" in path)
+        if method == "GET":
+            return json.dumps(release)
+        if method == "DELETE":
             self.releases.remove(release)
+        elif method == "POST":
+            if self.fail == "upload" and release["assets"]:
+                raise RuntimeError("the connection was lost")
+            content = b"other" if self.fail == "corrupt" else Path(args[-1]).read_bytes()
+            release["assets"].append({"name": path.rsplit("=", 1)[1], "state": "uploaded",
+                                      "digest": "sha256:" + hashlib.sha256(content).hexdigest()})
         elif self.fail == "publish":
             raise RuntimeError("the connection was lost")
         else:
-            release["draft"] = False
+            release.update(data)
             self.tags.setdefault("refs/tags/" + release["tag_name"], release["target"])
         return ""
 
