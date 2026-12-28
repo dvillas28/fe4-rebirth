@@ -41,11 +41,12 @@ public partial class ControlsScreen : GameWindow
             "Attacking",
             [
                 new("Attack", "Click Attack or the enemy", "Enter, Space or Z", "A", "accept"),
-                new("Change the enemy (classic)", "Click another enemy", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
+                new("Change the weapon (classic)", "Click ‹ or ›", "Left and right", "D-pad or left stick", "cursor_left", "cursor_right"),
+                new("Change the enemy (classic)", "Click another enemy", "Up and down", "D-pad or left stick", "cursor_up", "cursor_down"),
                 new("Change the weapon (modern)", "Click ‹ or ›", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
                 new("Go back", "Right click or Back", "Esc, Backspace or X", "B", "cancel"),
             ],
-            ("Classic", "Choose the unit and the tile where it goes. Then choose Attack, the weapon and the enemy."),
+            ("Classic", "Choose the unit and the tile where it goes. Then choose Attack, the weapon and the enemy. In the forecast, left and right change the weapon, and up and down change the enemy."),
             ("Modern", "Choose the unit and then the enemy. The unit goes to the tile that takes the least movement, with a weapon that reaches from there."),
             ("Both", "You can always use either one. Healing with a staff works in the same two ways."))
         {

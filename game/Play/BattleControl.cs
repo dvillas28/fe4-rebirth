@@ -66,9 +66,9 @@ public partial class BattleControl : Node
     private Tile _destination;
     private Vector2I? _routeEnd;
 
-    // The attacks among which the player chooses in the forecast, and whether they are on the same target.
+    // The attacks among which the player chooses in the forecast, the one it shows, and whether the enemy was chosen right away.
     private IReadOnlyList<AttackChoice> _attacks = [];
-    private int _attack;
+    private AttackChoice _attack = null!;
     private bool _isDirect;
 
     private ChoiceMenu? _menu;
@@ -266,8 +266,15 @@ public partial class BattleControl : Node
         }
         else if (Step == BattleStep.Forecast && (x != 0 || y != 0))
         {
-            // As in the original, right and down go to the next one.
-            ChangeAttack(x != 0 ? x : y);
+            // Right and down go to the next one. In the original, the four of them change the enemy.
+            if (x != 0 || _isDirect)
+            {
+                ChangeWeapon(x != 0 ? x : y);
+            }
+            else
+            {
+                ChangeTarget(y);
+            }
         }
 
         static int Pressed(StringName negative, StringName positive) =>
@@ -547,7 +554,7 @@ public partial class BattleControl : Node
         else if (AttacksOn(tile) is { Count: > 0 } attacks)
         {
             this.Sound("accept");
-            OpenForecast(attacks, 0, isDirect: true, StartAgain);
+            OpenForecast(attacks, attacks[0], isDirect: true, StartAgain);
         }
         else if (HealsOn(tile) is { Count: > 0 } heals)
         {
@@ -1074,7 +1081,7 @@ public partial class BattleControl : Node
     private void OpenWeapons(IReadOnlyList<AttackChoice> attacks) => OpenWeapons(
         [.. attacks.Select(attack => attack.Slot).Distinct()],
         _destination,
-        slot => OpenForecast([.. attacks.Where(attack => attack.Slot == slot)], 0, isDirect: false, OpenUnitMenu),
+        slot => OpenForecast(attacks, attacks.First(attack => attack.Slot == slot), isDirect: false, OpenUnitMenu),
         OpenUnitMenu,
         attacks);
 
@@ -1111,32 +1118,45 @@ public partial class BattleControl : Node
     }
 
     /// <param name="attacks">The ones to choose from.</param>
+    /// <param name="attack">The one shown at first.</param>
     /// <param name="isDirect">
-    /// Whether they are on the same target with other weapons. If not, they are with the same weapon on other targets.
+    /// Whether the enemy was chosen right away. Then all of them are on it, each from its own tile. If not, all of them are from the
+    /// tile where the unit already is.
     /// </param>
-    private void OpenForecast(IReadOnlyList<AttackChoice> attacks, int attack, bool isDirect, Action goBack)
+    private void OpenForecast(IReadOnlyList<AttackChoice> attacks, AttackChoice attack, bool isDirect, Action goBack)
     {
         CloseWindows();
         (_attacks, _isDirect) = (attacks, isDirect);
-        _forecast = new ForecastWindow(Attack, () => _goBack(), ChangeAttack);
+        _forecast = new ForecastWindow(Attack, () => _goBack(), ChangeWeapon);
         _map.Interface.AddChild(_forecast);
         Enter(BattleStep.Forecast, goBack);
         ShowAttack(attack);
     }
 
-    private void ChangeAttack(int step)
+    /// <summary>The attacks on the target shown, one for each weapon that reaches it.</summary>
+    private AttackChoice[] AttacksOnTarget => [.. _attacks.Where(attack => attack.TargetId == _attack.TargetId)];
+
+    /// <summary>The attacks with the weapon shown, one for each target that it reaches.</summary>
+    private AttackChoice[] AttacksWithWeapon => [.. _attacks.Where(attack => attack.Slot == _attack.Slot)];
+
+    /// <summary>Changes to the next weapon that reaches the same target, or to the one before with -1.</summary>
+    private void ChangeWeapon(int step) => ChangeAttack(AttacksOnTarget, step);
+
+    /// <summary>Changes to the next target that the same weapon reaches, or to the one before with -1.</summary>
+    private void ChangeTarget(int step) => ChangeAttack(AttacksWithWeapon, step);
+
+    private void ChangeAttack(AttackChoice[] attacks, int step)
     {
-        if (_attacks.Count > 1)
+        if (attacks.Length > 1)
         {
             this.Sound("map-cursor");
-            ShowAttack(Mathf.PosMod(_attack + step, _attacks.Count));
+            ShowAttack(attacks[Mathf.PosMod(Array.IndexOf(attacks, _attack) + step, attacks.Length)]);
         }
     }
 
-    private void ShowAttack(int index)
+    private void ShowAttack(AttackChoice attack)
     {
-        _attack = index;
-        var attack = _attacks[index];
+        _attack = attack;
         var target = VectorOf(State.Unit(attack.TargetId).Position);
         _map.Cursor.PlaceAt(target);
         if (_isDirect)
@@ -1151,7 +1171,7 @@ public partial class BattleControl : Node
             there.Unit(_unitId),
             there.Unit(attack.TargetId),
             _settings,
-            canChangeWeapon: _isDirect && _attacks.Count > 1,
+            canChangeWeapon: AttacksOnTarget.Length > 1,
             isTargetOnLeft: _map.PlaceOf(target).GetCenter().X < screen.X / 2);
     }
 
@@ -1159,11 +1179,11 @@ public partial class BattleControl : Node
     private void ClickInForecast(Tile tile)
     {
         var target = State.UnitAt(tile)?.Id;
-        if (target == _attacks[_attack].TargetId)
+        if (target == _attack.TargetId)
         {
             Attack();
         }
-        else if (_attacks.ToList().FindIndex(attack => attack.TargetId == target) is >= 0 and var other)
+        else if (AttacksWithWeapon.FirstOrDefault(attack => attack.TargetId == target) is { } other)
         {
             this.Sound("map-cursor");
             ShowAttack(other);
@@ -1171,7 +1191,7 @@ public partial class BattleControl : Node
         else if (_isDirect && AttacksOn(tile) is { Count: > 0 } attacks)
         {
             this.Sound("map-cursor");
-            OpenForecast(attacks, 0, isDirect: true, _goBack);
+            OpenForecast(attacks, attacks[0], isDirect: true, _goBack);
         }
         else
         {
@@ -1183,8 +1203,7 @@ public partial class BattleControl : Node
     private void Attack()
     {
         this.Sound("accept");
-        var attack = _attacks[_attack];
-        Send(new AttackOrder(_unitId, attack.Destination, attack.Slot, attack.TargetId, attack.IsAssault));
+        Send(new AttackOrder(_unitId, _attack.Destination, _attack.Slot, _attack.TargetId, _attack.IsAssault));
     }
 
     /// <summary>As in the original, the same button leaves a conversation.</summary>

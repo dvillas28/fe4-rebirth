@@ -23,6 +23,7 @@ Este documento dice **qué** es el producto. El avance vive en [Linear](https://
 | 2026-12-25 | El código se publica con la licencia GPL-3.0. |
 | 2026-12-26 | El juego se llama FE4 Rebirth. |
 | 2026-12-26 | La GPL-3.0 lleva un permiso adicional para distribuir el juego con el .NET de Windows, que no es del todo libre. El texto está en [NOTICE](NOTICE). |
+| 2026-12-28 | El pronóstico siempre permite cambiar de arma, también con el flujo clásico y sin una opción para apagarlo. Es una excepción a que las comodidades vengan apagadas: el original no lo permite, pero no cambia ninguna regla. |
 
 ## Fidelidad
 

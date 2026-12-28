@@ -90,6 +90,13 @@ public partial class InputCheck : Node
 
             await CheckRoute();
             await CheckClassicAttack();
+            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
+            {
+                await CheckClassicForecast(device);
+                await CheckModernForecast(device);
+            }
+
+            await CheckForecastAtCastle();
             await CheckCanceling();
             await CheckCanto();
             await CheckOptions();
@@ -516,7 +523,7 @@ public partial class InputCheck : Node
         await Tap(PhysicalKey(Key.Down));
         await keyboard.Accept();
         Check(_map.Battle.Step == BattleStep.Forecast);
-        Check(ForecastText.Contains("Hit|53|") && ForecastText.Contains("Iron lance|HP|35|Might|26|"));
+        Check(ForecastText.Contains("Hit|53|") && ForecastText.Contains("Iron lance|›|HP|35|Might|26|"));
         // One step back is the menu, as in the original.
         await keyboard.Back();
         Check(MenuText == "Attack|Wait|Equip");
@@ -2696,6 +2703,13 @@ public partial class InputCheck : Node
 
         public abstract Task Back();
 
+        /// <summary>In the forecast, goes to the next weapon or to the one before.</summary>
+        public abstract Task ChangeWeapon(bool isNext);
+
+        /// <summary>In the forecast of the classic way, goes to the next enemy or to the one before.</summary>
+        /// <param name="tile">Where that enemy is, for the mouse.</param>
+        public abstract Task ChangeTarget(bool isNext, Vector2I tile);
+
         /// <summary>Chooses who sits there, inside the castle.</summary>
         public abstract Task ChooseSeat(int seat);
 
@@ -2776,6 +2790,11 @@ public partial class InputCheck : Node
         public override Task Confirm(Vector2I target) => Click(Game.ScreenPosition(target), MouseButton.Left);
 
         public override Task Back() => Click(Game.ScreenPosition(new Vector2I(56, 15)), MouseButton.Right);
+
+        public override Task ChangeWeapon(bool isNext) =>
+            ClickText(isNext ? "›" : "‹", Map.Interface.GetChildren().OfType<ForecastWindow>().Single(window => window.Visible));
+
+        public override Task ChangeTarget(bool isNext, Vector2I tile) => Click(Game.ScreenPosition(tile), MouseButton.Left);
 
         public override Task ChooseSeat(int seat)
         {
@@ -3053,6 +3072,10 @@ public partial class InputCheck : Node
         public override Task Confirm(Vector2I target) => Accept();
 
         public override Task Back() => Game.Tap(back);
+
+        public override Task ChangeWeapon(bool isNext) => Game.Tap(isNext ? right : left);
+
+        public override Task ChangeTarget(bool isNext, Vector2I tile) => Game.Tap(isNext ? down : up);
 
         public Task Accept() => Game.Tap(accept);
     }
