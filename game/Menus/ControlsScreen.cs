@@ -41,7 +41,8 @@ public partial class ControlsScreen : GameWindow
             "Attacking",
             [
                 new("Attack", "Click Attack or the enemy", "Enter, Space or Z", "A", "accept"),
-                new("Change the enemy (classic)", "Click another enemy", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
+                new("Change the weapon (classic)", "Click ‹ or ›", "Left and right", "D-pad or left stick", "cursor_left", "cursor_right"),
+                new("Change the enemy (classic)", "Click another enemy", "Up and down", "D-pad or left stick", "cursor_up", "cursor_down"),
                 new("Change the weapon (modern)", "Click ‹ or ›", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
                 new("Go back", "Right click or Back", "Esc, Backspace or X", "B", "cancel"),
             ],

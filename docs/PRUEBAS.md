@@ -2,6 +2,30 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-28: cambiar de arma en el pronóstico con el flujo clásico (DAN-156)
+
+**Caso:** al elegir *Attack*, el arma y el enemigo, el pronóstico permite cambiar de arma y de enemigo sin volver al menú.
+
+**Pasos**
+
+1. Abrir el juego en una ventana de 1280 × 720. Con una copia temporal de `InputCheck`, dar una jabalina a Sigurd y poner tres enemigos cerca de (52, 14): dos al lado y uno a dos casillas.
+2. Con teclado, llevar a Sigurd a (52, 14) y elegir *Attack* y *Steel sword*. Pulsar derecha dos veces, luego abajo, y volver atrás. Capturar cada paso, con el pronóstico al lado y abajo.
+3. Abrir *Controls* y capturar la página *Attacking*.
+4. `InputCheck`, sin ventana: `CheckClassicForecast` y `CheckModernForecast` con ratón, teclado y mando, y `CheckForecastAtCastle` con teclado.
+
+**Esperado**
+
+- Izquierda y derecha, o las flechas del arma, recorren las armas que alcanzan a ese enemigo. Arriba y abajo, o un clic, recorren los enemigos que alcanza esa arma.
+- Sigurd no cambia de casilla. Volver atrás abre su menú, sin cambiar el arma equipada. Al atacar queda equipada la que se mostraba.
+- En el flujo directo, las cuatro flechas siguen cambiando el arma.
+
+**Obtenido:** lo esperado. A dos casillas solo llega la jabalina, y ahí no aparecen las flechas del arma. Los textos caben en las dos posiciones del pronóstico y en *Controls*.
+
+**Límites**
+
+- Los enemigos y la jabalina se pusieron a propósito: no es una situación de una partida normal.
+- El ratón y el mando se probaron con eventos simulados, no con los dispositivos.
+
 ## 2026-12-28: los avisos del objeto y del oro duran como en el original (DAN-165)
 
 **Caso:** el aviso del objeto que entrega un evento y el del oro de una aldea duran lo mismo que en el original, se apuran igual y dejan oír su sonido completo.

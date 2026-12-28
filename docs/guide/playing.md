@@ -17,7 +17,8 @@ The game shows them in *Controls*, on the title screen and in the map menu.
 | Go back one step | Right click, or click outside of the menu if it is over the map | Esc, Backspace or X | B |
 | Open the map menu | Click on an empty tile | M, or accept on an empty tile | Start, or accept on an empty tile |
 | Open your own castle | Click on its walls | Accept on its walls | Accept on its walls |
-| Change the enemy or the weapon in the forecast | Click on another enemy, or on the arrows of the weapon | Arrows | D-pad or left stick |
+| Change the weapon in the forecast | Click on ‹ or › | Left and right | D-pad or left stick, left and right |
+| Change the enemy in the forecast | Click on another enemy | Up and down. In *Modern*, they change the weapon too | D-pad or left stick, up and down. In *Modern*, they change the weapon too |
 | Go to the next unit that can act, or to the previous one | — | Tab and Shift+Tab, or E and Q | RB and LB |
 | Jump to another unit in the castle, or to another tab in the town and in *Controls* | Click on it | Q and E | LB and RB |
 | Change an option | Click on ‹ or › | Left and right | D-pad or left stick |
@@ -33,6 +34,8 @@ There are two ways to attack, both always available:
 
 - **Classic:** choose the unit and the tile, and then attack, the weapon and the enemy in the menus.
 - **Modern:** choose the unit and then the enemy directly. It goes to the tile that takes the least movement, with a weapon that allows it.
+
+In both, the forecast lets you change the weapon without going back. It only offers those that reach that enemy. In *Classic* the unit stays on its tile, and the enemies to choose from are those that the weapon shown can reach. Looking at a weapon does not equip it: attacking does.
 
 Healing with a staff works in the same two ways.
 
