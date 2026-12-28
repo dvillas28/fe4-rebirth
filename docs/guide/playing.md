@@ -1,6 +1,6 @@
 # How to play
 
-To download the game and open it for the first time, see the [README](../../README.md#play). `v0.1.0` has no files to download: to play it, [build the game](../../README.md#development).
+To download the game and open it for the first time, see the [README](../../README.md#play). `v0.1.0` has no files to download and only shows the map; its own README explains how to build it.
 
 For now the game has the prologue. Besides moving and attacking, you can visit villages, seize castles, and enter, leave and defend your own. When you win, the game tells you where to send feedback.
 
