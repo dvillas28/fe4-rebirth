@@ -10,7 +10,7 @@ Los datos quedan en `extracted/windows` y `extracted/icons`. Los formatos están
 
 | Dónde | Ventanas | Gráficos |
 | --- | --- | --- |
-| Mapa | terreno, unidad, menús, objetos, armas, pronóstico, HP curado al empezar el turno, avisos de los eventos (oro, objeto, castillo tomado, nombre de castillo), guardar | `menu`, `menu-side`, `terrain`, `unit`, `unit-tail` |
+| Mapa | terreno, unidad, menús, objetos, armas, pronóstico, HP curado al empezar el turno, avisos de los eventos (oro, objeto, castillo tomado, nombre de castillo), guardar | `menu`, `menu-side`, `terrain`, `unit`, `unit-tail`, y `experience` para el HP curado |
 | Cambio de fase | franja con el emblema del ejército | `phase`, `emblem` |
 | Diálogo sobre el mapa y conversaciones | los dos cuadros de texto y sus colas | `dialogue`, `dialogue-tail-up`, `dialogue-tail-down` |
 | Combate en el mapa | una ventana de HP por combatiente, experiencia, y avisos de lo que deja (objeto, oro ganado o robado, arma rota) | `fight`, `experience`, `gauge-empty`, `gauge-full` |
