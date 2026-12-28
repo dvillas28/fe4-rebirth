@@ -13,7 +13,13 @@ public partial class InputCheck
     // In frames, as measured in the original.
     private const int GiftFrames = 148;
     private const int VillageGoldFrames = 181;
+    private const int CastleFrames = 366;
     private const int HurriedFrames = 60;
+
+    // What a fight leaves, when it is the first thing that it tells. The music goes down before the sound, only once.
+    private const int FightGainFrames = 134;
+    private const int FightLossFrames = 150;
+    private const int LowerMusicFrames = 16;
 
     /// <summary>As in the original, the item and then the gold are told once the conversation is over, even if it is skipped.</summary>
     private async Task CheckNotices()
@@ -55,12 +61,6 @@ public partial class InputCheck
             }
         }
 
-        // Only what an event or a village gives lasts longer. What a fight gives does not.
-        await OpenGame();
-        await Watch(
-            [new ItemObtained(sigurd.Id, sigurd.Inventory[0].Item)],
-            state, state, isSkipping: false, "prologue", "obtained", $"Got {Names.Of(sigurd.Inventory[0].Item)}", isGift: false);
-
         // One event after another: each tells what it gives before the next begins.
         await OpenGame();
         var item = sigurd.Inventory[0].Item;
@@ -83,7 +83,7 @@ public partial class InputCheck
 
         async Task Watch(
             IReadOnlyList<BattleEvent> events, BattleState before, BattleState after, bool isSkipping, string song, string sounds,
-            string seen, bool isGift = true)
+            string seen)
         {
             var scale = Engine.TimeScale;
             Engine.TimeScale = 1;
@@ -128,10 +128,10 @@ public partial class InputCheck
 
             await show;
             Engine.TimeScale = scale;
-            foreach (var (text, frames, sound) in notices.Seen)
+            foreach (var (text, frames, sound, _) in notices.Seen)
             {
-                CheckFrames(text, frames, !isGift ? 54 : text.StartsWith("Got") ? GiftFrames : VillageGoldFrames);
-                Check(!isGift || frames / 60.0 >= sound, $"\"{text}\" ends before its sound, of {sound} seconds");
+                CheckFrames(text, frames, text.StartsWith("Got") ? GiftFrames : VillageGoldFrames);
+                Check(frames / 60.0 >= sound, $"\"{text}\" ends before its sound, of {sound} seconds");
             }
 
             Check(string.Join("|", shown) == seen, $"it was seen \"{string.Join("|", shown)}\", not \"{seen}\"");
@@ -155,6 +155,11 @@ public partial class InputCheck
         await Visit(new Mouse(this), Twice(new Mouse(this)), GiftFrames - HurriedFrames, VillageGoldFrames - HurriedFrames);
         await Visit(new Keyboard(this), Twice(new Keyboard(this)), GiftFrames - HurriedFrames, VillageGoldFrames - HurriedFrames);
         await Visit(new Gamepad(this), Twice(new Gamepad(this)), GiftFrames - HurriedFrames, VillageGoldFrames - HurriedFrames);
+        foreach (var button in NoticeButtons)
+        {
+            await Visit(new Gamepad(this), Press(button), GiftFrames - HurriedFrames, VillageGoldFrames - HurriedFrames);
+        }
+
         await Visit(new Keyboard(this), Hold, GiftFrames - HurriedFrames, VillageGoldFrames);
         // Too late to take the 60, so it closes at once.
         await Visit(new Keyboard(this), Late, 101, 151);
@@ -165,6 +170,16 @@ public partial class InputCheck
             await device.Hurry();
             Check(Screens.Sound.Jingles.Playing && Screens.Sound.IsQuiet, "hurrying a notice cuts its sound");
             await device.Hurry();
+        };
+
+        Func<NoticeWatch, Task> Press(JoyButton button) => async _ =>
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                await Frames(8);
+                await Push(button);
+                Check(Screens.Sound.Jingles.Playing && Screens.Sound.IsQuiet, $"{button} cuts the sound of a notice");
+            }
         };
 
         async Task Hold(NoticeWatch notices)
@@ -240,46 +255,338 @@ public partial class InputCheck
                 await Frames(1);
             }
 
+            // Whatever hurried the last one does nothing else.
+            Check(_map.Battle.Step == BattleStep.Free && MenuText == "", "hurrying a notice opens something");
             Engine.TimeScale = scale;
             Check(notices.Seen.Count == 2, $"{notices.Seen.Count} notices were seen, not 2");
             CheckFrames(notices.Seen[0].Text, notices.Seen[0].Frames, gift);
             CheckFrames(notices.Seen[^1].Text, notices.Seen[^1].Frames, gold);
             CheckThatNothingIsLeft();
             Check(!_map.Interface.GetChildren().OfType<MessageWindow>().Any(window => !window.IsQueuedForDeletion()), "a notice is left");
-            // The sound of the last one goes on, and then the music has its volume again.
-            for (var i = 0; Screens.Sound.IsBusy && i < 10_000; i++)
+            await CheckThatTheMusicReturns(isWaiting: device is Mouse);
+        }
+    }
+
+    /// <summary>
+    /// As in the original, what a fight leaves cannot be hurried and does not lose its sound, and the music goes down once, before
+    /// the first sound.
+    /// </summary>
+    private async Task CheckFightNotices()
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        var sigurd = state.Unit(0);
+        var foe = state.Units.First(unit => unit.Army == 1);
+        var item = sigurd.Inventory[0].Item;
+        var begun = new FightStarted(new BattleForecast(1, FighterOf(sigurd.Id), FighterOf(foe.Id)));
+        var healed = new StaffUsed(2, 0, sigurd.Id);
+        var got = new ItemObtained(sigurd.Id, item);
+        var stole = new GoldStolen(sigurd.Id, foe.Id, 100);
+        var lost = new GoldStolen(foe.Id, sigurd.Id, 100);
+        var broke = new WeaponBroke(sigurd.Id, 0);
+        var level = new LevelGained(sigurd.Id, 5, new Stats(1, 0, 0, 0, 0, 0, 0, 0));
+        const int LaterGain = FightGainFrames - LowerMusicFrames;
+        const int LaterLoss = FightLossFrames - LowerMusicFrames;
+        // How long each notice lasts, and how much of it goes before its sound.
+        (int, int)[] gain = [(FightGainFrames, LowerMusicFrames)];
+        (int, int)[] loss = [(FightLossFrames, LowerMusicFrames)];
+        (BattleEvent[] Events, (int, int)[] Frames)[] cases =
+        [
+            ([begun, got], gain),
+            ([begun, stole], gain),
+            ([begun, lost], loss),
+            ([begun, broke], loss),
+            ([healed, broke], loss),
+            ([begun, stole, lost, got, broke], [.. gain, (LaterLoss, 0), (LaterGain, 0), (LaterLoss, 0)]),
+            ([begun, level, broke], [(LaterLoss, 0)]),
+            // Each fight of an enemy phase begins with the music as it was. The experience ends the one before.
+            ([begun, broke, new ExperienceGained(sigurd.Id, 1), begun, lost], [.. loss, .. loss]),
+        ];
+        foreach (var (events, frames) in cases)
+        {
+            await Watch(events, frames);
+        }
+
+        // In a fight of the player, whose sword breaks.
+        InputEvent?[] presses =
+        [
+            null, PhysicalKey(Key.Enter), PhysicalKey(Key.Escape), PhysicalKey(Key.M),
+            .. new[] { JoyButton.A, JoyButton.B, JoyButton.X, JoyButton.Y, JoyButton.Start }
+                .Select(button => new InputEventJoypadButton { ButtonIndex = button }),
+        ];
+        foreach (var press in presses)
+        {
+            await Fight(press is null ? " with the mouse" : $" with {press.AsText()}", press is null ? new Mouse(this).Hurry : async () =>
             {
-                OS.DelayMsec(1);
+                await Send(press, true);
+                await Send(press, false);
+            });
+        }
+
+        FighterForecast FighterOf(int id) => new(id, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+
+        async Task Watch(BattleEvent[] events, (int, int)[] frames)
+        {
+            await OpenGame();
+            var scale = Engine.TimeScale;
+            Engine.TimeScale = 1;
+            var playback = _map.Battle.Playback;
+            using var notices = new NoticeWatch(this);
+            var show = playback.Show(events, state, state);
+            var isQuiet = true;
+            for (var i = 0; !show.IsCompleted; i++)
+            {
+                if (i == 10_000)
+                {
+                    throw new InvalidOperationException("The notices of a fight do not end.");
+                }
+
+                if (playback.IsWaitingForPlayer)
+                {
+                    playback.Hurry();
+                }
+
+                isQuiet &= !notices.IsOpen || Screens.Sound.IsQuiet;
                 await Frames(1);
             }
 
-            await Seconds(0.6);
-            Check(Screens.Sound.Song == "prologue" && !Screens.Sound.IsQuiet && IsVolume(1));
+            await show;
+            Engine.TimeScale = scale;
+            Check(isQuiet, "the music is not low under a notice");
+            Check(notices.Seen.Count == frames.Length, $"{notices.Seen.Count} notices were seen, not {frames.Length}");
+            foreach (var (seen, (lasts, silent)) in notices.Seen.Zip(frames))
+            {
+                CheckFrames(seen.Text, seen.Frames, lasts);
+                CheckFrames($"{seen.Text}, until its sound,", seen.SoundAt, silent);
+            }
+
+            CheckThatNothingIsLeft();
+            await CheckThatTheMusicReturns(isWaiting: events == cases[5].Events);
         }
+
+        async Task Fight(string how, Func<Task> press)
+        {
+            await OpenGame();
+            Restart(state.With(sigurd with { Inventory = sigurd.Inventory.SetItem(0, sigurd.Inventory[0] with { UsesLeft = 1 }) }));
+            var keyboard = new Keyboard(this);
+            await keyboard.Choose(Sigurd);
+            await keyboard.Choose(new Vector2I(52, 14));
+            await UntilReady();
+            await keyboard.ChooseOption("Attack");
+            await keyboard.ChooseOption("Steel sword");
+            var scale = Engine.TimeScale;
+            Engine.TimeScale = 1;
+            using var notices = new NoticeWatch(this);
+            await keyboard.Accept();
+            for (var i = 0; !notices.IsOpen; i++)
+            {
+                if (i == 1000)
+                {
+                    throw new InvalidOperationException("The sword does not break.");
+                }
+
+                await Frames(1);
+            }
+
+            var isHeard = true;
+            while (notices.IsOpen)
+            {
+                Check(_map.Battle.Step == BattleStep.Busy);
+                await press();
+                isHeard &= !notices.IsOpen || notices.Seen[^1].Frames < LowerMusicFrames + 4 || Screens.Sound.Jingles.Playing;
+            }
+
+            Engine.TimeScale = scale;
+            Check(isHeard, $"the sound of a broken weapon is cut{how}");
+            CheckFrames(notices.Seen.Single().Text + how, notices.Seen[0].Frames, FightLossFrames);
+            await UntilReady();
+            Check(_map.Battle.Step != BattleStep.Sheet && MenuText != MapMenu, $"a notice that was not hurried opens something{how}");
+        }
+    }
+
+    /// <summary>As in the original, a button takes 60 frames off the notice of a castle, only once, and does not cut its sound.</summary>
+    private async Task CheckCastleNotice()
+    {
+        var hasWaited = false;
+        await Watch(CastleFrames, _ => Task.CompletedTask);
+        foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
+        {
+            await Watch(CastleFrames - HurriedFrames, async _ =>
+            {
+                await device.Hurry();
+                await device.Hurry();
+            });
+        }
+
+        foreach (var button in NoticeButtons)
+        {
+            await Watch(CastleFrames - HurriedFrames, async _ =>
+            {
+                await Push(button);
+                await Push(button);
+            });
+        }
+
+        await Watch(341, async notices =>
+        {
+            while (notices.IsOpen && notices.Seen[^1].Frames < 340)
+            {
+                await Frames(1);
+            }
+
+            await Push(JoyButton.Start);
+        });
+
+        // The event that comes next is not skipped by who hurries the notice.
+        await OpenGame();
+        var state = _map.Battle.State;
+        var scale = Engine.TimeScale;
+        Engine.TimeScale = 1;
+        ChapterEventStarted started = new();
+        ChapterEventEnded ended = new();
+        var item = state.Unit(0).Inventory[0].Item;
+        var show = _map.Battle.Playback.Show(
+            [started, new ItemObtained(0, item), new SceneShown(new Pause(5)), ended, started, new SceneShown(new Pause(120)), ended], state, state);
+        while (!_map.Battle.Playback.IsInHurriableNotice)
+        {
+            await Frames(1);
+        }
+
+        await Push(JoyButton.Start);
+        while (!Scene.IsInEvent)
+        {
+            await Frames(1);
+        }
+
+        await Frames(60);
+        Check(Scene.IsInEvent && !Scene.IsSkipping, "hurrying a notice skips the event that follows");
+        await show;
+        Engine.TimeScale = scale;
+
+        // The enemy's, and the one that ends the chapter, are of this game and close at once.
+        foreach (var events in new BattleEvent[][]
+        {
+            [new CastleTaken(null, 1, 1)],
+            [new CastleTaken(0, 1, 0), new BattleEnded(BattleOutcome.Won)],
+        })
+        {
+            await OpenGame();
+            using var notices = new NoticeWatch(this);
+            Engine.TimeScale = 1;
+            show = _map.Battle.Playback.Show(events, state, state);
+            await Frames(10);
+            Check(!_map.Battle.Playback.IsInHurriableNotice);
+            _map.Battle.Playback.Hurry();
+            await show;
+            Engine.TimeScale = scale;
+            Check(notices.Seen[0].Frames is > 5 and < 20, $"the notice of another castle lasted {notices.Seen[0].Frames} frames");
+        }
+
+        async Task Watch(int frames, Func<NoticeWatch, Task> press)
+        {
+            await OpenGame();
+            var state = _map.Battle.State;
+            Restart(state.WithUnits(state.Units.Where(unit => unit.Army == ChapterData.PlayerArmy))
+                .With(state.Unit(0) with { Position = new Tile(33, 26) }).WithCastleOwner(1, 1));
+            var keyboard = new Keyboard(this);
+            await keyboard.Choose(new Vector2I(33, 26));
+            await keyboard.Choose(new Vector2I(33, 25));
+            await UntilReady();
+            var scale = Engine.TimeScale;
+            Engine.TimeScale = 1;
+            using var notices = new NoticeWatch(this);
+            await keyboard.ChooseOption("Seize");
+            for (var i = 0; !notices.IsOpen; i++)
+            {
+                if (i == 10_000)
+                {
+                    throw new InvalidOperationException("The castle is not told.");
+                }
+
+                Scene.SkipEvent();
+                await Frames(1);
+            }
+
+            await Frames(10);
+            await press(notices);
+            Check(
+                !notices.IsOpen || (Screens.Sound.Jingles.Playing && Screens.Sound.IsQuiet),
+                "hurrying the notice of a castle cuts its sound");
+            while (_map.Battle.Step == BattleStep.Busy)
+            {
+                await Frames(1);
+            }
+
+            Engine.TimeScale = scale;
+            Check(_map.Battle.Step == BattleStep.Free && MenuText == "", "hurrying the notice of a castle opens something");
+            CheckFrames(notices.Seen.Single().Text, notices.Seen[0].Frames, frames);
+            await CheckThatTheMusicReturns(isWaiting: frames != CastleFrames && !hasWaited);
+            hasWaited |= frames != CastleFrames;
+        }
+    }
+
+    // Those that hurry a notice in the original, besides A and B.
+    private static readonly JoyButton[] NoticeButtons = [JoyButton.X, JoyButton.Y, JoyButton.Start];
+
+    private async Task Push(JoyButton button)
+    {
+        var press = new InputEventJoypadButton { ButtonIndex = button };
+        await Send(press, true);
+        await Send(press, false);
+    }
+
+    /// <summary>The sound of the last notice goes on, and then the music has its volume again.</summary>
+    /// <param name="isWaiting">Whether to wait for that sound, which takes as long as when somebody plays.</param>
+    private async Task CheckThatTheMusicReturns(bool isWaiting)
+    {
+        if (!isWaiting)
+        {
+            Screens.Sound.StopEffects();
+        }
+
+        for (var i = 0; Screens.Sound.IsBusy && i < 10_000; i++)
+        {
+            OS.DelayMsec(1);
+            await Frames(1);
+        }
+
+        await Seconds(0.6);
+        Check(Screens.Sound.Song == "prologue" && !Screens.Sound.IsQuiet && IsVolume(1));
     }
 
     // The frame in which it opens or closes may count or not.
     private void CheckFrames(string text, int frames, int expected) =>
         Check(Math.Abs(frames - expected) <= 2, $"\"{text}\" lasted {frames} frames, not {expected}");
 
-    /// <summary>Counts how many frames each message is seen, and tells how many seconds its sound takes.</summary>
+    /// <summary>Counts how many frames each message is seen and until its sound begins, and tells how many seconds that takes.</summary>
     private sealed class NoticeWatch : IDisposable
     {
         private readonly InputCheck _check;
+        private bool _hasBegun;
 
         public NoticeWatch(InputCheck check)
         {
             _check = check;
             check.GetTree().ProcessFrame += Look;
+            check.Screens.Sound.Began += Hear;
         }
 
-        public List<(string Text, int Frames, double Sound)> Seen { get; } = [];
+        public List<(string Text, int Frames, double Sound, int SoundAt)> Seen { get; } = [];
 
-        public void Dispose() => _check.GetTree().ProcessFrame -= Look;
+        public bool IsOpen { get; private set; }
+
+        public void Dispose()
+        {
+            _check.GetTree().ProcessFrame -= Look;
+            _check.Screens.Sound.Began -= Hear;
+        }
+
+        private void Hear(string name) => _hasBegun |= name is "obtained" or "loss" or "village-gold" or "castle-taken";
 
         private void Look()
         {
             var window = _check._map.Interface.GetChildren().OfType<MessageWindow>().LastOrDefault(window => !window.IsQueuedForDeletion());
+            IsOpen = window is not null;
             if (window is null)
             {
                 return;
@@ -288,10 +595,16 @@ public partial class InputCheck
             var text = string.Concat(LabelsIn(window).Select(label => label.Text));
             if (Seen.Count == 0 || Seen[^1].Text != text)
             {
-                Seen.Add((text, 0, _check.Screens.Sound.Jingles.Stream?.GetLength() ?? 0));
+                Seen.Add((text, 0, 0, 0));
             }
 
-            Seen[^1] = Seen[^1] with { Frames = Seen[^1].Frames + 1 };
+            var (_, frames, sound, at) = Seen[^1];
+            if (_hasBegun)
+            {
+                (sound, at, _hasBegun) = (_check.Screens.Sound.Jingles.Stream!.GetLength(), frames, false);
+            }
+
+            Seen[^1] = (text, frames + 1, sound, at);
         }
     }
 }

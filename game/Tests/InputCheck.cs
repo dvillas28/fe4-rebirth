@@ -86,6 +86,8 @@ public partial class InputCheck : Node
             await CheckEquippingElsewhere();
             await CheckNotices();
             await CheckHurriedNotices();
+            await CheckFightNotices();
+            await CheckCastleNotice();
             await CheckJumps();
 
             await CheckRoute();
