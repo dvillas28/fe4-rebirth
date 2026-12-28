@@ -1,6 +1,6 @@
 # Comparisons
 
-These commands check the game and the extracted data against the original. Run them from the root of the repository, after the [setup](development.md#commands).
+These commands check the game and the extracted data against the original. Run them from the root of the repository, after the [setup](development.md#commands). The ones that open the emulator wait until no other heavy task is running, and do not start with less than 2 GB of available memory.
 
 ```sh
 # Compare what the game draws with the extracted map (opens the window for a few seconds; needs Pillow)

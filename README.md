@@ -4,7 +4,7 @@
 
 # FE4 Rebirth
 
-A remake of *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) in Godot, for Windows and Linux. It keeps the rules of the original and adds widescreen, mouse, keyboard and controller support, and a faster way to attack.
+A remake of *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) in Godot with C#, for Windows and Linux. It keeps the rules of the original and adds widescreen, mouse, keyboard and controller support, and a faster way to attack.
 
 **The prologue can be played from start to finish.** [Download the latest version](https://github.com/dvillas28/fe4-rebirth/releases/latest).
 

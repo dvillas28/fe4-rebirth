@@ -1,6 +1,8 @@
 # How to play
 
-To download the game and open it for the first time, see the [README](../../README.md#play).
+To download the game and open it for the first time, see the [README](../../README.md#play). `v0.1.0` has no files to download: to play it, [build the game](../../README.md#development).
+
+For now the game has the prologue. Besides moving and attacking, you can visit villages, seize castles, and enter, leave and defend your own. When you win, the game tells you where to send feedback.
 
 ## Controls
 
@@ -40,7 +42,7 @@ To fight back with another weapon in the enemy's turn, choose *Equip* in the men
 
 ## Saved games
 
-*Save*, in the map menu, saves in one of the four slots. As in the original, you can only do it before any unit acts in the turn. On the title screen, *Continue* takes you back to the last one and *Load game* lets you choose.
+*Save*, in the map menu, saves in one of the four slots. As in the original, you can only do it before any unit acts in the turn. On the title screen, *Continue* takes you back to the last one, *Load game* lets you choose, and *Delete game* frees a slot.
 
 Saved games (`saves/`) and options (`settings.cfg`) are in the user folder:
 
