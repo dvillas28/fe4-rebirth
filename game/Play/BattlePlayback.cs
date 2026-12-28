@@ -772,7 +772,8 @@ public partial class BattlePlayback : Node
     }
 
     /// <summary>
-    /// Tells what an event or a village gives. As in the original, hurrying it takes some time off, only once, and its sound goes on.
+    /// Tells what an event or a village gives. As in the original, hurrying it takes some time off, only once, and does not stop its
+    /// sound, though that of the next notice may.
     /// </summary>
     private async Task ShowNotice(string text, double seconds)
     {

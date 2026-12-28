@@ -137,6 +137,7 @@ public partial class InputCheck
             Check(string.Join("|", shown) == seen, $"it was seen \"{string.Join("|", shown)}\", not \"{seen}\"");
             CheckSounds(heard.Where(name => name != "map-cursor"), sounds);
             CheckThatNothingIsLeft();
+            Check(!_map.Interface.GetChildren().OfType<MessageWindow>().Any(window => !window.IsQueuedForDeletion()), "a notice is left");
             CheckThatTheMapIsRight();
             Screens.Sound.StopEffects();
             await Seconds(0.6);
@@ -156,9 +157,9 @@ public partial class InputCheck
         await Visit(new Gamepad(this), Twice(new Gamepad(this)), GiftFrames - HurriedFrames, VillageGoldFrames - HurriedFrames);
         await Visit(new Keyboard(this), Hold, GiftFrames - HurriedFrames, VillageGoldFrames);
         // Too late to take the 60, so it closes at once.
-        await Visit(new Keyboard(this), Late, 110, 150);
+        await Visit(new Keyboard(this), Late, 101, 151);
 
-        Func<string, Task> Twice(Device device) => async _ =>
+        Func<NoticeWatch, Task> Twice(Device device) => async _ =>
         {
             await Frames(8);
             await device.Hurry();
@@ -166,9 +167,10 @@ public partial class InputCheck
             await device.Hurry();
         };
 
-        async Task Hold(string text)
+        async Task Hold(NoticeWatch notices)
         {
-            if (text.StartsWith("Got"))
+            var isGift = notices.Seen.Count == 1;
+            if (isGift)
             {
                 await Frames(8);
                 await Send(enter, true);
@@ -182,21 +184,26 @@ public partial class InputCheck
                 await Frames(1);
             }
 
-            if (!text.StartsWith("Got"))
+            if (!isGift)
             {
                 await Send(enter, false);
             }
         }
 
-        async Task Late(string text)
+        async Task Late(NoticeWatch notices)
         {
-            await Frames(text.StartsWith("Got") ? 106 : 146);
+            var frames = notices.Seen.Count == 1 ? 100 : 150;
+            while (notices.Seen[^1].Frames < frames)
+            {
+                await Frames(1);
+            }
+
             await Send(enter, true);
             await Send(enter, false);
         }
 
         // The village of the Speed ring, which tells two in a row.
-        async Task Visit(Device device, Func<string, Task> press, int gift, int gold)
+        async Task Visit(Device device, Func<NoticeWatch, Task> press, int gift, int gold)
         {
             await OpenGame();
             var state = _map.Battle.State;
@@ -222,7 +229,7 @@ public partial class InputCheck
                 if (notices.Seen.Count > pressed)
                 {
                     pressed++;
-                    await press(notices.Seen[^1].Text);
+                    await press(notices);
                 }
 
                 await Frames(1);
@@ -233,6 +240,7 @@ public partial class InputCheck
             CheckFrames(notices.Seen[0].Text, notices.Seen[0].Frames, gift);
             CheckFrames(notices.Seen[^1].Text, notices.Seen[^1].Frames, gold);
             CheckThatNothingIsLeft();
+            Check(!_map.Interface.GetChildren().OfType<MessageWindow>().Any(window => !window.IsQueuedForDeletion()), "a notice is left");
             // The sound of the last one goes on, and then the music has its volume again.
             for (var i = 0; Screens.Sound.IsBusy && i < 10_000; i++)
             {

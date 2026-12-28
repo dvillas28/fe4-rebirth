@@ -29,7 +29,9 @@ Una pulsación quita 60 cuadros una sola vez, y si ya queda menos, el aviso se c
 
 **Límites**
 
-- Los objetos obtenidos en un combate siguen en 0,9 segundos. Según el desensamblado, el original los muestra en otra ventana, durante 117 cuadros. No se midió en Mesen.
+- Los objetos obtenidos en un combate siguen en 0,9 segundos. Según el desensamblado, el original los muestra en otra ventana, que se cierra 117 cuadros después de empezar el sonido. Antes puede esperar otros 16, mientras baja la música. No se midió en Mesen.
+- Si se apura el aviso del objeto, el sonido del oro corta el que quedaba. En el original, el aviso del oro también empieza antes de que termine ese sonido.
+- El original acepta A, B, X, Y y Start. Aquí se apura con los botones de aceptar y cancelar, como los demás avisos; en el mando, A y B.
 - El original devuelve el volumen a la música al cerrar el aviso. Aquí vuelve al terminar el sonido, como antes.
 - No se escuchó el resultado: la prueba revisa qué suena y si se corta.
 
