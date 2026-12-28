@@ -193,8 +193,13 @@ public partial class InputCheck
         async Task Late(NoticeWatch notices)
         {
             var frames = notices.Seen.Count == 1 ? 100 : 150;
-            while (notices.Seen[^1].Frames < frames)
+            for (var i = 0; notices.Seen[^1].Frames < frames; i++)
             {
+                if (i > frames)
+                {
+                    throw new InvalidOperationException($"\"{notices.Seen[^1].Text}\" closed before frame {frames}.");
+                }
+
                 await Frames(1);
             }
 
