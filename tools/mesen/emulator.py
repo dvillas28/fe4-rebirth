@@ -33,7 +33,7 @@ def find_mesen():
     if mesen:
         return mesen
     where = f"MESEN says {chosen}, which is not a program." if chosen else "Mesen is not in the PATH."
-    sys.exit(f"{where} Install Mesen 2.1.1 as README.md says, and set MESEN to the path of its program.")
+    sys.exit(f"{where} Install Mesen 2.1.1 as docs/guide/comparisons.md says, and set MESEN to the path of its program.")
 
 
 def read_rom(path):
