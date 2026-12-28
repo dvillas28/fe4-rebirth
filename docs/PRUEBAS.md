@@ -4,14 +4,14 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 ## 2026-12-28: los avisos de combate y del castillo siguen al original (DAN-175)
 
-**Caso:** los avisos de lo que deja un combate duran lo mismo que en el original y no se pueden apurar. El del castillo tomado se apura una sola vez, sin cortar su sonido, y en el mando también sirven X, Y y Start.
+**Caso:** los avisos de lo que deja un combate salen al terminar, después de la experiencia, duran lo mismo que en el original y no se pueden apurar. El del castillo tomado se apura una sola vez, sin cortar su sonido, y en el mando también sirven X, Y y Start.
 
 **Pasos**
 
 1. En Mesen 2.1.1, con la ROM japonesa y las animaciones de combate apagadas, llevar a Sigurd a atacar en (51, 14). Al terminar la pelea, guardar el estado y escribir en la memoria qué dejó: un objeto, oro ganado, oro perdido, un arma rota o los cuatro. Con un script temporal, anotar los cuadros en que se abre cada ventana, suena y se cierra. Repetirlo pulsando sin parar A, B, X, Y y Start.
 2. Repetir la pelea sin tocar el resultado: Sigurd empieza con 99 de experiencia y un solo uso en la espada, sube de nivel y la rompe.
 3. En otra partida, visitar la aldea de (28, 30) con Sigurd puesto en (28, 28), y cambiar la ventana del oro por la del castillo justo antes de que el original la cree. Medirla sin botones, con cada botón, con varias pulsaciones, con A mantenido y con una pulsación tardía.
-4. `InputCheck`: `CheckFightNotices` mide cada aviso, los cuatro seguidos, tras subir de nivel y en dos combates, y rompe una espada en un combate real mientras se pulsa cada botón. `CheckCastleNotice` toma un castillo de verdad y apura el aviso con ratón, teclado y mando.
+4. `InputCheck`: `CheckFightNotices` mide cada aviso, los cuatro seguidos, tras subir de nivel, en dos combates y cuando ataca un enemigo. También rompe una espada en un combate real mientras se pulsa cada botón, y en otro en que Sigurd sube de nivel, como en el paso 2. `CheckCastleNotice` toma un castillo de verdad y apura el aviso con ratón, teclado y mando.
 
 **Esperado:** los mismos cuadros en los dos, con dos de margen, y ningún sonido cortado.
 
@@ -19,12 +19,14 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 | Aviso | Primero del combate | Si la música ya bajó |
 | --- | --- | --- |
-| Oro que gana quien ataca | 134 | 118, según el desensamblado |
+| Oro que gana el bando del jugador | 134 | 118, según el desensamblado |
 | Objeto | 134 | 118 |
-| Oro que le roban a quien ataca | 150 | 134 |
+| Oro que le roban al bando del jugador | 150 | 134 |
 | Arma rota | 150 | 134 |
 
-La diferencia son los 16 cuadros en que la ventana espera, abierta, mientras baja la música. Pasa una vez por combate, y la subida de nivel también cuenta. Entre un aviso y el siguiente hay 8 cuadros. Ningún botón cambia estas duraciones.
+La diferencia son los 16 cuadros en que la ventana espera, abierta, mientras baja la música. Pasa una vez por combate, y la subida de nivel también cuenta. Entre un aviso y el siguiente hay 8 cuadros. Ningún botón cambia estas duraciones. Los avisos salen en este orden: oro ganado, oro perdido, objeto y arma rota.
+
+Los dos robos se midieron también con un enemigo atacando, durante la revisión del PR: el aviso sigue siendo de ganancia o de pérdida según el bando del jugador, no según quién ataca.
 
 | Botón en el aviso del castillo | Cuadros |
 | --- | --- |
@@ -36,7 +38,7 @@ La diferencia son los 16 cuadros en que la ventana espera, abierta, mientras baj
 **Límites**
 
 - En Mesen se escribió en la memoria lo que dejaba el combate, salvo en el paso 2, y el aviso del castillo se abrió sin tomar uno. Las ventanas y sus esperas son las del original.
-- El original muestra estos avisos al terminar el combate, y aquí el oro y el arma rota salen después del golpe que los causa. Está en DAN-177.
+- El bastón que se rompe al curar usa la misma duración que el arma rota. En el desensamblado comparten el mismo código, pero no se midió. Está en DAN-177, con la espera antes del sonido de subir de nivel.
 - El aviso del castillo que toma un enemigo y el del que termina el capítulo no cambian: duran 0,9 segundos y se cierran al pulsar.
 - El sonido de la pérdida dura más que su aviso y sigue después. Si viene otro aviso, corta el final, como en el original.
 - No se escuchó el resultado: la prueba revisa qué suena y si se corta. El mando se probó con eventos simulados.

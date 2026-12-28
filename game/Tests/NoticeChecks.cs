@@ -279,6 +279,7 @@ public partial class InputCheck
         var foe = state.Units.First(unit => unit.Army == 1);
         var item = sigurd.Inventory[0].Item;
         var begun = new FightStarted(new BattleForecast(1, FighterOf(sigurd.Id), FighterOf(foe.Id)));
+        var attacked = new FightStarted(new BattleForecast(1, FighterOf(foe.Id), FighterOf(sigurd.Id)));
         var healed = new StaffUsed(2, 0, sigurd.Id);
         var got = new ItemObtained(sigurd.Id, item);
         var stole = new GoldStolen(sigurd.Id, foe.Id, 100);
@@ -287,24 +288,28 @@ public partial class InputCheck
         var level = new LevelGained(sigurd.Id, 5, new Stats(1, 0, 0, 0, 0, 0, 0, 0));
         const int LaterGain = FightGainFrames - LowerMusicFrames;
         const int LaterLoss = FightLossFrames - LowerMusicFrames;
-        // How long each notice lasts, and how much of it goes before its sound.
-        (int, int)[] gain = [(FightGainFrames, LowerMusicFrames)];
-        (int, int)[] loss = [(FightLossFrames, LowerMusicFrames)];
-        (BattleEvent[] Events, (int, int)[] Frames)[] cases =
+        // How long each notice lasts, how much of it goes before its sound, and which one it is.
+        (int, int, string)[] gain = [(FightGainFrames, LowerMusicFrames, "obtained")];
+        (int, int, string)[] loss = [(FightLossFrames, LowerMusicFrames, "loss")];
+        (BattleEvent[] Events, (int, int, string)[] Notices)[] cases =
         [
             ([begun, got], gain),
             ([begun, stole], gain),
             ([begun, lost], loss),
             ([begun, broke], loss),
             ([healed, broke], loss),
-            ([begun, stole, lost, got, broke], [.. gain, (LaterLoss, 0), (LaterGain, 0), (LaterLoss, 0)]),
-            ([begun, level, broke], [(LaterLoss, 0)]),
+            // Told in the order of the original, whatever the one in which they happened.
+            ([begun, broke, lost, stole, got], [.. gain, (LaterLoss, 0, "loss"), (LaterGain, 0, "obtained"), (LaterLoss, 0, "loss")]),
+            ([begun, broke, level], [(LaterLoss, 0, "loss")]),
+            // When an enemy attacks, it is still what the player's side gains or loses.
+            ([attacked, lost], loss),
+            ([attacked, stole], gain),
             // Each fight of an enemy phase begins with the music as it was. The experience ends the one before.
             ([begun, broke, new ExperienceGained(sigurd.Id, 1), begun, lost], [.. loss, .. loss]),
         ];
-        foreach (var (events, frames) in cases)
+        foreach (var (events, expected) in cases)
         {
-            await Watch(events, frames);
+            await Watch(events, expected);
         }
 
         // In a fight of the player, whose sword breaks.
@@ -316,22 +321,26 @@ public partial class InputCheck
         ];
         foreach (var press in presses)
         {
-            await Fight(press is null ? " with the mouse" : $" with {press.AsText()}", press is null ? new Mouse(this).Hurry : async () =>
+            await Fight(sigurd.Experience, FightLossFrames, press is null ? " with the mouse" : $" with {press.AsText()}", press is null ? new Mouse(this).Hurry : async () =>
             {
                 await Send(press, true);
                 await Send(press, false);
             });
         }
 
+        // As measured in the original, where it goes up a level too.
+        await Fight(ExperienceWindow.PerLevel - 1, LaterLoss, " after a new level", () => Frames(1));
+
         FighterForecast FighterOf(int id) => new(id, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
 
-        async Task Watch(BattleEvent[] events, (int, int)[] frames)
+        async Task Watch(BattleEvent[] events, (int, int, string)[] expected)
         {
             await OpenGame();
             var scale = Engine.TimeScale;
             Engine.TimeScale = 1;
             var playback = _map.Battle.Playback;
             using var notices = new NoticeWatch(this);
+            var heard = Listen();
             var show = playback.Show(events, state, state);
             var isQuiet = true;
             for (var i = 0; !show.IsCompleted; i++)
@@ -353,8 +362,9 @@ public partial class InputCheck
             await show;
             Engine.TimeScale = scale;
             Check(isQuiet, "the music is not low under a notice");
-            Check(notices.Seen.Count == frames.Length, $"{notices.Seen.Count} notices were seen, not {frames.Length}");
-            foreach (var (seen, (lasts, silent)) in notices.Seen.Zip(frames))
+            Check(notices.Seen.Count == expected.Length, $"{notices.Seen.Count} notices were seen, not {expected.Length}");
+            CheckSounds(heard.Where(name => name is "obtained" or "loss"), string.Join(" ", expected.Select(notice => notice.Item3)));
+            foreach (var (seen, (lasts, silent, _)) in notices.Seen.Zip(expected))
             {
                 CheckFrames(seen.Text, seen.Frames, lasts);
                 CheckFrames($"{seen.Text}, until its sound,", seen.SoundAt, silent);
@@ -364,10 +374,11 @@ public partial class InputCheck
             await CheckThatTheMusicReturns(isWaiting: events == cases[5].Events);
         }
 
-        async Task Fight(string how, Func<Task> press)
+        async Task Fight(int experience, int lasts, string how, Func<Task> press)
         {
             await OpenGame();
-            Restart(state.With(sigurd with { Inventory = sigurd.Inventory.SetItem(0, sigurd.Inventory[0] with { UsesLeft = 1 }) }));
+            var worn = sigurd.Inventory.SetItem(0, sigurd.Inventory[0] with { UsesLeft = 1 });
+            Restart(state.With(sigurd with { Experience = experience, Inventory = worn }));
             var keyboard = new Keyboard(this);
             await keyboard.Choose(Sigurd);
             await keyboard.Choose(new Vector2I(52, 14));
@@ -380,9 +391,14 @@ public partial class InputCheck
             await keyboard.Accept();
             for (var i = 0; !notices.IsOpen; i++)
             {
-                if (i == 1000)
+                if (i == 2000)
                 {
                     throw new InvalidOperationException("The sword does not break.");
+                }
+
+                if (_map.Battle.Playback.IsWaitingForPlayer)
+                {
+                    _map.Battle.Playback.Hurry();
                 }
 
                 await Frames(1);
@@ -398,7 +414,7 @@ public partial class InputCheck
 
             Engine.TimeScale = scale;
             Check(isHeard, $"the sound of a broken weapon is cut{how}");
-            CheckFrames(notices.Seen.Single().Text + how, notices.Seen[0].Frames, FightLossFrames);
+            CheckFrames(notices.Seen.Single().Text + how, notices.Seen[0].Frames, lasts);
             await UntilReady();
             Check(_map.Battle.Step != BattleStep.Sheet && MenuText != MapMenu, $"a notice that was not hurried opens something{how}");
         }
@@ -595,7 +611,8 @@ public partial class InputCheck
             var text = string.Concat(LabelsIn(window).Select(label => label.Text));
             if (Seen.Count == 0 || Seen[^1].Text != text)
             {
-                Seen.Add((text, 0, 0, 0));
+                // Until its own sound begins.
+                Seen.Add((text, 0, 0, -100));
             }
 
             var (_, frames, sound, at) = Seen[^1];

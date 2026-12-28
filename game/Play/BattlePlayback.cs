@@ -55,8 +55,8 @@ public partial class BattlePlayback : Node
     // As in the original, the music goes down once for all that a fight leaves.
     private bool _isMusicLowered;
     private BattleForecast? _fight;
-    // Of the last fight. What it leaves is shown after the fight ends.
-    private int? _attacker;
+    // Whose gains and losses the last fight tells: who began it, unless an enemy attacked the player's side.
+    private int? _teller;
     // Whose phase it is, as shown.
     private int _army;
 
@@ -108,6 +108,8 @@ public partial class BattlePlayback : Node
         // As in the original, what an event gives and the gold of a village are told once the event is over, the items first.
         List<ItemObtained> given = [];
         VillageClosed? unpaid = null;
+        // As in the original, what a fight leaves is told at its end, after the experience, and in this order.
+        List<(int Place, string Text, bool IsGain)> leftovers = [];
         var isLeaving = false;
         for (var i = 0; i < events.Count; i++)
         {
@@ -173,7 +175,7 @@ public partial class BattlePlayback : Node
                     await Walk(units[moved.UnitId], moved.Path);
                     break;
                 case FightStarted fight:
-                    (_fight, _attacker, _isMusicLowered) = (fight.Forecast, fight.Forecast.Attacker.UnitId, false);
+                    (_fight, _teller, _isMusicLowered) = (fight.Forecast, TellerOf(fight.Forecast), false);
                     await StartFight(fight.Forecast, units);
                     break;
                 case SkillActivated skill:
@@ -218,12 +220,11 @@ public partial class BattlePlayback : Node
                     await ShowOver(healed.UnitId, $"+{recovered}", Healed, count, seconds);
                     break;
                 case GoldStolen stolen:
-                    // As in the original, it tells who began the fight, not who is the player's.
-                    await ShowFightNotice(
-                        $"{Names.Of(units[stolen.UnitId])} stole {stolen.Amount} gold", isGain: stolen.UnitId == _attacker);
+                    var isGain = stolen.UnitId == _teller;
+                    leftovers.Add((isGain ? 0 : 1, $"{Names.Of(units[stolen.UnitId])} stole {stolen.Amount} gold", isGain));
                     break;
                 case WeaponBroke broke:
-                    await ShowFightNotice($"{Names.Of(before.Unit(broke.UnitId).Inventory[broke.Slot].Item)} broke", isGain: false);
+                    leftovers.Add((3, $"{Names.Of(before.Unit(broke.UnitId).Inventory[broke.Slot].Item)} broke", false));
                     break;
                 case StatusInflicted status:
                     await ShowOver(status.UnitId, Spaced(status.Status), Colors.White);
@@ -247,7 +248,7 @@ public partial class BattlePlayback : Node
                     given.Add(item);
                     break;
                 case ItemObtained item:
-                    await ShowFightNotice(TextOf(item), isGain: true);
+                    leftovers.Add((2, TextOf(item), true));
                     break;
                 case VillageRaided raided:
                     Audio?.Play(raided.GoldLeft == 0 ? "destroyed" : "raid");
@@ -371,6 +372,17 @@ public partial class BattlePlayback : Node
                 default:
                     throw new NotSupportedException($"The game does not show {happened.GetType().Name} yet.");
             }
+
+            if (leftovers.Count > 0 && !GoesOn(i + 1))
+            {
+                EndFight();
+                foreach (var (_, text, isGain) in leftovers.OrderBy(notice => notice.Place))
+                {
+                    await ShowFightNotice(text, isGain);
+                }
+
+                leftovers.Clear();
+            }
         }
 
         ChangeBanner();
@@ -381,6 +393,36 @@ public partial class BattlePlayback : Node
         }
 
         _map.Units.Update(after);
+
+        // Whether the fight, or the healing, has more to show. An event may come in the middle.
+        bool GoesOn(int next)
+        {
+            var isInEvent = Scene.IsInEvent;
+            foreach (var other in events.Skip(next))
+            {
+                switch (other)
+                {
+                    case FightStarted or StaffUsed or ActionEnded or CantoStarted or PhaseStarted or BattleEnded:
+                        return false;
+                    case ChapterEventStarted or ChapterEventEnded:
+                        isInEvent = other is ChapterEventStarted;
+                        break;
+                    case Struck or UnitHealed or StatusInflicted or UnitDefeated or ExperienceGained or LevelGained or GoldStolen
+                        or WeaponBroke or ItemObtained when !isInEvent:
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        int TellerOf(BattleForecast forecast)
+        {
+            var (attacker, defender) = (forecast.Attacker.UnitId, forecast.Defender.UnitId);
+            return IsWithPlayer(attacker) || !IsWithPlayer(defender) ? attacker : defender;
+        }
+
+        bool IsWithPlayer(int unitId) => SideOf(before, units[unitId].Army) is Allegiance.Own or Allegiance.Allied;
 
         bool HasWon() => _army == ChapterData.PlayerArmy && after.Outcome == BattleOutcome.Undecided
             && events.Any(other => other is UnitDefeated or UnitLeft) && GameAudio.IsWon(after);

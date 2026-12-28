@@ -2114,7 +2114,7 @@ public partial class InputCheck : Node
         Check(_map.Units.At(new Vector2I(56, 14))?.Unit.Id == guest.Id && _map.Units.At(new Vector2I(59, 12)) is null);
         CheckSounds(
             sounds,
-            "skill critical hit obtained loss cry-1 exp-start level-up stat-gain stat-gain obtained destroyed recover exp-tick exp-tick"
+            "skill critical hit cry-1 exp-start level-up stat-gain stat-gain obtained obtained loss destroyed recover exp-tick exp-tick"
             + " village-gold heal exp-tick cry-1");
         // Nothing is left on the screen but the last message.
         Check(TextOf<MessageWindow>() == "Chapter complete");
