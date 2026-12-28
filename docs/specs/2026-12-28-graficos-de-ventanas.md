@@ -10,7 +10,7 @@ Los datos quedan en `extracted/windows` y `extracted/icons`. Los formatos están
 
 | Dónde | Ventanas | Gráficos |
 | --- | --- | --- |
-| Mapa | terreno, unidad, menús, objetos, armas, pronóstico, avisos de los eventos (oro, objeto, castillo tomado, nombre de castillo), guardar | `menu`, `menu-side`, `terrain`, `unit`, `unit-tail` |
+| Mapa | terreno, unidad, menús, objetos, armas, pronóstico, HP curado al empezar el turno, avisos de los eventos (oro, objeto, castillo tomado, nombre de castillo), guardar | `menu`, `menu-side`, `terrain`, `unit`, `unit-tail` |
 | Cambio de fase | franja con el emblema del ejército | `phase`, `emblem` |
 | Diálogo sobre el mapa y conversaciones | los dos cuadros de texto y sus colas | `dialogue`, `dialogue-tail-up`, `dialogue-tail-down` |
 | Combate en el mapa | una ventana de HP por combatiente, experiencia, y avisos de lo que deja (objeto, oro ganado o robado, arma rota) | `fight`, `experience`, `gauge-empty`, `gauge-full` |
@@ -78,7 +78,8 @@ En los PNG, lo que rodea al patrón es el margen (`margin`), de 16 píxeles. El 
 | Lista de armas y sus datos | 16 × 6 y 11 × 10 | (2, 9) y (19, 4) |
 | Pronóstico | 10 × 19 el rival, o 10 × 13 si se usa un bastón; 4 × 10 el atacante, encima | |
 | HP en el mapa | 12 × 4 cada una | lado a lado |
-| Experiencia en el mapa | 22 × 3 tras un combate, 12 × 3 tras otra acción | |
+| Experiencia en el mapa, tras un combate u otra acción | 22 × 3 | fila 13 |
+| HP que curan al empezar el turno una iglesia, el castillo que se guarda o una habilidad, con el marco y la sombra de la experiencia | 12 × 3 | junto a la unidad |
 | Descripción de un objeto | 10 × 11 | |
 | Elegir la animación | 9 × 10 y 7 × 6 | |
 | Usar un objeto | 9 × 6 | |
@@ -110,7 +111,7 @@ No están en ningún gráfico. La consola le resta un valor al rojo, al verde y 
 | --- | --- | --- | --- |
 | `castle-name` | 32 | 0 a 14 | 15 pasos, en el código |
 | `fight` | 32 | 0 a 11 | 48 líneas en 20 pasos, en el código; empieza una línea antes de la ventana y sigue después de ella |
-| `experience` | 24 | 0 a 9 | 10 pasos, en el código |
+| `experience` | 24 | 0 a 9 | en el código. La curación al empezar el turno pide 24 líneas en 10 pasos (`$85/CB51`). La experiencia pide 32 en 14 (`$85/D385`), y las 24 que ocupa son iguales |
 | `fight-notice` | 32 | 0 a 15 | 16 pasos, en el código (`$85/DAF6`) |
 | `options` | 224 | 0 a 9 | tabla `$80/E98E` |
 | `scene-status` | 80 | 0 a 12 | tabla `$98/ABFC` |
@@ -158,6 +159,7 @@ Con el **juego en Mesen** se comparan, píxel a píxel y con las dos ROMs:
 - las barras de HP, que se ocultan junto con las letras;
 - los demás iconos de objetos y tipos de arma, el icono de curación, las habilidades *Holy* y *Darkness*, que ese menú no lista, y la opción de la IA enemiga;
 - los avisos de los eventos y la ventana de guardar. Usan el marco de los menús, que sí se comparó, pero su tamaño y lugar salen solo de leer el código;
+- la ventana de la curación al empezar el turno, que usa el marco de la experiencia;
 - los avisos de objeto y de oro tras un combate, que abren la misma ventana que el del arma rota;
 - las animaciones de apertura.
 

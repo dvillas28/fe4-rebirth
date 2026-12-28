@@ -411,6 +411,7 @@ public sealed class WindowExtractor(Rom rom)
                 new("castle-name", Shade(lines: 32, steps: 15)),
                 // It starts one line above the window, and is longer than it.
                 new("fight", Shade(lines: 48, steps: 20)[1..33]),
+                // This is the one of the healing when a turn starts. The experience asks for 32 lines in 14 steps, and its first 24 are the same.
                 new("experience", Shade(lines: 24, steps: 10)),
                 // What a fight on the map leaves: an item, gold or a broken weapon, in the window of the experience.
                 new("fight-notice", Shade(lines: 32, steps: 16)),
