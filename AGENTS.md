@@ -99,14 +99,15 @@ dotnet run --project src/Fe4.Extractor -- *.zip extracted fe4_english.smc
 
 ## Versiones
 
-Cada hito de Linear termina en una versión: M1 es `v0.1.0`, M2 es `v0.2.0`, y el juego completo será `v1.0.0`. Un arreglo entre hitos sube el último número: `v0.1.1`.
+Cada hito de Linear termina en una versión: M3 es `v0.3.0`, M4 es `v0.4.0`, y el juego completo será `v1.0.0`. Un arreglo o un avance entre hitos sube el último número: `v0.3.1`. M4.5 no reserva un número: Android ocupa la última versión disponible en `main` cuando esté listo.
 
 Cuando el usuario pide publicar una:
 
-1. En un PR a `dev`, poner el número en `config/version` de `game/project.godot` y actualizar en el README lo que ya se puede hacer.
-2. Abrir un PR de `dev` a `main` titulado `chore: release v0.1.0` e integrarlo con merge commit cuando pase la CI. No necesita otra revisión, porque solo trae tareas ya revisadas. Después de `git fetch origin`, `git diff origin/dev origin/main` no debe mostrar nada.
-3. Crear el tag en el merge commit de ese PR, que entrega `gh pr view <número> --json mergeCommit`: `git tag -a v0.1.0 -m "v0.1.0" <commit>` y `git push origin v0.1.0`.
-4. Desde el commit del tag, ejecutar `tools/heavy.py python3 tools/release.py` según [docs/guide/releases.md](docs/guide/releases.md). Si termina correctamente, probar los dos ZIP verificados y adjuntarlos al publicar con un resumen en español y la lista de PRs. El resumen incluye el texto de `licenses/dotnet-windows.txt`, completo y sin traducir, porque quien descarga desde Releases no pasa por el README. Para v0.3.0, usar `gh release create v0.3.0 dist/$(git rev-parse HEAD)/FE4-{linux,windows}-x86_64.zip --verify-tag --title v0.3.0 --notes-file <resumen> --generate-notes`. Solo lleva `--prerelease` si la versión no se puede jugar, porque GitHub no muestra las preliminares en la página principal.
+1. En un PR a `dev`, poner el número en `config/version` de `game/project.godot`, escribir el resumen en español en `docs/releases/v0.4.0.md` y actualizar en el README lo que ya se puede hacer. El resumen lleva la línea `<!-- pre-release -->` solo si la versión no se puede jugar.
+2. Abrir un PR de `dev` a `main` titulado `chore: release v0.4.0` e integrarlo con merge commit cuando pasen la CI y *Release*, que arma los dos ZIP y los abre en Linux y en Windows. No necesita otra revisión, porque solo trae tareas ya revisadas. Después de `git fetch origin`, `git diff origin/dev origin/main` no debe mostrar nada.
+3. Esperar a que *Release* termine en `main`. Vuelve a armar y a probar los ZIP, y solo entonces crea el tag en el merge commit y publica la versión con el resumen, el aviso de .NET, la lista de PRs y los ZIP. Si falla, no queda ningún tag: se corrige la causa y se vuelve a ejecutar. Los detalles están en [docs/guide/releases.md](docs/guide/releases.md).
+
+Si el número ya tiene tag, *Release* no publica nada y lo dice. Así se puede llevar solo documentación a `main`.
 
 Un tag publicado no se mueve: si algo salió mal, se publica otra versión. Nunca se adjuntan ROMs, datos extraídos ni exportaciones de prueba, que incluyen rutas de la máquina.
 
