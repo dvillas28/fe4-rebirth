@@ -6,7 +6,7 @@ pixel that the two faces and the windows leave free has to match, in 30 frames i
 row, and those that move, the water of the fountain and the torches of the hallway,
 have to show all their frames, each for as long as extracted.
 
-Needs Pillow and Mesen. See README.md.
+Needs Pillow and Mesen. See docs/guide/comparisons.md.
 """
 
 import json

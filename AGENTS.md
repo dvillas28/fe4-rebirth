@@ -1,6 +1,6 @@
 # Qué estamos construyendo
 
-Un remake de *Fire Emblem: Genealogy of the Holy War* en Godot con C#, con las reglas del original. Alcance y decisiones en [SPEC.md](SPEC.md); instalación y comandos en [README.md](README.md).
+Un remake de *Fire Emblem: Genealogy of the Holy War* en Godot con C#, con las reglas del original. Alcance y decisiones en [SPEC.md](SPEC.md); instalación en [README.md](README.md) y comandos en [docs/guide](docs/guide/development.md).
 
 # Stack y estructura
 
@@ -13,6 +13,8 @@ Un remake de *Fire Emblem: Genealogy of the Holy War* en Godot con C#, con las r
 - `tools`: chequeos.
 - `docs/specs`, `docs/plans`: un spec y un plan por funcionalidad, `AAAA-MM-DD-tema.md`.
 - `docs/PRUEBAS.md`: pruebas hechas a mano en el juego.
+- `docs/guide`: cómo jugar, desarrollar, comparar con el original y publicar. El README solo presenta el proyecto y enlaza aquí.
+- `docs/images`: capturas del README. Solo pantallas completas del juego, aprobadas por el usuario.
 
 # Ciclo de una tarea
 
@@ -61,7 +63,7 @@ Todo commit posterior al informe se revisa antes de integrar. Basta con revisar 
 
 # Reglas de código
 
-- Código, comentarios, commits, `README.md` y plantillas de issues en inglés. El resto de la documentación y los tickets, en español.
+- Código, comentarios, commits, `README.md`, `docs/guide` y plantillas de issues en inglés. El resto de la documentación y los tickets, en español.
 - Las advertencias del compilador son errores.
 - Las pruebas de `Fe4.Core` arman sus propios datos y corren sin ROM.
 - El azar se recibe como dependencia. Nada usa `System.Random` ni estado global.
@@ -104,7 +106,7 @@ Cuando el usuario pide publicar una:
 1. En un PR a `dev`, poner el número en `config/version` de `game/project.godot` y actualizar en el README lo que ya se puede hacer.
 2. Abrir un PR de `dev` a `main` titulado `chore: release v0.1.0` e integrarlo con merge commit cuando pase la CI. No necesita otra revisión, porque solo trae tareas ya revisadas. Después de `git fetch origin`, `git diff origin/dev origin/main` no debe mostrar nada.
 3. Crear el tag en el merge commit de ese PR, que entrega `gh pr view <número> --json mergeCommit`: `git tag -a v0.1.0 -m "v0.1.0" <commit>` y `git push origin v0.1.0`.
-4. Desde el commit del tag, ejecutar `tools/heavy.py python3 tools/release.py` según el README. Si termina correctamente, probar los dos ZIP verificados y adjuntarlos al publicar con un resumen en español y la lista de PRs. El resumen incluye el texto de `licenses/dotnet-windows.txt`, completo y sin traducir, porque quien descarga desde Releases no pasa por el README. Para v0.1.0, usar `gh release create v0.1.0 dist/$(git rev-parse HEAD)/FE4-{linux,windows}-x86_64.zip --verify-tag --prerelease --title v0.1.0 --notes-file <resumen> --generate-notes`. Desde `v1.0.0` va sin `--prerelease`.
+4. Desde el commit del tag, ejecutar `tools/heavy.py python3 tools/release.py` según [docs/guide/releases.md](docs/guide/releases.md). Si termina correctamente, probar los dos ZIP verificados y adjuntarlos al publicar con un resumen en español y la lista de PRs. El resumen incluye el texto de `licenses/dotnet-windows.txt`, completo y sin traducir, porque quien descarga desde Releases no pasa por el README. Para v0.3.0, usar `gh release create v0.3.0 dist/$(git rev-parse HEAD)/FE4-{linux,windows}-x86_64.zip --verify-tag --title v0.3.0 --notes-file <resumen> --generate-notes`. Solo lleva `--prerelease` si la versión no se puede jugar, porque GitHub no muestra las preliminares en la página principal.
 
 Un tag publicado no se mueve: si algo salió mal, se publica otra versión. Nunca se adjuntan ROMs, datos extraídos ni exportaciones de prueba, que incluyen rutas de la máquina.
 

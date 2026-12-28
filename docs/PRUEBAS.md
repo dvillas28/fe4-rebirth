@@ -1,6 +1,6 @@
 # Pruebas a mano
 
-Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio.
+Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
 ## 2026-12-27: los avisos de un evento salen al terminar (DAN-162)
 

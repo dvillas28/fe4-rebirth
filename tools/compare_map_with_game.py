@@ -11,7 +11,7 @@ change to the map as it starts: the game puts those of each owner, which come
 from extracted/chapters/prologue.json. Exits with 1 if anything differs, or if
 part of the map was not seen.
 
-Needs Mesen 2.1.1, Pillow and the extracted data. See README.md.
+Needs Mesen 2.1.1, Pillow and the extracted data. See docs/guide/comparisons.md.
 """
 
 import json

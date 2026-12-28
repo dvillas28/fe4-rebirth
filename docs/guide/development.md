@@ -1,0 +1,36 @@
+# Development
+
+The rest of the documentation is in Spanish. The scope and the decisions of the project are in [SPEC.md](../../SPEC.md); the way of working, in [AGENTS.md](../../AGENTS.md); and the progress, in [Linear](https://linear.app/daniel-villasenor/project/fe4-rebirth-88971e5811d0).
+
+## Commands
+
+You need the .NET 10 SDK and Godot 4.8 (.NET version). From the root of the repository:
+
+```sh
+# Extract the data to extracted/ (the English ROM is optional and adds names, descriptions and dialogue in English)
+dotnet run --project src/Fe4.Extractor -- <Japanese ROM> extracted [English ROM]
+
+dotnet test                 # the tests that read data need both ROMs in the root
+dotnet build && godot --headless --path game --import && godot --path game
+tools/check.sh              # every check, before merging
+tools/heavy.py <command>    # run something heavy when no other heavy task is running
+```
+
+`tools/check.sh` and the comparisons that open the emulator wait for their turn: only one runs at a time among all the worktrees. They do not start with less than 2 GB of available memory.
+
+The game uses [Noto Sans JP Regular 2.004](https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf) as a fallback for Japanese. It is distributed with its [SIL Open Font License 1.1](../../game/Fonts/OFL.txt). The `--import` step prepares the font after cloning or updating the project.
+
+The extractor writes to `extracted/audio` the map music of the prologue and the effects of the map cursor (`map-cursor`), the menu cursor (`menu-cursor`), confirming and canceling. They are 16-bit stereo WAV files at 32 kHz. The `smpl` block marks the loop of the music, with an inclusive end. The conversion uses the [SPC libraries](../../native/spc/README.md) included for Linux and Windows x64.
+
+To compare the game with the original, see [Comparisons](comparisons.md). To export it or prepare a release, see [Exports and releases](releases.md).
+
+## Folders
+
+| Folder | Contents |
+| --- | --- |
+| `src/Fe4.Core` | Data and rules of the game, without Godot dependencies |
+| `src/Fe4.Extraction` | Shared library that extracts and installs the data |
+| `src/Fe4.Extractor` | Terminal command, and the extractor sources that the library compiles |
+| `game` | Godot project |
+| `tests` | Tests |
+| `tools` | Checks |
