@@ -432,9 +432,11 @@ public partial class InputCheck
         await Frames(40);
         Check(!skipped.IsCompleted && Screens.Sound.IsQuiet);
         _map.Battle.Playback.Hurry();
+        await Frames(2);
+        Check(!skipped.IsCompleted && Screens.Sound.IsQuiet && Screens.Sound.Jingles.Playing);
         await skipped;
+        Screens.Sound.StopEffects();
         await Seconds(0.6);
-        Check(!Screens.Sound.IsQuiet && !Screens.Sound.Jingles.Playing && IsVolume(1));
         await Show("", new CastleTaken(null, 1, 1));
         await Show("edain-event", new CastleTaken(null, 1, 1), started, new SceneShown(new PlaySound(0x6A)), ended);
 

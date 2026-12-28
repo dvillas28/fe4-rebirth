@@ -174,6 +174,15 @@ public partial class BattleControl : Node
             return;
         }
 
+        // In the original, these hurry a notice too. Here they do nothing else meanwhile.
+        if (Playback.IsInHurriableNotice
+            && @event is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X or JoyButton.Y or JoyButton.Start })
+        {
+            GetViewport().SetInputAsHandled();
+            Playback.Hurry();
+            return;
+        }
+
         Action? action = @event.IsActionPressed("unit_sheet") ? OpenOrCloseSheet
             : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
