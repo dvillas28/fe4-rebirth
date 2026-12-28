@@ -10,7 +10,9 @@ Al integrar en `main`, GitHub arma los dos ZIP, los abre en Linux y en Windows y
 - **Leer el texto de una captura con OCR.** Sirve aunque cambie el diseño, pero hay que instalar un programa en cada sistema y puede leer mal.
 - **Comparar la pantalla con una imagen de referencia (elegida).** Godot sabe grabar sus propios cuadros con `--write-movie`, también en el ejecutable que se publica, así que no hay código de prueba en el juego. La pantalla no tiene animaciones ni datos de la ROM.
 
-La grabación usa un audio simulado y toma la imagen que dibuja el juego, no el escritorio. Por eso no prueba el sonido ni una partida.
+La grabación usa un audio simulado y toma la imagen que dibuja el juego, no el escritorio. Por eso no prueba el sonido ni una partida. Los servidores no tienen tarjeta gráfica: Linux dibuja con OpenGL y Windows con Direct3D 12, los dos por software. Vulkan, que es lo primero que intenta el juego, no se prueba ahí.
+
+La ventana mide 1280 × 720, y el escritorio del servidor de Windows, menos. Se agranda antes de abrir el juego, porque si no Godot la reduce y la imagen sale borrosa.
 
 Se toleran hasta 40 píxeles distintos, porque cada controlador gráfico suaviza las letras a su modo. Borrar solo el «0%» de la barra ya pasa ese límite. Si la pantalla cambia a propósito, hay que actualizar la referencia, y el PR que la cambia lo avisa.
 
@@ -20,7 +22,7 @@ A los servidores se les quita .NET antes de abrir el ZIP. Además se abre el mis
 
 Las reglas del repositorio no dejan mover ni borrar un tag `v*`. Crear primero el tag, como a mano, dejaría el número perdido si algo falla después.
 
-Se crea un borrador, que no tiene tag. Se sube todo, se comparan los SHA-256 con los archivos probados y se publica el borrador. GitHub crea el tag en ese paso, el único que se ve desde fuera. Un intento nuevo borra el borrador que dejó el anterior, pero nunca uno escrito por una persona. El tag queda sin mensaje propio, a diferencia de los anteriores.
+Se crea un borrador, que no tiene tag. Se sube todo, se comparan los SHA-256 con los archivos probados y se publica el borrador. GitHub crea el tag en ese paso, el único que se ve desde fuera. Un intento nuevo borra el borrador que dejó el anterior, pero nunca uno escrito por una persona. El borrador se maneja por su número, porque la lista de releases tarda en mostrar uno recién creado. El tag queda sin mensaje propio, a diferencia de los anteriores.
 
 Dos integraciones seguidas esperan su turno, y la segunda encuentra el tag de la primera. Si hay tres, GitHub solo conserva la última en espera, que incluye los cambios de la que se descarta.
 
