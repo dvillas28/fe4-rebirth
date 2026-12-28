@@ -31,6 +31,7 @@ public sealed class IconExtractorTests(ExtractedDataFixture fixture) : IClassFix
     [InlineData("options", 9)]
     [InlineData("hand", 1)]
     [InlineData("next", 2)]
+    [InlineData("next-conversation", 2)]
     public void SheetsHaveTheirIcons(string name, int count)
     {
         var sheet = fixture.Icons.Sheets[name];

@@ -28,8 +28,8 @@ PLAYER, EVANS = 0, 1
 STEEL_SWORD, IRON_LANCE = 1, 28
 NO_LETTERS = ("--snes.hideBgLayer3=true", "--snes.hideSprites=true")
 # In the fight that fills the screen, the portraits and the numbers are in the layer of the fighters.
-OPTIONS = {"scene": (*NO_LETTERS, "--snes.hideBgLayer1=true"), "icons": (), "arrow": ()}
-PARTS = ("map", "castles", "scene", "opening", "icons", "arrow")
+OPTIONS = {"scene": (*NO_LETTERS, "--snes.hideBgLayer1=true"), "icons": (), "map-arrow": (), "conversation-arrow": ()}
+PARTS = ("map", "castles", "scene", "opening", "icons", "map-arrow", "conversation-arrow")
 MIRRORED, TURNED = 0x4000, 0x8000
 # The tiles of the map in three corners of each kind of window: the first, the last of the first row, and the last of all.
 CORNERS = {
@@ -280,13 +280,19 @@ class Comparison:
             self.check_icon(screen, "items", self.icon_data["items"][item])
         self.check_icon(screen, "weapon-types", 0)
 
-    def arrow(self, folder):
+    def conversation_arrow(self, folder):
+        self.check_arrow(folder, "next-conversation")
+
+    def map_arrow(self, folder):
+        self.check_arrow(folder, "next")
+
+    def check_arrow(self, folder, sheet):
         shots = [Screen(folder, f"arrow-{i}") for i in range(16)]
         for i in range(2):
-            screen = next((shot for shot in shots if self.places(shot, load_icon("next", i))), None)
+            screen = next((shot for shot in shots if self.places(shot, load_icon(sheet, i))), None)
             if not screen:
-                sys.exit(f"The arrow {i} is not in any capture.")
-            self.check_icon(screen, "next", i)
+                sys.exit(f"The arrow {i} of {sheet} is not in any capture.")
+            self.check_icon(screen, sheet, i)
 
     @staticmethod
     def places(screen, icon, left=0):
@@ -349,7 +355,7 @@ def main():
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "part").write_text(part)
             emulator.run("capture_windows.lua", folder, rom, OPTIONS.get(part, NO_LETTERS))
-            getattr(comparison, part)(folder)
+            getattr(comparison, part.replace("-", "_"))(folder)
     print(f"{comparison.windows} windows and icons, {comparison.pixels} pixels. No differences.")
 
 

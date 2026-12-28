@@ -120,6 +120,8 @@ La franja de fase es la única que mezcla: cada píxel es la mitad del color de 
 - La barra de HP tiene dos puntas y seis baldosas entre ellas. Se llena en 60 pasos: 6 por cada punta y 8 por cada baldosa. Cuando baja usa otros colores (`falling`): los cuatro últimos de la primera paleta del mapa.
 - Los avisos se abren desde 4 baldosas de ancho. Los diálogos se despliegan en 8 pasos.
 
+La flecha que pide un botón parpadea entre dos dibujos. En el mapa usa la paleta de los sprites (`$8C/9D00`). En las conversaciones con fondo, ocho colores de `$8C/9700` y los ocho últimos del cuadro de diálogo. Son `next` y `next-conversation`.
+
 ## Traducción
 
 Project Naga trae los mismos marcos, paletas, sombras e iconos en las mismas direcciones: solo reemplaza la letra y la hoja de etiquetas. Todo se extrae de la ROM japonesa, y la comparación se puede repetir con `--english`.
@@ -141,7 +143,7 @@ Con el **juego en Mesen** se comparan, píxel a píxel y con las dos ROMs:
 - cuadros de diálogo del mapa con sus colas, los de la primera conversación, y el nombre del castillo;
 - estado, experiencia, subida de nivel y mensaje del combate a pantalla completa;
 - opciones;
-- mano, flecha, 18 habilidades, 8 opciones, evasión, y los iconos de la espada de acero, la lanza de hierro y el tipo espada.
+- mano, la flecha del mapa y la de las conversaciones, 18 habilidades, 8 opciones, evasión, y los iconos de la espada de acero, la lanza de hierro y el tipo espada.
 
 **Sin comparar con el juego**, solo con el desensamblado:
 

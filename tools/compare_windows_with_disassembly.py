@@ -312,6 +312,9 @@ def compare_icons(source, comparison, colors):
     cursor_colors = source.values("engine/core/graphics/palettes.asm", "aMapAndCastleSpriteOAMPalettes", 16)
     comparison.picture(ICONS, "hand", sheet([0x02], cursors, cursor_colors))
     comparison.picture(ICONS, "next", sheet([0x0A, 0x08], cursors, cursor_colors))
+    vendor = source.values("engine/core/graphics/palettes.asm", "aCastleVendorOAMPalettes", 8)
+    dialogue = source.values("engine/menus/window_graphics.asm", "aDialogueBoxPalette", 16)
+    comparison.picture(ICONS, "next-conversation", sheet([0x0A, 0x08], cursors, vendor + dialogue[8:]))
     labels = numbered(0x180, source.tiles("gfx/build/C00A2B/gcMenuLabelsAndIcons.2bpp.png"))
     for name, tile in (("avoid", 0x1DB), ("recovery", 0x1EA)):
         comparison.picture(ICONS, name, draw([[(tile, 0, False, False)]], labels, [colors[:4]]))

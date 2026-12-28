@@ -65,6 +65,29 @@ local function goToFight()
   tap("a", 250)
 end
 
+-- From a tile without units.
+local function endTurn()
+  tap("a", 60)
+  tap("up", 40)
+  press({a = true})
+  pause(4)
+  press({})
+end
+-- The first one with two windows on the map, in the enemy phase.
+local function waitForDialogue()
+  waitFor("dialogue", "a", function() return tile(1, 1) == 0x304 and tile(1, 19) == 0x304 and tile(10, 8) == 0x32A and tile(18, 18) == 0x328 end)
+  press({})
+end
+-- It blinks between its two pictures.
+local function shootArrow()
+  press({})
+  pause(300)
+  for i = 0, 15 do
+    shoot("arrow-" .. i)
+    pause(4)
+  end
+end
+
 local parts = {}
 
 function parts.map()
@@ -98,11 +121,7 @@ function parts.map()
   tap("a", 120)
   move(54, 13)
   shoot("before-phase")
-  tap("a", 60)
-  tap("up", 40)
-  press({a = true})
-  pause(4)
-  press({})
+  endTurn()
   waitFor("banner", "select", function() return tile(1, 0) == 0x308 end)
   pause(40)
   shoot("enemy-phase")
@@ -110,8 +129,7 @@ function parts.map()
   waitFor("message", "a", function() return emu.readWord(SCENE_WINDOWS + (16 * 32 + 9) * 2, emu.memType.snesVideoRam) & 0x3FF == 0xE3 end)
   pause(60)
   shoot("scene-message")
-  waitFor("dialogue", "a", function() return tile(1, 1) == 0x304 and tile(1, 19) == 0x304 and tile(10, 8) == 0x32A and tile(18, 18) == 0x328 end)
-  press({})
+  waitForDialogue()
   pause(30)
   shoot("dialogue", MAP_WINDOWS)
 end
@@ -176,21 +194,23 @@ function parts.icons()
   shoot("weapon-icons")
 end
 
-function parts.arrow()
+parts["conversation-arrow"] = function()
   waitFor("conversation", "a", function() return frame > 2215 end)
-  press({})
-  pause(300)
-  -- It blinks between its two pictures.
-  for i = 0, 15 do
-    shoot("arrow-" .. i)
-    pause(4)
-  end
+  shootArrow()
+end
+
+parts["map-arrow"] = function()
+  pause(60)
+  move(54, 13)
+  endTurn()
+  waitForDialogue()
+  shootArrow()
 end
 
 local file = assert(io.open(OUTPUT .. "part", "r"))
 local part = file:read("a")
 file:close()
-if part == "opening" or part == "arrow" then
+if part == "opening" or part == "conversation-arrow" then
   MAP_FRAME = OPENING_FRAMES
   STORY_FRAMES = OPENING_FRAMES
 end

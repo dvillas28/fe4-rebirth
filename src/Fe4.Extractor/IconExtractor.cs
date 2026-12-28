@@ -47,6 +47,9 @@ public sealed class IconExtractor(Rom rom)
     // The pointing hand, and the arrow that asks for a button, which blinks between two pictures.
     private const int Cursors = 0xDE40C0;
     private const int CursorColors = 0x8C9D00;
+    // In the conversations with a backdrop, the arrow has eight colors of its own and the last eight of the dialogue window.
+    private const int ConversationColors = 0x8C9700;
+    private const int DialogueColors = 0xDE6200;
     private const int Hand = 0x02;
     private static readonly int[] NextArrows = [0x0A, 0x08];
 
@@ -85,6 +88,7 @@ public sealed class IconExtractor(Rom rom)
 
     public ExtractedIcons Extract()
     {
+        const int half = TileGraphics.BytesPerPalette / 2;
         var options = Decompressor.Decompress(rom, rom.Pointer(OptionGraphics), OptionGraphicsSize);
         var labels = new TileSheet().Add(FirstLabel, WindowExtractor.Deepen(Decompressor.Decompress(rom, rom.Pointer(Labels), LabelsSize)))
             .Color(0, 0, rom.Bytes(LabelColors, 8));
@@ -100,6 +104,8 @@ public sealed class IconExtractor(Rom rom)
                     options, FirstOption, OptionColors, [.. Enumerable.Range(0, OptionCount).Select(option => rom.Word(OptionPlaces + option * 2))]),
                 ["hand"] = Draw(rom.Bytes(Cursors, SheetSize(8)), 0, CursorColors, [Hand]),
                 ["next"] = Draw(rom.Bytes(Cursors, SheetSize(8)), 0, CursorColors, NextArrows),
+                ["next-conversation"] = Draw(
+                    rom.Bytes(Cursors, SheetSize(8)), 0, [.. rom.Bytes(ConversationColors, half), .. rom.Bytes(DialogueColors + half, half)], NextArrows),
                 ["avoid"] = labels.Draw(1, Avoid),
                 ["recovery"] = labels.Draw(1, Recovery),
             });
@@ -147,9 +153,12 @@ public sealed class IconExtractor(Rom rom)
     private static int SheetSize(int slots) => slots * TilesPerIcon * TilesPerIcon * TileGraphics.BytesPerTile;
 
     /// <summary>Draws the icons that start in each tile, in rows of <see cref="IconData.Columns"/>.</summary>
-    private Image Draw(ReadOnlySpan<byte> graphics, int first, int colors, int[] places)
+    private Image Draw(ReadOnlySpan<byte> graphics, int first, int colors, int[] places) =>
+        Draw(graphics, first, rom.Bytes(colors, TileGraphics.BytesPerPalette), places);
+
+    private static Image Draw(ReadOnlySpan<byte> graphics, int first, ReadOnlySpan<byte> colors, int[] places)
     {
-        var sheet = new TileSheet().Add(first, graphics).Color(0, 0, rom.Bytes(colors, TileGraphics.BytesPerPalette));
+        var sheet = new TileSheet().Add(first, graphics).Color(0, 0, colors);
         var columns = Math.Min(places.Length, IconData.Columns) * TilesPerIcon;
         var rows = (places.Length + IconData.Columns - 1) / IconData.Columns * TilesPerIcon;
         var entries = new int[columns * rows];
