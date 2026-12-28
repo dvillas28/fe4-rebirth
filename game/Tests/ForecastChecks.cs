@@ -117,6 +117,9 @@ public partial class InputCheck
             seen.Add(WeaponShown);
             await device.ChangeWeapon(true);
             Check(_map.Cursor.Tile == Barbarian);
+            // The javelin is thrown from farther away, and the others need him at its side.
+            var way = (_map.Units.GhostTile ?? Sigurd) - Barbarian;
+            Check(Math.Abs(way.X) + Math.Abs(way.Y) == (WeaponShown == "Javelin" ? 2 : 1));
         }
 
         Check(seen.Count == 3 && WeaponShown == first);

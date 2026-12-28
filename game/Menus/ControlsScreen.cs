@@ -46,7 +46,7 @@ public partial class ControlsScreen : GameWindow
                 new("Change the weapon (modern)", "Click ‹ or ›", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
                 new("Go back", "Right click or Back", "Esc, Backspace or X", "B", "cancel"),
             ],
-            ("Classic", "Choose the unit and the tile where it goes. Then choose Attack, the weapon and the enemy."),
+            ("Classic", "Choose the unit and the tile where it goes. Then choose Attack, the weapon and the enemy. In the forecast, left and right change the weapon, and up and down change the enemy."),
             ("Modern", "Choose the unit and then the enemy. The unit goes to the tile that takes the least movement, with a weapon that reaches from there."),
             ("Both", "You can always use either one. Healing with a staff works in the same two ways."))
         {
