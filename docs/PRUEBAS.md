@@ -11,7 +11,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 1. En Mesen 2.1.1, con la ROM japonesa y las animaciones de combate apagadas, llevar a Sigurd a atacar en (51, 14). Al terminar la pelea, guardar el estado y escribir en la memoria qué dejó: un objeto, oro ganado, oro perdido, un arma rota o los cuatro. Con un script temporal, anotar los cuadros en que se abre cada ventana, suena y se cierra. Repetirlo pulsando sin parar A, B, X, Y y Start.
 2. Repetir la pelea sin tocar el resultado: Sigurd empieza con 99 de experiencia y un solo uso en la espada, sube de nivel y la rompe.
 3. En otra partida, visitar la aldea de (28, 30) con Sigurd puesto en (28, 28), y cambiar la ventana del oro por la del castillo justo antes de que el original la cree. Medirla sin botones, con cada botón, con varias pulsaciones, con A mantenido y con una pulsación tardía.
-4. `InputCheck`: `CheckFightNotices` mide cada aviso, los cuatro seguidos, tras subir de nivel, en dos combates y cuando ataca un enemigo. También rompe una espada en un combate real mientras se pulsa cada botón, y en otro en que Sigurd sube de nivel, como en el paso 2. `CheckCastleNotice` toma un castillo de verdad y apura el aviso con ratón, teclado y mando.
+4. `InputCheck`: `CheckFightNotices` mide cada aviso, los cuatro seguidos, tras subir de nivel, en dos combates, cuando ataca un enemigo, con robos repetidos y cuando alguien cae. También rompe una espada en un combate real mientras se pulsa cada botón, y en otro en que Sigurd sube de nivel, como en el paso 2. `CheckCastleNotice` toma un castillo de verdad y apura el aviso con ratón, teclado y mando.
 
 **Esperado:** los mismos cuadros en los dos, con dos de margen, y ningún sonido cortado.
 
@@ -26,7 +26,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 La diferencia son los 16 cuadros en que la ventana espera, abierta, mientras baja la música. Pasa una vez por combate, y la subida de nivel también cuenta. Entre un aviso y el siguiente hay 8 cuadros. Ningún botón cambia estas duraciones. Los avisos salen en este orden: oro ganado, oro perdido, objeto y arma rota.
 
-Los dos robos se midieron también con un enemigo atacando, durante la revisión del PR: el aviso sigue siendo de ganancia o de pérdida según el bando del jugador, no según quién ataca.
+Los dos robos se midieron también con un enemigo atacando, durante la revisión del PR: el aviso sigue siendo de ganancia o de pérdida según el bando del jugador, no según quién ataca. También se vio ahí que el oro que alguien roba varias veces en un combate sale en un solo aviso, y que lo ganado no se anuncia si quien lo ganó cae.
 
 | Botón en el aviso del castillo | Cuadros |
 | --- | --- |

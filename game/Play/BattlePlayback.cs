@@ -110,6 +110,8 @@ public partial class BattlePlayback : Node
         VillageClosed? unpaid = null;
         // As in the original, what a fight leaves is told at its end, after the experience, and in this order.
         List<(int Place, string Text, bool IsGain)> leftovers = [];
+        // By thief: all that each one takes in the fight is told at once.
+        Dictionary<int, (string Name, int Amount)> stolenGold = [];
         var isLeaving = false;
         for (var i = 0; i < events.Count; i++)
         {
@@ -220,8 +222,8 @@ public partial class BattlePlayback : Node
                     await ShowOver(healed.UnitId, $"+{recovered}", Healed, count, seconds);
                     break;
                 case GoldStolen stolen:
-                    var isGain = stolen.UnitId == _teller;
-                    leftovers.Add((isGain ? 0 : 1, $"{Names.Of(units[stolen.UnitId])} stole {stolen.Amount} gold", isGain));
+                    var earlier = stolenGold.GetValueOrDefault(stolen.UnitId).Amount;
+                    stolenGold[stolen.UnitId] = (Names.Of(units[stolen.UnitId]), earlier + stolen.Amount);
                     break;
                 case WeaponBroke broke:
                     leftovers.Add((3, $"{Names.Of(before.Unit(broke.UnitId).Inventory[broke.Slot].Item)} broke", false));
@@ -236,6 +238,12 @@ public partial class BattlePlayback : Node
                     await ShowOver(ended.UnitId, $"{Spaced(ended.Status)} ended", Colors.White);
                     break;
                 case UnitDefeated defeated:
+                    // The original does not tell what whoever falls had gained, but it does tell what the player's side lost.
+                    if (defeated.UnitId == _teller)
+                    {
+                        stolenGold.Remove(defeated.UnitId);
+                    }
+
                     await ShowDefeat(defeated, units);
                     break;
                 case ExperienceGained gained:
@@ -373,15 +381,21 @@ public partial class BattlePlayback : Node
                     throw new NotSupportedException($"The game does not show {happened.GetType().Name} yet.");
             }
 
-            if (leftovers.Count > 0 && !GoesOn(i + 1))
+            if (leftovers.Count + stolenGold.Count > 0 && !GoesOn(i + 1))
             {
                 EndFight();
+                foreach (var (thief, (name, amount)) in stolenGold)
+                {
+                    leftovers.Add((thief == _teller ? 0 : 1, $"{name} stole {amount} gold", thief == _teller));
+                }
+
                 foreach (var (_, text, isGain) in leftovers.OrderBy(notice => notice.Place))
                 {
                     await ShowFightNotice(text, isGain);
                 }
 
                 leftovers.Clear();
+                stolenGold.Clear();
             }
         }
 

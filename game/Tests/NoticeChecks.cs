@@ -286,26 +286,36 @@ public partial class InputCheck
         var lost = new GoldStolen(foe.Id, sigurd.Id, 100);
         var broke = new WeaponBroke(sigurd.Id, 0);
         var level = new LevelGained(sigurd.Id, 5, new Stats(1, 0, 0, 0, 0, 0, 0, 0));
-        const int LaterGain = FightGainFrames - LowerMusicFrames;
-        const int LaterLoss = FightLossFrames - LowerMusicFrames;
-        // How long each notice lasts, how much of it goes before its sound, and which one it is.
-        (int, int, string)[] gain = [(FightGainFrames, LowerMusicFrames, "obtained")];
-        (int, int, string)[] loss = [(FightLossFrames, LowerMusicFrames, "loss")];
-        (BattleEvent[] Events, (int, int, string)[] Notices)[] cases =
+        var gotIt = $"Got {Names.Of(item)}";
+        var brokeIt = $"{Names.Of(item)} broke";
+        // How long each notice lasts, how much of it goes before its sound, which one it is, and what it says.
+        (int, int, string, string) Gain(string text) => (FightGainFrames, LowerMusicFrames, "obtained", text);
+        (int, int, string, string) Loss(string text) => (FightLossFrames, LowerMusicFrames, "loss", text);
+        (int, int, string, string) Later((int Frames, int Silent, string Sound, string Text) first) =>
+            (first.Frames - LowerMusicFrames, 0, first.Sound, first.Text);
+        string Stole(BattleUnit thief, int amount) => $"{Names.Of(thief)} stole {amount} gold";
+        (BattleEvent[] Events, (int, int, string, string)[] Notices)[] cases =
         [
-            ([begun, got], gain),
-            ([begun, stole], gain),
-            ([begun, lost], loss),
-            ([begun, broke], loss),
-            ([healed, broke], loss),
+            ([begun, got], [Gain(gotIt)]),
+            ([begun, stole], [Gain(Stole(sigurd, 100))]),
+            ([begun, lost], [Loss(Stole(foe, 100))]),
+            ([begun, broke], [Loss(brokeIt)]),
+            ([healed, broke], [Loss(brokeIt)]),
             // Told in the order of the original, whatever the one in which they happened.
-            ([begun, broke, lost, stole, got], [.. gain, (LaterLoss, 0, "loss"), (LaterGain, 0, "obtained"), (LaterLoss, 0, "loss")]),
-            ([begun, broke, level], [(LaterLoss, 0, "loss")]),
+            (
+                [begun, broke, lost, stole, got],
+                [Gain(Stole(sigurd, 100)), Later(Loss(Stole(foe, 100))), Later(Gain(gotIt)), Later(Loss(brokeIt))]),
+            ([begun, broke, level], [Later(Loss(brokeIt))]),
             // When an enemy attacks, it is still what the player's side gains or loses.
-            ([attacked, lost], loss),
-            ([attacked, stole], gain),
+            ([attacked, lost], [Loss(Stole(foe, 100))]),
+            ([attacked, stole], [Gain(Stole(sigurd, 100))]),
+            // All that each one takes is told at once.
+            ([attacked, lost, stole, lost], [Gain(Stole(sigurd, 100)), Later(Loss(Stole(foe, 200)))]),
+            // Whoever falls gains nothing, but what was lost is lost.
+            ([begun, stole, new UnitDefeated(sigurd.Id, foe.Id, Defeat.Died)], []),
+            ([begun, lost, stole, new UnitDefeated(foe.Id, sigurd.Id, Defeat.Died)], [Gain(Stole(sigurd, 100)), Later(Loss(Stole(foe, 100)))]),
             // Each fight of an enemy phase begins with the music as it was. The experience ends the one before.
-            ([begun, broke, new ExperienceGained(sigurd.Id, 1), begun, lost], [.. loss, .. loss]),
+            ([begun, broke, new ExperienceGained(sigurd.Id, 1), begun, lost], [Loss(brokeIt), Loss(Stole(foe, 100))]),
         ];
         foreach (var (events, expected) in cases)
         {
@@ -329,11 +339,11 @@ public partial class InputCheck
         }
 
         // As measured in the original, where it goes up a level too.
-        await Fight(ExperienceWindow.PerLevel - 1, LaterLoss, " after a new level", () => Frames(1));
+        await Fight(ExperienceWindow.PerLevel - 1, FightLossFrames - LowerMusicFrames, " after a new level", () => Frames(1));
 
         FighterForecast FighterOf(int id) => new(id, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
 
-        async Task Watch(BattleEvent[] events, (int, int, string)[] expected)
+        async Task Watch(BattleEvent[] events, (int, int, string, string)[] expected)
         {
             await OpenGame();
             var scale = Engine.TimeScale;
@@ -364,8 +374,9 @@ public partial class InputCheck
             Check(isQuiet, "the music is not low under a notice");
             Check(notices.Seen.Count == expected.Length, $"{notices.Seen.Count} notices were seen, not {expected.Length}");
             CheckSounds(heard.Where(name => name is "obtained" or "loss"), string.Join(" ", expected.Select(notice => notice.Item3)));
-            foreach (var (seen, (lasts, silent, _)) in notices.Seen.Zip(expected))
+            foreach (var (seen, (lasts, silent, _, text)) in notices.Seen.Zip(expected))
             {
+                Check(seen.Text == text, $"it was told \"{seen.Text}\", not \"{text}\"");
                 CheckFrames(seen.Text, seen.Frames, lasts);
                 CheckFrames($"{seen.Text}, until its sound,", seen.SoundAt, silent);
             }
