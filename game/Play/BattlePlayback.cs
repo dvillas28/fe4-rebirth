@@ -16,6 +16,10 @@ public partial class BattlePlayback : Node
     private const int SpeedToWalkFast = 5;
 
     private const double MessageTime = 0.9;
+    // The original's, for what an event or a village gives, and what a button takes off, once.
+    private const double GiftTime = 148.0 / 60;
+    private const double VillageGoldTime = 181.0 / 60;
+    private const double HurriedNoticeTime = 60.0 / 60;
     private const double EndTime = 2;
     private const double StrikeTime = 0.55;
     private const double HealedTime = 0.35;
@@ -39,6 +43,8 @@ public partial class BattlePlayback : Node
     private HashSet<int> _involved = [];
     private BattleSession _session = null!;
     private bool _isHurried;
+    // Hurrying a notice does not cut its sound.
+    private bool _isInNotice;
     private BattleForecast? _fight;
     // Of the last fight. What it leaves is shown after the fight ends.
     private int? _attacker;
@@ -69,7 +75,7 @@ public partial class BattlePlayback : Node
     {
         _isHurried = !Scene.Accept();
         // An event goes on at its own pace, and so do its sounds.
-        if (_isHurried && !Scene.IsInEvent)
+        if (_isHurried && !Scene.IsInEvent && !_isInNotice)
         {
             Audio?.StopEffects();
         }
@@ -120,7 +126,8 @@ public partial class BattlePlayback : Node
                     await Scene.End();
                     foreach (var gift in given)
                     {
-                        await ShowItem(gift);
+                        Audio?.Jingle("obtained");
+                        await ShowNotice(TextOf(gift), GiftTime);
                     }
 
                     given.Clear();
@@ -228,7 +235,9 @@ public partial class BattlePlayback : Node
                     given.Add(item);
                     break;
                 case ItemObtained item:
-                    await ShowItem(item);
+                    // The original shows what a fight gives in another window, which does not last the same.
+                    Audio?.Jingle("obtained");
+                    await ShowMessage(TextOf(item));
                     break;
                 case VillageRaided raided:
                     Audio?.Play(raided.GoldLeft == 0 ? "destroyed" : "raid");
@@ -366,17 +375,13 @@ public partial class BattlePlayback : Node
         bool HasWon() => _army == ChapterData.PlayerArmy && after.Outcome == BattleOutcome.Undecided
             && events.Any(other => other is UnitDefeated or UnitLeft) && GameAudio.IsWon(after);
 
-        Task ShowItem(ItemObtained item)
-        {
-            Audio?.Jingle("obtained");
-            return ShowMessage($"Got {Names.Of(item.Item)}");
-        }
+        static string TextOf(ItemObtained item) => $"Got {Names.Of(item.Item)}";
 
         Task ShowGold(VillageClosed visited)
         {
             Audio?.Jingle("village-gold");
             LookAt(visited.UnitId);
-            return ShowMessage($"{Names.Of(units[visited.UnitId])} received {visited.Gold} gold");
+            return ShowNotice($"{Names.Of(units[visited.UnitId])} received {visited.Gold} gold", VillageGoldTime);
         }
 
         Task ShowCastleTaken(CastleTaken taken)
@@ -763,6 +768,23 @@ public partial class BattlePlayback : Node
     {
         var window = AddMessage(text, side);
         await Wait(seconds);
+        window.QueueFree();
+    }
+
+    /// <summary>
+    /// Tells what an event or a village gives. As in the original, hurrying it takes some time off, only once, and does not stop its
+    /// sound, though that of the next notice may.
+    /// </summary>
+    private async Task ShowNotice(string text, double seconds)
+    {
+        var window = AddMessage(text, side: null);
+        (_isHurried, _isInNotice) = (false, true);
+        for (var passed = 0.0; passed < (_isHurried ? seconds - HurriedNoticeTime : seconds);)
+        {
+            passed += await NextFrame();
+        }
+
+        _isInNotice = false;
         window.QueueFree();
     }
 
