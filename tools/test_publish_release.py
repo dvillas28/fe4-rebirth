@@ -17,7 +17,8 @@ class GitHub:
     """Its tags and releases, and the call that must fail, if any."""
 
     def __init__(self):
-        self.tags, self.releases, self.fail, self.calls, self.unavailable = {}, [], None, [], 0
+        self.tags, self.releases, self.fail, self.calls = {}, [], None, []
+        self.unavailable, self.garbled, self.hide_tags = 0, False, False
 
     def draft(self, tag, author=AUTHOR, assets=(), **fields):
         self.releases.append({"id": len(self.calls) + 100, "tag_name": tag, "draft": True, "prerelease": False,
@@ -25,12 +26,17 @@ class GitHub:
 
     def __call__(self, *args, data=None):
         self.calls.append(args)
+        if self.garbled and args[1].startswith(f"repos/{REPOSITORY}/releases/"):
+            self.garbled = False
+            return ""
         if self.unavailable:
             self.unavailable -= 1
             raise RuntimeError("HTTP 503")
         if "matching-refs" in args[-1]:
             # GitHub answers with every tag that starts like this one.
             start = "refs/tags/" + args[-1].rsplit("/", 1)[1]
+            if self.hide_tags:
+                return "[]"
             return json.dumps([{"ref": ref, "object": {"sha": sha}} for ref, sha in self.tags.items() if ref.startswith(start)])
         if "--paginate" in args:
             return json.dumps([self.releases[:1], self.releases[1:]])
@@ -54,6 +60,7 @@ class GitHub:
         else:
             release.update(data)
             self.tags.setdefault("refs/tags/" + release["tag_name"], release["target"])
+            self.garbled, self.hide_tags = self.fail == "garbled", self.fail == "hidden"
             self.unavailable = {"slow": 3, "down": 1000}.get(self.fail, 0)
             if self.fail in ("answer", "slow", "down"):
                 raise RuntimeError("the connection was lost")
@@ -126,7 +133,7 @@ class PublishTests(unittest.TestCase):
                 self.assertEqual([release["draft"] for release in self.github.releases], [False])
 
     def test_published_without_an_answer(self):
-        for failure in ("answer", "slow"):
+        for failure in ("answer", "slow", "garbled"):
             with self.subTest(failure=failure):
                 self.github.__init__()
                 self.github.fail = failure
@@ -142,6 +149,11 @@ class PublishTests(unittest.TestCase):
         self.publish("other")
         self.assertEqual(self.github.tags, {"refs/tags/v0.4.0": "abc"})
         self.assertEqual(len(self.github.releases), 1)
+
+    def test_published_with_a_tag_that_does_not_appear(self):
+        self.github.fail = "hidden"
+        with self.assertRaisesRegex(ValueError, "did not confirm.*the tag does not appear"):
+            self.publish()
 
     def test_drafts_of_people_are_kept(self):
         self.github.draft("v0.4.0", author="someone")

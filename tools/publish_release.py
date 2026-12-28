@@ -75,7 +75,6 @@ def own_drafts(repository, tag):
 
 def wait_until_published(repository, tag, draft):
     """The commit of the new tag. GitHub may publish and still not answer, or give the old answer for a while."""
-    problem = "it still answers with the draft"
     for attempt in range(ATTEMPTS):
         if attempt:
             time.sleep(3)
@@ -83,7 +82,9 @@ def wait_until_published(repository, tag, draft):
             commit = tagged_commit(repository, tag)
             if commit and not json.loads(gh("api", draft))["draft"]:
                 return commit
-        except RuntimeError as error:
+            problem = "the release is still a draft" if commit else "the tag does not appear"
+        except (RuntimeError, ValueError) as error:
+            # An answer that is not JSON is a ValueError.
             problem = str(error)
     raise ValueError(f"GitHub did not confirm that {tag} was published: {problem}. Look at the releases, and run this job "
                      "again if it is not there. If it is, running it again changes nothing.")
