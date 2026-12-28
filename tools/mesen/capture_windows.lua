@@ -78,10 +78,10 @@ local function waitForDialogue()
   waitFor("dialogue", "a", function() return tile(1, 1) == 0x304 and tile(1, 19) == 0x304 and tile(10, 8) == 0x32A and tile(18, 18) == 0x328 end)
   press({})
 end
--- It blinks between its two pictures.
+-- It blinks between its two pictures, once all the text is there. The English one is longer.
 local function shootArrow()
   press({})
-  pause(300)
+  pause(900)
   for i = 0, 15 do
     shoot("arrow-" .. i)
     pause(4)
