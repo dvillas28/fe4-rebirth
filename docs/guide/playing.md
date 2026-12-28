@@ -1,0 +1,58 @@
+# How to play
+
+To download the game and open it for the first time, see the [README](../../README.md#play).
+
+## Controls
+
+The game shows them in *Controls*, on the title screen and in the map menu.
+
+| Action | Mouse | Keyboard | Controller |
+| --- | --- | --- | --- |
+| Choose, accept or speed up what is shown | Left click | Enter, Space or Z | A |
+| Continue a conversation, or show the rest of the text at once | Left click | Enter, Space or Z | A |
+| Skip the conversation | *Skip* | M | Start |
+| Skip the whole event | *Skip event* | F | Back |
+| Go back one step | Right click, or click outside of the menu if it is over the map | Esc, Backspace or X | B |
+| Open the map menu | Click on an empty tile | M, or accept on an empty tile | Start, or accept on an empty tile |
+| Open your own castle | Click on its walls | Accept on its walls | Accept on its walls |
+| Change the enemy or the weapon in the forecast | Click on another enemy, or on the arrows of the weapon | Arrows | D-pad or left stick |
+| Go to the next unit that can act, or to the previous one | — | Tab and Shift+Tab, or E and Q | RB and LB |
+| Jump to another unit in the castle, or to another tab in the town and in *Controls* | Click on it | Q and E | LB and RB |
+| Change an option | Click on ‹ or › | Left and right | D-pad or left stick |
+| See the sheet of a unit | Right click on it, or *Status* in the castle | R | Y |
+| Go to another unit in the sheet | Click on < or > | Q and E | LB and RB |
+| Move the cursor | Point | Arrows (Shift: faster) | D-pad or left stick (X: faster) |
+| Move the camera | Drag, or take the mouse to the edge | WASD | Right stick |
+| Zoom in and out | Wheel | + and - | RT and LT |
+
+The buttons are those of an Xbox controller.
+
+There are two ways to attack, both always available:
+
+- **Classic:** choose the unit and the tile, and then attack, the weapon and the enemy in the menus.
+- **Modern:** choose the unit and then the enemy directly. It goes to the tile that takes the least movement, with a weapon that allows it.
+
+Healing with a staff works in the same two ways.
+
+To fight back with another weapon in the enemy's turn, choose *Equip* in the menu of the unit. It appears when the unit can use two or more weapons, and it does not end its action. As in the original, the weapon stays even if you undo the move.
+
+*Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, the speed of the text, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
+
+## Saved games
+
+*Save*, in the map menu, saves in one of the four slots. As in the original, you can only do it before any unit acts in the turn. On the title screen, *Continue* takes you back to the last one and *Load game* lets you choose.
+
+Saved games (`saves/`) and options (`settings.cfg`) are in the user folder:
+
+- Linux: `~/.local/share/godot/app_userdata/FE4`
+- Windows: `%APPDATA%\Godot\app_userdata\FE4`
+
+## Extract the data again
+
+The data stays on your computer, and your ROMs are not modified. If a new version of the game needs other data, it asks for the ROMs again.
+
+To add Project Naga later, or if *New game* or *Continue* say that a file is missing, extract the data again. You will not lose your saved games:
+
+1. Close the game and open the [user folder](#saved-games).
+2. Rename `data` to a name that is not in use, such as `data-backup`. Leave `saves` and `settings.cfg` where they are.
+3. Open the game, choose the ROMs and press *Extract data*. Keep the backup until you see that you can play.

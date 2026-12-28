@@ -16,7 +16,7 @@ public sealed record ControlPage(string Name, ImmutableArray<ControlRow> Rows, p
 }
 
 /// <summary>How the game is played with the mouse, the keyboard and a gamepad.</summary>
-/// <remarks>The README has the same. The tests compare the buttons with the project's input map,
+/// <remarks>docs/guide/playing.md has the same. The tests compare the buttons with the project's input map,
 /// but not what is clicked nor what the names of the rows say.</remarks>
 public partial class ControlsScreen : GameWindow
 {
