@@ -3,12 +3,18 @@ using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Play;
+using Godot;
 
 namespace Fe4.Game.Tests;
 
-/// <summary>When the game tells what an event gives.</summary>
+/// <summary>When the game tells what an event gives, and for how long.</summary>
 public partial class InputCheck
 {
+    // In frames, as measured in the original.
+    private const int GiftFrames = 148;
+    private const int VillageGoldFrames = 181;
+    private const int HurriedFrames = 60;
+
     /// <summary>As in the original, the item and then the gold are told once the conversation is over, even if it is skipped.</summary>
     private async Task CheckNotices()
     {
@@ -49,6 +55,12 @@ public partial class InputCheck
             }
         }
 
+        // Only what an event or a village gives lasts longer. What a fight gives does not.
+        await OpenGame();
+        await Watch(
+            [new ItemObtained(sigurd.Id, sigurd.Inventory[0].Item)],
+            state, state, isSkipping: false, "prologue", "obtained", $"Got {Names.Of(sigurd.Inventory[0].Item)}", isGift: false);
+
         // One event after another: each tells what it gives before the next begins.
         await OpenGame();
         var item = sigurd.Inventory[0].Item;
@@ -70,10 +82,15 @@ public partial class InputCheck
             .With(sigurd with { Position = new Tile(x, y) });
 
         async Task Watch(
-            IReadOnlyList<BattleEvent> events, BattleState before, BattleState after, bool isSkipping, string song, string sounds, string seen)
+            IReadOnlyList<BattleEvent> events, BattleState before, BattleState after, bool isSkipping, string song, string sounds,
+            string seen, bool isGift = true)
         {
+            var scale = Engine.TimeScale;
+            Engine.TimeScale = 1;
+            await Frames(2);
             var heard = Listen();
             var shown = new List<string>();
+            using var notices = new NoticeWatch(this);
             var show = _map.Battle.Playback.Show(events, before, after);
             for (var i = 0; !show.IsCompleted; i++)
             {
@@ -110,6 +127,13 @@ public partial class InputCheck
             }
 
             await show;
+            Engine.TimeScale = scale;
+            foreach (var (text, frames, sound) in notices.Seen)
+            {
+                CheckFrames(text, frames, !isGift ? 54 : text.StartsWith("Got") ? GiftFrames : VillageGoldFrames);
+                Check(!isGift || frames / 60.0 >= sound, $"\"{text}\" ends before its sound, of {sound} seconds");
+            }
+
             Check(string.Join("|", shown) == seen, $"it was seen \"{string.Join("|", shown)}\", not \"{seen}\"");
             CheckSounds(heard.Where(name => name != "map-cursor"), sounds);
             CheckThatNothingIsLeft();
@@ -117,6 +141,144 @@ public partial class InputCheck
             Screens.Sound.StopEffects();
             await Seconds(0.6);
             Check(Screens.Sound.Song == song && !Screens.Sound.IsQuiet && IsVolume(1));
+        }
+    }
+
+    /// <summary>
+    /// As in the original, a button takes 60 frames off each notice, and only once. It does not cut the sound, and whoever keeps
+    /// it down does not hurry the next one.
+    /// </summary>
+    private async Task CheckHurriedNotices()
+    {
+        var enter = PhysicalKey(Key.Enter);
+        await Visit(new Mouse(this), Twice(new Mouse(this)), GiftFrames - HurriedFrames, VillageGoldFrames - HurriedFrames);
+        await Visit(new Keyboard(this), Twice(new Keyboard(this)), GiftFrames - HurriedFrames, VillageGoldFrames - HurriedFrames);
+        await Visit(new Gamepad(this), Twice(new Gamepad(this)), GiftFrames - HurriedFrames, VillageGoldFrames - HurriedFrames);
+        await Visit(new Keyboard(this), Hold, GiftFrames - HurriedFrames, VillageGoldFrames);
+        // Too late to take the 60, so it closes at once.
+        await Visit(new Keyboard(this), Late, 110, 150);
+
+        Func<string, Task> Twice(Device device) => async _ =>
+        {
+            await Frames(8);
+            await device.Hurry();
+            Check(Screens.Sound.Jingles.Playing && Screens.Sound.IsQuiet, "hurrying a notice cuts its sound");
+            await device.Hurry();
+        };
+
+        async Task Hold(string text)
+        {
+            if (text.StartsWith("Got"))
+            {
+                await Frames(8);
+                await Send(enter, true);
+            }
+
+            for (var i = 0; i < 40; i++)
+            {
+                var again = (InputEventKey)enter.Duplicate();
+                (again.Pressed, again.Echo) = (true, true);
+                Input.ParseInputEvent(again);
+                await Frames(1);
+            }
+
+            if (!text.StartsWith("Got"))
+            {
+                await Send(enter, false);
+            }
+        }
+
+        async Task Late(string text)
+        {
+            await Frames(text.StartsWith("Got") ? 106 : 146);
+            await Send(enter, true);
+            await Send(enter, false);
+        }
+
+        // The village of the Speed ring, which tells two in a row.
+        async Task Visit(Device device, Func<string, Task> press, int gift, int gold)
+        {
+            await OpenGame();
+            var state = _map.Battle.State;
+            Restart(state.WithUnits(state.Units.Where(unit => unit.Army == ChapterData.PlayerArmy))
+                .With(state.Unit(0) with { Position = new Tile(28, 28) }));
+            await device.Choose(new Vector2I(28, 28));
+            await device.Choose(new Vector2I(28, 30));
+            await UntilReady();
+            Check(MenuText.StartsWith("Visit|"));
+            var scale = Engine.TimeScale;
+            Engine.TimeScale = 1;
+            using var notices = new NoticeWatch(this);
+            await device.ChooseOption("Visit");
+            var pressed = 0;
+            for (var i = 0; _map.Battle.Step == BattleStep.Busy; i++)
+            {
+                if (i == 10_000)
+                {
+                    throw new InvalidOperationException("The notices do not end.");
+                }
+
+                Scene.SkipEvent();
+                if (notices.Seen.Count > pressed)
+                {
+                    pressed++;
+                    await press(notices.Seen[^1].Text);
+                }
+
+                await Frames(1);
+            }
+
+            Engine.TimeScale = scale;
+            Check(notices.Seen.Count == 2, $"{notices.Seen.Count} notices were seen, not 2");
+            CheckFrames(notices.Seen[0].Text, notices.Seen[0].Frames, gift);
+            CheckFrames(notices.Seen[^1].Text, notices.Seen[^1].Frames, gold);
+            CheckThatNothingIsLeft();
+            // The sound of the last one goes on, and then the music has its volume again.
+            for (var i = 0; Screens.Sound.IsBusy && i < 10_000; i++)
+            {
+                OS.DelayMsec(1);
+                await Frames(1);
+            }
+
+            await Seconds(0.6);
+            Check(Screens.Sound.Song == "prologue" && !Screens.Sound.IsQuiet && IsVolume(1));
+        }
+    }
+
+    // The frame in which it opens or closes may count or not.
+    private void CheckFrames(string text, int frames, int expected) =>
+        Check(Math.Abs(frames - expected) <= 2, $"\"{text}\" lasted {frames} frames, not {expected}");
+
+    /// <summary>Counts how many frames each message is seen, and tells how many seconds its sound takes.</summary>
+    private sealed class NoticeWatch : IDisposable
+    {
+        private readonly InputCheck _check;
+
+        public NoticeWatch(InputCheck check)
+        {
+            _check = check;
+            check.GetTree().ProcessFrame += Look;
+        }
+
+        public List<(string Text, int Frames, double Sound)> Seen { get; } = [];
+
+        public void Dispose() => _check.GetTree().ProcessFrame -= Look;
+
+        private void Look()
+        {
+            var window = _check._map.Interface.GetChildren().OfType<MessageWindow>().LastOrDefault(window => !window.IsQueuedForDeletion());
+            if (window is null)
+            {
+                return;
+            }
+
+            var text = string.Concat(LabelsIn(window).Select(label => label.Text));
+            if (Seen.Count == 0 || Seen[^1].Text != text)
+            {
+                Seen.Add((text, 0, _check.Screens.Sound.Jingles.Stream?.GetLength() ?? 0));
+            }
+
+            Seen[^1] = Seen[^1] with { Frames = Seen[^1].Frames + 1 };
         }
     }
 }

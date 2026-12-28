@@ -2,6 +2,37 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-28: los avisos del objeto y del oro duran como en el original (DAN-165)
+
+**Caso:** el aviso del objeto que entrega un evento y el del oro de una aldea duran lo mismo que en el original, se apuran igual y dejan oír su sonido completo.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, poner a Sigurd en (28, 28) en el primer turno, que es lo único que se cambia en la memoria, y visitar la aldea de (28, 30), que entrega un objeto y oro.
+2. Con un script temporal, anotar el cuadro en que se abre y se cierra cada aviso, en cinco partidas: sin tocar botones, con una pulsación de A, con varias, con A pulsado todo el tiempo y con una pulsación tardía.
+3. `InputCheck`: `CheckNotices` mide los avisos sin apurarlos y `CheckHurriedNotices` repite la visita con ratón, teclado y mando.
+4. Repetir la visita sin `--fixed-fps`, para que el audio avance en tiempo real, y mirar si el sonido de cada aviso sigue al cerrarse. Se hizo con una copia temporal de la prueba.
+
+**Esperado:** los mismos cuadros en los dos, con dos de margen, y ningún sonido cortado si nadie apura el aviso.
+
+**Obtenido:** lo esperado. Cuadros del original:
+
+| Botón | Aviso del objeto | Aviso del oro |
+| --- | --- | --- |
+| Ninguno | 148 | 181 |
+| Una pulsación, a los 10 cuadros | 88 | 121 |
+| Varias | 88 | 121 |
+| Pulsado desde el aviso del objeto | 88 | 181 |
+| Una pulsación, a los 100 y 150 cuadros | 101 | 151 |
+
+Una pulsación quita 60 cuadros una sola vez, y si ya queda menos, el aviso se cierra. Sin apurarlos, los dos sonidos terminan antes que su aviso, también en tiempo real.
+
+**Límites**
+
+- Los objetos obtenidos en un combate siguen en 0,9 segundos. Según el desensamblado, el original los muestra en otra ventana, durante 117 cuadros. No se midió en Mesen.
+- El original devuelve el volumen a la música al cerrar el aviso. Aquí vuelve al terminar el sonido, como antes.
+- No se escuchó el resultado: la prueba revisa qué suena y si se corta.
+
 ## 2026-12-27: los avisos de un evento salen al terminar (DAN-162)
 
 **Caso:** el aviso del objeto que entrega un evento, y el del oro de una aldea, salen después de la conversación, igual que en el original.
