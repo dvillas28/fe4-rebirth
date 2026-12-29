@@ -127,7 +127,12 @@ public sealed class OpeningExtractorTests(ExtractedDataFixture fixture) : IClass
     [InlineData(0x91B29D, "unknown address", 0xD4)] // The letters of the title.
     [InlineData(0x91B2CE, "unknown size", 0x11)] // How many it has.
     [InlineData(0x91E71A, "unknown address", 0x98)] // What draws them.
-    [InlineData(0x91F965, "unknown lines", 0xFF)] // Which line starts to move.
+    [InlineData(0x91F965, "unknown lines", 0)] // How many lines do not move. For the console, this is the end of the table.
+    [InlineData(0x91F965, "unknown lines", 0x82)] // And this, two lines with their own offsets.
+    [InlineData(0x91F9E5, "unknown lines", 0)]
+    [InlineData(0x91F9E5, "unknown lines", 0x82)]
+    [InlineData(0x91F97C, "unknown at", 0x02)] // How many lines each offset is for.
+    [InlineData(0x91F9FC, "unknown at", 0x02)]
     [InlineData(0x91B30C, "middle of a tile", 0x15)] // Where the texts start.
     [InlineData(0x91B21B, "middle of a tile", 0x0B)] // The years.
     [InlineData(0x91B27F, "middle of a tile", 0x09)] // The title.

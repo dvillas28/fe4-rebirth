@@ -61,6 +61,9 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
     private const int SlideOffsets = 0x91FA04;
     private const int SlideTableEnd = 0x91FA0F;
     private const int BytesPerLine = 3;
+    // The console counts these lines with seven bits. The eighth one, and a zero, mean something else.
+    private const int LinesBeforeWaves = 93;
+    private const int LinesBeforeSlides = 96;
     // Those of the Japanese name. After them, the tables have something else.
     private const int MovingLines = 3 * Tile;
     private const int OffsetsBank = 0x910000;
@@ -107,6 +110,11 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
         // The tables change where the texture and the letters are from side to side, and not their height.
         japanese.Expect(0x80F375, 0x0F, 0x02);
         japanese.Expect(0x80F388, 0x0D, 0x02);
+        // In each table, the first lines have no offset, and the others have their own, one by one.
+        japanese.Expect(0x91F96C, 0xA9, 0x00, 0x00);
+        japanese.Expect(0x91F97B, 0xA9, 0x01);
+        japanese.Expect(0x91F9ED, 0xA9, 0x00, 0x00);
+        japanese.Expect(0x91F9FB, 0xA9, 0x01);
         // Which colors fade: those of the letters, and the following palette, that nothing uses.
         japanese.Expect(0x91FA9A, 0x18, 0x22, 0xE1, 0x8E, 0x9F, 0x00, 0xD0, 0x20, 0x00, LettersPalette * TileGraphics.BytesPerPalette, 0x00);
     }
@@ -191,7 +199,7 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
             throw new RomException("A table of the lines of the card has an unknown size. Check the ROM.");
         }
 
-        if (Math.Max(plain, still) + MovingLines > ScreenData.Height)
+        if (plain != LinesBeforeWaves || still != LinesBeforeSlides)
         {
             throw new RomException($"The lines of the card move from the unknown lines {plain} and {still}. Check the ROM.");
         }
