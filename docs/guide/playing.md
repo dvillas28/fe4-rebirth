@@ -4,6 +4,8 @@ To download the game and open it for the first time, see the [README](../../READ
 
 For now the game has the prologue. Besides moving and attacking, you can visit villages, seize castles, and enter, leave and defend your own. When you win, the game tells you where to send feedback.
 
+As in the original, a new game starts with the history of Jugdral and the name of the chapter, which take about 40 seconds. You can skip each one. A saved game goes straight to the map.
+
 ## Controls
 
 The game shows them in *Controls*, on the title screen and in the map menu. To open the menu of the title screen, press any button. While the title is still appearing, the first press shows it whole.
@@ -13,7 +15,7 @@ The game shows them in *Controls*, on the title screen and in the map menu. To o
 | Choose, accept or speed up what is shown | Left click | Enter, Space or Z | A |
 | Shorten the notice of what an event or a village gives, or of a castle you take | Left or right click | Enter, Space, Z, Esc, Backspace or X | A, B, X, Y or Start |
 | Continue a conversation, or show the rest of the text at once | Left click | Enter, Space or Z | A |
-| Skip the conversation | *Skip* | M | Start |
+| Skip the conversation, the history or the name of the chapter | *Skip* | M or, only before the map, F | Start or, only before the map, Back |
 | Skip the whole event | *Skip event* | F | Back |
 | Go back one step | Right click, *Back* or *Leave* if the window has it, or click outside of the menu if it is over the map | Esc, Backspace or X | B |
 | Open the map menu | Click on an empty tile | M, or accept on an empty tile | Start, or accept on an empty tile |

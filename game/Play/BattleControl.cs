@@ -117,6 +117,7 @@ public partial class BattleControl : Node
 
     private Tile CursorTile => TileOf(_map.Cursor.Tile);
 
+    /// <summary>Gets ready, but nothing happens until <see cref="Begin"/>.</summary>
     /// <param name="dataFolder">Where the extractor left its files.</param>
     public void Start(MapScreen map, BattleSession session, GameSettings settings, string dataFolder)
     {
@@ -124,7 +125,12 @@ public partial class BattleControl : Node
         _portraits = UnitPortrait.FolderOf(dataFolder);
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
-        if (session.IsResumed)
+    }
+
+    /// <summary>Starts the chapter, or goes on with the saved game.</summary>
+    public void Begin()
+    {
+        if (_session.IsResumed)
         {
             this.Audio()?.Phase(State, State.ActiveArmy);
             _kept = State;

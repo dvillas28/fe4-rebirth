@@ -46,6 +46,7 @@ public partial class InputCheck
     {
         await Frames(2);
         Check(Screens.Title is null);
+        Screens.Opening?.End();
         _map = Screens.Map!;
         await UntilReady();
     }
