@@ -1,32 +1,36 @@
-using Fe4.Core.Data;
-using Fe4.Game.Map;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Menus;
 
-/// <summary>The first thing the player sees: the project's emblem, which has its name, over a map, and the main menu.</summary>
+/// <summary>The first thing the player sees: the title of the original with the emblem of the project, and the main menu after pressing a button.</summary>
 public partial class TitleScreen : Control
 {
     public const string Notice = "A fan project, not affiliated with Nintendo or Intelligent Systems.";
 
-    private const int EmblemSize = 310;
+    private const int MessageWidth = 900;
+    private const int NoticeText = 18;
 
-    // At the bottom, for the notice and the version.
-    private const int NoticeHeight = 34;
+    // In seconds. Less than what the menu takes to appear, so whoever waits for it can choose at once.
+    private const double Hurry = 0.35;
 
-    private readonly MapCamera _camera = new() { IsHeld = true };
-    private readonly MapView _view = new();
-    private readonly VBoxContainer _content = new() { Alignment = BoxContainer.AlignmentMode.Center };
-    // As tall as the main menu with a reason below, so that the emblem stays where it is.
-    private readonly VBoxContainer _menuPlace = new() { CustomMinimumSize = new Vector2(0, 287) };
-    private readonly Label _message = new();
+    private readonly TitleStage _stage = new();
+
+    // What makes room for another window.
+    private readonly Control _content = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly VBoxContainer _menuPlace = new() { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+    private readonly TitleMessage _message = new(MessageWidth);
     private readonly Func<SaveSlot?, string?> _play = _ => null;
     private GameSettings _settings = null!;
-    private ChoiceMenu _menu = null!;
+    private ChoiceMenu? _menu;
     private SaveScreen? _saves;
     private ControlsScreen? _controls;
     private Action _goBack = () => { };
+
+    // Whether the last buttons were to get to the menu, and how long ago the last one was.
+    private bool _isHurrying;
+    private double _sinceButton;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private TitleScreen()
@@ -41,9 +45,7 @@ public partial class TitleScreen : Control
         _play = play;
         SetAnchorsPreset(LayoutPreset.FullRect);
         // Before opening, so that they go away with the title even if that fails.
-        AddChild(_view);
-        AddChild(_camera);
-        AddShade();
+        AddChild(_stage);
         AddContent();
     }
 
@@ -53,24 +55,69 @@ public partial class TitleScreen : Control
     /// <summary>How to play, if it is open.</summary>
     public ControlsScreen? Controls => _controls;
 
-    public ChoiceMenu Menu => _menu;
+    /// <summary>Whether the player has got to the menu.</summary>
+    public bool HasMenu => _menu is not null;
+
+    /// <summary>The main menu or the options. Only if <see cref="HasMenu"/>.</summary>
+    public ChoiceMenu Menu => _menu!;
+
+    internal TitleStage Stage => _stage;
 
     /// <summary>What went wrong the last time.</summary>
-    public string Message => _message.Text;
+    public string Message => _message.Content;
 
-    /// <summary>Needs to be in the tree. Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the map's files are not usable.</summary>
-    /// <param name="mapFolder">Of the map behind the menu.</param>
-    public void Open(string mapFolder)
+    /// <summary>Needs to be in the tree. Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the files are not usable.</summary>
+    /// <param name="folder">Where the extractor left the title.</param>
+    /// <param name="isFirst">Whether to put it together before the player's eyes. Otherwise it opens with the menu.</param>
+    public void Open(string folder, bool isFirst)
     {
         _settings = GameSettings.Load();
-        var map = MapData.Load(mapFolder);
-        _view.Show(map, mapFolder);
-        _camera.Start(_view, map.Width, map.Height, alwaysFills: true);
-        OpenMainMenu();
+        _stage.Load(folder);
+        if (isFirst)
+        {
+            // The scenes of the intro go here, before it.
+            _stage.Begin();
+        }
+        else
+        {
+            _stage.OpenAtOnce();
+            OpenMainMenu();
+        }
+    }
+
+    /// <summary>Goes to the menu without waiting for anything. For the tests.</summary>
+    internal void ShowMenu()
+    {
+        _stage.Rise(isInstant: true);
+        OpenMenuIfRisen();
     }
 
     public override void _Input(InputEvent @event)
     {
+        if (_menu is null)
+        {
+            if (IsAnyButton(@event))
+            {
+                GetViewport().SetInputAsHandled();
+                _sinceButton = 0;
+                GoOn();
+            }
+
+            return;
+        }
+
+        // Whoever presses many times to get here has not seen what there is to choose.
+        if (_isHurrying && IsAnyButton(@event))
+        {
+            _isHurrying = _sinceButton < Hurry;
+            _sinceButton = 0;
+            if (_isHurrying)
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
+
         Action? action = @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? () => _goBack()
             : null;
@@ -83,6 +130,19 @@ public partial class TitleScreen : Control
 
     public override void _Process(double delta)
     {
+        _sinceButton += delta;
+        if (_menu is null)
+        {
+            OpenMenuIfRisen();
+            return;
+        }
+
+        // The directions are read here, and not from their events.
+        if (_isHurrying && _sinceButton < Hurry)
+        {
+            return;
+        }
+
         var x = Pressed("cursor_left", "cursor_right");
         var y = Pressed("cursor_up", "cursor_down");
         var jump = x != 0 ? x : Pressed("previous_unit", "next_unit");
@@ -110,6 +170,39 @@ public partial class TitleScreen : Control
             (Input.IsActionJustPressed(positive) ? 1 : 0) - (Input.IsActionJustPressed(negative) ? 1 : 0);
     }
 
+    /// <summary>Of any device. The wheel, the sticks and the keys that only go with others are not buttons.</summary>
+    private static bool IsAnyButton(InputEvent input) => input switch
+    {
+        InputEventKey key => key is { Pressed: true, Echo: false } && key.Keycode is not (Key.Shift or Key.Ctrl or Key.Alt or Key.Meta),
+        InputEventMouseButton button => button.Pressed && button.ButtonIndex
+            is not (MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight),
+        InputEventJoypadButton button => button.Pressed,
+        _ => false,
+    };
+
+    /// <summary>First the title is whole, and then it makes room for the menu.</summary>
+    private void GoOn()
+    {
+        if (!_stage.IsWhole)
+        {
+            _stage.Skip();
+        }
+        else if (!_stage.IsRising)
+        {
+            this.Sound("title-fade");
+            _stage.Rise();
+            _isHurrying = true;
+        }
+    }
+
+    private void OpenMenuIfRisen()
+    {
+        if (_menu is null && _stage.IsRisen)
+        {
+            OpenMainMenu();
+        }
+    }
+
     private void Accept()
     {
         if (_saves is not null)
@@ -118,60 +211,39 @@ public partial class TitleScreen : Control
         }
         else if (_controls is null)
         {
-            _menu.Choose();
+            _menu!.Choose();
         }
-    }
-
-    private void AddShade()
-    {
-        var shade = new ColorRect { Color = new Color(0.02f, 0.03f, 0.08f, 0.68f) };
-        shade.SetAnchorsPreset(LayoutPreset.FullRect);
-        AddChild(shade);
     }
 
     private void AddContent()
     {
         _content.SetAnchorsPreset(LayoutPreset.FullRect);
-        _content.OffsetBottom = -NoticeHeight;
-        _content.AddThemeConstantOverride("separation", 4);
         AddChild(_content);
-        _content.AddChild(new TextureRect
-        {
-            Texture = GD.Load<Texture2D>("res://Menus/emblem.png"),
-            CustomMinimumSize = new Vector2(EmblemSize, EmblemSize),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            TextureFilter = TextureFilterEnum.LinearWithMipmaps,
-        });
-        _content.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
+        _menuPlace.SetAnchorsPreset(LayoutPreset.BottomWide);
+        (_menuPlace.OffsetTop, _menuPlace.OffsetBottom) = (-TitleStage.NoticeHeight - TitleStage.MenuHeight, -TitleStage.NoticeHeight);
         _content.AddChild(_menuPlace);
-        Centered(_message, 18, new Color(1, 0.72f, 0.45f));
-        _message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _message.CustomMinimumSize = new Vector2(900, 54);
-        _message.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        // Over the emblem, right above the menu.
+        _message.SetAnchorsPreset(LayoutPreset.CenterBottom);
+        (_message.GrowHorizontal, _message.GrowVertical) = (GrowDirection.Both, GrowDirection.Begin);
+        _message.OffsetTop = _message.OffsetBottom = -TitleStage.NoticeHeight - TitleStage.MenuHeight;
         _content.AddChild(_message);
-
-        var notice = Centered(new Label(), 15, new Color(0.76f, 0.78f, 0.85f));
-        notice.Text = Notice;
-        notice.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
-        notice.OffsetTop = -NoticeHeight;
-        notice.OffsetBottom = -12;
-        AddChild(notice);
-
-        var version = new Label { Text = About.Version, HorizontalAlignment = HorizontalAlignment.Right };
-        version.AddThemeFontSizeOverride("font_size", 15);
-        version.AddThemeColorOverride("font_color", new Color(0.76f, 0.78f, 0.85f));
-        version.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
-        (version.OffsetTop, version.OffsetBottom, version.OffsetRight) = (-NoticeHeight, -12, -16);
-        AddChild(version);
+        AddNotice(Notice, HorizontalAlignment.Center, 0);
+        AddNotice(About.Version, HorizontalAlignment.Right, 16);
     }
 
-    private static Label Centered(Label label, int size, Color color)
+    private void AddNotice(string text, HorizontalAlignment side, int margin)
     {
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.AddThemeFontSizeOverride("font_size", size);
-        label.AddThemeColorOverride("font_color", color);
-        return label;
+        var notice = new Label
+        {
+            Text = text,
+            HorizontalAlignment = side,
+            VerticalAlignment = VerticalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        notice.AddThemeFontSizeOverride("font_size", NoticeText);
+        _stage.AddChild(notice);
+        notice.SetAnchorsPreset(LayoutPreset.BottomWide);
+        (notice.OffsetTop, notice.OffsetBottom, notice.OffsetRight) = (-TitleStage.NoticeHeight, 0, -margin);
     }
 
     private void OpenMainMenu() => OpenMainMenu(null);
@@ -201,10 +273,10 @@ public partial class TitleScreen : Control
             () => { });
     }
 
-    private void Play(SaveSlot? saved) => _message.SetGameText(_play(saved) ?? "");
+    private void Play(SaveSlot? saved) => _message.Say(_play(saved) ?? "");
 
     private void OpenOptions(int selected) =>
-        Open(OptionsMenu.Create(_settings, selected, OpenOptions), () =>
+        Open(OptionsMenu.Create(_settings, this.Style(), selected, OpenOptions), () =>
         {
             this.Sound("cancel");
             OpenMainMenu(4);
@@ -212,7 +284,7 @@ public partial class TitleScreen : Control
 
     private void OpenControls()
     {
-        _content.Hide();
+        ShowContent(false);
         ControlsScreen controls = null!;
         controls = new ControlsScreen(Close);
         (_controls, _goBack) = (controls, Close);
@@ -224,10 +296,13 @@ public partial class TitleScreen : Control
             controls.QueueFree();
             controls.Hide();
             _controls = null;
-            _content.Show();
+            ShowContent(true);
             OpenMainMenu(5);
         }
     }
+
+    /// <summary>The windows of the saved games and the controls need the place of the emblem.</summary>
+    private void ShowContent(bool isShown) => _content.Visible = _stage.ShowsEmblem = isShown;
 
     private void Open(ChoiceMenu menu, Action goBack)
     {
@@ -238,7 +313,7 @@ public partial class TitleScreen : Control
             old.QueueFree();
         }
 
-        _message.Text = "";
+        _message.Say("");
         (_menu, _goBack) = (menu, goBack);
         menu.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         _menuPlace.AddChild(menu);
@@ -247,7 +322,7 @@ public partial class TitleScreen : Control
     /// <param name="purpose">To load or to delete.</param>
     private void OpenSaves(SavePurpose purpose)
     {
-        _content.Hide();
+        ShowContent(false);
         SaveScreen saves = null!;
         saves = purpose == SavePurpose.Delete
             ? new SaveScreen(SaveScreen.Slots.Read(), purpose, current: 1, Delete, Close)
@@ -277,9 +352,41 @@ public partial class TitleScreen : Control
             saves.QueueFree();
             saves.Hide();
             _saves = null;
-            _content.Show();
+            ShowContent(true);
             // With nothing left to load or to delete, a new game is all there is.
             OpenMainMenu(SaveScreen.Slots.Read().All(slot => slot.IsEmpty) ? null : purpose == SavePurpose.Load ? 2 : 3);
         }
+    }
+}
+
+/// <summary>What went wrong with what was chosen in the title. It is seen only while it says something.</summary>
+public partial class TitleMessage : GameWindow
+{
+    private readonly Label _text = Styled("", WindowStyle.SmallText, WindowStyle.Problem);
+
+    /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
+    private TitleMessage()
+    {
+    }
+
+    /// <param name="width">Of its text, in units of the interface.</param>
+    public TitleMessage(int width)
+    {
+        SetLook(WindowLook.Menu);
+        _text.CustomMinimumSize = new Vector2(width, 0);
+        _text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _text.HorizontalAlignment = HorizontalAlignment.Center;
+        Lines.AddChild(_text);
+        Hide();
+    }
+
+    public string Content => _text.Text;
+
+    public void Say(string text)
+    {
+        _text.SetGameText(text);
+        Visible = text.Length > 0;
+        // With less to say it has to be lower, and Godot only makes it higher by itself.
+        ResetSize();
     }
 }

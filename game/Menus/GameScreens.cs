@@ -1,6 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Menus;
@@ -19,6 +20,9 @@ public partial class GameScreens : Node
     /// <summary>The title could not open after a battle, because its files are no longer usable. Nothing is left to play on.</summary>
     public event Action<Exception>? TitleFailed;
 
+    /// <summary>How the windows look, or null before <see cref="Open"/>.</summary>
+    internal WindowStyle? Style { get; private set; }
+
     /// <summary>The title, or null during a battle.</summary>
     public TitleScreen? Title { get; private set; }
 
@@ -33,23 +37,24 @@ public partial class GameScreens : Node
     public void Open(string dataFolder)
     {
         _dataFolder = dataFolder;
-        GameSettings.Load().Apply();
-        // Nothing of the title needs most of the files, but whoever opens the game has to know now that they are damaged.
-        var folder = MapFolderOf(FirstChapter);
+        var settings = GameSettings.Load();
+        settings.Apply();
+        // The title does not need most of the files, but whoever opens the game has to know now that they are damaged.
         MapScreen.CheckFiles(dataFolder, FirstChapter);
         Sound.Open(dataFolder);
-        ShowTitle(folder);
+        Style = new WindowStyle(dataFolder);
+        Style.UseLetters(settings.Letters);
+        ShowTitle(isFirst: true);
     }
 
-    private string MapFolderOf(string chapter) => Path.Combine(_dataFolder, "maps", chapter);
-
-    private void ShowTitle(string mapFolder)
+    /// <param name="isFirst">Whether the game has just opened. After a battle, the menu is there at once.</param>
+    private void ShowTitle(bool isFirst)
     {
         Title = new TitleScreen(Play);
         AddChild(Title);
         try
         {
-            Title.Open(mapFolder);
+            Title.Open(Path.Combine(_dataFolder, "title"), isFirst);
         }
         catch
         {
@@ -91,19 +96,19 @@ public partial class GameScreens : Node
 
         map.Left += () =>
         {
-            Sound.Title();
             Map = null;
             // It is what is asking to leave, so it cannot go yet.
             map.QueueFree();
             try
             {
-                ShowTitle(MapFolderOf(FirstChapter));
+                ShowTitle(isFirst: false);
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 TitleFailed?.Invoke(error);
             }
         };
+        Sound.LeaveTitle();
         Map = map;
         Title!.QueueFree();
         Title = null;

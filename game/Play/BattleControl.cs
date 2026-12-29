@@ -4,6 +4,7 @@ using Fe4.Core.Rules;
 using Fe4.Core.Saves;
 using Fe4.Game.Map;
 using Fe4.Game.Menus;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -60,15 +61,18 @@ public partial class BattleControl : Node
     private BattleSession _session = null!;
     private GameSettings _settings = null!;
 
+    // The folder with those of the units, for their sheets.
+    private string _portraits = "";
+
     private int _unitId;
     private bool _goesOut;
     private UnitChoices? _choices;
     private Tile _destination;
     private Vector2I? _routeEnd;
 
-    // The attacks among which the player chooses in the forecast, and whether they are on the same target.
+    // The attacks among which the player chooses in the forecast, the one it shows, and whether the enemy was chosen right away.
     private IReadOnlyList<AttackChoice> _attacks = [];
-    private int _attack;
+    private AttackChoice _attack = null!;
     private bool _isDirect;
 
     private ChoiceMenu? _menu;
@@ -117,6 +121,7 @@ public partial class BattleControl : Node
     public void Start(MapScreen map, BattleSession session, GameSettings settings, string dataFolder)
     {
         (_map, _session, _settings) = (map, session, settings);
+        _portraits = UnitPortrait.FolderOf(dataFolder);
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
         if (session.IsResumed)
@@ -171,6 +176,15 @@ public partial class BattleControl : Node
                 OpenOrCloseSheet();
             }
 
+            return;
+        }
+
+        // In the original, these hurry a notice too. Here they do nothing else meanwhile.
+        if (Playback.IsInHurriableNotice
+            && @event is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.X or JoyButton.Y or JoyButton.Start })
+        {
+            GetViewport().SetInputAsHandled();
+            Playback.Hurry();
             return;
         }
 
@@ -266,8 +280,15 @@ public partial class BattleControl : Node
         }
         else if (Step == BattleStep.Forecast && (x != 0 || y != 0))
         {
-            // As in the original, right and down go to the next one.
-            ChangeAttack(x != 0 ? x : y);
+            // Right and down go to the next one. In the original, the four of them change the enemy.
+            if (x != 0 || _isDirect)
+            {
+                ChangeWeapon(x != 0 ? x : y);
+            }
+            else
+            {
+                ChangeTarget(y);
+            }
         }
 
         static int Pressed(StringName negative, StringName positive) =>
@@ -374,6 +395,10 @@ public partial class BattleControl : Node
                 break;
             case BattleStep.Busy:
                 Playback.Hurry();
+                break;
+            case BattleStep.Over when State.Outcome != BattleOutcome.Won:
+                // The end of the game covers the map, so no tile was chosen.
+                Accept();
                 break;
             default:
                 _map.Cursor.PlaceAt(tile);
@@ -547,7 +572,7 @@ public partial class BattleControl : Node
         else if (AttacksOn(tile) is { Count: > 0 } attacks)
         {
             this.Sound("accept");
-            OpenForecast(attacks, 0, isDirect: true, StartAgain);
+            OpenForecast(attacks, attacks[0], isDirect: true, StartAgain);
         }
         else if (HealsOn(tile) is { Count: > 0 } heals)
         {
@@ -891,7 +916,7 @@ public partial class BattleControl : Node
             behind.IsBehind = true;
             (_menuBehind, _menu) = (behind, new ChoiceMenu(CommandsInside(unit)));
             _map.Interface.AddChild(_menu);
-            _menu.PlaceBeside(behind.GetRect());
+            Place(_menu, menu => menu.PlaceBeside(behind.GetRect()));
             Enter(BattleStep.Menu, () => OpenCastle(unit.Id));
         }
     }
@@ -991,7 +1016,8 @@ public partial class BattleControl : Node
         // The units are drawn over what comes after them otherwise.
         menu.ZIndex = 1000;
         _map.Interface.AddChild(menu);
-        menu.PlaceAt(_castle.CommandArea.Position - new Vector2(0, menu.GetCombinedMinimumSize().Y + 8));
+        var castle = _castle;
+        Place(menu, menu => menu.PlaceAt(castle.CommandArea.Position - new Vector2(0, menu.GetCombinedMinimumSize().Y + 8)));
         Enter(BattleStep.Menu, goBack);
     }
 
@@ -1001,7 +1027,8 @@ public partial class BattleControl : Node
         CloseWindows();
         var unit = State.Unit(unitId);
         this.Audio()?.Town(State.Locations.Single(place => place.Id == (unit.InsideCastle ?? unit.VisitedCastle)).TownSong!.Value);
-        _town = new TownScreen(_session, unitId, Trade, leave);
+        _town = new TownScreen(
+            _session, unitId, _map.Units.PictureOf(unit, _session.SideOf(unit)), () => _map.Units.Frame, Trade, leave);
         _map.Interface.AddChild(_town);
         Enter(BattleStep.Town, _town.GoBack);
 
@@ -1053,7 +1080,7 @@ public partial class BattleControl : Node
             goBack();
         }
 
-        _sheet = new UnitSheetScreen(_session, _map.Units, unitId, CloseSheet);
+        _sheet = new UnitSheetScreen(_session, _map.Units, _portraits, unitId, CloseSheet);
         _map.Interface.AddChild(_sheet);
         Enter(BattleStep.Sheet, CloseSheet);
     }
@@ -1074,7 +1101,7 @@ public partial class BattleControl : Node
     private void OpenWeapons(IReadOnlyList<AttackChoice> attacks) => OpenWeapons(
         [.. attacks.Select(attack => attack.Slot).Distinct()],
         _destination,
-        slot => OpenForecast([.. attacks.Where(attack => attack.Slot == slot)], 0, isDirect: false, OpenUnitMenu),
+        slot => OpenForecast(attacks, attacks.First(attack => attack.Slot == slot), isDirect: false, OpenUnitMenu),
         OpenUnitMenu,
         attacks);
 
@@ -1101,42 +1128,60 @@ public partial class BattleControl : Node
         _map.Interface.AddChild(window);
         menu.Changed += ShowNumbers;
         ShowNumbers();
+        Place(window, PlaceNumbers);
+
         // Below the menu, or above if there is no room.
-        var below = menu.Position + new Vector2(0, menu.Size.Y + 8);
-        var height = window.GetCombinedMinimumSize().Y;
-        var fits = below.Y + height + GameWindow.EdgeDistance <= window.GetViewportRect().Size.Y;
-        window.PlaceAt(fits ? below : menu.Position - new Vector2(0, height + 8));
+        void PlaceNumbers(WeaponWindow window)
+        {
+            var below = menu.Position + new Vector2(0, menu.Size.Y + 8);
+            var height = window.GetCombinedMinimumSize().Y;
+            var fits = below.Y + height + GameWindow.EdgeDistance <= window.GetViewportRect().Size.Y;
+            window.PlaceAt(fits ? below : menu.Position - new Vector2(0, height + 8));
+        }
 
         void ShowNumbers() => window.Show(numbers[menu.Selected], numbers[0]);
     }
 
     /// <param name="attacks">The ones to choose from.</param>
+    /// <param name="attack">The one shown at first.</param>
     /// <param name="isDirect">
-    /// Whether they are on the same target with other weapons. If not, they are with the same weapon on other targets.
+    /// Whether the enemy was chosen right away. Then all of them are on it, each from its own tile. If not, all of them are from the
+    /// tile where the unit already is.
     /// </param>
-    private void OpenForecast(IReadOnlyList<AttackChoice> attacks, int attack, bool isDirect, Action goBack)
+    private void OpenForecast(IReadOnlyList<AttackChoice> attacks, AttackChoice attack, bool isDirect, Action goBack)
     {
         CloseWindows();
         (_attacks, _isDirect) = (attacks, isDirect);
-        _forecast = new ForecastWindow(Attack, () => _goBack(), ChangeAttack);
+        _forecast = new ForecastWindow(Attack, () => _goBack(), ChangeWeapon);
         _map.Interface.AddChild(_forecast);
         Enter(BattleStep.Forecast, goBack);
         ShowAttack(attack);
     }
 
-    private void ChangeAttack(int step)
+    /// <summary>The attacks on the target shown, one for each weapon that reaches it.</summary>
+    private AttackChoice[] AttacksOnTarget => [.. _attacks.Where(attack => attack.TargetId == _attack.TargetId)];
+
+    /// <summary>The attacks with the weapon shown, one for each target that it reaches.</summary>
+    private AttackChoice[] AttacksWithWeapon => [.. _attacks.Where(attack => attack.Slot == _attack.Slot)];
+
+    /// <summary>Changes to the next weapon that reaches the same target, or to the one before with -1.</summary>
+    private void ChangeWeapon(int step) => ChangeAttack(AttacksOnTarget, step);
+
+    /// <summary>Changes to the next target that the same weapon reaches, or to the one before with -1.</summary>
+    private void ChangeTarget(int step) => ChangeAttack(AttacksWithWeapon, step);
+
+    private void ChangeAttack(AttackChoice[] attacks, int step)
     {
-        if (_attacks.Count > 1)
+        if (attacks.Length > 1)
         {
             this.Sound("map-cursor");
-            ShowAttack(Mathf.PosMod(_attack + step, _attacks.Count));
+            ShowAttack(attacks[Mathf.PosMod(Array.IndexOf(attacks, _attack) + step, attacks.Length)]);
         }
     }
 
-    private void ShowAttack(int index)
+    private void ShowAttack(AttackChoice attack)
     {
-        _attack = index;
-        var attack = _attacks[index];
+        _attack = attack;
         var target = VectorOf(State.Unit(attack.TargetId).Position);
         _map.Cursor.PlaceAt(target);
         if (_isDirect)
@@ -1151,7 +1196,7 @@ public partial class BattleControl : Node
             there.Unit(_unitId),
             there.Unit(attack.TargetId),
             _settings,
-            canChangeWeapon: _isDirect && _attacks.Count > 1,
+            canChangeWeapon: AttacksOnTarget.Length > 1,
             isTargetOnLeft: _map.PlaceOf(target).GetCenter().X < screen.X / 2);
     }
 
@@ -1159,11 +1204,11 @@ public partial class BattleControl : Node
     private void ClickInForecast(Tile tile)
     {
         var target = State.UnitAt(tile)?.Id;
-        if (target == _attacks[_attack].TargetId)
+        if (target == _attack.TargetId)
         {
             Attack();
         }
-        else if (_attacks.ToList().FindIndex(attack => attack.TargetId == target) is >= 0 and var other)
+        else if (AttacksWithWeapon.FirstOrDefault(attack => attack.TargetId == target) is { } other)
         {
             this.Sound("map-cursor");
             ShowAttack(other);
@@ -1171,7 +1216,7 @@ public partial class BattleControl : Node
         else if (_isDirect && AttacksOn(tile) is { Count: > 0 } attacks)
         {
             this.Sound("map-cursor");
-            OpenForecast(attacks, 0, isDirect: true, _goBack);
+            OpenForecast(attacks, attacks[0], isDirect: true, _goBack);
         }
         else
         {
@@ -1183,8 +1228,7 @@ public partial class BattleControl : Node
     private void Attack()
     {
         this.Sound("accept");
-        var attack = _attacks[_attack];
-        Send(new AttackOrder(_unitId, attack.Destination, attack.Slot, attack.TargetId, attack.IsAssault));
+        Send(new AttackOrder(_unitId, _attack.Destination, _attack.Slot, _attack.TargetId, _attack.IsAssault));
     }
 
     /// <summary>As in the original, the same button leaves a conversation.</summary>
@@ -1239,13 +1283,27 @@ public partial class BattleControl : Node
     {
         if (State.Outcome != BattleOutcome.Won)
         {
-            OpenMenu(new ChoiceMenu([new Choice("Return to title", _map.Leave)]), _map.Cursor.Tile, Release);
+            // As in the original, only once it is seen. Whoever is hurrying the last phase would leave without seeing it.
+            if (_map.Interface.GetChildren().OfType<GameOverScreen>().Any(end => !end.IsSeen))
+            {
+                return;
+            }
+
+            // Below its letters.
+            Open(new ChoiceMenu([new Choice("Return to title", _map.Leave)]), 0.75f);
             return;
         }
 
-        var menu = EndingMenu.Create(_map.Leave);
-        OpenMenu(menu, _map.Cursor.Tile, Release);
-        menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) / 2);
+        Open(EndingMenu.Create(_map.Leave), 0.5f);
+
+        void Open(ChoiceMenu menu, float height)
+        {
+            CloseWindows();
+            _menu = menu;
+            _map.Interface.AddChild(menu);
+            Place(menu, menu => menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) * new Vector2(0.5f, height)));
+            Enter(BattleStep.Menu, Release);
+        }
     }
 
     /// <summary>Goes back to the title, and asks first if something would be lost.</summary>
@@ -1315,17 +1373,8 @@ public partial class BattleControl : Node
         }
     }
 
-    private void OpenOptions(Vector2I tile, int selected, Action goBack)
-    {
-        var menu = OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack));
-        OpenMenu(menu, tile, goBack);
-        // The window gets its new size some time after the option changes. The map, which heard of it first, has already moved.
-        var viewport = GetViewport();
-        viewport.SizeChanged += PlaceAgain;
-        menu.TreeExiting += () => viewport.SizeChanged -= PlaceAgain;
-
-        void PlaceAgain() => menu.PlaceBeside(_map.PlaceOf(tile));
-    }
+    private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
+        OpenMenu(OptionsMenu.Create(_settings, this.Style(), selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
 
     private void EndTurn() => Run(async () =>
     {
@@ -1410,9 +1459,42 @@ public partial class BattleControl : Node
         _menu = menu;
         _map.Interface.AddChild(menu);
         var targets = (attacks ?? []).Select(attack => VectorOf(State.Unit(attack.TargetId).Position)).Concat(uncovered ?? []).Distinct();
-        menu.PlaceBeside(
-            _map.PlaceOf(tile), [.. targets.Select(_map.PlaceOf)]);
+        Vector2I[] seen = [.. targets];
+        Place(menu, menu => menu.PlaceBeside(_map.PlaceOf(tile), [.. seen.Select(_map.PlaceOf)]));
         Enter(BattleStep.Menu, goBack);
+    }
+
+    /// <summary>Puts a window in its place, and there again whenever the screen changes. The window has to be on it.</summary>
+    /// <param name="place">Those that depend on another window have to be placed after it.</param>
+    private void Place<T>(T window, Action<T> place)
+        where T : GameWindow
+    {
+        place(window);
+        var viewport = GetViewport();
+        var tree = GetTree();
+        var isWaiting = false;
+        viewport.SizeChanged += WaitForTheRest;
+        window.TreeExiting += () => viewport.SizeChanged -= WaitForTheRest;
+
+        // The map and what is behind get to their new places before the next frame.
+        void WaitForTheRest()
+        {
+            // The size may change more than once in a frame.
+            if (!isWaiting)
+            {
+                isWaiting = true;
+                tree.Connect(SceneTree.SignalName.ProcessFrame, Callable.From(PlaceAgain), (uint)ConnectFlags.OneShot);
+            }
+        }
+
+        void PlaceAgain()
+        {
+            isWaiting = false;
+            if (IsInstanceValid(window) && window.IsInsideTree())
+            {
+                place(window);
+            }
+        }
     }
 
     private void CloseWindows()
@@ -1437,13 +1519,15 @@ public partial class BattleControl : Node
     private void Enter(BattleStep step, Action goBack)
     {
         (Step, _goBack) = (step, goBack);
-        var isOnMap = step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving or BattleStep.Over;
+        // After losing, the end of the game covers it.
+        var isOnMap = step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving
+            || (step == BattleStep.Over && State.Outcome == BattleOutcome.Won);
         _map.Cursor.IsHeld = !isOnMap;
         _map.Camera.IsHeld = !isOnMap;
         _map.Cursor.Visible = step != BattleStep.Busy;
         _map.Cursor.IsSelecting = step is BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast && _choices is not null;
         _map.Panel.IsHeld = !isOnMap;
-        if (isOnMap)
+        if (isOnMap || step == BattleStep.Over)
         {
             // Not while something is shown, because whoever acted inside the castle is still there.
             this.Audio()?.LeaveCastle();

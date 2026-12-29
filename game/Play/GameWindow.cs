@@ -1,57 +1,94 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
 
-/// <summary>A dark box over the map with lines of text. It keeps the mouse from the map.</summary>
-public partial class GameWindow : PanelContainer
+/// <summary>
+/// A box over the map with lines of text. It keeps the mouse from the map. Each one asks for its look with
+/// <see cref="SetLook(WindowLook, Allegiance?)"/>.
+/// </summary>
+public partial class GameWindow : PixelPanel
 {
     public const int EdgeDistance = 16;
-    protected const int SmallText = 18;
-    protected const int MediumText = 22;
-    protected const int LargeText = 24;
 
-    private const int EdgeWidth = 4;
     private const int PictureScale = 3;
-    private const int Corner = 6;
+    protected const int PictureSize = MapFrame.TileSize * PictureScale;
 
-    protected static readonly Color Dim = new(0.76f, 0.78f, 0.85f);
-    protected static readonly Color Highlight = new(0.21f, 0.35f, 0.77f);
-    protected static readonly Color ProblemColor = new(1, 0.72f, 0.45f);
+    private Func<WindowStyle, Theme>? _look;
 
-    /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
-    protected GameWindow()
-        : this(null)
-    {
-    }
-
-    /// <param name="side">Paints the top edge with the color of a side.</param>
-    public GameWindow(Allegiance? side)
-    {
-        var style = new StyleBoxFlat { BgColor = new Color(0.05f, 0.06f, 0.1f, 0.92f) };
-        style.SetCornerRadiusAll(Corner);
-        style.SetContentMarginAll(12);
-        style.ContentMarginLeft = style.ContentMarginRight = 16;
-        if (side is { } color)
-        {
-            style.BorderWidthTop = EdgeWidth;
-            style.BorderColor = ColorOf(color);
-        }
-
-        AddThemeStyleboxOverride("panel", style);
-        AddChild(Lines);
-    }
+    protected GameWindow() => AddChild(Lines);
 
     protected VBoxContainer Lines { get; } = new();
 
-    public static Color ColorOf(Allegiance side) => side switch
+    public override void _EnterTree()
     {
-        Allegiance.Own => new Color(0.29f, 0.42f, 1),
-        Allegiance.Enemy => new Color(0.82f, 0.29f, 0.18f),
-        Allegiance.Allied => new Color(0.22f, 0.61f, 0.29f),
-        _ => new Color(0.75f, 0.7f, 0.2f),
-    };
+        base._EnterTree();
+        ApplyLook();
+        GetViewport().SizeChanged += FitPixels;
+    }
+
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= FitPixels;
+        base._ExitTree();
+    }
+
+    /// <summary>
+    /// Gives it a look of the original. It has it while it is in the screens of the game, which have the pictures, so its size may
+    /// change when it enters.
+    /// </summary>
+    /// <param name="side">See <see cref="WindowStyle.ThemeOf"/>.</param>
+    protected void SetLook(WindowLook look, Allegiance? side = null) => SetLook(style => style.ThemeOf(look, side));
+
+    /// <summary>The same with the look of the windows of a fight.</summary>
+    protected void SetFightLook(int army) => SetLook(style => style.FightThemeOf(army));
+
+    private void SetLook(Func<WindowStyle, Theme> look)
+    {
+        _look = look;
+        if (IsInsideTree())
+        {
+            ApplyLook();
+        }
+    }
+
+    private void ApplyLook()
+    {
+        if (_look is null || this.Style() is not { } style)
+        {
+            return;
+        }
+
+        ThemeTypeVariation = WindowStyle.Window;
+        Theme = _look(style);
+        // Only for the pictures. The letters are not made of the original's pixels.
+        TextureFilter = TextureFilterEnum.Nearest;
+        Lines.TextureFilter = TextureFilterEnum.Linear;
+        FitPixels();
+    }
+
+    private void FitPixels()
+    {
+        if (GetThemeStylebox("panel") is FrameBox { Height: { } height })
+        {
+            var pixel = PixelGrid.UnitOf(this);
+            CustomMinimumSize = CustomMinimumSize with { Y = height * pixel };
+            FitPixels(pixel);
+            // With smaller pixels it has to be lower, and Godot only makes it higher by itself.
+            if (Size.Y > CustomMinimumSize.Y)
+            {
+                Size = Size with { Y = CustomMinimumSize.Y };
+            }
+        }
+    }
+
+    /// <summary>Only for a window that is always as high as in the original, whose size depends on that of the game's window.</summary>
+    /// <param name="pixel">See <see cref="PixelGrid.UnitOf"/>.</param>
+    protected virtual void FitPixels(float pixel)
+    {
+    }
 
     /// <summary>
     /// Puts the window next to a tile and inside the screen. It goes to the side with more room, or to the other one if
@@ -70,12 +107,20 @@ public partial class GameWindow : PanelContainer
         }
 
         var left = tile.GetCenter().X - Size.X / 2;
-        PlaceAt(sides.Append(new(left, tile.End.Y + EdgeDistance)).Append(new(left, tile.Position.Y - EdgeDistance - Size.Y)).MinBy(Covered));
+        PlaceAtFirstFree(
+            [.. sides, new(left, tile.End.Y + EdgeDistance), new(left, tile.Position.Y - EdgeDistance - Size.Y)], [.. uncovered, tile]);
+    }
 
-        int Covered(Vector2 side)
+    /// <summary>Puts the window in the first of some places, or in the one where it covers less if it covers something in all of them.</summary>
+    /// <param name="uncovered">What should be seen.</param>
+    protected internal void PlaceAtFirstFree(IReadOnlyList<Vector2> places, IReadOnlyList<Rect2> uncovered)
+    {
+        PlaceAt(places.MinBy(Covered));
+
+        int Covered(Vector2 place)
         {
-            PlaceAt(side);
-            return uncovered.Append(tile).Count(other => GetRect().Intersects(other));
+            PlaceAt(place);
+            return uncovered.Count(other => GetRect().Intersects(other));
         }
     }
 
@@ -87,64 +132,76 @@ public partial class GameWindow : PanelContainer
         Position = position.Clamp(edge, (GetViewportRect().Size - Size - edge).Max(edge));
     }
 
-    protected static Label Text(string text, int size = SmallText, Color? color = null)
+    protected static Label Text(string text, int size)
     {
         var label = new Label();
         label.SetGameText(text);
         label.AddThemeFontSizeOverride("font_size", size);
-        if (color is { } value)
-        {
-            label.AddThemeColorOverride("font_color", value);
-        }
+        return label;
+    }
 
+    /// <param name="style">One of those of <see cref="WindowStyle"/>.</param>
+    protected static Label Styled(string text, int size, string style)
+    {
+        var label = Text(text, size);
+        label.ThemeTypeVariation = style;
         return label;
     }
 
     /// <summary>Two texts, one at each end of the line.</summary>
-    protected static HBoxContainer Pair(string name, string value, Color? valueColor = null)
+    protected static HBoxContainer Pair(string name, string value, int size)
     {
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 28);
-        var left = Text(name);
+        var left = Text(name, size);
         left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(left);
-        line.AddChild(Text(value, color: valueColor));
+        line.AddChild(Text(value, size));
         return line;
     }
 
-    /// <summary>Something that can be clicked.</summary>
-    protected static PanelContainer Button(string text, Action pressed, Color color)
+    private static void OnClick(Control button, Action pressed) => button.GuiInput += input =>
     {
-        var button = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var style = new StyleBoxFlat { BgColor = color };
-        style.SetCornerRadiusAll(Corner);
-        style.ContentMarginLeft = style.ContentMarginRight = 14;
-        style.ContentMarginTop = style.ContentMarginBottom = 4;
-        button.AddThemeStyleboxOverride("panel", style);
-        var label = Text(text);
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        button.AddChild(label);
-        button.GuiInput += input =>
+        if (IsClick(input))
         {
-            if (IsClick(input))
-            {
-                button.AcceptEvent();
-                pressed();
-            }
+            button.AcceptEvent();
+            pressed();
+        }
+    };
+
+    /// <summary>Something that can be clicked.</summary>
+    /// <param name="isMain">Whether it is the one that goes on.</param>
+    protected static PixelPanel StyledButton(string text, Action pressed, bool isMain = false)
+    {
+        var button = new PixelPanel
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            ThemeTypeVariation = isMain ? WindowStyle.MainButton : WindowStyle.Button,
+            TextureFilter = TextureFilterEnum.Nearest,
         };
+        var label = Styled(text, WindowStyle.SmallText, isMain ? WindowStyle.MainButtonText : WindowStyle.ButtonText);
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.TextureFilter = TextureFilterEnum.Linear;
+        button.AddChild(label);
+        OnClick(button, pressed);
         return button;
     }
 
-    /// <summary>A button as tall as a finger needs, and only as wide as its text.</summary>
-    /// <param name="style">To change its color.</param>
-    protected static PanelContainer TallButton(string text, Action pressed, Color color, out StyleBoxFlat style)
+    /// <summary>A name in the color of an army, as in the windows of a fight.</summary>
+    protected static PixelPanel ArmyName(string name, int army)
     {
-        var button = Button(text, pressed, color);
-        button.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        style = (StyleBoxFlat)button.GetThemeStylebox("panel");
-        style.ContentMarginTop = style.ContentMarginBottom = 8;
-        button.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", MediumText);
-        return button;
+        var tag = new PixelPanel
+        {
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            ThemeTypeVariation = WindowStyle.NameOf(army),
+            TextureFilter = TextureFilterEnum.Nearest,
+        };
+        var label = Styled(name, WindowStyle.SmallText, WindowStyle.NameTextOf(army));
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.TextureFilter = TextureFilterEnum.Linear;
+        tag.AddChild(label);
+        return tag;
     }
 
     /// <summary>A list that moves up and down if it does not fit.</summary>
@@ -169,8 +226,7 @@ public partial class GameWindow : PanelContainer
     /// <summary>The unit stands on a tile at the bottom, because the tall ones also take the tile above.</summary>
     protected static Control PlaceFor(MapUnit picture)
     {
-        const int size = MapFrame.TileSize * PictureScale;
-        var place = new Control { CustomMinimumSize = new Vector2(size + 16, 0), MouseFilter = MouseFilterEnum.Ignore };
+        var place = new Control { CustomMinimumSize = new Vector2(PictureSize + 16, 0), MouseFilter = MouseFilterEnum.Ignore };
         var tile = new Node2D
         {
             Position = new Vector2(8, 26),

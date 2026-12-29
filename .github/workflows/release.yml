@@ -1,0 +1,184 @@
+# Publishes the version in game/project.godot when it reaches main, as docs/guide/releases.md explains.
+# In a pull request it does everything except publishing.
+name: Release
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - docs/releases/**
+      - game/**
+      - global.json
+      - licenses/**
+      - native/**
+      - tools/open_package.py
+      - tools/publish_release.py
+      - tools/release*
+      - tools/rom_screen.png
+      - tools/test_open_package.py
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Two integrations in main wait for each other. The second one finds the tag of the first.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.plan.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        run: python3 tools/publish_release.py plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    needs: plan
+    if: github.event_name == 'pull_request' || needs.plan.outputs.new == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      GODOT: https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono
+      GODOT_SHA256: f470bda737ca82c46049b8a94886f56242652b3d65e3dae40606a34a53d60324
+      TEMPLATES_SHA256: f2c760514f465d963bd50a213e3f13c8eac1dd225cd2ed1985f854e80ff79cfd
+      # The SDK decides which .NET goes in the packages. Change it together with WINDOWS_RUNTIME in tools/release.py.
+      SDK: https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-linux-x64.tar.gz
+      SDK_SHA512: 04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5
+      DOTNET_NUGET_SIGNATURE_VERIFICATION: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install .NET, away from the one that GitHub brings
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/sdk.tar.gz" "$SDK"
+          echo "$SDK_SHA512  $RUNNER_TEMP/sdk.tar.gz" | sha512sum -c
+          mkdir "$RUNNER_TEMP/dotnet"
+          tar -xzf "$RUNNER_TEMP/sdk.tar.gz" -C "$RUNNER_TEMP/dotnet"
+          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/dotnet" >> "$GITHUB_PATH"
+
+      - name: Install Godot and its templates
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/godot.zip" "${GODOT}_linux_x86_64.zip"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/templates.zip" "${GODOT}_export_templates.tpz"
+          echo "$GODOT_SHA256  $RUNNER_TEMP/godot.zip" | sha256sum -c
+          echo "$TEMPLATES_SHA256  $RUNNER_TEMP/templates.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          mkdir "$RUNNER_TEMP/bin"
+          ln -s "$RUNNER_TEMP"/godot/*/Godot_*.x86_64 "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q -j "$RUNNER_TEMP/templates.zip" templates/version.txt templates/linux_release.x86_64 \
+            templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe \
+            -d ~/.local/share/godot/export_templates/4.8.stable.mono
+          rm "$RUNNER_TEMP/templates.zip"
+
+      - name: Build and inspect both packages
+        run: python3 tools/release.py
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist/${{ github.sha }}/*.zip
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
+
+  open:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux, os: ubuntu-26.04 }
+          - { system: windows, os: windows-2025 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      FE4_PACKAGE: packages/FE4-${{ matrix.system }}-x86_64.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: packages
+
+      - name: Remove .NET, because players do not have it
+        run: |
+          if [[ $RUNNER_OS == Windows ]]; then
+            rm -rf "/c/Program Files/dotnet" "/c/Program Files (x86)/dotnet" ~/.dotnet
+          else
+            sudo rm -rf /usr/share/dotnet /usr/lib/dotnet /etc/dotnet ~/.dotnet
+          fi
+          hash -r
+          for program in dotnet godot; do
+            ! command -v "$program" || { echo "$program is still installed."; exit 1; }
+          done
+
+      - name: Make room for the window, which is wider than the desktop of the server
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Open the package
+        run: |
+          mkdir screen
+          screen=()
+          [[ $RUNNER_OS == Windows ]] || screen=(xvfb-run -a -s "-screen 0 1280x720x24")
+          "${screen[@]}" python tools/open_package.py "$FE4_PACKAGE" screen/${{ matrix.system }}.png
+
+      - name: Refuse the package when it is broken
+        run: |
+          screen=()
+          [[ $RUNNER_OS == Windows ]] || screen=(xvfb-run -a -s "-screen 0 1280x720x24")
+          "${screen[@]}" python tools/test_open_package.py -v
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screen-${{ matrix.system }}
+          path: screen
+          retention-days: 14
+          overwrite: true
+
+  publish:
+    needs: [plan, open]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.new == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: packages
+
+      - run: python3 tools/publish_release.py publish packages
+        env:
+          GH_TOKEN: ${{ github.token }}

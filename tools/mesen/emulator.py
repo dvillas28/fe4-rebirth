@@ -61,10 +61,10 @@ def find_japanese_rom(path=None):
     sys.exit(f"The Japanese ROM is missing. Put it or link it in {ROOT}, or give its path.")
 
 
-def run(script, output, rom, options=(), seconds=150):
+def run(script, output, rom, options=(), seconds=150, starts_game=True):
     """Runs one of the scripts of this folder, which can save files in the output folder.
 
-    The script starts a new game with start_game.lua, and calls finish() when it is done.
+    The script starts a new game with start_game.lua, unless starts_game says otherwise, and calls finish() when it is done.
     """
     mesen = find_mesen()
     output = output.resolve()
@@ -79,7 +79,7 @@ def run(script, output, rom, options=(), seconds=150):
         (folder / "fe4.sfc").write_bytes(rom)
         # A single file, because Mesen does not tell a script where it is.
         parts = [f"local OUTPUT = [==[{output}/]==]\n"]
-        parts += [(SCRIPTS / name).read_text(encoding="utf-8") for name in ("start_game.lua", script)]
+        parts += [(SCRIPTS / name).read_text(encoding="utf-8") for name in (("start_game.lua",) if starts_game else ()) + (script,)]
         (folder / "script.lua").write_text("\n".join(parts), encoding="utf-8")
 
         environment = {**os.environ}

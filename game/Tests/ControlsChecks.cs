@@ -169,7 +169,7 @@ public partial class InputCheck
     {
         await OpenTitle();
         await new Keyboard(this).ChooseInTitle("Controls");
-        foreach (var size in new Vector2I[] { new(1024, 768), new(1680, 720), new(2400, 1080), new(1280, 720) })
+        foreach (var size in StyleSizes.Append(new(640, 360)))
         {
             GetWindow().Size = size;
             await Frames(3);
@@ -183,7 +183,7 @@ public partial class InputCheck
                     LabelsIn(Controls).Where(label => label.AutowrapMode == TextServer.AutowrapMode.Off && label.CustomMinimumSize.X > 0)
                         .All(label => label.GetMinimumSize().X < label.CustomMinimumSize.X - 8),
                     $"A text of {page.Name} does not fit in its column");
-                Check(GetViewport().GetVisibleRect().Encloses(first), $"The controls take {first} in {size}");
+                CheckStyled(Controls, $"{page.Name} of the controls, {size}");
             }
         }
     }

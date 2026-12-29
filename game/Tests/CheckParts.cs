@@ -1,0 +1,273 @@
+using Godot;
+
+namespace Fe4.Game.Tests;
+
+/// <summary>What each part of the checks runs.</summary>
+/// <remarks>
+/// A part runs in a game of its own, so its checks may only depend on those before them in the same part. A new check goes in the one
+/// it is about, or in a new one of <see cref="Parts"/>. Forgetting it does not build, because nothing uses the method (IDE0051). That
+/// only works for private methods, so all of them have to be.
+/// </remarks>
+public partial class InputCheck
+{
+    /// <summary>What tools/check_game.py runs, in this order.</summary>
+    private (string Name, Func<Task> Check)[] Parts =>
+    [
+        ("notices", CheckNoticesPart),
+        ("castle", CheckCastlePart),
+        ("units", CheckUnitsPart),
+        ("events", CheckEventsPart),
+        ("fight-notices", CheckFightNoticesPart),
+        ("map", CheckMapPart),
+        ("ending", CheckEndingPart),
+        ("saves", CheckSavesPart),
+        ("settings", CheckSettingsPart),
+        ("sound", CheckSoundPart),
+        ("style", CheckStylePart),
+        ("fight-style", CheckFightStylePart),
+        ("forecast-style", CheckForecastStylePart),
+        ("sheet-style", CheckSheetStylePart),
+        ("castle-style", CheckCastleStylePart),
+        ("full-screens", CheckFullScreensPart),
+        ("title", CheckTitlePart),
+        ("title-buttons", CheckTitleButtonsPart),
+    ];
+
+    private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
+
+    /// <summary>The cursor, the camera, and moving and fighting on the map.</summary>
+    private async Task CheckMapPart()
+    {
+        // The first ones measure how far it goes in some time, in the same game from one to the next.
+        Engine.TimeScale = 1;
+        await OpenGame();
+        await Run(CheckCursorLook);
+        await Run(CheckCursorKeys);
+        await Run(CheckCameraKeys);
+        await Run(CheckZoomKeys);
+        await Run(CheckMouse);
+        await Run(CheckGamepad);
+        await Run(CheckUnitPanel);
+        await Run(CheckPanelWithoutEnglishNames);
+        await Run(CheckMenuFonts);
+        Engine.TimeScale = 4;
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckTurn(device));
+        }
+
+        await Run(CheckJumps);
+        await Run(CheckRoute);
+        await Run(CheckClassicAttack);
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckClassicForecast(device));
+            await Run(() => CheckModernForecast(device));
+        }
+
+        await Run(CheckForecastAtCastle);
+        await Run(CheckCanceling);
+        await Run(CheckCanto);
+        await Run(CheckLooking);
+        await Run(CheckBars);
+    }
+
+    /// <summary>The conversations and the events of the prologue.</summary>
+    private async Task CheckEventsPart()
+    {
+        await Run(CheckConversationsFit);
+        foreach (var input in SceneInputs())
+        {
+            await Run(() => CheckSceneInput(input));
+        }
+
+        await Run(CheckSkippedEvents);
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckTalks(device));
+        }
+
+        foreach (var (device, input) in Devices.Zip(SceneInputs()))
+        {
+            await Run(() => CheckMeetingAtHome(device, input));
+        }
+
+        await Run(CheckEveryEvent);
+    }
+
+    /// <summary>The castles, the town and the villages.</summary>
+    private async Task CheckCastlePart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckPlaces(device));
+            await Run(() => CheckCastle(device));
+            await Run(() => CheckCastleWindow(device));
+            await Run(() => CheckTown(device));
+            await Run(() => CheckVisit(device));
+            await Run(() => CheckGifts(device));
+        }
+
+        await Run(CheckCastleKeys);
+        await Run(CheckTownKeys);
+        await Run(CheckManyGifts);
+        await Run(CheckHomeGate);
+    }
+
+    /// <summary>What a unit does with its items, its sheet and its experience.</summary>
+    private async Task CheckUnitsPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckHealing(device));
+            await Run(() => CheckEquipping(device));
+            await Run(() => CheckSheet(device));
+        }
+
+        await Run(CheckClicksOnTargets);
+        await Run(CheckSheetKeys);
+        await Run(CheckEquippingElsewhere);
+        await Run(CheckExperience);
+    }
+
+    /// <summary>The title, the saves and the data that does not open.</summary>
+    private async Task CheckSavesPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckSaving(device));
+        }
+
+        await Run(CheckUnusableSaves);
+        await Run(CheckFailedOpenings);
+        await Run(CheckNothingIsLeftToCollect);
+        await Run(CheckChangedMap);
+    }
+
+    /// <summary>The options and the window of the controls.</summary>
+    private async Task CheckSettingsPart()
+    {
+        await Run(CheckOptions);
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckOptionsFromMap(device));
+        }
+
+        await Run(CheckControlNames);
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckControls(device));
+        }
+
+        await Run(CheckControlsFit);
+        await Run(CheckOptionsInAnotherSize);
+        await Run(CheckDamagedSettings);
+    }
+
+    /// <summary>How long the notices last, and what hurries them. They wait as long as the original.</summary>
+    private async Task CheckNoticesPart()
+    {
+        await Run(CheckNotices);
+        await Run(CheckHurriedNotices);
+        await Run(CheckCastleNotice);
+    }
+
+    /// <summary>The same for those of a fight.</summary>
+    private async Task CheckFightNoticesPart() => await Run(CheckFightNotices);
+
+    /// <summary>The music and the effects.</summary>
+    private async Task CheckSoundPart()
+    {
+        await Run(CheckMusic);
+        await Run(CheckCastleMusic);
+        await Run(CheckFightSounds);
+        await Run(CheckMenuSounds);
+        await Run(CheckStepsAfterAccepting);
+        // It has to be the last, because what it checks is how the game closes.
+        await SoundUntilTheEnd();
+    }
+
+    /// <summary>The look of the windows, in every size.</summary>
+    private async Task CheckStylePart()
+    {
+        await Run(CheckPixels);
+        await Run(CheckStyledWindows);
+        await Run(CheckWindowsInAnotherSize);
+        await Run(CheckLetters);
+        await Run(CheckRomScreen);
+    }
+
+    /// <summary>The same for the conversations and what a fight shows.</summary>
+    private async Task CheckFightStylePart()
+    {
+        await Run(CheckFightWindows);
+        await Run(CheckWeaponInPlace);
+        await Run(CheckDialogueBoxes);
+        await Run(CheckLettersOfFight);
+        await Run(CheckGauge);
+        await Run(CheckClickOnPhase);
+        await Run(CheckHpWindowsInPlace);
+        await Run(CheckLowerWindows);
+    }
+
+    /// <summary>The same for the forecast, in its two places.</summary>
+    private async Task CheckForecastStylePart() => await Run(CheckForecastInPlace);
+
+    /// <summary>The same for the sheet of a unit, and for the full screens of the original.</summary>
+    private async Task CheckSheetStylePart()
+    {
+        await Run(CheckScreenPictures);
+        await Run(CheckSheetFits);
+        await Run(CheckSheetPortraits);
+        await Run(CheckItemValuesInPlace);
+        await Run(CheckSheetLetters);
+    }
+
+    /// <summary>The same for the castle and the town.</summary>
+    private async Task CheckCastleStylePart()
+    {
+        await Run(CheckLargeDrawings);
+        await Run(CheckCastleFits);
+        await Run(CheckTownFits);
+        await Run(CheckTownInAnotherSize);
+        await Run(CheckCastleLetters);
+    }
+
+    /// <summary>The same for the saved games and the end of the game.</summary>
+    private async Task CheckFullScreensPart()
+    {
+        await Run(CheckSavesFit);
+        await Run(CheckSaveLetters);
+        await Run(CheckSword);
+        await Run(CheckGameOver);
+    }
+
+    /// <summary>What gets to the menu of the title. It waits as long as the title takes.</summary>
+    private async Task CheckTitleButtonsPart() => await Run(CheckTitleButtons);
+
+    /// <summary>The title, until it has its menu, and what is seen and heard with it.</summary>
+    private async Task CheckTitlePart()
+    {
+        await Run(CheckTitleTimes);
+        await Run(CheckTitleFits);
+        await Run(CheckTitleMusic);
+        await Run(CheckTitleWithoutEnglish);
+    }
+
+    /// <summary>Losing and winning the prologue.</summary>
+    private async Task CheckEndingPart()
+    {
+        await Run(CheckDefeat);
+        await Run(CheckVictory);
+    }
+
+    private async Task CheckOptionsFromMap(Device device)
+    {
+        await OpenGame();
+        await device.OpenMapMenu();
+        await device.ChooseOption("Options");
+        await CheckGeneralOptions(device, device.ChooseOption, () => OpenedMenu);
+        await device.Back();
+        Check(MenuText == MapMenu);
+    }
+}

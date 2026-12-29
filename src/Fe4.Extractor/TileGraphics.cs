@@ -32,14 +32,17 @@ public static class TileGraphics
         var colors = new Rgba[ColorsPerPalette];
         for (var i = 0; i < colors.Length; i++)
         {
-            int color = BinaryPrimitives.ReadUInt16LittleEndian(data[(i * 2)..]);
             // Graphics never show the first color of a palette: what is behind shows through.
-            colors[i] = i == 0
-                ? default
-                : new Rgba(Widen(color), Widen(color >> 5), Widen(color >> 10), byte.MaxValue);
+            colors[i] = i == 0 ? default : ReadColor(data[(i * 2)..]);
         }
 
         return colors;
+    }
+
+    public static Rgba ReadColor(ReadOnlySpan<byte> data)
+    {
+        int color = BinaryPrimitives.ReadUInt16LittleEndian(data);
+        return new Rgba(Widen(color), Widen(color >> 5), Widen(color >> 10), byte.MaxValue);
     }
 
     private static byte[] ReadTile(ReadOnlySpan<byte> data)

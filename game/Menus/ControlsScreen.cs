@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Menus;
@@ -41,11 +42,12 @@ public partial class ControlsScreen : GameWindow
             "Attacking",
             [
                 new("Attack", "Click Attack or the enemy", "Enter, Space or Z", "A", "accept"),
-                new("Change the enemy (classic)", "Click another enemy", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
+                new("Change the weapon (classic)", "Click ‹ or ›", "Left and right", "D-pad or left stick", "cursor_left", "cursor_right"),
+                new("Change the enemy (classic)", "Click another enemy", "Up and down", "D-pad or left stick", "cursor_up", "cursor_down"),
                 new("Change the weapon (modern)", "Click ‹ or ›", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
                 new("Go back", "Right click or Back", "Esc, Backspace or X", "B", "cancel"),
             ],
-            ("Classic", "Choose the unit and the tile where it goes. Then choose Attack, the weapon and the enemy."),
+            ("Classic", "Choose the unit and the tile where it goes. Then choose Attack, the weapon and the enemy. In the forecast, left and right change the weapon, and up and down change the enemy."),
             ("Modern", "Choose the unit and then the enemy. The unit goes to the tile that takes the least movement, with a weapon that reaches from there."),
             ("Both", "You can always use either one. Healing with a staff works in the same two ways."))
         {
@@ -65,7 +67,6 @@ public partial class ControlsScreen : GameWindow
             ]),
     ];
 
-    private const int TitleSize = 28;
     private const int RowHeight = 36;
 
     // Enough for the page with the most, so that the window stays as it is.
@@ -74,9 +75,7 @@ public partial class ControlsScreen : GameWindow
     // Those of the action, the mouse, the keyboard and the gamepad. With them the window fits in the narrowest screen.
     private static readonly ImmutableArray<int> ColumnWidths = [340, 292, 288, 254];
 
-    private static readonly Color TabColor = new(0.22f, 0.24f, 0.34f);
-
-    private readonly StyleBoxFlat[] _tabs = new StyleBoxFlat[Pages.Length];
+    private readonly PixelPanel[] _tabs = new PixelPanel[Pages.Length];
     private readonly VBoxContainer _page = new() { CustomMinimumSize = new Vector2(0, PageHeight) };
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
@@ -86,31 +85,33 @@ public partial class ControlsScreen : GameWindow
 
     /// <param name="close">Goes back to what was there before.</param>
     public ControlsScreen(Action close)
-        : base(null)
     {
+        SetLook(WindowLook.Menu);
         Lines.AddThemeConstantOverride("separation", 10);
         var top = new HBoxContainer();
-        var title = Text("Controls", TitleSize);
+        var title = Text("Controls", WindowStyle.TitleText);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(title);
-        top.AddChild(TallButton("Back", close, TabColor, out _));
+        var back = StyledButton("Back", close);
+        back.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        top.AddChild(back);
         Lines.AddChild(top);
         var tabs = new HBoxContainer();
         tabs.AddThemeConstantOverride("separation", 8);
         for (var i = 0; i < Pages.Length; i++)
         {
             var index = i;
-            var tab = TallButton(Pages[i].Name, () => Show(index), TabColor, out _tabs[i]);
-            tab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var tab = StyledButton(Pages[i].Name, () => Show(index));
             // Otherwise the longest name would have a wider tab.
             tab.CustomMinimumSize = new Vector2(240, 0);
             tabs.AddChild(tab);
+            _tabs[i] = tab;
         }
 
         Lines.AddChild(tabs);
         _page.AddThemeConstantOverride("separation", 0);
         Lines.AddChild(_page);
-        Lines.AddChild(Text("The gamepad's buttons are named as on an Xbox controller.", SmallText, Dim));
+        Lines.AddChild(Styled("The gamepad's buttons are named as on an Xbox controller.", WindowStyle.SmallText, WindowStyle.Dim));
         Show(0);
         SetAnchorsPreset(LayoutPreset.Center);
         (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
@@ -132,7 +133,8 @@ public partial class ControlsScreen : GameWindow
         Page = page;
         for (var i = 0; i < _tabs.Length; i++)
         {
-            _tabs[i].BgColor = i == page ? Highlight : TabColor;
+            _tabs[i].ThemeTypeVariation = i == page ? WindowStyle.MainButton : WindowStyle.Button;
+            _tabs[i].GetChild<Label>(0).ThemeTypeVariation = i == page ? WindowStyle.MainButtonText : WindowStyle.ButtonText;
         }
 
         Empty(_page);
@@ -141,11 +143,11 @@ public partial class ControlsScreen : GameWindow
             AddNote(title, text);
         }
 
-        AddRow([Pages[page].Heading, "Mouse", "Keyboard", "Gamepad"], Colors.Transparent, Dim);
+        AddRow([Pages[page].Heading, "Mouse", "Keyboard", "Gamepad"], isStriped: false, WindowStyle.Dim);
         for (var i = 0; i < Pages[page].Rows.Length; i++)
         {
             var row = Pages[page].Rows[i];
-            AddRow([row.Name, row.Mouse, row.Keyboard, row.Gamepad], i % 2 == 0 ? new Color(1, 1, 1, 0.07f) : Colors.Transparent, null);
+            AddRow([row.Name, row.Mouse, row.Keyboard, row.Gamepad], isStriped: i % 2 == 0);
         }
     }
 
@@ -153,11 +155,11 @@ public partial class ControlsScreen : GameWindow
     {
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 0);
-        var name = Text(title, MediumText, Dim);
+        var name = Styled(title, WindowStyle.SmallText, WindowStyle.Dim);
         name.CustomMinimumSize = new Vector2(120, 0);
         name.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         line.AddChild(name);
-        var label = Text(text, MediumText);
+        var label = Text(text, WindowStyle.SmallText);
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(label);
@@ -169,18 +171,21 @@ public partial class ControlsScreen : GameWindow
         _page.AddChild(margin);
     }
 
-    private void AddRow(ReadOnlySpan<string> texts, Color background, Color? color)
+    /// <param name="style">Of all its texts, or null for the one of each column.</param>
+    private void AddRow(ReadOnlySpan<string> texts, bool isStriped, string? style = null)
     {
-        var style = new StyleBoxFlat { BgColor = background };
-        style.SetCornerRadiusAll(4);
-        style.ContentMarginLeft = style.ContentMarginRight = 12;
-        var row = new PanelContainer { CustomMinimumSize = new Vector2(0, RowHeight) };
-        row.AddThemeStyleboxOverride("panel", style);
+        var row = new PanelContainer { CustomMinimumSize = new Vector2(0, RowHeight), ThemeTypeVariation = WindowStyle.Stripe };
+        if (!isStriped)
+        {
+            // It takes the same room, but nothing is seen.
+            row.SelfModulate = Colors.Transparent;
+        }
+
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 0);
         for (var i = 0; i < texts.Length; i++)
         {
-            var label = Text(texts[i], MediumText, color ?? (i == 0 ? null : new Color(0.86f, 0.9f, 1)));
+            var label = Styled(texts[i], WindowStyle.SmallText, style ?? (i == 0 ? "" : WindowStyle.Dim));
             label.CustomMinimumSize = new Vector2(ColumnWidths[i], 0);
             line.AddChild(label);
         }

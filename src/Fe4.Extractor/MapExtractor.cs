@@ -51,6 +51,9 @@ public sealed class MapExtractor(Rom rom)
     // The map loads palettes 1 to 7. Palette 0 belongs to the menus.
     private const int PaletteCount = 8;
 
+    /// <summary>Returns where the palettes that the map loads are, from the second one.</summary>
+    internal int PalettesAddress(int chapter) => Pointer(Pointer(ChapterMaps + chapter * 3) + 9);
+
     public ExtractedMap Extract(int chapter)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(chapter);

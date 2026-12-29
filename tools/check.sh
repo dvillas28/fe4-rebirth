@@ -19,6 +19,7 @@ dotnet build FE4.slnx
 
 echo "== Tests"
 python3 tools/test_state.py
+python3 tools/test_check_game.py
 results=$(dotnet test 2>&1) || { echo "$results"; fail "tests."; }
 echo "$results" | tail -n 6
 grep -qE '^ +skipped: 0$' <<<"$results" \
@@ -33,21 +34,12 @@ echo "== Game"
 [[ -f extracted/chapters/prologue-events.json ]] || fail "no extracted events. Run the extractor again, as the README says."
 [[ -f extracted/chapters/prologue-dialogue.json ]] || fail "no extracted conversations. Run the extractor again, as the README says."
 [[ -f extracted/backdrops/backdrops.json ]] || fail "no extracted backdrops. Run the extractor again, as the README says."
+[[ -f extracted/windows/windows.json && -f extracted/icons/icons.json ]] || fail "no extracted windows and icons. Run the extractor again, as the README says."
+[[ -f extracted/screens/screens.json ]] || fail "no extracted full screens. Run the extractor again, as the README says."
+[[ -f extracted/title/title.json ]] || fail "no extracted title screen. Run the extractor again, as the README says."
+[[ -d extracted/unit-portraits ]] || fail "no extracted portraits of the units. Run the extractor again, as the README says."
 [[ -f extracted/castle-seats.json ]] || fail "no extracted seats of the castle. Run the extractor again, as the README says."
 
-# Godot exits with 0 even when a script fails, so its output decides.
-run_game() {
-  local output
-  output=$(timeout 240 godot --headless --path game "$@" 2>&1) || { echo "$output"; fail "the game did not run."; }
-  echo "$output"
-  ! grep -qE '^(SCRIPT )?ERROR:' <<<"$output" || fail "the game reported errors."
-  ! grep -qE 'leaked at exit|still in use at exit' <<<"$output" \
-    || fail "the game closed without freeing everything. Run it with --verbose to see what is left."
-}
-
-run_game --import
-run_game --quit-after 5
-# It plays for many turns, so it does not wait for the clock.
-run_game --fixed-fps 60 res://Tests/InputCheck.tscn
+tools/check_game.py || fail "the game."
 
 echo "All checks passed."

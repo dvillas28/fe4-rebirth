@@ -3,6 +3,7 @@ using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -16,10 +17,24 @@ public partial class BattlePlayback : Node
     private const int SpeedToWalkFast = 5;
 
     private const double MessageTime = 0.9;
+    // The original's, for what an event or a village gives, and what a button takes off, once.
+    private const double GiftTime = 148.0 / 60;
+    private const double VillageGoldTime = 181.0 / 60;
+    private const double CastleTakenTime = 366.0 / 60;
+    private const double HurriedNoticeTime = 60.0 / 60;
+    // The original's, for what a fight leaves: from the sound until the window closes, before the sound if the music was not low
+    // yet, and until what comes next.
+    private const double FightGainTime = 118.0 / 60;
+    private const double FightLossTime = 134.0 / 60;
+    private const double LowerMusicTime = 16.0 / 60;
+    private const double AfterFightNoticeTime = 8.0 / 60;
     private const double EndTime = 2;
     private const double StrikeTime = 0.55;
     private const double HealedTime = 0.35;
     private const double FadeTime = 0.35;
+
+    // From a fighter to the window with its HP.
+    private const int HpDistance = 12;
 
     // How long the original takes, in 60 frames per second: until the experience begins to go up, for each of its points and
     // until its window closes, between ticks of the HP, from the jingle of a new level to its first stat, and for each stat.
@@ -39,9 +54,13 @@ public partial class BattlePlayback : Node
     private HashSet<int> _involved = [];
     private BattleSession _session = null!;
     private bool _isHurried;
+    // Hurrying a notice does not cut its sound.
+    private bool _isInNotice;
+    // As in the original, the music goes down once for all that a fight leaves.
+    private bool _isMusicLowered;
     private BattleForecast? _fight;
-    // Of the last fight. What it leaves is shown after the fight ends.
-    private int? _attacker;
+    // Whose gains and losses the last fight tells: who began it, unless an enemy attacked the player's side.
+    private int? _teller;
     // Whose phase it is, as shown.
     private int _army;
 
@@ -69,11 +88,14 @@ public partial class BattlePlayback : Node
     {
         _isHurried = !Scene.Accept();
         // An event goes on at its own pace, and so do its sounds.
-        if (_isHurried && !Scene.IsInEvent)
+        if (_isHurried && !Scene.IsInEvent && !_isInNotice)
         {
             Audio?.StopEffects();
         }
     }
+
+    /// <summary>Whether what is shown is a notice that the original hurries, with A, B, X, Y or Start.</summary>
+    public bool IsInHurriableNotice { get; private set; }
 
     /// <summary>Whether a window stays until the player closes it.</summary>
     public bool IsWaitingForPlayer { get; private set; }
@@ -90,6 +112,10 @@ public partial class BattlePlayback : Node
         // As in the original, what an event gives and the gold of a village are told once the event is over, the items first.
         List<ItemObtained> given = [];
         VillageClosed? unpaid = null;
+        // As in the original, what a fight leaves is told at its end, after the experience, and in this order.
+        List<(int Place, string Text, bool IsGain)> leftovers = [];
+        // By thief: all that each one takes in the fight is told at once.
+        Dictionary<int, (string Name, int Amount)> stolenGold = [];
         var isLeaving = false;
         for (var i = 0; i < events.Count; i++)
         {
@@ -120,7 +146,8 @@ public partial class BattlePlayback : Node
                     await Scene.End();
                     foreach (var gift in given)
                     {
-                        await ShowItem(gift);
+                        Audio?.Jingle("obtained");
+                        await ShowNotice(TextOf(gift), GiftTime);
                     }
 
                     given.Clear();
@@ -154,7 +181,7 @@ public partial class BattlePlayback : Node
                     await Walk(units[moved.UnitId], moved.Path);
                     break;
                 case FightStarted fight:
-                    (_fight, _attacker) = (fight.Forecast, fight.Forecast.Attacker.UnitId);
+                    (_fight, _teller, _isMusicLowered) = (fight.Forecast, TellerOf(fight.Forecast), false);
                     await StartFight(fight.Forecast, units);
                     break;
                 case SkillActivated skill:
@@ -165,6 +192,7 @@ public partial class BattlePlayback : Node
                     await ShowStrike(struck, units);
                     break;
                 case StaffUsed staff:
+                    _isMusicLowered = false;
                     Audio?.Play("heal");
                     await StartHealing(staff, units);
                     break;
@@ -198,13 +226,11 @@ public partial class BattlePlayback : Node
                     await ShowOver(healed.UnitId, $"+{recovered}", Healed, count, seconds);
                     break;
                 case GoldStolen stolen:
-                    // As in the original, it tells who began the fight, not who is the player's.
-                    Audio?.Jingle(stolen.UnitId == _attacker ? "obtained" : "loss");
-                    await ShowMessage($"{Names.Of(units[stolen.UnitId])} stole {stolen.Amount} gold");
+                    var earlier = stolenGold.GetValueOrDefault(stolen.UnitId).Amount;
+                    stolenGold[stolen.UnitId] = (Names.Of(units[stolen.UnitId]), earlier + stolen.Amount);
                     break;
                 case WeaponBroke broke:
-                    Audio?.Jingle("loss");
-                    await ShowMessage($"{Names.Of(before.Unit(broke.UnitId).Inventory[broke.Slot].Item)} broke");
+                    leftovers.Add((3, $"{Names.Of(before.Unit(broke.UnitId).Inventory[broke.Slot].Item)} broke", false));
                     break;
                 case StatusInflicted status:
                     await ShowOver(status.UnitId, Spaced(status.Status), Colors.White);
@@ -216,6 +242,12 @@ public partial class BattlePlayback : Node
                     await ShowOver(ended.UnitId, $"{Spaced(ended.Status)} ended", Colors.White);
                     break;
                 case UnitDefeated defeated:
+                    // The original does not tell what whoever falls had gained, but it does tell what the player's side lost.
+                    if (defeated.UnitId == _teller)
+                    {
+                        stolenGold.Remove(defeated.UnitId);
+                    }
+
                     await ShowDefeat(defeated, units);
                     break;
                 case ExperienceGained gained:
@@ -228,7 +260,7 @@ public partial class BattlePlayback : Node
                     given.Add(item);
                     break;
                 case ItemObtained item:
-                    await ShowItem(item);
+                    leftovers.Add((2, TextOf(item), true));
                     break;
                 case VillageRaided raided:
                     Audio?.Play(raided.GoldLeft == 0 ? "destroyed" : "raid");
@@ -352,6 +384,23 @@ public partial class BattlePlayback : Node
                 default:
                     throw new NotSupportedException($"The game does not show {happened.GetType().Name} yet.");
             }
+
+            if (leftovers.Count + stolenGold.Count > 0 && !GoesOn(i + 1))
+            {
+                EndFight();
+                foreach (var (thief, (name, amount)) in stolenGold)
+                {
+                    leftovers.Add((thief == _teller ? 0 : 1, $"{name} stole {amount} gold", thief == _teller));
+                }
+
+                foreach (var (_, text, isGain) in leftovers.OrderBy(notice => notice.Place))
+                {
+                    await ShowFightNotice(text, isGain);
+                }
+
+                leftovers.Clear();
+                stolenGold.Clear();
+            }
         }
 
         ChangeBanner();
@@ -363,33 +412,61 @@ public partial class BattlePlayback : Node
 
         _map.Units.Update(after);
 
+        // Whether the fight, or the healing, has more to show. An event may come in the middle.
+        bool GoesOn(int next)
+        {
+            var isInEvent = Scene.IsInEvent;
+            foreach (var other in events.Skip(next))
+            {
+                switch (other)
+                {
+                    case FightStarted or StaffUsed or ActionEnded or CantoStarted or PhaseStarted or BattleEnded:
+                        return false;
+                    case ChapterEventStarted or ChapterEventEnded:
+                        isInEvent = other is ChapterEventStarted;
+                        break;
+                    case Struck or UnitHealed or StatusInflicted or UnitDefeated or ExperienceGained or LevelGained or GoldStolen
+                        or WeaponBroke or ItemObtained when !isInEvent:
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        int TellerOf(BattleForecast forecast)
+        {
+            var (attacker, defender) = (forecast.Attacker.UnitId, forecast.Defender.UnitId);
+            return IsWithPlayer(attacker) || !IsWithPlayer(defender) ? attacker : defender;
+        }
+
+        bool IsWithPlayer(int unitId) => SideOf(before, units[unitId].Army) is Allegiance.Own or Allegiance.Allied;
+
         bool HasWon() => _army == ChapterData.PlayerArmy && after.Outcome == BattleOutcome.Undecided
             && events.Any(other => other is UnitDefeated or UnitLeft) && GameAudio.IsWon(after);
 
-        Task ShowItem(ItemObtained item)
-        {
-            Audio?.Jingle("obtained");
-            return ShowMessage($"Got {Names.Of(item.Item)}");
-        }
+        static string TextOf(ItemObtained item) => $"Got {Names.Of(item.Item)}";
 
         Task ShowGold(VillageClosed visited)
         {
             Audio?.Jingle("village-gold");
             LookAt(visited.UnitId);
-            return ShowMessage($"{Names.Of(units[visited.UnitId])} received {visited.Gold} gold");
+            return ShowNotice($"{Names.Of(units[visited.UnitId])} received {visited.Gold} gold", VillageGoldTime);
         }
 
         Task ShowCastleTaken(CastleTaken taken)
         {
             // The original has it only for the player's castles.
             var announce = taken.Army == ChapterData.PlayerArmy && events[^1] is not BattleEnded;
-            if (announce)
+            var text = taken.UnitId is { } taker ? $"{Names.Of(units[taker])} took a castle" : "A castle was taken";
+            var side = SideOf(after, taken.Army);
+            if (!announce)
             {
-                Audio?.Jingle("castle-taken");
+                return ShowMessage(text, side);
             }
 
-            var text = taken.UnitId is { } taker ? $"{Names.Of(units[taker])} took a castle" : "A castle was taken";
-            return ShowMessage(text, SideOf(after, taken.Army), announce ? 366.0 / 60 : MessageTime);
+            Audio?.Jingle("castle-taken");
+            return ShowNotice(text, CastleTakenTime, side);
         }
 
         void ChangeBanner()
@@ -460,12 +537,15 @@ public partial class BattlePlayback : Node
         var side = SideOf(after, phase.Army);
         var text = side switch
         {
-            Allegiance.Own => $"Turn {_turn}\nPlayer phase",
+            Allegiance.Own => "Player phase",
             Allegiance.Enemy => "Enemy phase",
             Allegiance.Allied => "Ally phase",
             _ => "Neutral phase",
         };
-        await ShowMessage(text, side);
+        var window = new PhaseWindow(text, side == Allegiance.Own ? _turn : null, phase.Army, side);
+        _map.Interface.AddChild(window);
+        await Wait(MessageTime);
+        window.QueueFree();
     }
 
     private Task StartFight(BattleForecast forecast, Dictionary<int, BattleUnit> units) =>
@@ -507,15 +587,36 @@ public partial class BattlePlayback : Node
 
     private void AddHpWindow(BattleUnit unit, bool isAbove)
     {
-        var side = SideOf(_session.State, unit.Army);
-        var window = new HpWindow(Names.Of(unit), unit.Hp, UnitStats.MaxHp(unit), side);
+        var window = new HpWindow(Names.Of(unit), unit.Hp, UnitStats.MaxHp(unit), unit.Army);
         _map.Interface.AddChild(window);
         var size = window.GetCombinedMinimumSize();
-        var place = PlaceOf(unit.Id);
-        // The upper half of a rider goes over the tile above.
-        var y = isAbove ? place.Position.Y - place.Size.Y - size.Y : place.End.Y + 12;
-        window.PlaceAt(new Vector2(place.GetCenter().X - size.X / 2, y));
+        Rect2[] bodies = [.. _involved.Select(BodyOf)];
+        Rect2[] others = [.. _hpWindows.Values.Select(other => other.GetRect())];
+        var body = BodyOf(unit.Id);
+        var fighters = bodies.Aggregate((one, other) => one.Merge(other));
+        // Near an edge of the map there may be no room there, so it goes to a side, or around both, or around the other window too.
+        window.PlaceAtFirstFree(
+            [.. Around(body), .. Around(fighters), .. Around(others.Aggregate(fighters, (one, other) => one.Merge(other)))],
+            [.. bodies, .. others]);
         _hpWindows.Add(unit.Id, window);
+
+        IEnumerable<Vector2> Around(Rect2 place)
+        {
+            var center = body.GetCenter().X - size.X / 2;
+            Vector2 above = new(center, place.Position.Y - size.Y - 1), below = new(center, place.End.Y + HpDistance);
+            var (left, right) = (place.Position.X - HpDistance - size.X, place.End.X + HpDistance);
+            var middle = PlaceOf(unit.Id).GetCenter().Y - size.Y / 2;
+            return isAbove
+                ? [above, new(left, middle), new(right, middle), below]
+                : [below, new(right, middle), new(left, middle), above];
+        }
+
+        // The upper half of a rider goes over the tile above.
+        Rect2 BodyOf(int id)
+        {
+            var tile = PlaceOf(id);
+            return tile.GrowSide(Side.Top, tile.Size.Y);
+        }
     }
 
     private void EndFight()
@@ -691,8 +792,14 @@ public partial class BattlePlayback : Node
     private void ShowEnd(BattleOutcome outcome)
     {
         EndFight();
-        var (text, side) = outcome == BattleOutcome.Won ? ("Chapter complete", Allegiance.Own) : ("Game over", Allegiance.Enemy);
-        AddMessage(text, side);
+        if (outcome == BattleOutcome.Won)
+        {
+            AddMessage("Chapter complete", Allegiance.Own);
+        }
+        else
+        {
+            _map.Interface.AddChild(new GameOverScreen());
+        }
     }
 
     /// <summary>Hurrying it shows the result at once, and hurrying it again closes it.</summary>
@@ -728,9 +835,9 @@ public partial class BattlePlayback : Node
     {
         var unit = after.Unit(level.UnitId);
         Audio?.Jingle("level-up");
+        _isMusicLowered = true;
         var window = new LevelWindow(Names.Of(unit), level.Level, _session.StatsOf(unit, level.Gains));
         _map.Interface.AddChild(window);
-        window.PlaceAt((window.GetViewportRect().Size - window.GetCombinedMinimumSize()) / 2);
         _isHurried = false;
         for (var i = 0; i < window.Gains; i++)
         {
@@ -759,19 +866,66 @@ public partial class BattlePlayback : Node
     }
 
     /// <param name="side">Paints the window with its color.</param>
-    public async Task ShowMessage(string text, Allegiance? side = null, double seconds = MessageTime)
+    public async Task ShowMessage(string text, Allegiance? side = null)
     {
         var window = AddMessage(text, side);
-        await Wait(seconds);
+        await Wait(MessageTime);
         window.QueueFree();
     }
 
-    private MessageWindow AddMessage(string text, Allegiance? side)
+    /// <summary>
+    /// Tells what an event or a village gives, or that the player took a castle. As in the original, hurrying it takes some time
+    /// off, only once, and does not stop its sound, though that of the next notice may.
+    /// </summary>
+    private async Task ShowNotice(string text, double seconds, Allegiance? side = null)
     {
-        var window = new MessageWindow(text, side);
+        var window = AddMessage(text, side);
+        (_isHurried, _isInNotice, IsInHurriableNotice) = (false, true, true);
+        for (var passed = 0.0; passed < (_isHurried ? seconds - HurriedNoticeTime : seconds);)
+        {
+            passed += await NextFrame();
+        }
+
+        (_isInNotice, IsInHurriableNotice) = (false, false);
+        window.QueueFree();
+    }
+
+    /// <summary>
+    /// Tells what a fight gives or takes away. As in the original, it cannot be hurried, and the first one waits with its window
+    /// open while the music goes down.
+    /// </summary>
+    private async Task ShowFightNotice(string text, bool isGain)
+    {
+        var window = AddMessage(text, WindowLook.FightNotice);
+        _isInNotice = true;
+        if (!_isMusicLowered)
+        {
+            _isMusicLowered = true;
+            Audio?.LowerForJingle();
+            await WaitAll(LowerMusicTime);
+        }
+
+        Audio?.Jingle(isGain ? "obtained" : "loss");
+        await WaitAll(isGain ? FightGainTime : FightLossTime);
+        window.QueueFree();
+        await WaitAll(AfterFightNoticeTime);
+        (_isInNotice, _isHurried) = (false, false);
+
+        async Task WaitAll(double seconds)
+        {
+            for (var passed = 0.0; passed < seconds;)
+            {
+                passed += await NextFrame();
+            }
+        }
+    }
+
+    private MessageWindow AddMessage(string text, Allegiance? side) => AddMessage(text, WindowLook.Menu, side);
+
+    private MessageWindow AddMessage(string text, WindowLook look, Allegiance? side = null)
+    {
+        var window = new MessageWindow(text, look, side);
         _map.Interface.AddChild(window);
-        var size = window.GetCombinedMinimumSize();
-        window.PlaceAt(new Vector2((window.GetViewportRect().Size.X - size.X) / 2, 90));
         return window;
     }
 

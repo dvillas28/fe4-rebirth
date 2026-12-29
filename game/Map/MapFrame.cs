@@ -18,17 +18,14 @@ public sealed class MapFrame
 
     private readonly int _mapWidth;
     private readonly int _mapHeight;
-    private readonly int _widestBar;
     private double _left;
     private double _top;
     private int _screenWidth;
     private int _screenHeight;
 
     /// <summary>Starts at the middle of the map, about as close as the original.</summary>
-    /// <param name="alwaysFills">Whether the map must leave no bars, even if it cannot be seen from as far.</param>
-    public MapFrame(int widthInTiles, int heightInTiles, int screenWidth, int screenHeight, bool alwaysFills = false)
+    public MapFrame(int widthInTiles, int heightInTiles, int screenWidth, int screenHeight)
     {
-        _widestBar = alwaysFills ? 0 : WidestBar;
         _mapWidth = widthInTiles * TileSize;
         _mapHeight = heightInTiles * TileSize;
         SetScreen(screenWidth, screenHeight);
@@ -41,8 +38,8 @@ public sealed class MapFrame
 
     /// <summary>The farthest at which the map fills the screen, or leaves only a narrow bar at each side.</summary>
     public int MinZoom => Math.Max(
-        DivideUp(_screenWidth, _mapWidth + 2 * _widestBar),
-        DivideUp(_screenHeight, _mapHeight + 2 * _widestBar));
+        DivideUp(_screenWidth, _mapWidth + 2 * WidestBar),
+        DivideUp(_screenHeight, _mapHeight + 2 * WidestBar));
 
     public int MaxZoom => Math.Max(MinZoom, _screenHeight / (FewestTilesHigh * TileSize));
 

@@ -1,0 +1,3 @@
+# A check that no part of CheckParts.cs runs would never fail. Warnings are errors.
+[*.cs]
+dotnet_diagnostic.IDE0051.severity = warning

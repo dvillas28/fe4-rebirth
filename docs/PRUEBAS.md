@@ -2,6 +2,286 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: la versión v0.3.1 y las imágenes del README (DAN-190)
+
+**Caso:** quien viene de `v0.3.0` tiene que extraer los datos una vez y conserva sus partidas y sus ajustes. Las imágenes del README muestran el juego tal como es.
+
+**Pasos**
+
+1. Con el código del tag `v0.3.0` y una carpeta de usuario propia: instalar los datos de esa versión, cambiar tres ajustes y guardar en el espacio 2.
+2. Armar los paquetes con `tools/release.py` y abrir el de Linux con esa carpeta. Comparar su pantalla con `tools/rom_screen.png`, y los ajustes y la partida, antes y después.
+3. Con los datos nuevos y esa misma carpeta, abrir el juego en el editor, elegir *Continue* y mirar las opciones.
+4. Buscar en los dos ZIP la carpeta personal y el nombre de usuario del equipo, y archivos de ROMs, partidas o datos extraídos.
+5. Con una escena temporal que envía teclas al juego, jugar desde el título y capturar las 10 escenas del README. Antes, con otra partida, guardar en los turnos 1, 2 y 3.
+
+**Esperado:** el paquete pide las ROMs. La partida abre, los ajustes son los elegidos y los dos archivos no cambian. Los ZIP no tienen nada de la máquina ni de la ROM. Las imágenes dicen `v0.3.1`.
+
+**Obtenido:** lo esperado. La pantalla de las ROMs tiene 0 píxeles distintos y los dos archivos quedan idénticos. La versión solo se ve en la imagen del título.
+
+**Sin probar:** elegir las ROMs a mano en el paquete después de actualizar, ni el paquete de Windows en un equipo real. Ese lo abre *Release* en GitHub.
+
+## 2026-12-29: la ficha muestra el retrato de la unidad (DAN-134)
+
+**Caso:** cada unidad del prólogo muestra el retrato del original, la ficha se lee completa en cualquier forma de ventana, y quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. Con `tools/compare_unit_portraits_with_game.py`, abrir en Mesen la ficha de diez unidades del primer turno. Para las otras diez, que están lejos o llegan después, cambiar en la memoria qué retrato carga la ficha de Sigurd. Comparar cada píxel que no es transparente.
+2. Con una escena temporal, capturar dentro del juego la ficha de Sigurd, Arden, Midir (aliado), Gandolf (jefe) y un Barbarian (genérico), en 1280 × 720, 1680 × 720 y 844 × 390. También una unidad con más datos de los que tiene cualquiera del juego, en 1280 × 720, 1600 × 900, 1024 × 768, 844 × 390 y 640 × 360.
+3. Exportar el juego y abrirlo con una carpeta de datos propia que tiene la instalación de la versión 9, unos ajustes y un archivo en `saves`. Comparar los dos archivos antes y después. Repetirlo con la versión 10.
+
+**Esperado:** ninguna diferencia con el original. Textos completos y legibles, y el retrato entero y sin deformar. Con la versión 9, la pantalla de las ROMs. Con la 10, el título. Los ajustes y la partida, intactos en las dos.
+
+**Obtenido:** 20 retratos y 49 981 píxeles sin diferencias. La pantalla de las ROMs es idéntica a `tools/rom_screen.png`, y lo demás es lo esperado, con una excepción: en 640 × 360, la unidad con más datos que cualquiera no deja ver el borde de abajo del marco. Con Midir, sí se ve. En 844 × 390, la primera versión se pasaba 8 unidades de alto y *Movement* quedaba pegado a la descripción: se corrigió y se capturó otra vez.
+
+**Sin probar:** un teléfono real. Diez de los retratos no se vieron en la ficha de su propia unidad.
+
+## 2026-12-29: el juego abre con el título del original y nuestro emblema (DAN-167)
+
+**Caso:** el título se arma con los tiempos y la música del original, se ve bien en cualquier ventana, y quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. En Mesen, con la ROM japonesa, dejar correr la presentación y anotar en qué cuadro el controlador de sonido empieza `title-intro-end` y en cuál cambia de parte.
+2. Con una escena temporal, abrir el juego y capturar cinco momentos de la animación, el título armado, el emblema subiendo, el menú, las opciones, los controles, *Load game* y el mensaje de una partida que no se puede cargar. En 1280 × 720, 1680 × 720, 844 × 390 y 640 × 360, salvo la animación, que se capturó solo en la primera. Las opciones, también con letra negra. Con el sonido real del equipo, anotar en qué segundo va la canción durante la animación.
+3. Exportar el juego y abrirlo con una carpeta de datos propia que tiene la instalación de la versión 8, unos ajustes y un archivo en `saves`. Comparar los dos archivos antes y después. Repetirlo con la versión 9.
+
+**Esperado:** la animación completa, textos legibles y nada tapado. La canción, en el mismo lugar que en el original. Con la versión 8, la pantalla de las ROMs. Con la 9, el título. Los ajustes y la partida, intactos en las dos.
+
+**Obtenido:** lo esperado. En el original, la canción empieza en el cuadro 4422 y cambia de parte en el 6286. En el juego, en el cuadro 6246 iba en el segundo 30,36, y en el original va en el 30,35. El autor aprobó antes una muestra: el emblema solo, el menú al pulsar un botón, los costados en negro y el inicio desde negro.
+
+**Sin probar:** cómo se oye, porque la música se comprobó con números y no escuchándola. Tampoco un teléfono ni un control reales: los botones se comprobaron con eventos simulados.
+
+## 2026-12-29: el castillo y la ciudad tienen el estilo del original (DAN-184)
+
+**Caso:** las pantallas se leen completas en cualquier forma de ventana, y los dibujos no se deforman.
+
+**Pasos:** con una escena temporal, capturar dentro del juego el patio con las órdenes de Noish y con los 24 lugares ocupados, las cinco pestañas de la ciudad, la pregunta de reparar y una ciudad sin servicios. En 1280 × 720, 1680 × 720 y 844 × 390. También con los nombres en japonés y con letra negra. Repetir el patio y la calle a la escala de los marcos, como segunda variante.
+
+**Esperado:** textos completos y legibles, y el dibujo con sus proporciones.
+
+**Obtenido:** lo esperado. En una ventana de 844 × 390, las esquinas de los marcos con una sola línea salían cortadas, y se corrigió. El autor eligió la variante del patio agrandado, pero ninguna lo convence: el aspecto queda como provisional.
+
+**Sin probar:** un teléfono real, ni estas pantallas junto al original en Mesen. Los dibujos ya se compararon con el juego en DAN-176. Después de las capturas se trajo DAN-185 y se quitó el aspecto anterior de las ventanas; eso se comprobó con las pruebas, no con capturas nuevas.
+
+## 2026-12-29: el guardado, los controles y el fin de la partida tienen el estilo del original (DAN-185)
+
+**Caso:** las pantallas se leen completas en cualquier forma de ventana, y los dibujos no se deforman.
+
+**Pasos:** con una escena temporal, capturar dentro del juego guardar, reemplazar, cargar una partida dañada (desde el título), las dos primeras páginas de los controles, el cierre del prólogo y el fin de la partida. En 1280 × 720, 1680 × 720 y 844 × 390. En 1280 × 720, también guardar, los controles y el cierre con letra negra.
+
+**Esperado:** textos completos y legibles, el dibujo a su tamaño con negro a los lados, y el guardado con letra blanca también al elegir la negra.
+
+**Obtenido:** lo esperado. El autor aprobó la muestra: eligió la espada y no la mano, y *Game Over* sobre negro y no sobre el mapa. En 844 × 390, las filas claras de los controles se leen menos que las oscuras, y prefirió dejarlas así.
+
+**Sin probar:** un teléfono real, ni estas pantallas junto al original en Mesen. Los dibujos ya se compararon con el juego en DAN-176. Los tiempos con que aparece *Game Over* salen del desensamblado.
+
+## 2026-12-29: la ficha tiene el estilo del original (DAN-170 y DAN-157)
+
+**Caso:** la ficha se lee completa en cualquier forma de pantalla, y quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. Con una escena temporal, capturar dentro del juego la ficha de Sigurd, la de Gandolf (enemigo), una habilidad marcada, los nombres en japonés, la letra negra y una unidad con más datos de los que tiene cualquiera del juego. En 1280 × 720, 1680 × 720, 844 × 390 y 1024 × 768.
+2. Exportar el juego y abrirlo con una carpeta de datos propia que tiene la instalación de la versión 7, unos ajustes y un archivo en `saves`. Comparar los dos archivos antes y después. Repetirlo con la instalación en la versión 8.
+
+**Esperado:** textos completos y legibles. Con la versión 7, la pantalla de las ROMs, y los ajustes y la partida intactos. Con la 8, el título.
+
+**Obtenido:** lo esperado. La muestra la aprobó el orquestador, por delegación del autor. Después solo se alinearon las habilidades, las armas y la sangre en una columna, como pidió, y se ajustaron unos píxeles del alto.
+
+**Sin probar:** un teléfono real, ni la ficha junto al original en Mesen. Los fondos ya se compararon con el juego en DAN-176, y a 256 × 224 el juego los arma iguales a los archivos extraídos con su degradado.
+
+## 2026-12-29: los diálogos y las ventanas de combate tienen el estilo del original (DAN-169)
+
+**Caso:** las ventanas se ven como los gráficos extraídos, se leen y no se cortan en ninguna forma de pantalla.
+
+**Pasos**
+
+1. Con una escena temporal, abrir el juego en 1280 × 720, 1680 × 720 (con letra negra) y 844 × 390, y capturar sobre el mapa del prólogo: conversación con fondo, diálogo sobre el mapa, pronóstico en sus dos lugares, comparación de armas, combate, experiencia, subida de nivel, avisos y cambio de fase.
+2. Repetir el diálogo, el pronóstico y el combate con los nombres en japonés, en 1280 × 720.
+3. En las capturas de 1280 × 720, comparar los bordes con los PNG de `extracted/windows`, con la sombra de cada línea. En la fase, comparar una zona de la franja con la mitad de su color más la mitad del mapa.
+
+**Esperado:** textos completos y legibles, y ninguna diferencia.
+
+**Obtenido:** los textos se leen completos. Los bordes de las ventanas de HP de Sigurd y de Verdane, la experiencia, el aviso, el nivel, el pronóstico, el diálogo y el nombre de castillo son iguales a los extraídos. En la fase propia y en la enemiga solo difiere el sprite de una unidad, que se anima. El autor aprobó la muestra.
+
+Después de las revisiones se repitieron dos capturas. En la conversación con fondo, la línea clara del cuadro sigue a la misma altura a través de cada cola, en 1280 × 720, 844 × 390, 1024 × 768, 1366 × 768 y 1680 × 720. En un combate en 1280 × 720 en la primera fila del mapa, las ventanas de HP no tapan a los combatientes.
+
+**Sin probar:** un teléfono real.
+
+## 2026-12-29: el mapa se ve igual y no se rompe al cerrarse al instante (DAN-182)
+
+**Caso:** abrir y cerrar un mapa en el mismo cuadro no cierra Godot ni da errores, y el mapa se dibuja igual que antes.
+
+**Pasos**
+
+1. Con una escena temporal, abrir y cerrar mapas durante 8 segundos mientras otro hilo corre el recolector de C# sin parar. Dos corridas a la vez, con las mismas condiciones antes y después del arreglo.
+2. `python3 tools/check_map_view.py`. Repetirlo con seis capturas más por tamaño y acercamiento, en las que la cámara avanza de a fracciones de píxel.
+3. Capturar la luz del bastón antes y después, en cinco momentos.
+
+**Esperado:** ninguna falla después del arreglo, y ninguna diferencia en las imágenes.
+
+**Obtenido**
+
+| Corridas con fallas | Antes | Después |
+| --- | --- | --- |
+| Solo el dibujo del mapa | 6 de 6 | 0 de 6 |
+| La pantalla completa del mapa | 1 de 4 | 0 de 4 |
+| La luz del bastón | 4 de 4, con texturas sin liberar | 0 de 4 |
+
+Las 226 capturas del mapa son idénticas a los archivos extraídos, y también las 406 de la segunda corrida. Cubren 16:9 y 21:9, seis tamaños de ventana y todos los acercamientos. Las cinco de la luz también son idénticas.
+
+La fila de la pantalla completa no es concluyente: con tan pocas corridas, la diferencia puede ser azar. La revisión la repitió sin el arreglo y no falló en 3 corridas. La falla es rara en el juego y las corridas la provocan a propósito. No prueban que Godot no pueda fallar con otros recursos.
+
+## 2026-12-28: la pantalla de las ROMs y la letra negra (DAN-180)
+
+**Caso:** la pantalla que pide las ROMs tiene el estilo del juego, queda centrada y se lee con las dos letras. Los menús se leen con la letra negra.
+
+**Pasos**
+
+1. Mostrar la pantalla en 1280 × 720, 1680 × 720 y 844 × 390: al abrir, con el error de un archivo que no existe, y con la barra puesta a mano en 45 %. En 1280 × 720, también con la letra negra y con el selector de archivos abierto.
+2. Con la letra negra, capturar el título, el menú del mapa y las opciones.
+3. Exportar el juego para Linux y abrirlo con `tools/open_package.py`. Correr `tools/test_open_package.py` con ese paquete.
+
+**Esperado:** textos completos y legibles, la ventana al centro, y las herramientas reconocen la pantalla nueva y rechazan los paquetes rotos.
+
+**Obtenido:** como se esperaba. El paquete da 0 píxeles distintos de `tools/rom_screen.png`, y los tres paquetes rotos se rechazan. El autor aprobó las capturas de la pantalla.
+
+Tras la revisión se oscurecieron un poco los textos secundarios de la letra negra, y un mensaje que no cabe ahora se desplaza. La pantalla al abrir, con la letra blanca, quedó igual a `tools/rom_screen.png`.
+
+No se extrajo una ROM completa desde la pantalla nueva: el código que extrae no cambió.
+
+## 2026-12-28: los menús tienen el estilo del original (DAN-138)
+
+**Caso:** los menús del mapa, de la unidad y del castillo, las opciones, los datos del arma y la información de la unidad usan los marcos del original, nítidos y legibles. Quien ya tenía datos recibe la petición de las ROMs.
+
+**Pasos**
+
+1. Abrir el juego en ventanas de 1280 × 720, con los nombres en inglés, y de 844 × 390 y 1366 × 768, en japonés. Capturar el título, la unidad propia y una enemiga, el menú del mapa con *Save* elegido, las opciones, la lista de armas, el castillo en ventana y el cierre del prólogo.
+2. En las capturas, comparar el borde de las ventanas, píxel a píxel, con los PNG de `extracted/windows` ampliados por un número entero.
+3. Exportar el juego y abrirlo con un perfil que tiene datos de la versión 6, un archivo de ajustes y uno en la carpeta de partidas. Comparar la pantalla con `tools/rom_screen.png` y los archivos con los de antes.
+4. Agregar datos de la versión 7 a ese perfil, como los deja el extractor, y volver a abrir.
+
+**Esperado:** textos completos y legibles, bordes sin píxeles deformados, y la pantalla de las ROMs sin cambios. Los ajustes y las partidas siguen ahí.
+
+**Obtenido**
+
+- Todo se lee y nada se corta. En 844 × 390 la letra de los menús mide unos 13 píxeles y la de los motivos, 12. Es la ventana más pequeña que se probó.
+- El borde coincide en las tres ventanas de menú que se pudieron medir: opciones a 1280 × 720 y a 1366 × 768, y el castillo a 1366 × 768. Lo único distinto es la punta de la mano, que lo tapa. En 844 × 390 la mano cubre la esquina que usa la comparación, así que ahí solo se miró a ojo.
+- Con datos de la versión 6 aparece la pantalla de las ROMs, con 0 píxeles distintos, y ningún archivo cambió. Con los de la versión 7 abre el título.
+
+No se eligieron las ROMs a mano en esa pantalla: los datos nuevos se copiaron. Tampoco se probó en un teléfono real.
+
+## 2026-12-28: los avisos de combate y del castillo siguen al original (DAN-175)
+
+**Caso:** los avisos de lo que deja un combate salen al terminar, después de la experiencia, duran lo mismo que en el original y no se pueden apurar. El del castillo tomado se apura una sola vez, sin cortar su sonido, y en el mando también sirven X, Y y Start.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa y las animaciones de combate apagadas, llevar a Sigurd a atacar en (51, 14). Al terminar la pelea, guardar el estado y escribir en la memoria qué dejó: un objeto, oro ganado, oro perdido, un arma rota o los cuatro. Con un script temporal, anotar los cuadros en que se abre cada ventana, suena y se cierra. Repetirlo pulsando sin parar A, B, X, Y y Start.
+2. Repetir la pelea sin tocar el resultado: Sigurd empieza con 99 de experiencia y un solo uso en la espada, sube de nivel y la rompe.
+3. En otra partida, visitar la aldea de (28, 30) con Sigurd puesto en (28, 28), y cambiar la ventana del oro por la del castillo justo antes de que el original la cree. Medirla sin botones, con cada botón, con varias pulsaciones, con A mantenido y con una pulsación tardía.
+4. En la revisión del PR, en Mesen, activar el robo de Sigurd en un combate que él empieza y fijar los impactos, la vida y el oro, y dejar que el original calcule los robos y las caídas. Para el total que no cabe se escribieron antes 50 000 en el acumulador, y para la música ya baja, su marca. Los importes se leyeron en la memoria. Repetirlo con dos robos seguidos, con robos de los dos lados, con la caída de cada uno y con más oro del que cabe.
+5. `InputCheck`: `CheckFightNotices` mide cada aviso, los cuatro seguidos, tras subir de nivel, en dos combates, cuando ataca un enemigo, con robos repetidos y cuando alguien cae. También rompe una espada en un combate real mientras se pulsa cada botón, y en otro en que Sigurd sube de nivel, como en el paso 2. `CheckCastleNotice` toma un castillo de verdad y apura el aviso con ratón, teclado y mando.
+
+**Esperado:** los mismos cuadros en los dos, con dos de margen, y ningún sonido cortado.
+
+**Obtenido:** lo esperado. Cuadros del original, desde que se crea la ventana hasta que empieza a cerrarse:
+
+| Aviso | Primero del combate | Si la música ya bajó |
+| --- | --- | --- |
+| Oro que gana el bando del jugador | 134 | 118 |
+| Objeto | 134 | 118 |
+| Oro que le roban al bando del jugador | 150 | 134 |
+| Arma rota | 150 | 134 |
+
+La diferencia son los 16 cuadros en que la ventana espera, abierta, mientras baja la música. Pasa una vez por combate, y la subida de nivel también cuenta. Entre un aviso y el siguiente hay 8 cuadros. Ningún botón cambia estas duraciones. Los avisos salen en este orden: oro ganado, oro perdido, objeto y arma rota.
+
+Los dos robos se midieron también con un enemigo atacando, durante la revisión del PR: el aviso sigue siendo de ganancia o de pérdida según el bando del jugador, no según quién ataca.
+
+Los robos del paso 4:
+
+| Caso | Avisos y cuadros |
+| --- | --- |
+| Sigurd roba 5000 dos veces | Uno de 10 000: 134, o 118 si la música ya bajó |
+| Roban los dos, y si cae el enemigo | Ganancia, 134, y pérdida, 134 |
+| Roban los dos y cae Sigurd | Solo la pérdida, 150 |
+| Solo roba Sigurd y cae | Ninguno |
+| Con 50 000 escritos en el acumulador, Sigurd roba 25 500 | Uno de 9964: el total no cabe |
+
+| Botón en el aviso del castillo | Cuadros |
+| --- | --- |
+| Ninguno, Select, L, R o arriba | 366 |
+| A, B, X, Y o Start, a los 10 cuadros | 306 |
+| A varias veces, o mantenido | 306 |
+| A a los 340 cuadros | 340 |
+
+**Límites**
+
+- En Mesen se escribió en la memoria lo que dejaba el combate, salvo en los pasos 2 y 4, y el aviso del castillo se abrió sin tomar uno. Las ventanas y sus esperas son las del original.
+- El bastón que se rompe al curar usa la misma duración que el arma rota. En el desensamblado comparten el mismo código, pero no se midió. Está en DAN-177, con la espera antes del sonido de subir de nivel.
+- Si en un combate se roban más de 65 535 de oro, el original muestra un total equivocado, como en el último caso del paso 4. Aquí se muestra el correcto, por decisión del autor.
+- El aviso del castillo que toma un enemigo y el del que termina el capítulo no cambian: duran 0,9 segundos y se cierran al pulsar.
+- El sonido de la pérdida dura más que su aviso y sigue después. Si viene otro aviso, corta el final, como en el original.
+- No se escuchó el resultado: la prueba revisa qué suena y si se corta. El mando se probó con eventos simulados.
+
+## 2026-12-28: cambiar de arma en el pronóstico con el flujo clásico (DAN-156)
+
+**Caso:** al elegir *Attack*, el arma y el enemigo, el pronóstico permite cambiar de arma y de enemigo sin volver al menú.
+
+**Pasos**
+
+1. Abrir el juego en una ventana de 1280 × 720. Con una copia temporal de `InputCheck`, dar una jabalina a Sigurd y poner tres enemigos cerca de (52, 14): dos al lado y uno a dos casillas.
+2. Con teclado, llevar a Sigurd a (52, 14) y elegir *Attack* y *Steel sword*. Pulsar derecha dos veces, luego abajo, y volver atrás. Capturar cada paso, con el pronóstico al lado y abajo.
+3. Abrir *Controls* y capturar la página *Attacking*.
+4. `InputCheck`, sin ventana: `CheckClassicForecast` y `CheckModernForecast` con ratón, teclado y mando, y `CheckForecastAtCastle` con teclado.
+
+**Esperado**
+
+- Izquierda y derecha, o las flechas del arma, recorren las armas que alcanzan a ese enemigo. Arriba y abajo, o un clic, recorren los enemigos que alcanza esa arma.
+- Sigurd no cambia de casilla. Volver atrás abre su menú, sin cambiar el arma equipada. Al atacar queda equipada la que se mostraba.
+- En el flujo directo, las cuatro flechas siguen cambiando el arma.
+
+**Obtenido:** lo esperado. A dos casillas solo llega la jabalina, y ahí no aparecen las flechas del arma. Los textos caben en las dos posiciones del pronóstico y en *Controls*.
+
+**Límites**
+
+- Los enemigos y la jabalina se pusieron a propósito: no es una situación de una partida normal.
+- El ratón y el mando se probaron con eventos simulados, no con los dispositivos.
+
+## 2026-12-28: los avisos del objeto y del oro duran como en el original (DAN-165)
+
+**Caso:** el aviso del objeto que entrega un evento y el del oro de una aldea duran lo mismo que en el original, se apuran igual y dejan oír su sonido completo.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa, poner a Sigurd en (28, 28) en el primer turno, que es lo único que se cambia en la memoria, y visitar la aldea de (28, 30), que entrega un objeto y oro.
+2. Con un script temporal, anotar el cuadro en que se abre y se cierra cada aviso, en cinco partidas: sin tocar botones, con una pulsación de A, con varias, con A pulsado todo el tiempo y con una pulsación tardía.
+3. `InputCheck`: `CheckNotices` mide los avisos sin apurarlos y `CheckHurriedNotices` repite la visita con ratón, teclado y mando.
+4. Repetir la visita sin `--fixed-fps`, para que el audio avance en tiempo real, y mirar si el sonido de cada aviso sigue al cerrarse. Se hizo con una copia temporal de la prueba.
+
+**Esperado:** los mismos cuadros en los dos, con dos de margen, y ningún sonido cortado si nadie apura el aviso.
+
+**Obtenido:** lo esperado. Cuadros del original:
+
+| Botón | Aviso del objeto | Aviso del oro |
+| --- | --- | --- |
+| Ninguno | 148 | 181 |
+| Una pulsación, a los 10 cuadros | 88 | 121 |
+| Varias | 88 | 121 |
+| Pulsado desde el aviso del objeto | 88 | 181 |
+| Una pulsación, a los 100 y 150 cuadros | 101 | 151 |
+
+Una pulsación quita 60 cuadros una sola vez, y si ya queda menos, el aviso se cierra. Sin apurarlos, los dos sonidos terminan antes que su aviso, también en tiempo real.
+
+**Límites**
+
+- Los objetos obtenidos en un combate siguen en 0,9 segundos. Según el desensamblado, el original los muestra en otra ventana, que se cierra 117 cuadros después de empezar el sonido. Antes puede esperar otros 16, mientras baja la música. No se midió en Mesen.
+- Si se apura el aviso del objeto, el sonido del oro corta el que quedaba. En el original, el aviso del oro también empieza antes de que termine ese sonido.
+- El original acepta A, B, X, Y y Start. Aquí se apura con los botones de aceptar y cancelar, como los demás avisos; en el mando, A y B.
+- El original devuelve el volumen a la música al cerrar el aviso. Aquí vuelve al terminar el sonido, como antes.
+- No se escuchó el resultado: la prueba revisa qué suena y si se corta.
+
 ## 2026-12-27: los avisos de un evento salen al terminar (DAN-162)
 
 **Caso:** el aviso del objeto que entrega un evento, y el del oro de una aldea, salen después de la conversación, igual que en el original.

@@ -1,4 +1,5 @@
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Menus;
@@ -11,20 +12,20 @@ public static class EndingMenu
     {
         var lines = new VBoxContainer();
         lines.AddThemeConstantOverride("separation", 10);
-        Add("Thank you for playing!", 26, Colors.White);
-        Add("The prologue is as far as this version goes. The rest of the story is on its way.", 18, Colors.White);
-        Add("What did you like? What felt wrong? Did anything break?\nTell us here, and say which version you played:", 18, Colors.White);
-        Add(About.FeedbackPage["https://".Length..], 20, new Color(0.98f, 0.8f, 0.4f));
-        Add($"FE4 Rebirth {About.Version}", 18, new Color(0.76f, 0.78f, 0.85f));
+        Add("Thank you for playing!", WindowStyle.TitleText);
+        Add("The prologue is as far as this version goes. The rest of the story is on its way.", WindowStyle.SmallText);
+        Add("What did you like? What felt wrong? Did anything break?\nTell us here, and say which version you played:", WindowStyle.SmallText);
+        Add(About.FeedbackPage["https://".Length..], WindowStyle.SmallText, WindowStyle.Problem);
+        Add($"FE4 Rebirth {About.Version}", WindowStyle.SmallText, WindowStyle.Dim);
         // It takes its room from the beginning, so that nothing moves when it says something.
-        var status = Add(" ", 18, new Color(0.76f, 0.78f, 0.85f));
+        var status = Add(" ", WindowStyle.SmallText, WindowStyle.Dim);
         return new ChoiceMenu([new Choice("Send feedback", OpenPage), new Choice("Return to title", leave)], selected: 1, above: lines);
 
-        Label Add(string text, int size, Color color)
+        Label Add(string text, int size, string? style = null)
         {
             var label = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center };
             label.AddThemeFontSizeOverride("font_size", size);
-            label.AddThemeColorOverride("font_color", color);
+            label.ThemeTypeVariation = style ?? "";
             lines.AddChild(label);
             return label;
         }

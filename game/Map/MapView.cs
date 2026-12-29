@@ -16,15 +16,21 @@ public partial class MapView : TileMapLayer
     private Dictionary<int, int> _animatedRows = [];
 
     /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the files are not usable.</summary>
+    /// <remarks>
+    /// Godot leaves work on each source for the end of the frame. If the map closes before, only C# still has the source, and its
+    /// collector would free it in another thread, maybe while Godot uses it. So C# lets go of all of them here, and only the map keeps them.
+    /// </remarks>
     public void Show(MapData map, string folder)
     {
         var animation = map.Animation;
-        var still = LoadPicture(folder, "tiles.png", TilesPerRow, MapData.TileCount / TilesPerRow);
-        var animated = LoadPicture(folder, "animated-tiles.png", animation.FrameCount, animation.Tiles.Length);
+        using var still = LoadStill(folder);
+        using var animated = LoadAnimated(folder, animation);
 
-        var tiles = new TileSet { TileSize = new Vector2I(MapFrame.TileSize, MapFrame.TileSize) };
-        tiles.AddSource(StillSource(still), StillTiles);
-        tiles.AddSource(AnimatedSource(animated, animation), AnimatedTiles);
+        using var tiles = new TileSet { TileSize = new Vector2I(MapFrame.TileSize, MapFrame.TileSize) };
+        using var stillSource = StillSource(still);
+        using var animatedSource = AnimatedSource(animated, animation);
+        tiles.AddSource(stillSource, StillTiles);
+        tiles.AddSource(animatedSource, AnimatedTiles);
         TileSet = tiles;
         TextureFilter = TextureFilterEnum.Nearest;
 
@@ -77,6 +83,18 @@ public partial class MapView : TileMapLayer
             SetCell(new Vector2I(x, y), StillTiles, new Vector2I(tile % TilesPerRow, tile / TilesPerRow));
         }
     }
+
+    /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the pictures of a map are not usable.</summary>
+    public static void CheckPictures(MapData map, string folder)
+    {
+        using var still = LoadStill(folder);
+        using var animated = LoadAnimated(folder, map.Animation);
+    }
+
+    private static ImageTexture? LoadStill(string folder) => LoadPicture(folder, "tiles.png", TilesPerRow, MapData.TileCount / TilesPerRow);
+
+    private static ImageTexture? LoadAnimated(string folder, TileAnimation animation) =>
+        LoadPicture(folder, "animated-tiles.png", animation.FrameCount, animation.Tiles.Length);
 
     /// <summary>A map may have no animated tiles, and then there is no picture.</summary>
     private static ImageTexture? LoadPicture(string folder, string file, int columns, int rows) =>

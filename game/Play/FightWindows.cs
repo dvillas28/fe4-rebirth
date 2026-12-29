@@ -1,46 +1,66 @@
-using Fe4.Core.Battle;
 using Fe4.Core.Data;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
 
-/// <summary>The HP of a fighter while it fights.</summary>
+/// <summary>The HP of a fighter while it fights, in the color of its army.</summary>
 public partial class HpWindow : GameWindow
 {
+    // In pixels of the original: how high the label with the name is, and what it leaves at each side. The gauge has the original's length.
+    private const int NameHeight = 13;
+    private const int NameLeft = 6;
+    private const int NameRight = 14;
+    private const int GaugeLength = 64;
+
+    // Room for two digits at each side, so that the gauge stays in its place.
+    private const int NumbersWidth = 62;
+
     private readonly Label _numbers = null!;
-    private readonly ProgressBar _bar = null!;
+    private readonly Gauge _gauge = null!;
+    private readonly MarginContainer _name = null!;
+    private readonly int _maxHp;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private HpWindow()
     {
     }
 
-    public HpWindow(string name, int hp, int maxHp, Allegiance side)
-        : base(side)
+    public HpWindow(string name, int hp, int maxHp, int army)
     {
-        CustomMinimumSize = new Vector2(210, 0);
-        var line = new HBoxContainer();
-        var text = Text(name);
-        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        line.AddChild(text);
-        line.AddChild(_numbers = Text(""));
+        SetFightLook(army);
+        _maxHp = maxHp;
+        Lines.AddThemeConstantOverride("separation", 0);
+        var text = Text(name, WindowStyle.FightText);
+        text.HorizontalAlignment = HorizontalAlignment.Center;
+        text.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _name = new MarginContainer();
+        _name.AddChild(text);
+        Lines.AddChild(_name);
+
+        var line = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        line.AddThemeConstantOverride("separation", 6);
+        _numbers = Text("", WindowStyle.FightText);
+        _numbers.CustomMinimumSize = new Vector2(NumbersWidth, 0);
+        _numbers.HorizontalAlignment = HorizontalAlignment.Center;
+        _numbers.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        line.AddChild(_numbers);
+        line.AddChild(_gauge = new Gauge(maxHp, GaugeLength));
         Lines.AddChild(line);
-        Lines.AddChild(_bar = Bar(maxHp, new Color(0.37f, 0.82f, 0.44f)));
         Set(hp);
     }
 
     public void Set(int hp)
     {
-        _bar.Value = hp;
-        _numbers.Text = $"{hp}/{(int)_bar.MaxValue}";
+        _gauge.Value = hp;
+        _numbers.Text = $"{hp}/{_maxHp}";
     }
 
-    public static ProgressBar Bar(double max, Color color)
+    protected override void FitPixels(float pixel)
     {
-        var bar = new ProgressBar { MaxValue = max, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 8) };
-        bar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(0.23f, 0.25f, 0.33f) });
-        bar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = color });
-        return bar;
+        _name.CustomMinimumSize = new Vector2(0, NameHeight * pixel);
+        _name.AddThemeConstantOverride("margin_left", (int)(NameLeft * pixel));
+        _name.AddThemeConstantOverride("margin_right", (int)(NameRight * pixel));
     }
 }
 
@@ -50,7 +70,9 @@ public partial class ExperienceWindow : GameWindow
     /// <summary>What a level takes.</summary>
     public const int PerLevel = 100;
 
-    private readonly ProgressBar _bar = null!;
+    private const int GaugeLength = 104;
+
+    private readonly Gauge _gauge = null!;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private ExperienceWindow()
@@ -59,26 +81,31 @@ public partial class ExperienceWindow : GameWindow
 
     /// <param name="total">What it had towards the next level.</param>
     public ExperienceWindow(string name, int gained, int total)
-        : base(Allegiance.Own)
     {
-        CustomMinimumSize = new Vector2(300, 0);
-        Lines.AddChild(Pair($"{name}  EXP", $"+{gained}"));
-        Lines.AddChild(_bar = HpWindow.Bar(PerLevel, new Color(1, 0.89f, 0.48f)));
+        SetLook(WindowLook.Experience);
+        Lines.Alignment = BoxContainer.AlignmentMode.Center;
+        var line = new HBoxContainer();
+        line.AddThemeConstantOverride("separation", 14);
+        foreach (var text in new[] { name, "EXP", $"+{gained}" })
+        {
+            line.AddChild(Text(text, WindowStyle.SmallText));
+        }
+
+        line.AddChild(_gauge = new Gauge(PerLevel, GaugeLength));
+        Lines.AddChild(line);
         Set(total);
     }
 
-    public int Total => (int)_bar.Value;
+    public int Total => _gauge.Value;
 
-    public void Set(int total) => _bar.Value = total;
+    public void Set(int total) => _gauge.Value = total;
 }
 
 /// <summary>What a unit gains with a level.</summary>
 public partial class LevelWindow : GameWindow
 {
-    private static readonly Color GainColor = new(0.48f, 0.88f, 0.54f);
-
     // Room for what a stat goes up, so that its value stays in place when that appears.
-    private const int GainWidth = 22;
+    private const int GainWidth = 28;
     private const int GainSeparation = 9;
 
     private readonly List<(Label Value, Label Gain, int NewValue, int Points)> _gains = [];
@@ -90,16 +117,18 @@ public partial class LevelWindow : GameWindow
 
     /// <param name="rows">Each stat as it was and as it is now, with what it went up. It shows what it was until <see cref="ShowGain"/>.</param>
     public LevelWindow(string name, int level, IEnumerable<(string Name, int Before, int Value, int Gain)> rows)
-        : base(Allegiance.Own)
     {
-        CustomMinimumSize = new Vector2(320, 0);
-        Lines.AddChild(Text($"{name}  Lv {level}", LargeText));
+        SetLook(WindowLook.Level);
+        CustomMinimumSize = new Vector2(360, 0);
+        SetAnchorsPreset(LayoutPreset.Center);
+        (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
+        Lines.AddChild(Text($"{name}  Lv {level}", WindowStyle.TitleText));
         foreach (var row in rows)
         {
-            var stat = Text(row.Name);
+            var stat = Text(row.Name, WindowStyle.SmallText);
             stat.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            var value = Text($"{row.Before}");
-            var gain = Text("");
+            var value = Text($"{row.Before}", WindowStyle.SmallText);
+            var gain = Text("", WindowStyle.SmallText);
             gain.CustomMinimumSize = new Vector2(GainWidth, 0);
             var line = new HBoxContainer();
             line.AddThemeConstantOverride("separation", GainSeparation);
@@ -126,25 +155,85 @@ public partial class LevelWindow : GameWindow
         var (value, gain, newValue, points) = _gains[index];
         value.Text = $"{newValue}";
         gain.Text = $"+{points}";
-        value.AddThemeColorOverride("font_color", GainColor);
-        gain.AddThemeColorOverride("font_color", GainColor);
+        value.ThemeTypeVariation = gain.ThemeTypeVariation = WindowStyle.Gain;
     }
 }
 
-/// <summary>A short message.</summary>
+/// <summary>A short message, near the top of the screen.</summary>
 public partial class MessageWindow : GameWindow
 {
+    private const int TopDistance = 90;
+
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private MessageWindow()
     {
     }
 
-    public MessageWindow(string text, Allegiance? side = null)
-        : base(side)
+    /// <param name="side">See <see cref="WindowStyle.ThemeOf"/>.</param>
+    public MessageWindow(string text, WindowLook look = WindowLook.Menu, Allegiance? side = null)
     {
-        var label = Text(text, LargeText);
+        SetLook(look, side);
+        var label = Text(text, WindowStyle.LargeText);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         CustomMinimumSize = new Vector2(280, 0);
+        SetAnchorsPreset(LayoutPreset.CenterTop);
+        GrowHorizontal = GrowDirection.Both;
+        OffsetTop = OffsetBottom = TopDistance;
+        Lines.Alignment = BoxContainer.AlignmentMode.Center;
         Lines.AddChild(label);
+    }
+}
+
+/// <summary>Says whose turn it is, from side to side of the screen, with the emblem of the army.</summary>
+public partial class PhaseWindow : GameWindow
+{
+    // Of the original's screen, where it starts 88 lines below the top.
+    private const float Top = 88f / 224;
+
+    private readonly int _army;
+    private readonly HBoxContainer _line = new() { Alignment = BoxContainer.AlignmentMode.Center };
+
+    /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
+    private PhaseWindow()
+    {
+    }
+
+    /// <param name="turn">Its number, or null if it does not begin with this phase.</param>
+    public PhaseWindow(string phase, int? turn, int army, Allegiance side)
+    {
+        _army = army;
+        SetLook(WindowLook.Phase, side);
+        // It takes the middle of the screen, and the map goes on having the mouse.
+        MouseFilter = Lines.MouseFilter = _line.MouseFilter = MouseFilterEnum.Ignore;
+        Lines.Alignment = BoxContainer.AlignmentMode.Center;
+        _line.AddThemeConstantOverride("separation", 28);
+        var texts = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+        texts.AddThemeConstantOverride("separation", 0);
+        if (turn is not null)
+        {
+            texts.AddChild(Text($"Turn {turn}", WindowStyle.LargeText));
+        }
+
+        texts.AddChild(Text(phase, WindowStyle.PhaseText));
+        _line.AddChild(texts);
+        Lines.AddChild(_line);
+    }
+
+    public override void _EnterTree()
+    {
+        base._EnterTree();
+        if (this.Style() is { } style)
+        {
+            var emblem = new PixelPicture(style.EmblemOf(_army));
+            _line.AddChild(emblem);
+            _line.MoveChild(emblem, 0);
+        }
+    }
+
+    protected override void FitPixels(float pixel)
+    {
+        var screen = GetViewportRect().Size;
+        Size = new Vector2(screen.X, GetCombinedMinimumSize().Y);
+        Position = new Vector2(0, screen.Y * Top);
     }
 }

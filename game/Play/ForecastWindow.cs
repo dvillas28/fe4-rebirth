@@ -1,6 +1,7 @@
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -9,7 +10,16 @@ namespace Fe4.Game.Play;
 public partial class ForecastWindow : Control
 {
     private const string Nothing = "--";
-    private const int SideWidth = 230;
+
+    // Enough for any name and any number, so that nothing moves when the weapon or the target changes. With more at the side, they
+    // would cover a target in the middle of the screen.
+    private const int SideWidth = 288;
+    private const int NameWidth = 206;
+    private const int WeaponWidth = 246;
+    private const int WeaponHeight = 44;
+    private const string WidestHp = "88 → 88";
+    private const string WidestDamage = "88 ×2";
+
     private const int TopDistance = 110;
 
     private readonly Action _attack;
@@ -49,8 +59,8 @@ public partial class ForecastWindow : Control
 
         Fighter[] fighters =
         [
-            new(attacker, forecast.Attacker, forecast.HpLeft(attacker), Allegiance.Own),
-            new(defender, forecast.Defender, forecast.HpLeft(defender), Allegiance.Enemy),
+            new(attacker, forecast.Attacker, forecast.HpLeft(attacker)),
+            new(defender, forecast.Defender, forecast.HpLeft(defender)),
         ];
         if (settings.ForecastPlace == ForecastPlace.Bottom)
         {
@@ -70,143 +80,149 @@ public partial class ForecastWindow : Control
         foreach (var fighter in fighters.Reverse())
         {
             var isAttacker = fighter == fighters[0];
-            var window = new Panel(fighter.Side) { CustomMinimumSize = new Vector2(SideWidth, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
-            window.Add(window.Title(fighter.Name));
+            var window = new Panel { CustomMinimumSize = new Vector2(SideWidth, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+            window.Add(Panel.Name(fighter.Name, fighter.Unit.Army));
             if (!isAttacker)
             {
-                window.Add(window.Small($"{Names.Of(fighter.Unit.Class)}  Lv {fighter.Unit.Level}"));
+                window.Add(Panel.Small($"{Names.Of(fighter.Unit.Class)}  Lv {fighter.Unit.Level}", WindowStyle.FightText));
             }
 
-            window.Add(WeaponLine(window, fighter, isAttacker && canChangeWeapon));
-            foreach (var (name, value) in Rows(fighter, showsOutcome))
+            window.Add(WeaponLine(fighter, isAttacker && canChangeWeapon));
+            foreach (var (name, value, _) in Rows(fighter, showsOutcome))
             {
-                window.Add(window.Line(name, value));
+                window.Add(Panel.Line(name, value));
             }
 
             if (isAttacker)
             {
-                window.Add(Buttons(window, new HBoxContainer()));
+                window.Add(Buttons(new HBoxContainer()));
             }
 
             both.AddChild(window);
         }
 
         AddChild(both);
-        both.Size = both.GetCombinedMinimumSize();
-        var screen = GetViewportRect().Size;
-        both.Position = new Vector2(
-            isTargetOnLeft ? screen.X - both.Size.X - GameWindow.EdgeDistance : GameWindow.EdgeDistance, TopDistance);
+        // It stays there if the screen changes its size.
+        both.SetAnchorsAndOffsetsPreset(
+            isTargetOnLeft ? LayoutPreset.TopRight : LayoutPreset.TopLeft, LayoutPresetMode.Minsize, GameWindow.EdgeDistance);
+        both.Position = both.Position with { Y = TopDistance };
     }
 
     private void ShowBar(Fighter[] fighters, bool showsOutcome, bool canChangeWeapon)
     {
-        var window = new Panel(null);
+        var window = new Panel();
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 28);
-        var names = Rows(fighters[0], showsOutcome).Select(row => row.Name).ToArray();
-        var table = new GridContainer { Columns = names.Length + 2 };
-        table.AddThemeConstantOverride("h_separation", 24);
-        foreach (var title in new[] { "", "" }.Concat(names))
+        var columns = Rows(fighters[0], showsOutcome);
+        var table = new GridContainer { Columns = columns.Count + 2, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        table.AddThemeConstantOverride("h_separation", 22);
+        foreach (var title in new[] { "", "" }.Concat(columns.Select(column => column.Name)))
         {
-            var label = window.Small(title);
+            var label = Panel.Small(title);
             label.HorizontalAlignment = HorizontalAlignment.Right;
             table.AddChild(label);
         }
 
         foreach (var fighter in fighters)
         {
-            var name = window.Title(fighter.Name);
-            name.AddThemeColorOverride("font_color", GameWindow.ColorOf(fighter.Side).Lightened(0.5f));
+            var name = Panel.Name(fighter.Name, fighter.Unit.Army);
+            name.CustomMinimumSize = new Vector2(NameWidth, 0);
             table.AddChild(name);
-            table.AddChild(WeaponLine(window, fighter, fighter == fighters[0] && canChangeWeapon));
-            foreach (var (_, value) in Rows(fighter, showsOutcome))
+            var weapon = WeaponLine(fighter, fighter == fighters[0] && canChangeWeapon);
+            weapon.CustomMinimumSize = new Vector2(WeaponWidth, WeaponHeight);
+            table.AddChild(weapon);
+            foreach (var (_, value, widest) in Rows(fighter, showsOutcome))
             {
-                var label = window.Title(value);
+                var label = Panel.Title(value);
                 label.HorizontalAlignment = HorizontalAlignment.Right;
+                label.CustomMinimumSize = LabelText.FontFor(widest).GetStringSize(widest, fontSize: WindowStyle.LargeText) with { Y = 0 };
                 table.AddChild(label);
             }
         }
 
         line.AddChild(table);
-        line.AddChild(Buttons(window, new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }));
+        line.AddChild(Buttons(new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }));
         window.Add(line);
         AddChild(window);
-        window.Size = window.GetCombinedMinimumSize();
-        var screen = GetViewportRect().Size;
-        window.PlaceAt(new Vector2((screen.X - window.Size.X) / 2, screen.Y));
+        window.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, GameWindow.EdgeDistance);
     }
 
     /// <summary>As in the original, a side that cannot strike has no might, but does have a chance to hit.</summary>
-    private static List<(string Name, string Value)> Rows(Fighter fighter, bool showsOutcome)
+    /// <returns>Also the widest that each value can be.</returns>
+    private static List<(string Name, string Value, string Widest)> Rows(Fighter fighter, bool showsOutcome)
     {
         var (unit, forecast) = (fighter.Unit, fighter.Forecast);
         var strikes = forecast.Attacks > 0;
-        List<(string, string)> rows =
+        List<(string, string, string)> rows =
         [
-            ("HP", showsOutcome ? $"{unit.Hp} → {fighter.HpLeft}" : $"{unit.Hp}"),
-            ("Might", strikes ? $"{forecast.Might}" : Nothing),
-            ("Defense", $"{forecast.Defense}"),
-            ("Hit", $"{forecast.HitChance}"),
+            ("HP", showsOutcome ? $"{unit.Hp} → {fighter.HpLeft}" : $"{unit.Hp}", showsOutcome ? WidestHp : "88"),
+            ("Might", strikes ? $"{forecast.Might}" : Nothing, "88"),
+            ("Defense", $"{forecast.Defense}", "88"),
+            ("Hit", $"{forecast.HitChance}", "888"),
         ];
         if (showsOutcome)
         {
             var times = forecast.Attacks > 1 ? $" ×{forecast.Attacks}" : "";
-            rows.Add(("Damage", strikes ? $"{forecast.Damage}{times}" : Nothing));
+            rows.Add(("Damage", strikes ? $"{forecast.Damage}{times}" : Nothing, WidestDamage));
         }
 
         return rows;
     }
 
-    private Control WeaponLine(Panel window, Fighter fighter, bool canChange)
+    private HBoxContainer WeaponLine(Fighter fighter, bool canChange)
     {
-        var name = window.Small(fighter.Forecast.Weapon is { } weapon ? Names.Of(weapon) : Nothing);
-        if (!canChange)
+        var name = Panel.Small(fighter.Forecast.Weapon is { } weapon ? Names.Of(weapon) : Nothing);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        // As high with the arrows as without them.
+        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, WeaponHeight) };
+        line.AddThemeConstantOverride("separation", 4);
+        line.AddChild(name);
+        if (canChange)
         {
-            return name;
+            name.HorizontalAlignment = HorizontalAlignment.Center;
+            var back = Panel.Arrow("‹", () => _changeWeapon(-1));
+            line.AddChild(back);
+            line.MoveChild(back, 0);
+            line.AddChild(Panel.Arrow("›", () => _changeWeapon(1)));
         }
 
-        var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 4);
-        line.AddChild(window.Press("‹", () => _changeWeapon(-1)));
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        name.HorizontalAlignment = HorizontalAlignment.Center;
-        line.AddChild(name);
-        line.AddChild(window.Press("›", () => _changeWeapon(1)));
         return line;
     }
 
-    private BoxContainer Buttons(Panel window, BoxContainer box)
+    private BoxContainer Buttons(BoxContainer box)
     {
         box.AddThemeConstantOverride("separation", 8);
-        box.AddChild(window.Press("Attack", _attack, isMain: true));
-        box.AddChild(window.Press("Back", _back));
+        box.AddChild(Panel.Press("Attack", _attack, isMain: true));
+        box.AddChild(Panel.Press("Back", _back));
         return box;
     }
 
-    private sealed record Fighter(BattleUnit Unit, FighterForecast Forecast, int HpLeft, Allegiance Side)
+    private sealed record Fighter(BattleUnit Unit, FighterForecast Forecast, int HpLeft)
     {
         public string Name => Names.Of(Unit);
     }
 
-    private sealed partial class Panel(Allegiance? side) : GameWindow(side)
+    private sealed partial class Panel : GameWindow
     {
-        private Panel()
-            : this(null)
-        {
-        }
+        public Panel() => SetLook(WindowLook.Menu);
 
         public void Add(Control line) => Lines.AddChild(line);
 
-        public Label Title(string text) => Text(text, LargeText);
+        public static Label Title(string text) => Text(text, WindowStyle.LargeText);
 
-        public Label Small(string text) => Text(text, color: Dim);
+        public static Label Small(string text, int size = WindowStyle.SmallText) => Styled(text, size, WindowStyle.Dim);
 
-        public Control Line(string name, string value) => Pair(name, value);
+        public static Control Line(string name, string value) => Pair(name, value, size: WindowStyle.SmallText);
 
-        public Control Press(string text, Action pressed, bool isMain = false)
+        public static new Control Name(string text, int army) => ArmyName(text, army);
+
+        public static Control Press(string text, Action pressed, bool isMain = false) => StyledButton(text, pressed, isMain);
+
+        public static Control Arrow(string text, Action pressed)
         {
-            var button = Button(text, pressed, isMain ? Highlight : new Color(0.23f, 0.25f, 0.33f));
-            button.SizeFlagsHorizontal = text.Length == 1 ? SizeFlags.Fill : SizeFlags.ExpandFill;
+            var button = StyledButton(text, pressed);
+            button.ThemeTypeVariation = WindowStyle.NarrowButton;
+            button.SizeFlagsHorizontal = SizeFlags.Fill;
             return button;
         }
     }

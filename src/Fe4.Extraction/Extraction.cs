@@ -29,9 +29,19 @@ public static class Extraction
         dialogue.Save(folder);
         var narration = new NarrationExtractor(japanese, english).ExtractPrologue();
         narration.Save(folder);
+        var faces = new UnitPortraitExtractor(japanese).ExtractPrologue(chapter, events, data.Characters);
+        faces.Save(Path.Combine(folder, "unit-portraits"));
         progress?.Report(60);
         var backdrops = new BackdropExtractor(japanese).Extract();
         backdrops.Save(Path.Combine(folder, "backdrops"));
+        var windows = new WindowExtractor(japanese).Extract();
+        windows.Save(Path.Combine(folder, "windows"));
+        var icons = new IconExtractor(japanese).Extract();
+        icons.Save(Path.Combine(folder, "icons"));
+        var screens = new ScreenExtractor(japanese).Extract();
+        screens.Save(Path.Combine(folder, "screens"));
+        var title = new TitleExtractor(japanese, english).Extract();
+        title.Save(Path.Combine(folder, "title"));
         progress?.Report(70);
         var sprites = new MapSpriteExtractor(japanese).Extract();
         sprites.Save(Path.Combine(folder, "map-sprites"));
@@ -49,7 +59,7 @@ public static class Extraction
         return
             $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, {skills.Skills.Length} skill descriptions, "
             + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, {plans.Armies.Sum(army => army.Count)} plans and {events.Rules.Length} events, "
-            + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, a narration of {narration.Data.Steps.Length} steps and {narration.Portraits.Count} portraits, {backdrops.Pictures.Length} backdrops, "
+            + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, a narration of {narration.Data.Steps.Length} steps and {narration.Portraits.Count} portraits, {faces.Portraits.Count} portraits of units, {backdrops.Pictures.Length} backdrops, {windows.Pictures.Count} pictures of windows, {icons.Sheets.Count} sheets of icons, {screens.Pictures.Count} pictures of screens and {title.Pictures.Count} of the title, "
             + $"{sprites.Data.Sprites.Length} map sprites, {terrain.Terrains.Length} terrains, "
             + $"{holyBlood.Bloodlines.Length} holy bloodlines, the weaknesses of {combat.ClassWeaknesses.Length} classes "
             + $"and {castleSeats.FirstGeneration.Length + castleSeats.SecondGeneration.Length} castle seats in {folder}";

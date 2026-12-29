@@ -55,6 +55,8 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                 ["ending"] = 1088899,
                 ["town-grannvale"] = 1438045,
                 ["town-verdane"] = 699051,
+                ["title"] = 1451904,
+                ["title-intro-end"] = 1451904,
                 ["minimap-scroll"] = 16896,
                 ["walk"] = 8704,
                 ["march"] = 9728,
@@ -66,7 +68,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
             [
                 "text", "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
                 "menu-switch", "menu-open", "accept", "save-write", "invalid", "status-down", "status-up",
-                "minimap-open", "minimap-close", "title-fade", "title-flash",
+                "minimap-open", "minimap-close", "title-fade", "title-flash", "title-intro", "title-weapons", "title-name",
                 "unit-previous", "unit-next", "transaction",
                 "hit", "ranged", "fatal", "no-damage", "dodge", "critical", "skill",
                 "cry-1", "cry-2", "cry-3", "raid", "destroyed", "fire-launch", "fire-impact",
@@ -112,6 +114,23 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                     }
                 }
             }
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(0xF795EA)] // What the first song of the title does.
+    [InlineData(0xF7AF2E)] // Which song starts when it is loaded.
+    [InlineData(0x9BFBB9)] // The sound of the name.
+    public void UnknownTitleSongsStopTheExtraction(int address)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            Assert.Throws<RomException>(() => new AudioExtractor(fixture.Damaged(address, 0x7D)).SaveTitle(folder.FullName));
         }
         finally
         {

@@ -4,6 +4,8 @@
     <RootNamespace>Fe4.Game</RootNamespace>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- So that game/Tests/.editorconfig counts when it builds. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
   <ItemGroup>

@@ -192,6 +192,26 @@ public sealed class ExtractedDataFixture
 
     public ExtractedBackdrops Backdrops => new BackdropExtractor(Original).Extract();
 
+    public ExtractedWindows Windows => new WindowExtractor(Original).Extract();
+
+    public ExtractedScreens Screens => new ScreenExtractor(Original).Extract();
+
+    public ExtractedTitle Title(bool translated)
+    {
+        Assert.SkipWhen(_original is null || (translated && _translation is null), "Missing ROMs. See README.");
+        return new TitleExtractor(_original, translated ? _translation : null).Extract();
+    }
+
+    public ExtractedIcons Icons => new IconExtractor(Original).Extract();
+
+    /// <summary>The original with another value in one byte.</summary>
+    public Rom Damaged(int address, byte value)
+    {
+        var image = Original.FileBytes(0, 0x400000).ToArray();
+        image[address & 0x3FFFFF] = value;
+        return new Rom(image);
+    }
+
     public CastleSeatData CastleSeats
     {
         get

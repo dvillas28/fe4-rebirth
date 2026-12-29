@@ -5,125 +5,76 @@ using Fe4.Core.Rules;
 using Fe4.Game.Map;
 using Fe4.Game.Menus;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Tests;
 
 /// <summary>Plays the map with made-up input and checks where the camera and the cursor end up.</summary>
-/// <remarks>Runs without a screen: <c>godot --headless --fixed-fps 60 --path game res://Tests/InputCheck.tscn</c>.</remarks>
+/// <remarks>
+/// Its checks are divided in the parts of CheckParts.cs. <c>tools/check_game.py</c> runs each one in a game of its own, and
+/// <c>tools/check_game.py map</c> only one. After <c>--</c>, Godot takes the names of the parts to run, all of them if there are none,
+/// or <c>--list</c> to say which there are.
+/// </remarks>
 public partial class InputCheck : Node
 {
     private readonly List<string> _failures = [];
     private int _checks;
+    private int _openings;
     private MapScreen _map = null!;
 
     private MapFrame Frame => _map.Camera.Frame;
 
     public override async void _Ready()
     {
+        var names = OS.GetCmdlineUserArgs();
+        if (names is ["--list"])
+        {
+            GD.Print($"Parts: {string.Join(" ", Parts.Select(part => part.Name))}");
+            GetTree().Quit();
+            return;
+        }
+
+        if (names.FirstOrDefault(name => Parts.All(part => part.Name != name)) is { } unknown)
+        {
+            GD.PrintErr($"There is no part {unknown}. There are: {string.Join(" ", Parts.Select(part => part.Name))}.");
+            GetTree().Quit(1);
+            return;
+        }
+
+        // The player's own must stay as they are.
+        GameSettings.DefaultFile = SettingsFile;
+        SaveScreen.Folder = SavesFolder;
+        var hasFailed = false;
+        foreach (var (name, check) in Parts.Where(part => names.Length == 0 || names.Contains(part.Name)))
+        {
+            (_checks, _openings) = (0, 0);
+            _failures.Clear();
+            await CheckPart(check);
+            foreach (var failure in _failures)
+            {
+                GD.PrintErr($"FAILED: {failure}");
+            }
+
+            // tools/check_game.py looks for this line, which is only there if the part got to its end.
+            GD.Print($"{name}: {_checks} input checks, {_failures.Count} failures.");
+            hasFailed |= _failures.Count > 0;
+        }
+
+        GetTree().Quit(hasFailed ? 1 : 0);
+    }
+
+    private async Task CheckPart(Func<Task> check)
+    {
         try
         {
             // Without a screen, the window starts almost without size.
             GetWindow().Size = new Vector2I(1280, 720);
-            // The player's own must stay as they are.
-            GameSettings.DefaultFile = SettingsFile;
-            DeleteSettings();
-            SaveScreen.Folder = SavesFolder;
-            DeleteSaves();
-            await OpenGame();
-            await CheckCursorLook();
-            await CheckCursorKeys();
-            await CheckCameraKeys();
-            await CheckZoomKeys();
-            await CheckMouse();
-            await CheckGamepad();
-            await CheckUnitPanel();
-            await CheckPanelWithoutEnglishNames();
-            await CheckMenuFonts();
-            // These play a lot, and nothing in them depends on how long it takes.
+            // They play a lot, and almost nothing depends on how long it takes. What does sets its own.
             Engine.TimeScale = 4;
-            CheckConversationsFit();
-            foreach (var input in SceneInputs())
-            {
-                await CheckSceneInput(input);
-            }
-
-            await CheckSkippedEvents();
-            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
-            {
-                await CheckTurn(device);
-                await CheckPlaces(device);
-                await CheckCastle(device);
-                await CheckCastleWindow(device);
-                await CheckTown(device);
-                await CheckVisit(device);
-                await CheckGifts(device);
-                await CheckTalks(device);
-                await CheckHealing(device);
-                await CheckEquipping(device);
-                await CheckSheet(device);
-            }
-
-            foreach (var (device, input) in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) }.Zip(SceneInputs()))
-            {
-                await CheckMeetingAtHome(device, input);
-            }
-
-            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
-            {
-                await CheckSaving(device);
-            }
-
-            await CheckUnusableSaves();
-            await CheckFailedOpenings();
-            await CheckChangedMap();
-            await CheckCastleKeys();
-            await CheckTownKeys();
-            await CheckManyGifts();
-            await CheckClicksOnTargets();
-            await CheckSheetKeys();
-            await CheckHomeGate();
-            await CheckEquippingElsewhere();
-            await CheckNotices();
-            await CheckJumps();
-
-            await CheckRoute();
-            await CheckClassicAttack();
-            await CheckCanceling();
-            await CheckCanto();
-            await CheckOptions();
-            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
-            {
-                await OpenGame();
-                await device.OpenMapMenu();
-                await device.ChooseOption("Options");
-                await CheckGeneralOptions(device, device.ChooseOption, () => OpenedMenu);
-                await device.Back();
-                Check(MenuText == MapMenu);
-            }
-
-            CheckControlNames();
-            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
-            {
-                await CheckControls(device);
-            }
-
-            await CheckControlsFit();
-
-            await CheckOptionsInAnotherSize();
-            await CheckDamagedSettings();
-            await CheckLooking();
-            await CheckBars();
-            await CheckMusic();
-            await CheckCastleMusic();
-            await CheckFightSounds();
-            await CheckMenuSounds();
-            await CheckStepsAfterAccepting();
-            await CheckEveryEvent();
-            await CheckExperience();
-            await CheckDefeat();
-            await CheckVictory();
-            await SoundUntilTheEnd();
+            DeleteSettings();
+            DeleteSaves();
+            await check();
         }
         catch (Exception error)
         {
@@ -133,14 +84,26 @@ public partial class InputCheck : Node
         DeleteSettings();
         DeleteSaves();
         DeleteBrokenData();
-        foreach (var failure in _failures)
-        {
-            GD.PrintErr($"FAILED: {failure}");
-        }
-
-        GD.Print($"{_checks} input checks, {_failures.Count} failures.");
-        GetTree().Quit(_failures.Count == 0 ? 0 : 1);
     }
+
+    /// <summary>Runs one of the checks of a part, which fails if it checks nothing by itself.</summary>
+    private async Task Run(Func<Task> check, [CallerArgumentExpression(nameof(check))] string name = "")
+    {
+        var before = _checks - _openings;
+        await check();
+        if (_checks - _openings == before)
+        {
+            _failures.Add($"{name} checked nothing.");
+        }
+    }
+
+    private Task Run(Action check, [CallerArgumentExpression(nameof(check))] string name = "") => Run(
+        () =>
+        {
+            check();
+            return Task.CompletedTask;
+        },
+        name);
 
     private async Task CheckCursorLook()
     {
@@ -351,9 +314,9 @@ public partial class InputCheck : Node
     {
         // Checking Label.Text alone would pass even if the player saw boxes.
         var japanese = GD.Load<FontFile>("res://Fonts/NotoSansJP-Regular.otf");
-        foreach (var line in new[] { "Name", "Class" })
+        // The name and the class.
+        foreach (var label in LabelsIn(_map.Panel).Take(2))
         {
-            var label = _map.Panel.GetNode<Label>($"Margin/Lines/{line}");
             var fonts = label.GetThemeFont("font").GetRids();
             Check(fonts[0] == ThemeDB.FallbackFont.GetRids()[0]);
             Check(fonts.Contains(japanese.GetRids()[0]));
@@ -507,7 +470,7 @@ public partial class InputCheck : Node
         await keyboard.ChooseOption("Attack");
         Check(MenuText == "Steel sword|50|Iron lance|50");
         await Tap(PhysicalKey(Key.Down));
-        Check(TextOf<WeaponWindow>() == "Might|26 ▲|Hit|102|Avoid|27 ▼");
+        Check(TextOf<WeaponWindow>() == "Might|26|▲|Hit|102|Avoid|27|▼");
         // Back from the list, the unit stays where it went.
         await keyboard.Back();
         Check(MenuText == "Attack|Wait|Equip" && _map.Units.Of(0).Tile == new Vector2I(52, 14));
@@ -515,7 +478,7 @@ public partial class InputCheck : Node
         await Tap(PhysicalKey(Key.Down));
         await keyboard.Accept();
         Check(_map.Battle.Step == BattleStep.Forecast);
-        Check(ForecastText.Contains("Hit|53|") && ForecastText.Contains("Iron lance|HP|35|Might|26|"));
+        Check(ForecastText.Contains("Hit|53|") && ForecastText.Contains("Iron lance|›|HP|35|Might|26|"));
         // One step back is the menu, as in the original.
         await keyboard.Back();
         Check(MenuText == "Attack|Wait|Equip");
@@ -1329,7 +1292,7 @@ public partial class InputCheck : Node
         await mouse.Confirm(Sigurd);
         Check(_map.Battle.Step == BattleStep.Menu && _map.Cursor.Tile == Sigurd);
         // Outside of the list, it goes back.
-        await mouse.Confirm(new Vector2I(56, 15));
+        await mouse.Confirm(new Vector2I(46, 15));
         Check(MenuText == "Heal|50" && _map.Cursor.Tile == stop);
         await mouse.ChooseOption("Heal");
         await mouse.Confirm(Sigurd);
@@ -1539,10 +1502,9 @@ public partial class InputCheck : Node
         var state = _map.Battle.State;
         await device.OpenSheet(new Vector2I(60, 13));
         Check(_map.Battle.Step == BattleStep.Sheet && Sheet is { UnitId: 0, Selected: 0 });
-        Check(SheetText.StartsWith("Sigurd|Knight Lord|Level|5|Experience|0|HP|35/35|Status|Healthy|<|>|Back|Strength|14|Magic|0|Skill|11|"));
-        Check(SheetText.Contains("|E|Steel sword|50/50|Iron lance|50/50|Might|24|Hit|102|Range|1|Avoid|25|Skills|Pursuit|Weapons|Sword|Lance|B|"));
-        Check(SheetText.Contains("|Holy blood|Baldr, major|Gold|5000|Leadership|Lover|None|Can talk to|None|"));
-        Check(Sheet.FindChildren("*", "", true, false).OfType<StarRow>().Select(stars => stars.Count).SequenceEqual([1, 2]));
+        Check(SheetText.StartsWith("Sigurd|Knight Lord|Level|5|Experience|0|HP|35/35|Status|Healthy|Might|24|Hit|102|Range|1|Avoid|25|<|>|Back|Gold|5000|Leadership|Lover|None|Can talk to|None|Strength|14|Magic|0|Skill|11|"));
+        Check(SheetText.Contains("|E|Steel sword|50/50|Iron lance|50/50|Skills|Pursuit|Weapons|Sword|Lance|B|Holy blood|Baldr, major|"));
+        Check(Sheet.FindChildren("*", "", true, false).OfType<StarRow>().Select(stars => stars.Count).SequenceEqual([2, 1]));
         Check(Sheet.Details == "Steel sword|Sword|B|Might|10|Hit|80|Range|1|Weight|3|Uses|50/50|Kills|0");
         await device.Mark(1);
         Check(Sheet.Details.StartsWith("Iron lance|Lance|"));
@@ -1675,33 +1637,30 @@ public partial class InputCheck : Node
         Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 4);
         await keyboard.Back();
 
-        // A click out of the window closes it, but not one inside.
+        // It takes the whole screen, so a click never falls outside. The right button closes it.
         await mouse.OpenSheet(new Vector2I(60, 13));
         await mouse.Click(Sheet.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Left);
-        Check(_map.Battle.Step == BattleStep.Sheet);
-        await mouse.Click(Sheet.GetGlobalRect().Position - new Vector2(6, 6), MouseButton.Left);
-        Check(_map.Battle.Step == BattleStep.Free);
-        await mouse.OpenSheet(new Vector2I(60, 13));
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.GetGlobalRect() == GetViewport().GetVisibleRect());
         await mouse.Click(Sheet.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Right);
         Check(_map.Battle.Step == BattleStep.Free);
 
         // As the original shows these three, except for what is written in another way.
         Restart(state);
         await keyboard.OpenSheet(new Vector2I(59, 12));
-        Check(SheetText.StartsWith("Noish|Cavalier|Level|3|Experience|0|HP|33/33|Status|Healthy|<|>|Back|"
+        Check(SheetText.StartsWith("Noish|Cavalier|Level|3|Experience|0|HP|33/33|Status|Healthy|Might|21|Hit|94|Range|1|Avoid|14|<|>|Back|"
+            + "Gold|2000|Leader|Sigurd|Lover|None|Can talk to|None|"
             + "Strength|11|Magic|0|Skill|7|Speed|8|Luck|4|Defense|8|Resistance|0|Movement|8|E|Steel sword|50/50|"
-            + "Might|21|Hit|94|Range|1|Avoid|14|Skills|Critical|Accost|Weapons|Sword|B|Lance|C|Holy blood|None|"
-            + "Gold|2000|Leader|Sigurd|Lover|None|Can talk to|None|"));
+            + "Skills|Critical|Accost|Weapons|Sword|B|Lance|C|Holy blood|None|"));
         await keyboard.CloseSheet();
         await keyboard.OpenSheet(new Vector2I(33, 25));
-        Check(SheetText.StartsWith("Gandolf|Warrior|Level|20|Experience|—|HP|60/60|Status|Healthy|Back|"
+        Check(SheetText.StartsWith("Gandolf|Warrior|Level|20|Experience|—|HP|60/60|Status|Healthy|Might|27|Hit|82|Range|1–2|Avoid|-4|Back|Gold|3000|Leadership|Army|Evans, enemy|"
             + "Strength|17|Magic|0|Skill|11|+5|Speed|18|Luck|0|Defense|16|Resistance|5|Movement|6|E|Hand axe|Skill ring|Drops it|"
-            + "Might|27|Hit|82|Range|1–2|Avoid|-4|Skills|None|Weapons|Axe|A|Bow|B|Holy blood|None|Gold|3000|Leadership|Army|Evans, enemy|"));
+            + "Skills|None|Weapons|Axe|A|Bow|B|Holy blood|None|"));
         await keyboard.CloseSheet();
         await keyboard.OpenSheet(new Vector2I(33, 23));
-        Check(SheetText.StartsWith("Midir|Bow Knight|Level|2|Experience|—|HP|32/32|Status|Healthy|Back|"
+        Check(SheetText.StartsWith("Midir|Bow Knight|Level|2|Experience|—|HP|32/32|Status|Healthy|Might|19|Hit|84|Range|2|Avoid|5|Back|Gold|2000|Leadership|None|Army|Jungby, allied|"
             + "Strength|9|Magic|0|Skill|7|Speed|9|Luck|3|Defense|7|Resistance|0|Movement|8|E|Iron bow|"
-            + "Might|19|Hit|84|Range|2|Avoid|5|Skills|Pursuit|Accost|Weapons|Bow|B|Holy blood|None|Gold|2000|Leadership|None|Army|Jungby, allied|"));
+            + "Skills|Pursuit|Accost|Weapons|Bow|B|Holy blood|None|"));
         await keyboard.CloseSheet();
 
         // Someone without a weapon, and someone with everything.
@@ -1721,7 +1680,7 @@ public partial class InputCheck : Node
             },
         }));
         await keyboard.OpenSheet(new Vector2I(59, 12));
-        Check(SheetText.Contains("|Carries nothing|Might|—|Hit|—|Range|—|Avoid|") && Sheet.Details == $"Critical|{EnglishOf(Skill.Critical)}|Personal skill");
+        Check(SheetText.Contains("|Might|—|Hit|—|Range|—|Avoid|") && SheetText.Contains("|Carries nothing|Skills|") && Sheet.Details == $"Critical|{EnglishOf(Skill.Critical)}|Personal skill");
         await keyboard.CloseSheet();
         foreach (var size in new Vector2I[] { new(1680, 720), new(2400, 1080), new(1280, 800), new(1280, 720) })
         {
@@ -1804,7 +1763,7 @@ public partial class InputCheck : Node
         {
             await Frames(1);
             var window = Sheet.GetGlobalRect();
-            Check(window.Size == size && GetViewport().GetVisibleRect().Encloses(window));
+            Check(window.Size == size && GetViewport().GetVisibleRect().Encloses(window), $"The sheet takes {window} with \"{Sheet.Details}\"");
             Check(LabelsIn(Sheet).All(label => window.Encloses(label.GetGlobalRect())));
         }
     }
@@ -1911,13 +1870,20 @@ public partial class InputCheck : Node
             await keyboard.Back();
         }
 
-        // A click out of the window leaves, but not one inside.
+        // It takes the whole screen, so a click where there is nothing does not leave.
         await mouse.Choose(HomeGate);
         await mouse.ChooseSeat(5);
         await mouse.ChooseCommand("Town");
         await Click(Town.GetGlobalRect().Position + new Vector2(6, 6));
         Check(_map.Battle.Step == BattleStep.Town);
-        await Click(Town.GetGlobalRect().Position - new Vector2(6, 6));
+        Check(Town.GetGlobalRect() == GetViewport().GetVisibleRect());
+        await mouse.LeaveTown();
+        Check(_map.Battle.Step == BattleStep.Castle);
+        // The right button leaves from anywhere.
+        await mouse.ChooseSeat(5);
+        await mouse.ChooseCommand("Town");
+        Check(_map.Battle.Step == BattleStep.Town);
+        await mouse.Click(Town.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Right);
         Check(_map.Battle.Step == BattleStep.Castle);
 
         // A warning can include the Japanese name even when the rest of the sentence is in English.
@@ -2104,7 +2070,7 @@ public partial class InputCheck : Node
         Check(_map.Units.At(new Vector2I(56, 14))?.Unit.Id == guest.Id && _map.Units.At(new Vector2I(59, 12)) is null);
         CheckSounds(
             sounds,
-            "skill critical hit obtained loss cry-1 exp-start level-up stat-gain stat-gain obtained destroyed recover exp-tick exp-tick"
+            "skill critical hit cry-1 exp-start level-up stat-gain stat-gain obtained obtained loss destroyed recover exp-tick exp-tick"
             + " village-gold heal exp-tick cry-1");
         // Nothing is left on the screen but the last message.
         Check(TextOf<MessageWindow>() == "Chapter complete");
@@ -2317,7 +2283,28 @@ public partial class InputCheck : Node
         }
 
         Check(_map.Battle.State.Units.All(unit => unit.Character.Id != 1));
-        Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Game over");
+        var end = _map.Interface.GetChildren().OfType<GameOverScreen>().Single();
+        Check(_map.Battle.Step == BattleStep.Over && end.GetGlobalRect() == GetViewport().GetVisibleRect());
+        // Whoever was hurrying the last phase still sees it. The map is behind, and nothing moves it.
+        var (tile, place, left) = (_map.Cursor.Tile, _map.Cursor.Position, Frame.Left);
+        var mouse = new Mouse(this);
+        Check(!end.IsSeen);
+        await mouse.Click(new Vector2(1200, 360), MouseButton.Left);
+        await mouse.Click(new Vector2(80, 360), MouseButton.Left);
+        await keyboard.Accept();
+        await Tap(PhysicalKey(Key.M));
+        Check(!end.IsSeen && _map.Battle.Step == BattleStep.Over && MenuText == "");
+        while (!end.IsSeen)
+        {
+            await Frames(1);
+        }
+
+        await Tap(PhysicalKey(Key.Left));
+        await Hold(PhysicalKey(Key.A), 0.5);
+        await mouse.Click(new Vector2(1200, 360), MouseButton.Left);
+        Check(MenuText == "Return to title");
+        await keyboard.Back();
+        Check(_map.Cursor.Tile == tile && _map.Cursor.Position == place && Frame.Left == left);
         await Seconds(1);
         Check(Screens.Sound.Song == "game-over" && !Screens.Sound.IsWalking && !Screens.Sound.IsQuiet);
         await CheckEndMenu(keyboard);
@@ -2639,11 +2626,20 @@ public partial class InputCheck : Node
         await OpenTitle();
         await new Keyboard(this).ChooseInTitle("New game");
         Check(Screens.Title is null);
+        _openings++;
         _map = Screens.Map!;
         await Frames(2);
     }
 
     private async Task OpenTitle()
+    {
+        await OpenTitleToWatch();
+        Screens.Title!.ShowMenu();
+        await Frames(2);
+    }
+
+    /// <summary>The same, but it is still being put together and has no menu.</summary>
+    private async Task OpenTitleToWatch()
     {
         foreach (var old in GetChildren())
         {
@@ -2694,6 +2690,13 @@ public partial class InputCheck : Node
         public abstract Task Confirm(Vector2I target);
 
         public abstract Task Back();
+
+        /// <summary>In the forecast, goes to the next weapon or to the one before.</summary>
+        public abstract Task ChangeWeapon(bool isNext);
+
+        /// <summary>In the forecast of the classic way, goes to the next enemy or to the one before.</summary>
+        /// <param name="tile">Where that enemy is, for the mouse.</param>
+        public abstract Task ChangeTarget(bool isNext, Vector2I tile);
 
         /// <summary>Chooses who sits there, inside the castle.</summary>
         public abstract Task ChooseSeat(int seat);
@@ -2776,12 +2779,14 @@ public partial class InputCheck : Node
 
         public override Task Back() => Click(Game.ScreenPosition(new Vector2I(56, 15)), MouseButton.Right);
 
+        public override Task ChangeWeapon(bool isNext) =>
+            ClickText(isNext ? "›" : "‹", Map.Interface.GetChildren().OfType<ForecastWindow>().Single(window => window.Visible));
+
+        public override Task ChangeTarget(bool isNext, Vector2I tile) => Click(Game.ScreenPosition(tile), MouseButton.Left);
+
         public override Task ChooseSeat(int seat)
         {
-            // Those of the seats come before those of the commands, and all of them have a border when marked.
-            var seats = Game.Castle.FindChildren("*", "PanelContainer", true, false).Cast<PanelContainer>()
-                .Where(panel => panel.Size.Y >= 80).ToArray();
-            return Click(seats[seat].GetGlobalRect().GetCenter(), MouseButton.Left);
+            return Click(Game.Castle.SeatPlaces[seat].GetCenter(), MouseButton.Left);
         }
 
         public override Task ChooseCommand(string text) => ClickText(text);
@@ -3053,6 +3058,10 @@ public partial class InputCheck : Node
 
         public override Task Back() => Game.Tap(back);
 
+        public override Task ChangeWeapon(bool isNext) => Game.Tap(isNext ? right : left);
+
+        public override Task ChangeTarget(bool isNext, Vector2I tile) => Game.Tap(isNext ? down : up);
+
         public Task Accept() => Game.Tap(accept);
     }
 
@@ -3161,12 +3170,15 @@ public partial class InputCheck : Node
     private void Check(
         bool condition,
         [CallerArgumentExpression(nameof(condition))] string text = "",
-        [CallerLineNumber] int line = 0)
+        [CallerLineNumber] int line = 0,
+        // Not the file, whose path would end up in the packages.
+        [CallerMemberName] string member = "")
     {
         _checks++;
         if (!condition)
         {
-            _failures.Add(!IsInstanceValid(_map) ? $"line {line}: {text}. In the title." : $"line {line}: {text}. Cursor {_map.Cursor.Tile}, left {Frame.Left}, top {Frame.Top}, zoom {Frame.Zoom}.");
+            var place = $"{member}, line {line}";
+            _failures.Add(!IsInstanceValid(_map) ? $"{place}: {text}. In the title." : $"{place}: {text}. Cursor {_map.Cursor.Tile}, left {Frame.Left}, top {Frame.Top}, zoom {Frame.Zoom}.");
         }
     }
 }

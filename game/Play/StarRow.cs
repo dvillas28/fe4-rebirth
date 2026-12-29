@@ -1,14 +1,16 @@
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
 
-/// <summary>Some stars in a row. They are drawn because the font does not have any.</summary>
-public partial class StarRow : Control
+/// <summary>Some stars in a row, as the original's sheet has them.</summary>
+public partial class StarRow : PixelOrnament
 {
-    private const int Points = 5;
-    private const float Radius = 9;
-    private const float InnerRadius = 3.8f;
-    private const float Width = 20;
+    // In pixels of the original.
+    private const int Star = 11;
+    private const int Gap = 1;
+
+    public const int Height = Star;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private StarRow()
@@ -16,25 +18,21 @@ public partial class StarRow : Control
     }
 
     public StarRow(int count)
-    {
-        Count = count;
-        CustomMinimumSize = new Vector2(count * Width, 2 * Radius);
-        MouseFilter = MouseFilterEnum.Ignore;
-    }
+        : base(new Vector2I(WidthOf(count), Star)) => Count = count;
 
     public int Count { get; }
 
-    public override void _Draw()
+    /// <returns>In pixels of the original.</returns>
+    public static int WidthOf(int count) => count * (Star + Gap) - Gap;
+
+    protected override IEnumerable<ImageTexture> Load(ScreenPictures pictures) =>
+        [pictures.TextureOf("mark-star", new Rect2I(0, 0, Star, Star))];
+
+    protected override void DrawOn(PixelGrid grid)
     {
         for (var i = 0; i < Count; i++)
         {
-            var center = new Vector2((i + 0.5f) * Width, Size.Y / 2);
-            DrawColoredPolygon(
-                [
-                    .. Enumerable.Range(0, 2 * Points).Select(corner =>
-                        center + Vector2.Up.Rotated(corner * Mathf.Pi / Points) * (corner % 2 == 0 ? Radius : InnerRadius)),
-                ],
-                Colors.White);
+            grid.Draw(this, Textures[0], new Rect2(0, 0, Star, Star), new Vector2(i * (Star + Gap), 0));
         }
     }
 }

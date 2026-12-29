@@ -1,5 +1,7 @@
 """Compare integer state observations keyed by order, unit and field."""
 
+import itertools
+
 
 def read_state(lines):
     state = {}
@@ -60,3 +62,8 @@ def verify_answer(state, orders):
     sword, lance = ([state.get((at, "1@60,13", f"uses-{slot}")) for at in (step - 1, step)] for slot in (0, 1))
     if None in sword + lance or sword[0] != sword[1] or lance[0] <= lance[1]:
         raise ValueError(f"Order {step}: Sigurd should only use the lance, got sword {sword} and lance {lance}. Check the route.")
+
+
+def is_same_route(seen, expected):
+    """Whether both go through the same places in the same order, however long they stay in each one."""
+    return [place for place, _ in itertools.groupby(seen)] == [place for place, _ in itertools.groupby(expected)]
