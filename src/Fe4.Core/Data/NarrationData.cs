@@ -109,7 +109,7 @@ public sealed record ClearNarration : WorldMapStep;
 /// </summary>
 /// <param name="X">In pixels of the screen, like <paramref name="Y"/>.</param>
 /// <param name="Slot">Which of the markers on the screen it is, from 0.</param>
-/// <param name="Marker">The number of its picture, from 0. The pictures are not extracted yet.</param>
+/// <param name="Marker">The number of its picture, from 0. See <see cref="WorldMapData.Markers"/>.</param>
 public sealed record ShowMarker(
     [property: JsonRequired] int X,
     [property: JsonRequired] int Y,
