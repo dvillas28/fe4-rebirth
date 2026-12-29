@@ -341,7 +341,7 @@ public partial class BattleControl : Node
                 Attack();
                 break;
             case BattleStep.EndingTurn:
-                if (_endTurnNotice!.IsSeen)
+                if (_endTurnNotice!.TakesButton())
                 {
                     EndTurn();
                 }
@@ -362,11 +362,18 @@ public partial class BattleControl : Node
                 break;
             case BattleStep.Free:
                 break;
+            case BattleStep.EndingTurn:
+                if (_endTurnNotice!.TakesButton())
+                {
+                    KeepTurn();
+                }
+
+                break;
             case BattleStep.Over:
                 OpenEndMenu();
                 break;
             default:
-                var isCanceling = Step is BattleStep.Looking or BattleStep.EndingTurn || (Step == BattleStep.Menu && _clickMenu is null)
+                var isCanceling = Step == BattleStep.Looking || (Step == BattleStep.Menu && _clickMenu is null)
                     || (Step == BattleStep.Moving && !IsInCanto);
                 if (Step == BattleStep.Forecast)
                 {
@@ -459,13 +466,16 @@ public partial class BattleControl : Node
     /// <summary>Tells that the turn is about to end. If the player cancels that, only the menu ends it.</summary>
     private void OpenEndTurnNotice()
     {
-        _endTurnNotice = new EndTurnNotice(Cancel);
+        _endTurnNotice = new EndTurnNotice(KeepTurn);
         _map.Interface.AddChild(_endTurnNotice);
-        Enter(BattleStep.EndingTurn, () =>
-        {
-            _keepsTurn = true;
-            Release();
-        });
+        Enter(BattleStep.EndingTurn, KeepTurn);
+    }
+
+    private void KeepTurn()
+    {
+        this.Sound("cancel");
+        _keepsTurn = true;
+        Release();
     }
 
     private void Choose(Tile tile)

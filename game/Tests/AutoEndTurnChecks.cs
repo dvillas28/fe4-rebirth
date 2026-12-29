@@ -59,6 +59,7 @@ public partial class InputCheck
         Check(IsEndingTurn && TextOf<EndTurnNotice>() == "Ending turn…|Cancel" && ReferenceEquals(_map.Battle.State, acted));
 
         // The player cancels, and then only the menu ends it.
+        await Seconds(0.5);
         await device.Back();
         Check(_map.Battle.Step == BattleStep.Free && TextOf<EndTurnNotice>().Length == 0);
         await Seconds(2 * EndTurnNotice.Time);
@@ -91,10 +92,12 @@ public partial class InputCheck
         await ActWithNoish(device);
         if (device is Mouse mouse)
         {
+            await Seconds(0.5);
             await mouse.Choose(new Vector2I(56, 15));
             Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State.Turn == 1);
             Restart(OnlyLeft(start, 1));
             await ActWithNoish(device);
+            // The button does not need the pause, because nobody clicks there without having seen it.
             var cancel = LabelsIn(_map.Interface).Single(label => label.IsVisibleInTree() && label.Text == "Cancel");
             await mouse.Click(cancel.GetGlobalRect().GetCenter(), MouseButton.Left);
             Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State.Turn == 1);
@@ -111,32 +114,77 @@ public partial class InputCheck
         DeleteSettings();
     }
 
-    /// <summary>Whoever presses many times to hurry what the last order did still sees the notice.</summary>
+    /// <summary>
+    /// Whoever presses many times to hurry what the last order did does not answer the notice, with any button, until the first pause.
+    /// If there is none, the turn ends in its time.
+    /// </summary>
     private async Task CheckAutoEndTurnIsSeen()
     {
         UseAutoEndTurn(true);
-        await OpenGame();
-        var keyboard = new Keyboard(this);
-        Restart(OnlyLeft(_map.Battle.State, 1));
-        await keyboard.Choose(NoishStart);
-        await keyboard.Choose(NoishEnd);
-        await UntilReady();
-        Check(_map.Battle.Step == BattleStep.Menu && OpenedMenu.SelectedText == "Wait");
-        await Send(PhysicalKey(Key.Enter), true);
-        await Send(PhysicalKey(Key.Enter), false);
-        for (var i = 0; !IsEndingTurn && i < 100; i++)
+        var (keyboard, mouse) = (new Keyboard(this), new Mouse(this));
+        (Func<Task> Press, BattleStep After)[] buttons =
+        [
+            (() => Press(PhysicalKey(Key.Enter)), BattleStep.Busy),
+            (() => Press(PhysicalKey(Key.Escape)), BattleStep.Free),
+            (() => mouse.Click(new Vector2(640, 400), MouseButton.Left), BattleStep.Free),
+            (() => mouse.Click(new Vector2(640, 400), MouseButton.Right), BattleStep.Free),
+        ];
+        foreach (var (press, after) in buttons)
         {
-            await Frames(1);
+            foreach (var hasPause in new[] { true, false })
+            {
+                await OpenGame();
+                Restart(OnlyLeft(_map.Battle.State, 1));
+                await keyboard.Choose(NoishStart);
+                await keyboard.Choose(NoishEnd);
+                await UntilReady();
+                Check(_map.Battle.Step == BattleStep.Menu && OpenedMenu.SelectedText == "Wait");
+                // Each press takes some frames, which have to be short.
+                Engine.TimeScale = 1;
+                await Press(PhysicalKey(Key.Enter));
+                for (var i = 0; !IsEndingTurn && i < 200; i++)
+                {
+                    await Frames(1);
+                }
+
+                // Six or so in a second.
+                for (var i = 0; i < 6; i++)
+                {
+                    await press();
+                    Check(IsEndingTurn && _map.Battle.State.Turn == 1);
+                    await Seconds(0.1);
+                }
+
+                if (hasPause)
+                {
+                    await Seconds(0.4);
+                    Check(IsEndingTurn);
+                    await press();
+                    Check(_map.Battle.Step == after);
+                }
+                else
+                {
+                    for (var i = 0; IsEndingTurn && i < 12; i++)
+                    {
+                        await press();
+                        await Seconds(0.1);
+                    }
+
+                    Check(_map.Battle.Step == BattleStep.Busy);
+                }
+
+                Engine.TimeScale = 4;
+                await UntilReady();
+            }
         }
 
-        await keyboard.Accept();
-        Check(IsEndingTurn && _map.Battle.State.Turn == 1);
-        await Seconds(0.3);
-        await keyboard.Accept();
-        Check(_map.Battle.Step == BattleStep.Busy);
-        await UntilReady();
-        Check(_map.Battle.State.Turn == 2);
         DeleteSettings();
+
+        async Task Press(InputEvent button)
+        {
+            await Send(button, true);
+            await Send(button, false);
+        }
     }
 
     /// <summary>Each turn starts anew: what the player did or canceled in the one before does not count.</summary>
@@ -147,6 +195,7 @@ public partial class InputCheck
         var keyboard = new Keyboard(this);
         Restart(OnlyLeft(_map.Battle.State, 1));
         await ActWithNoish(keyboard);
+        await Seconds(0.5);
         await keyboard.Back();
         Check(_map.Battle.Step == BattleStep.Free);
         await EndTurn(keyboard);
