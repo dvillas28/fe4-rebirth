@@ -28,6 +28,7 @@ public partial class InputCheck
         ("forecast-style", CheckForecastStylePart),
         ("sheet-style", CheckSheetStylePart),
         ("full-screens", CheckFullScreensPart),
+        ("title", CheckTitlePart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -226,6 +227,16 @@ public partial class InputCheck
         await Run(CheckSaveLetters);
         await Run(CheckSword);
         await Run(CheckGameOver);
+    }
+
+    /// <summary>The title, until it has its menu, and what is seen and heard with it.</summary>
+    private async Task CheckTitlePart()
+    {
+        await Run(CheckTitleTimes);
+        await Run(CheckTitleButtons);
+        await Run(CheckTitleFits);
+        await Run(CheckTitleMusic);
+        await Run(CheckTitleWithoutEnglish);
     }
 
     /// <summary>Losing and winning the prologue.</summary>

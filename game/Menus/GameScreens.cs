@@ -39,24 +39,22 @@ public partial class GameScreens : Node
         _dataFolder = dataFolder;
         var settings = GameSettings.Load();
         settings.Apply();
-        // Nothing of the title needs most of the files, but whoever opens the game has to know now that they are damaged.
-        var folder = MapFolderOf(FirstChapter);
+        // The title does not need most of the files, but whoever opens the game has to know now that they are damaged.
         MapScreen.CheckFiles(dataFolder, FirstChapter);
         Sound.Open(dataFolder);
         Style = new WindowStyle(dataFolder);
         Style.UseLetters(settings.Letters);
-        ShowTitle(folder);
+        ShowTitle(isFirst: true);
     }
 
-    private string MapFolderOf(string chapter) => Path.Combine(_dataFolder, "maps", chapter);
-
-    private void ShowTitle(string mapFolder)
+    /// <param name="isFirst">Whether the game has just opened. After a battle, the menu is there at once.</param>
+    private void ShowTitle(bool isFirst)
     {
         Title = new TitleScreen(Play);
         AddChild(Title);
         try
         {
-            Title.Open(mapFolder);
+            Title.Open(Path.Combine(_dataFolder, "title"), isFirst);
         }
         catch
         {
@@ -98,19 +96,19 @@ public partial class GameScreens : Node
 
         map.Left += () =>
         {
-            Sound.Title();
             Map = null;
             // It is what is asking to leave, so it cannot go yet.
             map.QueueFree();
             try
             {
-                ShowTitle(MapFolderOf(FirstChapter));
+                ShowTitle(isFirst: false);
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 TitleFailed?.Invoke(error);
             }
         };
+        Sound.LeaveTitle();
         Map = map;
         Title!.QueueFree();
         Title = null;

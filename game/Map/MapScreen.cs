@@ -39,7 +39,11 @@ public partial class MapScreen : Node
     /// </summary>
     /// <param name="dataFolder">Where the extractor left its files.</param>
     /// <param name="name">What the files of the map and the chapter are called.</param>
-    public static void CheckFiles(string dataFolder, string name) => Load(dataFolder, name, null);
+    public static void CheckFiles(string dataFolder, string name)
+    {
+        var (_, map, _) = Load(dataFolder, name, null);
+        MapView.CheckPictures(map, Path.Combine(dataFolder, "maps", name));
+    }
 
     /// <summary>Needs to be in the tree. Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the files are not usable.</summary>
     /// <param name="dataFolder">Where the extractor left its files.</param>

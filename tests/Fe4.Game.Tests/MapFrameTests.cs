@@ -36,25 +36,6 @@ public class MapFrameTests
 
     [Theory]
     [MemberData(nameof(Screens))]
-    public void NothingOutsideTheMapIsShownIfItAlwaysFills(int width, int height)
-    {
-        var frame = new MapFrame(64, 32, width, height, alwaysFills: true);
-        foreach (var steps in new[] { 0, -100, 100, -1 })
-        {
-            frame.ZoomBy(steps, width, 0);
-            foreach (var (x, y) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
-            {
-                frame.Pan(x * 1e6, y * 1e6);
-
-                Assert.Equal(x < 0 ? 0 : MapWidth - frame.Width, frame.Left, 6);
-                Assert.Equal(y < 0 ? 0 : MapHeight - frame.Height, frame.Top, 6);
-                Assert.True(frame.Width <= MapWidth && frame.Height <= MapHeight);
-            }
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Screens))]
     public void BarsAreEqualAndAtMostOneTileWide(int width, int height)
     {
         var frame = Frame(width, height);

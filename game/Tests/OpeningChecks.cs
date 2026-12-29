@@ -63,7 +63,7 @@ public partial class InputCheck
         }
 
         // As the ones above, all that the windows have is known before the title. A file of another version may lack some.
-        foreach (var missing in new[] { "audio/prologue.wav", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png", "screens/screens.json", "screens/sheet-body.png" })
+        foreach (var missing in new[] { "audio/prologue.wav", "audio/title.wav", "title/title.json", "title/background.png", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png", "screens/screens.json", "screens/sheet-body.png" })
         {
             CheckThatItFails(new GameScreens(), screens => screens.Open(DataWithout(missing)));
         }
@@ -89,7 +89,8 @@ public partial class InputCheck
         var screens = new GameScreens();
         AddChild(screens);
         screens.Open(DataWithout("map-sprites/cursor.png"));
-        screens.Title!.Menu.Select(0);
+        screens.Title!.ShowMenu();
+        screens.Title.Menu.Select(0);
         screens.Title.Menu.Choose();
         Check(screens is { Map: null, Title: not null } && screens.Title.Message.Contains("cursor.png") && LooseNodes == 0);
         screens.Free();
@@ -141,6 +142,11 @@ public partial class InputCheck
         AddChild(glow);
         CheckThatItGoesWith(glow, "material", "_light", "_light.gradient");
 
+        var stage = new TitleStage();
+        AddChild(stage);
+        stage.Load(Path.Combine(DataFolder, "title"));
+        CheckThatItGoesWith(stage, "_background", "_copyright", "_emblem._white");
+
         void CheckThatItGoesWith(Node node, params string[] resources)
         {
             // Asking for one from C#, even with IsInstanceIdValid, gives C# an object that keeps it. Godot only says its number.
@@ -172,9 +178,10 @@ public partial class InputCheck
         var folder = CopyOfData();
         Screens.Title!.Free();
         Screens.Open(folder);
+        Screens.Title!.ShowMenu();
         await keyboard.ChooseInTitle("New game");
         await GoToBattle();
-        File.Delete(Path.Combine(folder, "maps/prologue/tiles.png"));
+        File.Delete(Path.Combine(folder, "title/background.png"));
         await keyboard.OpenMapMenu();
         // It reports an error, as it should, but tools/check.sh would take it for one of its own.
         Engine.PrintErrorMessages = false;
@@ -190,7 +197,7 @@ public partial class InputCheck
 
         Check(!main.GetChildren().OfType<GameScreens>().Any() && LooseNodes == 0);
         var text = main.GetNode<Label>("Status").Text;
-        Check(text.Contains("tiles.png") && text.Contains("Run the extractor"));
+        Check(text.Contains("background.png") && text.Contains("Run the extractor"));
         // Nothing is left to answer to it.
         await keyboard.Accept();
     }
