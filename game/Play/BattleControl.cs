@@ -907,7 +907,7 @@ public partial class BattleControl : Node
             behind.IsBehind = true;
             (_menuBehind, _menu) = (behind, new ChoiceMenu(CommandsInside(unit)));
             _map.Interface.AddChild(_menu);
-            _menu.PlaceBeside(behind.GetRect());
+            Place(_menu, menu => menu.PlaceBeside(behind.GetRect()));
             Enter(BattleStep.Menu, () => OpenCastle(unit.Id));
         }
     }
@@ -1007,7 +1007,8 @@ public partial class BattleControl : Node
         // The units are drawn over what comes after them otherwise.
         menu.ZIndex = 1000;
         _map.Interface.AddChild(menu);
-        menu.PlaceAt(_castle.CommandArea.Position - new Vector2(0, menu.GetCombinedMinimumSize().Y + 8));
+        var castle = _castle;
+        Place(menu, menu => menu.PlaceAt(castle.CommandArea.Position - new Vector2(0, menu.GetCombinedMinimumSize().Y + 8)));
         Enter(BattleStep.Menu, goBack);
     }
 
@@ -1117,11 +1118,16 @@ public partial class BattleControl : Node
         _map.Interface.AddChild(window);
         menu.Changed += ShowNumbers;
         ShowNumbers();
+        Place(window, PlaceNumbers);
+
         // Below the menu, or above if there is no room.
-        var below = menu.Position + new Vector2(0, menu.Size.Y + 8);
-        var height = window.GetCombinedMinimumSize().Y;
-        var fits = below.Y + height + GameWindow.EdgeDistance <= window.GetViewportRect().Size.Y;
-        window.PlaceAt(fits ? below : menu.Position - new Vector2(0, height + 8));
+        void PlaceNumbers(WeaponWindow window)
+        {
+            var below = menu.Position + new Vector2(0, menu.Size.Y + 8);
+            var height = window.GetCombinedMinimumSize().Y;
+            var fits = below.Y + height + GameWindow.EdgeDistance <= window.GetViewportRect().Size.Y;
+            window.PlaceAt(fits ? below : menu.Position - new Vector2(0, height + 8));
+        }
 
         void ShowNumbers() => window.Show(numbers[menu.Selected], numbers[0]);
     }
@@ -1272,8 +1278,11 @@ public partial class BattleControl : Node
         }
 
         var menu = EndingMenu.Create(_map.Leave);
-        OpenMenu(menu, _map.Cursor.Tile, Release);
-        menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) / 2);
+        CloseWindows();
+        _menu = menu;
+        _map.Interface.AddChild(menu);
+        Place(menu, menu => menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) / 2));
+        Enter(BattleStep.Menu, Release);
     }
 
     /// <summary>Goes back to the title, and asks first if something would be lost.</summary>
@@ -1343,17 +1352,8 @@ public partial class BattleControl : Node
         }
     }
 
-    private void OpenOptions(Vector2I tile, int selected, Action goBack)
-    {
-        var menu = OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack));
-        OpenMenu(menu, tile, goBack);
-        // The window gets its new size some time after the option changes. The map, which heard of it first, has already moved.
-        var viewport = GetViewport();
-        viewport.SizeChanged += PlaceAgain;
-        menu.TreeExiting += () => viewport.SizeChanged -= PlaceAgain;
-
-        void PlaceAgain() => menu.PlaceBeside(_map.PlaceOf(tile));
-    }
+    private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
+        OpenMenu(OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
 
     private void EndTurn() => Run(async () =>
     {
@@ -1438,9 +1438,42 @@ public partial class BattleControl : Node
         _menu = menu;
         _map.Interface.AddChild(menu);
         var targets = (attacks ?? []).Select(attack => VectorOf(State.Unit(attack.TargetId).Position)).Concat(uncovered ?? []).Distinct();
-        menu.PlaceBeside(
-            _map.PlaceOf(tile), [.. targets.Select(_map.PlaceOf)]);
+        Vector2I[] seen = [.. targets];
+        Place(menu, menu => menu.PlaceBeside(_map.PlaceOf(tile), [.. seen.Select(_map.PlaceOf)]));
         Enter(BattleStep.Menu, goBack);
+    }
+
+    /// <summary>Puts a window in its place, and there again whenever the screen changes. The window has to be on it.</summary>
+    /// <param name="place">Those that depend on another window have to be placed after it.</param>
+    private void Place<T>(T window, Action<T> place)
+        where T : GameWindow
+    {
+        place(window);
+        var viewport = GetViewport();
+        var tree = GetTree();
+        var isWaiting = false;
+        viewport.SizeChanged += WaitForTheRest;
+        window.TreeExiting += () => viewport.SizeChanged -= WaitForTheRest;
+
+        // The map and what is behind get to their new places before the next frame.
+        void WaitForTheRest()
+        {
+            // The size may change more than once in a frame.
+            if (!isWaiting)
+            {
+                isWaiting = true;
+                tree.Connect(SceneTree.SignalName.ProcessFrame, Callable.From(PlaceAgain), (uint)ConnectFlags.OneShot);
+            }
+        }
+
+        void PlaceAgain()
+        {
+            isWaiting = false;
+            if (IsInstanceValid(window) && window.IsInsideTree())
+            {
+                place(window);
+            }
+        }
     }
 
     private void CloseWindows()

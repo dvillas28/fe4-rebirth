@@ -23,6 +23,7 @@ public partial class InputCheck
         ("saves", CheckSavesPart),
         ("settings", CheckSettingsPart),
         ("sound", CheckSoundPart),
+        ("style", CheckStylePart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -176,6 +177,14 @@ public partial class InputCheck
         await Run(CheckStepsAfterAccepting);
         // It has to be the last, because what it checks is how the game closes.
         await SoundUntilTheEnd();
+    }
+
+    /// <summary>The look of the windows, in every size.</summary>
+    private async Task CheckStylePart()
+    {
+        await Run(CheckPixels);
+        await Run(CheckStyledWindows);
+        await Run(CheckWindowsInAnotherSize);
     }
 
     /// <summary>Losing and winning the prologue.</summary>
