@@ -45,17 +45,16 @@ public sealed class WindowStyle
     private const int Padding = 7;
     private const int Shadow = 2;
 
-    private const int OutlineSize = 6;
     private const int RowPadding = 3;
     private const int RowSide = 10;
     private const int HandDistance = 6;
 
-    // The original has only one color of letters in each window, and no band, so these are the game's own.
-    private static readonly Color DimLetters = new("#d6f7f7");
-    private static readonly Color ProblemLetters = new("#ffe4a8");
-    private static readonly Color Band = new("#21212959");
-
     private readonly Dictionary<(WindowLook, Allegiance?), Theme> _themes = [];
+    private readonly Texture2D _hand;
+
+    // Those of the menus, whose background is light and gray. The rest keep the letters that the original has on their color.
+    private readonly LetterPalette _white;
+    private readonly LetterPalette _black;
 
     /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the files are not usable.</summary>
     /// <param name="dataFolder">Where the extractor left its files.</param>
@@ -65,12 +64,18 @@ public sealed class WindowStyle
         var icons = Path.Combine(dataFolder, "icons");
         var data = WindowData.Load(folder);
         // All of them now, so that a damaged file is known before playing.
-        var hand = PictureFile.Load(IconData.PictureFile(icons, "hand"), new Vector2I(IconData.Size, IconData.Size));
-        _themes.Add((WindowLook.Menu, null), MenuTheme(FrameOf("menu", null, new Vector2I(88, 56), Shadow), TextOf("menu"), hand));
+        _hand = PictureFile.Load(IconData.PictureFile(icons, "hand"), new Vector2I(IconData.Size, IconData.Size));
+        var (menu, unit) = (TextOf("menu"), TextOf("unit"));
+        _white = LetterPalette.Light(new Color(menu.Stroke), new Color(menu.Outline));
+        _black = LetterPalette.Dark(new Color(unit.Stroke));
+        _themes.Add((WindowLook.Menu, null), ThemeWith(FrameOf("menu", null, new Vector2I(88, 56), Shadow)));
         foreach (var side in Enum.GetValues<Allegiance>())
         {
-            _themes.Add((WindowLook.Unit, side), ThemeWith(FrameOf("unit", side, new Vector2I(40, 40), shadow: 0), TextOf("unit"), hasOutline: false));
+            _themes.Add((WindowLook.Unit, side), ThemeWith(FrameOf("unit", side, new Vector2I(40, 40), shadow: 0)));
+            _black.PutIn(_themes[(WindowLook.Unit, side)]);
         }
+
+        UseLetters(LetterColor.White);
 
         FrameBox FrameOf(string name, Allegiance? side, Vector2I size, int shadow)
         {
@@ -91,20 +96,14 @@ public sealed class WindowStyle
     /// <param name="side">Whose window it is, only for the looks that have the color of a side.</param>
     public Theme ThemeOf(WindowLook look, Allegiance? side) => _themes[(look, side)];
 
-    private static Theme MenuTheme(FrameBox frame, WindowText text, Texture2D hand)
+    /// <summary>Changes the letters of the windows with a light background, also of those on the screen.</summary>
+    public void UseLetters(LetterColor color)
     {
-        var theme = ThemeWith(frame, text, hasOutline: true);
-        AddLetters(Dim, DimLetters);
-        AddLetters(Problem, ProblemLetters);
+        var palette = color == LetterColor.Black ? _black : _white;
+        var theme = _themes[(WindowLook.Menu, null)];
+        palette.PutIn(theme);
         AddRow(Row, new StyleBoxEmpty());
-        AddRow(MarkedRow, new MarkBox(hand, Band));
-        return theme;
-
-        void AddLetters(string name, Color color)
-        {
-            theme.SetTypeVariation(name, nameof(Label));
-            theme.SetColor("font_color", name, color);
-        }
+        AddRow(MarkedRow, new MarkBox(_hand, palette.Band));
 
         void AddRow(string name, StyleBox box)
         {
@@ -116,19 +115,12 @@ public sealed class WindowStyle
         }
     }
 
-    /// <param name="hasOutline">For light letters, which would be lost on a light background without it.</param>
-    private static Theme ThemeWith(FrameBox frame, WindowText text, bool hasOutline)
+    /// <param name="frame">Of the window itself.</param>
+    internal static Theme ThemeWith(StyleBox frame)
     {
         var theme = new Theme();
         theme.SetTypeVariation(Window, nameof(PanelContainer));
         theme.SetStylebox("panel", Window, frame);
-        theme.SetColor("font_color", nameof(Label), new Color(text.Stroke));
-        if (hasOutline)
-        {
-            theme.SetColor("font_outline_color", nameof(Label), new Color(text.Outline));
-            theme.SetConstant("outline_size", nameof(Label), OutlineSize);
-        }
-
         return theme;
     }
 }

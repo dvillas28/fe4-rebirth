@@ -224,7 +224,8 @@ public partial class InputCheck
         Check(frame is FrameBox, $"No look in {where}");
         var inside = place.GrowIndividual(
             -frame.GetMargin(Side.Left), -frame.GetMargin(Side.Top), -frame.GetMargin(Side.Right), -frame.GetMargin(Side.Bottom)).Grow(0.5f);
-        foreach (var label in LabelsIn(window))
+        // The dialogs are windows of their own.
+        foreach (var label in LabelsIn(window).Where(label => label.GetWindow() == window.GetWindow()))
         {
             var text = label.GetGlobalRect();
             // Those of a list may be further down, but not to a side.
@@ -236,6 +237,63 @@ public partial class InputCheck
             Check(
                 label.Size.X >= label.GetMinimumSize().X && label.Size.Y >= label.GetMinimumSize().Y && !label.ClipText,
                 $"\"{label.Text}\" is cut in {where}");
+        }
+    }
+
+    /// <summary>With either color, the letters stand out from what they are on: their edge, or the background if they have none.</summary>
+    private async Task CheckLetters()
+    {
+        DeleteSettings();
+        await OpenTitle();
+        var menu = Screens.Title!.Menu;
+        using var picture = PictureFile.Load(Path.Combine(DataFolder, "windows", "menu-plain.png"), new Vector2I(88, 56));
+        using var pixels = picture.GetImage();
+        var background = pixels.GetPixel(30, 28);
+        foreach (var letters in Enum.GetValues<LetterColor>())
+        {
+            Screens.Style!.UseLetters(letters);
+            CheckContrast(menu.Theme, background, letters.ToString());
+            CheckContrast(SetupStyle.Create(letters), SetupStyle.Paper, $"{letters}, when it asks for the ROMs");
+        }
+
+        // The windows with the color of a side do not change.
+        var unit = Screens.Style!.ThemeOf(WindowLook.Unit, Allegiance.Enemy);
+        var before = unit.GetColor("font_color", nameof(Label));
+        Screens.Style.UseLetters(LetterColor.White);
+        Check(unit.GetColor("font_color", nameof(Label)) == before);
+
+        void CheckContrast(Theme theme, Color behind, string where)
+        {
+            var hasEdge = theme.GetConstant("outline_size", nameof(Label)) > 0;
+            var around = hasEdge ? theme.GetColor("font_outline_color", nameof(Label)) : behind;
+            foreach (var style in new[] { nameof(Label), WindowStyle.Dim, WindowStyle.Problem })
+            {
+                var (one, other) = (LightOf(theme.GetColor("font_color", style)), LightOf(around));
+                var contrast = Math.Max(one, other) / Math.Min(one, other);
+                // What the WCAG asks for a normal text.
+                Check(contrast >= 4.5f, $"The contrast of {style} is {contrast:F1} in {where}");
+            }
+        }
+    }
+
+    private static float LightOf(Color color) => color.SrgbToLinear().Luminance + 0.05f;
+
+    /// <summary>The window that asks for the ROMs is in the middle of the screen, and says all that it has to.</summary>
+    private async Task CheckRomScreen()
+    {
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await OpenTitle();
+            var main = GetChildren().OfType<Main>().Single();
+            Screens.Free();
+            main.Setup("Expected Japanese 1.0 and optional Project Naga. Check files and write access, then retry.\nIt could not be read.");
+            await Frames(3);
+            var setup = main.FindChildren("*", "PanelContainer", true, false).OfType<RomSetup>().Single();
+            var screen = GetViewport().GetVisibleRect();
+            Check((setup.GetGlobalRect().GetCenter() - screen.GetCenter()).Length() <= 1, $"It is at {setup.GetGlobalRect()} in {screen}");
+            Check(main.GetChildren().OfType<PixelPanel>().Single().GetGlobalRect() == screen);
+            CheckStyled(setup, $"what asks for the ROMs, {size}");
         }
     }
 

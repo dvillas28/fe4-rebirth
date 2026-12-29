@@ -51,7 +51,7 @@ public partial class ChoiceMenu : GameWindow
         _list.AddThemeConstantOverride("separation", 0);
         if (question is not null)
         {
-            Lines.AddChild(StyledText(question, WindowStyle.Problem));
+            Lines.AddChild(Styled(question, WindowStyle.SmallText, WindowStyle.Problem));
         }
 
         if (above is not null)
@@ -78,7 +78,7 @@ public partial class ChoiceMenu : GameWindow
 
         if (choices.Any(choice => choice.Reason is not null))
         {
-            _problem = StyledText(" ", WindowStyle.Problem);
+            _problem = Styled(" ", WindowStyle.SmallText, WindowStyle.Problem);
             // A fallback font can change both dimensions. Reserve enough space for every reason.
             var size = Vector2.Zero;
             foreach (var choice in choices)
@@ -146,13 +146,6 @@ public partial class ChoiceMenu : GameWindow
         {
             _scroll.CustomMinimumSize = new Vector2(0, VisibleRows * _rows.Max(row => row.GetCombinedMinimumSize().Y));
         }
-    }
-
-    private static Label StyledText(string text, string style)
-    {
-        var label = Text(text, WindowStyle.SmallText);
-        label.ThemeTypeVariation = style;
-        return label;
     }
 
     private void AddRow(int index)

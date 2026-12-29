@@ -28,6 +28,15 @@ public enum TextSpeed
     Fast,
 }
 
+/// <summary>The color of the letters on a light background.</summary>
+public enum LetterColor
+{
+    /// <summary>With a dark edge, as in the original's menus.</summary>
+    White,
+
+    Black,
+}
+
 /// <summary>What the player chose in the options. Whatever the original does not have starts off.</summary>
 public sealed class GameSettings
 {
@@ -38,6 +47,7 @@ public sealed class GameSettings
     private const string ViewKey = "view";
     private const string TextSection = "text";
     private const string SpeedKey = "speed";
+    private const string LettersKey = "color";
     private const string SoundSection = "sound";
     private const string MusicKey = "music";
     private const string EffectsKey = "effects";
@@ -62,6 +72,8 @@ public sealed class GameSettings
     public CastleView CastleView { get; set; } = CastleView.Full;
 
     public TextSpeed TextSpeed { get; set; } = TextSpeed.Normal;
+
+    public LetterColor Letters { get; set; } = LetterColor.White;
 
     /// <summary>From 0 to <see cref="FullVolume"/>.</summary>
     public int MusicVolume { get; set; } = FullVolume;
@@ -102,6 +114,11 @@ public sealed class GameSettings
         if (Enum.TryParse<TextSpeed>(file.GetValue(TextSection, SpeedKey, "").AsString(), out var speed) && Enum.IsDefined(speed))
         {
             settings.TextSpeed = speed;
+        }
+
+        if (Enum.TryParse<LetterColor>(file.GetValue(TextSection, LettersKey, "").AsString(), out var letters) && Enum.IsDefined(letters))
+        {
+            settings.Letters = letters;
         }
 
         settings.ShowsOutcome = IsOn(file, Section, OutcomeKey);
@@ -155,6 +172,7 @@ public sealed class GameSettings
         file.SetValue(Section, OutcomeKey, ShowsOutcome);
         file.SetValue(CastleSection, ViewKey, CastleView.ToString());
         file.SetValue(TextSection, SpeedKey, TextSpeed.ToString());
+        file.SetValue(TextSection, LettersKey, Letters.ToString());
         file.SetValue(SoundSection, MusicKey, MusicVolume);
         file.SetValue(SoundSection, EffectsKey, EffectsVolume);
         file.SetValue(DisplaySection, FullScreenKey, IsFullScreen);

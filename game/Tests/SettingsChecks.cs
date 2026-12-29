@@ -15,9 +15,12 @@ public partial class InputCheck
         string speed = "Normal",
         int music = 100,
         int effects = 100,
-        string display = "Window") =>
-        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Text speed|‹|{speed}|›"
+        string display = "Window",
+        string letters = "White") =>
+        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Text speed|‹|{speed}|›|Text color|‹|{letters}|›"
         + $"|Music|‹|{music}%|›|Sound effects|‹|{effects}%|›|Display|‹|{display}|›";
+
+    private static Color LetterColorIn(Node window) => LabelsIn(window).First().GetThemeColor("font_color");
 
     /// <summary>Changes the volumes and the window from an open menu of options, and leaves them as they were.</summary>
     private async Task CheckGeneralOptions(Device device, Func<string, Task> choose, Func<ChoiceMenu> menu)
@@ -49,6 +52,14 @@ public partial class InputCheck
         await device.Change(menu(), isNext: false);
         Check(GameSettings.Load().TextSpeed == TextSpeed.Slow);
         await device.Change(menu(), isNext: true);
+
+        // What is on the screen changes too, and not only what opens later.
+        var letters = LetterColorIn(menu());
+        await choose("Text color");
+        Check(TextIn(menu()) == OptionsText(music: 20, effects: 20, letters: "Black") && GameSettings.Load().Letters == LetterColor.Black);
+        Check(LetterColorIn(menu()) != letters);
+        await device.Change(menu(), isNext: false);
+        Check(GameSettings.Load().Letters == LetterColor.White && LetterColorIn(menu()) == letters);
 
         // As when the game opens again.
         foreach (var bus in new[] { "Music", "Effects" })
@@ -103,7 +114,7 @@ public partial class InputCheck
                     "", "[sound", "music=", "\0\u0001\uffff", "[sound]\nmusic=\"loud\"\neffects=[]\n[display]\nfull_screen=\"?\"\n",
                     "[display]\nfull_screen=\"false\"\n[forecast]\noutcome=\"false\"\n", "[display]\nfull_screen=7\n[forecast]\noutcome=[1]\n",
                     "[sound]\nmusic=-1\neffects=101\n[forecast]\nplace=7\noutcome={}\n[text]\nspeed=null\n",
-                    "[sound]\nmusic=nan\neffects=1e99\n",
+                    "[sound]\nmusic=nan\neffects=1e99\n", "[text]\ncolor=\"Green\"\n",
                 })
             {
                 await File.WriteAllTextAsync(ProjectSettings.GlobalizePath(SettingsFile), text);
@@ -112,7 +123,7 @@ public partial class InputCheck
                 Check(
                     GameSettings.Load() is
                     {
-                        MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, ForecastPlace: ForecastPlace.Side,
+                        MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, Letters: LetterColor.White, ForecastPlace: ForecastPlace.Side,
                         ShowsOutcome: false, IsFullScreen: false,
                     },
                     $"The options {text}");

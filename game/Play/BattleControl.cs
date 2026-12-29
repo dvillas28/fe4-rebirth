@@ -4,6 +4,7 @@ using Fe4.Core.Rules;
 using Fe4.Core.Saves;
 using Fe4.Game.Map;
 using Fe4.Game.Menus;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -1353,7 +1354,7 @@ public partial class BattleControl : Node
     }
 
     private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
-        OpenMenu(OptionsMenu.Create(_settings, selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
+        OpenMenu(OptionsMenu.Create(_settings, this.Style(), selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
 
     private void EndTurn() => Run(async () =>
     {

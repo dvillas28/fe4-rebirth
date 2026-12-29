@@ -1,4 +1,5 @@
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 
 namespace Fe4.Game.Menus;
 
@@ -12,8 +13,9 @@ public static class OptionsMenu
     /// go to the one before or after. Each change is applied and saved at once.
     /// </summary>
     /// <param name="selected">The option marked at first.</param>
+    /// <param name="style">What changes at once with the color of the letters.</param>
     /// <param name="reopen">Shows the menu again with the option at this place marked, because its texts have changed.</param>
-    public static ChoiceMenu Create(GameSettings settings, int selected, Action<int> reopen)
+    public static ChoiceMenu Create(GameSettings settings, WindowStyle? style, int selected, Action<int> reopen)
     {
         List<Choice> choices = [];
         Add("Forecast", settings.ForecastPlace == ForecastPlace.Side ? "At the side" : "At the bottom",
@@ -22,6 +24,11 @@ public static class OptionsMenu
         Add("Castle", settings.CastleView == CastleView.Full ? "Full screen" : "Over the map",
             step => settings.CastleView = Next(settings.CastleView, step));
         Add("Text speed", settings.TextSpeed.ToString(), step => settings.TextSpeed = Next(settings.TextSpeed, step));
+        Add("Text color", settings.Letters.ToString(), step =>
+        {
+            settings.Letters = Next(settings.Letters, step);
+            style?.UseLetters(settings.Letters);
+        });
         AddVolume("Music", settings.MusicVolume, volume => settings.MusicVolume = volume);
         AddVolume("Sound effects", settings.EffectsVolume, volume => settings.EffectsVolume = volume);
         Add("Display", settings.IsFullScreen ? "Full screen" : "Window", _ =>

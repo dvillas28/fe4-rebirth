@@ -1,30 +1,35 @@
-using Fe4.Core.Data;
 using Fe4.Extractor;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game;
 
+/// <summary>Asks for the ROMs, and extracts what the game needs from them.</summary>
 public partial class RomSetup : GameWindow
 {
+    private const int Width = 780;
+
     private readonly LineEdit _japanese = new();
     private readonly LineEdit _english = new();
     private readonly ProgressBar _progress = new();
-    private readonly Label _status = Text("", SmallText, ProblemColor);
+    private readonly Label _status = Styled("", WindowStyle.SmallText, WindowStyle.Problem);
     private readonly Button _start = new() { Text = "Extract data" };
 
-    public RomSetup() : base(Allegiance.Own)
+    public RomSetup()
     {
-        CustomMinimumSize = new Vector2(740, 0);
+        RemoveThemeStyleboxOverride("panel");
+        ThemeTypeVariation = WindowStyle.Window;
+        Theme = SetupStyle.Create(GameSettings.Load().Letters);
+        // Only for the frame.
+        TextureFilter = TextureFilterEnum.Nearest;
+        Lines.TextureFilter = TextureFilterEnum.Linear;
+        CustomMinimumSize = new Vector2(Width, 0);
         Lines.AddThemeConstantOverride("separation", 12);
-        Lines.AddChild(Text("Prepare game data", LargeText));
-        Lines.AddChild(Text("Choose your cartridge files (.smc, .sfc or .zip).", SmallText, Dim));
+        Lines.AddChild(Text("Prepare game data", WindowStyle.TitleText));
+        Lines.AddChild(Styled("Choose your cartridge files (.smc, .sfc or .zip).", WindowStyle.SmallText, WindowStyle.Dim));
         AddPicker("Japanese 1.0", _japanese);
         AddPicker("Project Naga · optional English text", _english);
-        _start.AddThemeFontSizeOverride("font_size", MediumText);
-        var style = new StyleBoxFlat { BgColor = Highlight };
-        style.SetContentMarginAll(10);
-        _start.AddThemeStyleboxOverride("normal", style);
         Lines.AddChild(_start);
         Lines.AddChild(_progress);
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -33,8 +38,9 @@ public partial class RomSetup : GameWindow
 
     private void AddPicker(string title, LineEdit field)
     {
-        Lines.AddChild(Text(title, MediumText));
+        Lines.AddChild(Text(title, WindowStyle.LargeText));
         var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 10);
         Lines.AddChild(row);
         field.ClearButtonEnabled = true;
         field.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -48,7 +54,10 @@ public partial class RomSetup : GameWindow
             Title = title,
             Filters = ["*.smc,*.sfc,*.zip ; ROM files"]
         };
-        AddChild(dialog);
+        // It has a dark background of its own. A node that is not a control keeps the colors of this window from it.
+        var apart = new Node();
+        AddChild(apart);
+        apart.AddChild(dialog);
         browse.Pressed += () => dialog.PopupCenteredRatio();
         dialog.FileSelected += path => field.Text = path;
     }
@@ -82,7 +91,7 @@ public partial class RomSetup : GameWindow
                 if (IsInstanceValid(this))
                 {
                     _progress.Value = 100;
-                    GetParent().QueueFree();
+                    GetParent().GetParent().QueueFree();
                     open(folder);
                 }
             }
