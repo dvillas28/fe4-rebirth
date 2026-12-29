@@ -225,7 +225,8 @@ public partial class InputCheck
     /// </summary>
     private async Task CheckForecastAfterChanges()
     {
-        var (from, left, right) = (new Vector2I(48, 14), new Vector2I(47, 14), new Vector2I(49, 14));
+        // Far from the edges of the map, so that each enemy is on its half of the screen.
+        var (from, left, right) = (new Vector2I(35, 14), new Vector2I(34, 14), new Vector2I(36, 14));
         foreach (var place in Enum.GetValues<ForecastPlace>())
         {
             GetWindow().Size = new Vector2I(1680, 720);
@@ -245,6 +246,8 @@ public partial class InputCheck
             await mouse.Choose(left);
             await Frames(1);
             var start = PlacesOfForecast;
+            var middle = GetViewport().GetVisibleRect().GetCenter().X;
+            Check(_map.PlaceOf(left).End.X < middle && _map.PlaceOf(right).Position.X > middle);
             foreach (var target in new[] { right, left })
             {
                 await mouse.ChangeTarget(true, target);
@@ -253,7 +256,7 @@ public partial class InputCheck
                 CheckSeen(target, AttackerTile, $"{place}, after a click on {target}");
             }
 
-            foreach (var center in new Vector2I[] { new(36, 14), new(58, 14), new(48, 10), new(48, 18) })
+            foreach (var center in new Vector2I[] { new(23, 14), new(45, 14), new(35, 10), new(35, 18) })
             {
                 GetWindow().Size = new Vector2I(1680, 720);
                 await Frames(3);
@@ -262,6 +265,14 @@ public partial class InputCheck
                 await Frames(3);
                 CheckSeen(left, AttackerTile, $"{place}, smaller, from {center}");
             }
+
+            // Closed right after a change of size, and before the windows get to their new places.
+            GetViewport().EmitSignal(Viewport.SignalName.SizeChanged);
+            GetViewport().PushInput(new InputEventAction { Action = "cancel", Pressed = true });
+            Check(_map.Battle.Step != BattleStep.Forecast);
+            var tile = _map.Cursor.Tile;
+            GetTree().EmitSignal(SceneTree.SignalName.ProcessFrame);
+            Check(tile != left && _map.Cursor.Tile == tile, $"The forecast took the cursor from {tile} to {_map.Cursor.Tile} after closing, in {place}");
         }
 
         DeleteSettings();

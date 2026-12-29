@@ -1501,7 +1501,8 @@ public partial class BattleControl : Node
         void PlaceAgain()
         {
             isWaiting = false;
-            if (IsInstanceValid(window) && window.IsInsideTree())
+            // One that has just been closed is still there until the end of the frame.
+            if (IsInstanceValid(window) && window.IsInsideTree() && !window.IsQueuedForDeletion())
             {
                 place(window);
             }
