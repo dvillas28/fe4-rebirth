@@ -6,7 +6,7 @@ These commands check the game and the extracted data against the original. Run t
 # Compare what the game draws with the extracted map (opens the window for a few seconds; needs Pillow)
 python3 tools/check_map_view.py
 
-# Compare what the game draws before the map of a new game with what compare_opening_with_game.py proves that the original shows (opens the window for a minute; needs Pillow)
+# Compare what the game draws before the map of a new game with the same frames put together from the extracted data of both ROMs (opens the window for a minute; needs Pillow)
 python3 tools/check_opening_view.py
 
 # Play the whole prologue in the original and in Core, and compare them after each order (needs Mesen, takes about 15 minutes)

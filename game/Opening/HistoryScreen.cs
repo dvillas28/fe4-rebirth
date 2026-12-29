@@ -21,6 +21,8 @@ public partial class HistoryScreen : OpeningScreen
 
     public HistoryScreen(HistoryData data) => (_data, _timeline) = (data, new HistoryTimeline(data));
 
+    public override string? Song => "jugdral-history";
+
     public override bool IsOver => _timeline.IsOver;
 
     public override bool CanSkip => _timeline.CanSkip;
@@ -55,8 +57,6 @@ public partial class HistoryScreen : OpeningScreen
             grid, new Vector2I(_painter.Width, lines), place,
             pixels => _painter.Paint(pixels, first, _timeline.Top, _timeline.Clouds, _timeline.Brightness));
     }
-
-    protected override void Begin() => this.Audio()?.History();
 
     protected override void Tick() => _timeline.Tick();
 }

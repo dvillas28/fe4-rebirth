@@ -60,7 +60,26 @@ public partial class InputCheck
         Check(_map == map && map.CanProcess() && Scene.IsInEvent && Scene.Darkness > 0 && audio.Song == "chapter-intro");
         Engine.TimeScale = 4;
         var watched = await PlayedFromHere();
-        await OpenGame();
+        // As a player skips it, and not with what the other checks use.
+        await OpenOpening();
+        await Frames(20);
+        foreach (var key in new[] { Key.M, Key.F })
+        {
+            var skipped = Before.Current!;
+            await Send(PhysicalKey(key), true);
+            await Send(PhysicalKey(key), false);
+            Check(!skipped.CanSkip);
+            for (var i = 0; Screens.Opening?.Current == skipped; i++)
+            {
+                Check(i < 100);
+                await Frames(1);
+            }
+
+            await Seconds(0.5);
+        }
+
+        Check(Screens.Opening is null);
+        _map = Screens.Map!;
         Check(watched == await PlayedFromHere(), "Skipping the opening does not leave the same game");
     }
 

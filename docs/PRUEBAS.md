@@ -33,14 +33,17 @@ Las partes automáticas prueban las dos formas de atacar, los cuatro lados y las
 
 1. Con una escena temporal, capturar en el juego la historia y la tarjeta en 1280 × 720, 1680 × 720, 1920 × 1080 y 640 × 360, con las variantes por decidir. Mostrárselas al autor.
 2. `python3 tools/compare_opening_with_game.py`, con las dos ROMs: lo que se ve en Mesen es lo que se arma con los datos y los tiempos extraídos.
-3. `python3 tools/check_opening_view.py`: lo que dibuja el juego es lo mismo que arma el paso 2. Son uno de cada 13 cuadros de la historia y todos los de la tarjeta, en los dos idiomas, y seis cuadros en otros cuatro tamaños.
-4. Exportar el juego para Linux y abrirlo con una carpeta de usuario propia, que tiene los datos de la versión 10, un archivo de partida y ajustes. Comparar su pantalla con `tools/rom_screen.png`. Después, marcar esos datos como de la versión 11 y abrirlo otra vez.
+3. `python3 tools/check_opening_view.py`: lo que dibuja el juego es lo que se arma con esos datos y tiempos. No compara el juego con Mesen: las nubes y la textura de la tarjeta parten del origen de su imagen, y no se suma lo que la memoria de la consola agrega a ocho líneas de la textura. Son uno de cada 13 cuadros de la historia y todos los de la tarjeta, en los dos idiomas, y seis cuadros en otros cuatro tamaños.
+4. Con un script temporal de Mesen, medir cuánto queda en negro la pantalla antes de la tarjeta y antes del mapa, con las dos ROMs, viendo la narración completa y saltándola.
+5. Exportar el juego para Linux y abrirlo con una carpeta de usuario propia, que tiene los datos de la versión 10, un archivo de partida y ajustes. Comparar su pantalla con `tools/rom_screen.png`. Después, marcar esos datos como de la versión 11 y abrirlo otra vez.
 
-**Esperado:** el autor elige. Ninguna diferencia en los pasos 2 y 3. El juego exportado pide las ROMs, y con los datos nuevos abre el título. La partida y los ajustes no cambian.
+**Esperado:** el autor elige. Ninguna diferencia en los pasos 2 y 3. Los tiempos del paso 4 son los del spec de DAN-181. El juego exportado pide las ROMs, y con los datos nuevos abre el título. La partida y los ajustes no cambian.
 
-**Obtenido:** lo esperado. El autor eligió la letra original, el negro a los lados, la distancia original de las líneas y poder saltar la tarjeta. En Mesen, 871 cuadros por ROM sin diferencias. En el juego, 1238 capturas sin diferencias. La pantalla de las ROMs tiene 0 píxeles distintos.
+**Obtenido:** lo esperado, salvo dos tiempos en negro. El autor eligió la letra original, el negro a los lados, la distancia original de las líneas y poder saltar la tarjeta. En Mesen, 871 cuadros por ROM sin diferencias. En el juego, 1238 capturas sin diferencias. La pantalla de las ROMs tiene 0 píxeles distintos.
 
-**Sin probar:** un control físico y el sonido de oído. Los botones están cubiertos con eventos simulados, y la música, con qué canción suena y a qué volumen. El archivo de partida del paso 4 no es una partida real: solo se comprobó que no cambia.
+Antes de la tarjeta son 21 cuadros con la japonesa, como decía el spec, y 26 con la inglesa. Antes del mapa son 57 y 45, y no 27. Se corrigió el spec. Es lo que tarda en cargar la consola, así que el juego no cambia.
+
+**Sin probar:** un control físico y el sonido de oído. Los botones están cubiertos con eventos simulados, y la música, con qué canción suena y a qué volumen. El archivo de partida del paso 5 no es una partida real: solo se comprobó que no cambia.
 
 ## 2026-12-29: el juego abre en un teléfono Android (DAN-81)
 

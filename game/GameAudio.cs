@@ -213,11 +213,17 @@ public partial class GameAudio : Node
         }
     }
 
-    /// <summary>The history of Jugdral begins. Its song is as long as it is, and does not repeat.</summary>
-    internal void History()
+    /// <summary>
+    /// Gets a song ready, so that a file that is not usable any more is known before it has to play. Throws an <see cref="IOException"/>
+    /// or <see cref="InvalidDataException"/> then.
+    /// </summary>
+    internal void Prepare(string name)
     {
-        PrepareTitle();
-        Theme("jugdral-history");
+        if (!_clips.ContainsKey(name))
+        {
+            CheckWave(FileOf(name));
+            Clip(name);
+        }
     }
 
     /// <summary>What the song of the card of a chapter is called, or null if the music does not change. Throws an <see cref="InvalidDataException"/> if it is not known.</summary>

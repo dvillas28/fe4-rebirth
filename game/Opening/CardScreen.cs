@@ -17,7 +17,6 @@ public partial class CardScreen : OpeningScreen
     private readonly ChapterCard _chapter = null!;
     private readonly CardTimeline _timeline = null!;
     private CardPainter _painter = null!;
-    private string? _song;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private CardScreen()
@@ -25,6 +24,8 @@ public partial class CardScreen : OpeningScreen
     }
 
     public CardScreen(CardData data, ChapterCard chapter) => (_data, _chapter, _timeline) = (data, chapter, new CardTimeline(data, chapter));
+
+    public override string? Song => GameAudio.SongOfCard(_chapter.Song);
 
     public override bool IsOver => _timeline.IsOver;
 
@@ -34,7 +35,6 @@ public partial class CardScreen : OpeningScreen
 
     public override void Load(string folder)
     {
-        _song = GameAudio.SongOfCard(_chapter.Song);
         var part = _chapter.English ?? _chapter.Japanese;
         var name = LoadPicture(folder, part.Picture);
         if (part.X < 0 || part.Y < 0 || part.X + name.Width > ScreenData.Width || part.Y + name.Height > ScreenData.Height)
@@ -59,14 +59,6 @@ public partial class CardScreen : OpeningScreen
         DrawPainted(
             grid, PaintedSize, ((grid.Size - PaintedSize) / 2).Floor(),
             pixels => _painter.Paint(pixels, PaintedSize.X, _timeline.Ticks, _timeline.TextureTop, _timeline.Shade, light));
-    }
-
-    protected override void Begin()
-    {
-        if (_song is not null)
-        {
-            this.Audio()?.Theme(_song);
-        }
     }
 
     protected override void Tick() => _timeline.Tick();

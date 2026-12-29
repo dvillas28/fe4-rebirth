@@ -4,10 +4,14 @@
 Usage: check_opening_view.py [folder for the pictures]
 
 Opens the game's window for a minute. The game saves pictures of itself, in English and in Japanese, and each is compared, pixel by pixel, with
-that frame put together as tools/compare_opening_with_game.py does. That program is what proves, with Mesen, that the
-original looks and lasts like that. Exits with 1 if any differs.
+that frame put together from the extracted pictures and times. Exits with 1 if any differs.
 
-Needs Pillow, and the game built with 'dotnet build'.
+It does not compare the game with the original. That a frame is put together like this is what tools/compare_opening_with_game.py proves
+with Mesen, but the one here has two differences, as in the game: the clouds and the texture of the card start from the top of their
+pictures, because in the original that depends on how long it has been on, and the texture has the wave that the ROM says, without what
+the memory of the console adds to it in eight lines.
+
+Needs Pillow, the data of both ROMs, and the game built with 'dotnet build'.
 """
 
 import json
@@ -26,6 +30,12 @@ from compare_opening_with_game import BRIGHTEST, HEIGHT, MOST, MOVED, OPENING, W
 ROOT = Path(__file__).resolve().parent.parent
 # The original keeps the end still for this long before it gets dark, one level in each frame.
 STILL = 13
+
+# What the game has to capture. If it leaves something out, nothing would be proved about it.
+LANGUAGES = ("english", "japanese")
+WINDOW, OTHER_WINDOWS = (1280, 720), ((1680, 720), (640, 360), (1511, 647), (1024, 768))
+HISTORY, CARD = range(0, 1901, 13), range(448)
+OTHER_HISTORY, OTHER_CARD = (16, 500, 1800), (20, 60, 250)
 
 
 def with_light(picture, brightness):
@@ -87,11 +97,23 @@ class Expected:
         return with_light(screen, brightness), with_light(color, brightness).getpixel((0, 0))
 
 
+def wanted():
+    """Every picture that there has to be: its language, its size, its part and its frame."""
+    for language in LANGUAGES:
+        for size, history, card in [(WINDOW, HISTORY, CARD), *((other, OTHER_HISTORY, OTHER_CARD) for other in OTHER_WINDOWS)]:
+            yield from ((language, *size, part, tick) for part, ticks in (("history", history), ("card", card)) for tick in ticks)
+
+
 def large(picture, scale):
     return picture.resize((picture.width * scale, picture.height * scale), Image.Resampling.NEAREST)
 
 
 def check(folder):
+    data = OPENING / "opening.json"
+    if not data.is_file():
+        sys.exit(f"There is no {data}. Run the extractor, as the README says.")
+    if not json.loads(data.read_text(encoding="utf-8"))["history"].get("english"):
+        sys.exit("The extracted data has nothing in English. Run the extractor again with both ROMs, as docs/guide/development.md says.")
     command = ["godot", "--disable-vsync", "--path", ROOT / "game", "res://Tests/CaptureOpening.tscn", "--", folder]
     run = subprocess.run(command, capture_output=True, text=True, timeout=240)
     if run.returncode != 0 or not (folder / "pictures.json").exists():
@@ -99,6 +121,10 @@ def check(folder):
 
     expected, failures = Expected(), 0
     shots = json.loads((folder / "pictures.json").read_text(encoding="utf-8"))
+    captured = sorted((shot["language"], shot["width"], shot["height"], shot["part"], shot["tick"]) for shot in shots)
+    if captured != sorted(wanted()):
+        missing = sorted(set(wanted()) - set(captured))
+        sys.exit(f"The game did not save the pictures that it should. Missing: {missing[:5]}. Look at game/Tests/CaptureOpening.cs.")
     for shot in shots:
         width, height, scale = shot["width"], shot["height"], shot["scale"]
         with Image.open(folder / shot["file"]) as picture:
@@ -124,7 +150,7 @@ def check(folder):
             print(f"{shot['file']}, {shot['part']} in {shot['language']}, frame {shot['tick']}, {width}x{height}: it differs in {box}")
     sizes = {(shot["width"], shot["height"]) for shot in shots}
     print(f"{len(shots)} pictures compared, {len(sizes)} sizes, {failures} failures.")
-    return 1 if failures or not shots else 0
+    return 1 if failures else 0
 
 
 def main():

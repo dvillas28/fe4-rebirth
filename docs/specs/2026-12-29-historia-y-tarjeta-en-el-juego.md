@@ -17,15 +17,17 @@ Aprobó una muestra dentro del juego, en inglés y en japonés, en 16:9, 21:9 y 
 | Original | Aquí |
 | --- | --- |
 | La historia sigue a la pantalla de guardar, que tiene el mismo papel | Viene del título, así que aparece desde negro en los 16 cuadros en que el papel espera |
-| La canción se pide mientras carga, 24 cuadros después de elegir | Empieza con la pantalla |
-| El papel sube 863 píxeles en 1728 cuadros, queda quieto 128 y se oscurece | Igual, cuadro a cuadro. Las nubes parten siempre del mismo lugar |
+| La canción se pide al elegir, y el papel empieza a subir 23 cuadros después, porque la consola carga | Se pide con el primer cuadro, y el papel sube después de los 16 de espera |
+| El papel sube 863 píxeles en 1728 cuadros, queda quieto 128 y se oscurece | Igual, cuadro a cuadro. Las nubes parten del origen de su imagen: en el original, su lugar depende de cuánto estuvo abierto el menú |
 | Start salta la historia. Si todavía sube, la música baja; al final, sigue hasta que la reemplaza otra | Igual, con los botones de la decisión 5 |
-| Queda negro mientras carga la narración, y 21 cuadros antes de la tarjeta | Solo los 21, porque la narración no está |
+| Queda negro mientras carga la narración, y otros 21 antes de la tarjeta con la japonesa, o 26 con la inglesa | Solo 21, porque la narración no está |
 | La tarjeta entra en 142 cuadros, se queda 200 y se va en 105, con `chapter-intro` desde el primero | Igual |
 | No se puede saltar la tarjeta | Al saltarla, se oscurece un nivel por cuadro, como la historia, y la canción sigue |
-| `wave` se suma a lo que la memoria tenía, y corre ocho líneas de la textura | Se usa lo que dice la ROM |
+| `wave` se suma a lo que la memoria tenía, y corre ocho líneas de la textura | Se usa lo que dice la ROM. La textura parte del origen de su imagen: en el original depende de cuánto lleva encendida la consola |
 | En la inglesa, las líneas que entran por la derecha se cortan en el borde | Se ven enteras, porque hay más pantalla. Pasa en los primeros cuadros, casi negros |
-| El mapa aparece después de 27 cuadros en negro | Aparece enseguida: ya está cargado |
+| El mapa carga en negro durante 57 cuadros con la japonesa, o 45 con la inglesa | Aparece enseguida: ya está cargado |
+
+Los tiempos en negro se midieron en Mesen por el brillo de la consola, con las dos ROMs, viendo la narración completa y saltándola.
 
 `chapter-intro` sigue durante la primera escena del mapa, como antes.
 
@@ -48,7 +50,7 @@ Todo está en `game/Opening`.
 - **Otros capítulos (M5).** `Open` recibe el número del capítulo y si va la historia, que el original solo muestra en una partida nueva. Falta extraer sus tarjetas y sus canciones. Una canción desconocida da un error antes de empezar.
 - **Pulsar de más.** Cada pantalla, y también el mapa, ignora los botones hasta la primera pausa de 0,35 s, como el menú del título. Quien salta la historia con prisa no salta la tarjeta ni la primera conversación.
 - **Alto de la ventana.** Si caben más de 224 líneas, se ve por más tiempo lo que ya subió, y nada aparece antes de tiempo. Si caben menos, se corta arriba y abajo.
-- **Errores.** Los archivos se abren también al empezar el juego, para avisar de uno dañado antes de jugar. Si falla al elegir *New game*, el título sigue y lo dice.
+- **Errores.** Los archivos se abren también al empezar el juego, para avisar de uno dañado antes de jugar. Al elegir *New game* se abren otra vez, también las dos canciones: si alguno falla, el título sigue y lo dice.
 - Las pruebas que solo quieren llegar al mapa usan `ChapterOpening.End`.
 
 ## Versión de los datos

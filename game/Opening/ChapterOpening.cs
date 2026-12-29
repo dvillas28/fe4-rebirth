@@ -12,7 +12,7 @@ public partial class ChapterOpening : CanvasLayer
     // Over the conversations, which have their own layer.
     private const int Front = 10;
 
-    // How long the original stays black before the card.
+    // How long the original stays black before the card, with the Japanese ROM.
     private const int BlackTicks = 21;
     private const float TicksPerSecond = 60;
 
@@ -75,7 +75,7 @@ public partial class ChapterOpening : CanvasLayer
         var card = data.Card.Chapters.FirstOrDefault(card => card.Chapter == chapter)
             ?? throw new InvalidDataException($"{folder} does not have the card of the chapter {chapter}. Run the extractor again, as the README says.");
 
-        // The narration over the map of the world goes here (DAN-143). As the others, it asks for its song in Begin.
+        // The narration over the map of the world goes here (DAN-143). As the others, it says its song and goes from black to black.
         Add(new CardScreen(data.Card, card), folder);
         _skip = new OpeningSkip(Skip);
         AddChild(_skip);
@@ -160,6 +160,11 @@ public partial class ChapterOpening : CanvasLayer
         screen.Hide();
         screen.ProcessMode = ProcessModeEnum.Disabled;
         screen.Load(folder);
+        // Also its song: once the title is gone, nobody could say what is wrong with it.
+        if (screen.Song is { } song)
+        {
+            this.Audio()?.Prepare(song);
+        }
     }
 
     private static void Show(OpeningScreen screen)

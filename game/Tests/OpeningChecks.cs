@@ -100,6 +100,7 @@ public partial class InputCheck
         Check(screens is { Map: null, Title: not null } && screens.Title.Message.Contains("cursor.png") && LooseNodes == 0);
         screens.Free();
         Check(LooseNodes == 0);
+        CheckFailedNewGame();
         await CheckFailedReturn();
         DeleteBrokenData();
 
@@ -126,6 +127,25 @@ public partial class InputCheck
 
             screen.Free();
             Check(LooseNodes == 0);
+        }
+    }
+
+    /// <summary>A file of what comes before the map goes missing with the title open. The title stays, and says which.</summary>
+    private void CheckFailedNewGame()
+    {
+        foreach (var missing in new[] { "audio/jugdral-history.wav", "audio/chapter-intro.wav", "opening/history-paper.png", "opening/card-texture.png" })
+        {
+            var folder = CopyOfData();
+            var screens = new GameScreens();
+            AddChild(screens);
+            screens.Open(folder);
+            File.Delete(Path.Combine(folder, missing));
+            screens.Title!.ShowMenu();
+            screens.Title.Menu.Select(0);
+            screens.Title.Menu.Choose();
+            Check(screens is { Map: null, Opening: null, Title: { } title } && title.Message.Contains(Path.GetFileName(missing)), $"Without {missing}, a new game starts");
+            Check(LooseNodes == 0 && screens.Sound.Song == "title");
+            screens.Free();
         }
     }
 

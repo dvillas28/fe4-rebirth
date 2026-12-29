@@ -29,6 +29,9 @@ public abstract partial class OpeningScreen : Control
         TextureFilter = TextureFilterEnum.Nearest;
     }
 
+    /// <summary>What plays from its first frame, or null if the music does not change.</summary>
+    public abstract string? Song { get; }
+
     /// <summary>Whether it is black again and there is nothing else to see.</summary>
     public abstract bool IsOver { get; }
 
@@ -64,7 +67,11 @@ public abstract partial class OpeningScreen : Control
         {
             // Opening the game's files may have taken some time, which does not count.
             _hasStarted = true;
-            Begin();
+            if (Song is not null)
+            {
+                this.Audio()?.Theme(Song);
+            }
+
             return;
         }
 
@@ -76,9 +83,6 @@ public abstract partial class OpeningScreen : Control
             QueueRedraw();
         }
     }
-
-    /// <summary>The first frame is about to be seen.</summary>
-    protected abstract void Begin();
 
     /// <summary>Lets one frame of the original pass.</summary>
     protected abstract void Tick();
