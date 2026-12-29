@@ -2,6 +2,18 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: el castillo y la ciudad tienen el estilo del original (DAN-184)
+
+**Caso:** las pantallas se leen completas en cualquier forma de ventana, y los dibujos no se deforman.
+
+**Pasos:** con una escena temporal, capturar dentro del juego el patio con las órdenes de Noish y con los 24 lugares ocupados, las cinco pestañas de la ciudad, la pregunta de reparar y una ciudad sin servicios. En 1280 × 720, 1680 × 720 y 844 × 390. También con los nombres en japonés y con letra negra. Repetir el patio y la calle a la escala de los marcos, como segunda variante.
+
+**Esperado:** textos completos y legibles, y el dibujo con sus proporciones.
+
+**Obtenido:** lo esperado. En una ventana de 844 × 390, las esquinas de los marcos con una sola línea salían cortadas, y se corrigió. El autor eligió la variante del patio agrandado, pero ninguna lo convence: el aspecto queda como provisional.
+
+**Sin probar:** un teléfono real, ni estas pantallas junto al original en Mesen. Los dibujos ya se compararon con el juego en DAN-176. Después de las capturas se trajo DAN-185 y se quitó el aspecto anterior de las ventanas; eso se comprobó con las pruebas, no con capturas nuevas.
+
 ## 2026-12-29: el guardado, los controles y el fin de la partida tienen el estilo del original (DAN-185)
 
 **Caso:** las pantallas se leen completas en cualquier forma de ventana, y los dibujos no se deforman.

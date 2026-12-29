@@ -23,7 +23,6 @@ public partial class RomSetup : GameWindow
 
     public RomSetup()
     {
-        RemoveThemeStyleboxOverride("panel");
         ThemeTypeVariation = WindowStyle.Window;
         Theme = SetupStyle.Create(GameSettings.Load().Letters);
         // Only for the frame.

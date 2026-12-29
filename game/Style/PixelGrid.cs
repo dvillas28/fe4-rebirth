@@ -27,14 +27,15 @@ public readonly record struct PixelGrid(int Scale, Vector2 Size, Transform2D ToI
 
     /// <param name="item">What is being drawn. It can be moved and scaled, but not turned.</param>
     /// <param name="place">In the units of the item.</param>
-    public static PixelGrid Of(CanvasItem item, Rect2 place)
+    /// <param name="scale">How many of the screen's pixels each one takes, or null for the same as in the rest of the interface.</param>
+    public static PixelGrid Of(CanvasItem item, Rect2 place, int? scale = null)
     {
         var toScreen = ToScreen(item);
-        var scale = ScaleOf(toScreen.Scale.X);
+        var side = scale ?? ScaleOf(toScreen.Scale.X);
         var start = (toScreen * place.Position).Round();
         var end = (toScreen * place.End).Round();
-        var toPixels = new Transform2D(new Vector2(scale, 0), new Vector2(0, scale), start);
-        return new(scale, (end - start) / scale, toScreen.AffineInverse() * toPixels);
+        var toPixels = new Transform2D(new Vector2(side, 0), new Vector2(0, side), start);
+        return new(side, (end - start) / side, toScreen.AffineInverse() * toPixels);
     }
 
     /// <summary>Draws a picture at the top left of the place.</summary>
