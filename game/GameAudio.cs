@@ -219,11 +219,9 @@ public partial class GameAudio : Node
     /// </summary>
     internal void Prepare(string name)
     {
-        if (!_clips.ContainsKey(name))
-        {
-            CheckWave(FileOf(name));
-            Clip(name);
-        }
+        // Also if it is already there from another time, so that the same is said each time.
+        CheckWave(FileOf(name));
+        Clip(name);
     }
 
     /// <summary>What the song of the card of a chapter is called, or null if the music does not change. Throws an <see cref="InvalidDataException"/> if it is not known.</summary>

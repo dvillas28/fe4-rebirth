@@ -147,6 +147,24 @@ public partial class InputCheck
             Check(LooseNodes == 0 && screens.Sound.Song == "title");
             screens.Free();
         }
+
+        // Trying again after the other song goes missing, with the first one already open from before.
+        var again = CopyOfData();
+        var second = new GameScreens();
+        AddChild(second);
+        second.Open(again);
+        second.Title!.ShowMenu();
+        foreach (var missing in new[] { "chapter-intro.wav", "jugdral-history.wav" })
+        {
+            var (file, away) = (Path.Combine(again, "audio", missing), Path.Combine(again, missing));
+            File.Move(file, away);
+            second.Title!.Menu.Select(0);
+            second.Title.Menu.Choose();
+            Check(second is { Map: null, Opening: null, Title: { } title } && title.Message.Contains(missing), $"Trying again without {missing}, a new game starts");
+            File.Move(away, file);
+        }
+
+        second.Free();
     }
 
     /// <summary>What a map and the light of a staff show goes away with them, in the main thread.</summary>

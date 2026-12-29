@@ -141,10 +141,6 @@ def check(folder):
         whole = plain(around, (width, height))
         whole.paste(large(screen, scale), (int((across - WIDTH) // 2) * scale, top))
         box = ImageChops.difference(actual, whole).getbbox()
-        # On the right of the original's screen, the lines of the card that it cuts are seen here.
-        if box and shot["part"] == "card" and shot["tick"] < 8:
-            edge = (int((across - WIDTH) // 2) + WIDTH) * scale
-            box = None if box[0] >= edge and box[2] <= edge + 8 * scale else box
         if box:
             failures += 1
             print(f"{shot['file']}, {shot['part']} in {shot['language']}, frame {shot['tick']}, {width}x{height}: it differs in {box}")

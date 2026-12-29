@@ -19,7 +19,7 @@ Los tiempos son en cuadros, a 60 por segundo. Se midieron en Mesen con las dos R
 | Se elige partida nueva | desaparece el menú. El fondo no cambia | 24. De ellos, 16 son la espera del original (`startTicks`), y el resto, lo que tarda en cargar | se pide `jugdral-history` |
 | Historia | el papel sube con el texto | 1727 o 1728 (29 s), según si empieza en un cuadro par | `jugdral-history`, que no se repite: dura 31,6 s |
 | Final de la historia | quieto | 128 (`holdTicks`) | termina la canción |
-| Paso a la narración | sigue quieto 13 cuadros, se oscurece en 15 y queda negro 75 | 103 | se pide `world-map` |
+| Paso a la narración | sigue quieto 13 cuadros, se oscurece en 15 y queda negro 75, o 76 con la inglesa | 103 o 104 | se pide `world-map` |
 | Narración | es de DAN-142 y ya está en `prologue-narration.json` | la del jugador | `world-map` |
 | Paso a la tarjeta | el mapa se oscurece en 31 cuadros. Queda negro 21 con la japonesa y 26 con la inglesa, se salte o no la narración | 52 o 57 | sigue `world-map` |
 | Aparece la tarjeta | las líneas de las letras entran por los dos lados y se juntan. Su color aparece al final | 142 (`fadeIn`) | se pide `chapter-intro` en el primer cuadro |
