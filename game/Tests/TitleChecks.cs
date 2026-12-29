@@ -68,7 +68,7 @@ public partial class InputCheck
         var center = GetViewport().GetVisibleRect().GetCenter();
         foreach (var button in new InputEvent[]
             {
-                PhysicalKey(Key.Enter), PhysicalKey(Key.Escape), PhysicalKey(Key.G),
+                PhysicalKey(Key.Enter), PhysicalKey(Key.Escape), PhysicalKey(Key.G), PhysicalKey(Key.Up), new InputEventJoypadButton { ButtonIndex = JoyButton.DpadUp },
                 new InputEventJoypadButton { ButtonIndex = JoyButton.A }, new InputEventJoypadButton { ButtonIndex = JoyButton.Start },
                 new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = center },
                 new InputEventMouseButton { ButtonIndex = MouseButton.Right, Position = center },
@@ -117,20 +117,16 @@ public partial class InputCheck
                 }
 
                 Check(
-                    Screens is { Map: null, Title: { HasMenu: true, Saves: null, Controls: null } } && Stage.IsRisen && TitleText.StartsWith(TitleMenu),
+                    Screens is { Map: null, Title: { HasMenu: true, Saves: null, Controls: null, Menu.SelectedText: "New game" } } && Stage.IsRisen && TitleText.StartsWith(TitleMenu),
                     $"Pressing {button.AsText()} in a hurry, {(isWhole ? "once the title is whole" : "from the beginning")}, {(isFast ? "fast" : "slowly")}");
             }
         }
 
-        // Whoever waits for the menu can choose as soon as it is there.
-        await OpenTitleToWatch();
-        await Tap(PhysicalKey(Key.Enter));
-        await Tap(PhysicalKey(Key.Enter));
-        while (!Screens.Title!.HasMenu)
-        {
-            await Frames(1);
-        }
-
+        // Whoever waits for the menu can move and choose as soon as it is there.
+        await UntilMenu();
+        await Tap(PhysicalKey(Key.Up));
+        Check(Screens.Title!.Menu.SelectedText == "Quit");
+        await UntilMenu();
         await Tap(PhysicalKey(Key.Enter));
         await Frames(2);
         Check(Screens is { Map: not null, Title: null });
@@ -156,24 +152,37 @@ public partial class InputCheck
         await Tilt(JoyAxis.LeftY, 0);
         Check(Stage is { IsWhole: false, IsRising: false } && !Screens.Title!.HasMenu);
         Engine.TimeScale = 4;
+
+        async Task UntilMenu()
+        {
+            await OpenTitleToWatch();
+            await Tap(PhysicalKey(Key.Enter));
+            await Tap(PhysicalKey(Key.Enter));
+            while (!Screens.Title!.HasMenu)
+            {
+                await Frames(1);
+            }
+        }
     }
 
     /// <summary>In every size, nothing of the title is out of the screen or over the rest, before and after the menu opens.</summary>
     private async Task CheckTitleFits()
     {
         var keyboard = new Keyboard(this);
-        foreach (var size in StyleSizes.Append(new(640, 360)))
+        foreach (var size in StyleSizes.Concat([new(640, 360), new(840, 360)]))
         {
             GetWindow().Size = size;
+            Engine.TimeScale = 1;
             await OpenTitleToWatch();
             var screen = GetViewport().GetVisibleRect();
-            // Where it starts, on its way and in its place. This goes faster than the title.
+            // In each frame: where it starts, on its way and in its place.
             while (!Stage.IsWhole)
             {
                 Check(screen.Encloses(Stage.Emblem.GetGlobalRect()), $"In the frame {Stage.Ticks} the emblem takes {Stage.Emblem.GetGlobalRect()} in {size}");
                 await Frames(1);
             }
 
+            Engine.TimeScale = 4;
             await Frames(3);
             var notice = PlaceOf(TitleScreen.Notice);
             var version = PlaceOf(About.Version);

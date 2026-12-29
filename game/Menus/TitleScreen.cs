@@ -137,6 +137,12 @@ public partial class TitleScreen : Control
             return;
         }
 
+        // The directions are read here, and not from their events.
+        if (_isHurrying && _sinceButton < Hurry)
+        {
+            return;
+        }
+
         var x = Pressed("cursor_left", "cursor_right");
         var y = Pressed("cursor_up", "cursor_down");
         var jump = x != 0 ? x : Pressed("previous_unit", "next_unit");
