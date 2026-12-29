@@ -29,6 +29,8 @@ public static class Extraction
         dialogue.Save(folder);
         var narration = new NarrationExtractor(japanese, english).ExtractPrologue();
         narration.Save(folder);
+        var worldMap = new WorldMapExtractor(japanese, english).Extract(narration.Data);
+        worldMap.Save(Path.Combine(folder, "world-map"));
         var faces = new UnitPortraitExtractor(japanese).ExtractPrologue(chapter, events, data.Characters);
         faces.Save(Path.Combine(folder, "unit-portraits"));
         progress?.Report(60);
@@ -59,7 +61,7 @@ public static class Extraction
         return
             $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, {skills.Skills.Length} skill descriptions, "
             + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, {plans.Armies.Sum(army => army.Count)} plans and {events.Rules.Length} events, "
-            + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, a narration of {narration.Data.Steps.Length} steps and {narration.Portraits.Count} portraits, {faces.Portraits.Count} portraits of units, {backdrops.Pictures.Length} backdrops, {windows.Pictures.Count} pictures of windows, {icons.Sheets.Count} sheets of icons, {screens.Pictures.Count} pictures of screens and {title.Pictures.Count} of the title, "
+            + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, a narration of {narration.Data.Steps.Length} steps and {narration.Portraits.Count} portraits, {worldMap.Pictures.Count} pictures of its map, {faces.Portraits.Count} portraits of units, {backdrops.Pictures.Length} backdrops, {windows.Pictures.Count} pictures of windows, {icons.Sheets.Count} sheets of icons, {screens.Pictures.Count} pictures of screens and {title.Pictures.Count} of the title, "
             + $"{sprites.Data.Sprites.Length} map sprites, {terrain.Terrains.Length} terrains, "
             + $"{holyBlood.Bloodlines.Length} holy bloodlines, the weaknesses of {combat.ClassWeaknesses.Length} classes "
             + $"and {castleSeats.FirstGeneration.Length + castleSeats.SecondGeneration.Length} castle seats in {folder}";
