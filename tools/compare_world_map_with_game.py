@@ -333,7 +333,7 @@ class Comparison:
             # Until the map appears, the screen before it goes dark.
             is_open |= before is not None and level == 0 and place == target
             if is_ending and level > BRIGHTEST:
-                self.check_arrival(number, place, target)
+                self.check_arrival(number, before[0], target)
                 break
             self.narration.is_waiting = before is not None and before[1] & ARROW != 0
             self.narration.run(steps)
