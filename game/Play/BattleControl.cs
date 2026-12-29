@@ -1451,14 +1451,24 @@ public partial class BattleControl : Node
         place(window);
         var viewport = GetViewport();
         var tree = GetTree();
+        var isWaiting = false;
         viewport.SizeChanged += WaitForTheRest;
         window.TreeExiting += () => viewport.SizeChanged -= WaitForTheRest;
 
         // The map and what is behind get to their new places before the next frame.
-        void WaitForTheRest() => tree.Connect(SceneTree.SignalName.ProcessFrame, Callable.From(PlaceAgain), (uint)ConnectFlags.OneShot);
+        void WaitForTheRest()
+        {
+            // The size may change more than once in a frame.
+            if (!isWaiting)
+            {
+                isWaiting = true;
+                tree.Connect(SceneTree.SignalName.ProcessFrame, Callable.From(PlaceAgain), (uint)ConnectFlags.OneShot);
+            }
+        }
 
         void PlaceAgain()
         {
+            isWaiting = false;
             if (IsInstanceValid(window) && window.IsInsideTree())
             {
                 place(window);

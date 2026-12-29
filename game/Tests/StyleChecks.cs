@@ -196,6 +196,9 @@ public partial class InputCheck
             CheckAllStyled($"{name}, at first", count);
             foreach (var size in StyleSizes)
             {
+                // As when the player drags its edge.
+                GetWindow().Size = size + new Vector2I(40, 0);
+                GetWindow().Size = size + new Vector2I(20, 0);
                 GetWindow().Size = size;
                 await Frames(4);
                 CheckAllStyled($"{name}, now in {size}", count);
