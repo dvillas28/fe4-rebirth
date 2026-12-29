@@ -38,6 +38,6 @@ El juego no cambia, así que no hay nada que comparar con el original. Las esper
 | Una comprobación de la parte no comprueba nada | La parte falla y la nombra. No cuenta lo que se comprueba al abrir el juego. |
 | Una parte se cuelga | El límite. |
 
-Si una parte falla, las demás corren igual y al final se nombran las que fallaron. Cada falla dice ahora también el archivo, porque antes solo daba la línea y hay diez archivos.
+Si una parte falla, las demás corren igual y al final se nombran las que fallaron. Cada falla dice ahora también el método, porque antes solo daba la línea y hay diez archivos. No dice el archivo: C# guardaría su ruta completa en el DLL, y *Release* rechaza los paquetes con rutas de la máquina.
 
 **Límite conocido:** la cantidad total se muestra, pero no se compara con un número fijo, que habría que cambiar en cada tarea. Si alguien quita comprobaciones de un método que conserva otras, se ve en el diff y en la suma, no como un error.

@@ -3141,12 +3141,13 @@ public partial class InputCheck : Node
         bool condition,
         [CallerArgumentExpression(nameof(condition))] string text = "",
         [CallerLineNumber] int line = 0,
-        [CallerFilePath] string file = "")
+        // Not the file, whose path would end up in the packages.
+        [CallerMemberName] string member = "")
     {
         _checks++;
         if (!condition)
         {
-            var place = $"{Path.GetFileName(file)}:{line}";
+            var place = $"{member}, line {line}";
             _failures.Add(!IsInstanceValid(_map) ? $"{place}: {text}. In the title." : $"{place}: {text}. Cursor {_map.Cursor.Tile}, left {Frame.Left}, top {Frame.Top}, zoom {Frame.Zoom}.");
         }
     }
