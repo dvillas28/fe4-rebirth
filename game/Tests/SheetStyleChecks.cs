@@ -203,6 +203,79 @@ public partial class InputCheck
         }
     }
 
+    /// <summary>Each unit has its portrait, whole and without deforming it, and from one to another nothing else moves.</summary>
+    private async Task CheckSheetPortraits()
+    {
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        var state = _map.Battle.State;
+        var folder = UnitPortrait.FolderOf(DataFolder);
+        var before = GetWindow().Size;
+        var chapter = ChapterData.Load(Path.Combine(DataFolder, "chapters", "prologue.json"));
+        // Those of the last list come in the events.
+        foreach (var id in chapter.StartingUnits.Concat(chapter.ArrivingUnits).Select(unit => unit.CharacterId).Concat([5, 6, 10, 14, 17, 260]).Distinct())
+        {
+            using var picture = Image.LoadFromFile(Path.Combine(folder, $"{id}.png"));
+            Check(picture.GetSize() == new Vector2I(48, 64), $"The portrait of character {id} measures {picture.GetSize()}");
+        }
+
+        foreach (var (size, scale) in new (Vector2I, int)[]
+            {
+                (new(1280, 720), 3), (new(1680, 720), 3), (new(1600, 900), 4), (new(1024, 768), 2), (new(2400, 1080), 4), (new(844, 390), 2),
+                // Taller than this, the rest would not fit.
+                (new(640, 360), 1), (new(800, 360), 1),
+            })
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            string? places = null;
+            foreach (var tile in new[] { Sigurd, new Vector2I(60, 10), new Vector2I(33, 23), new Vector2I(33, 25), new Vector2I(51, 14) })
+            {
+                await keyboard.OpenSheet(tile);
+                await Frames(3);
+                var where = $"{tile} in {size}";
+                var portrait = PartOf<UnitPortrait>();
+                var toScreen = GetViewport().GetFinalTransform() * portrait.GetGlobalTransformWithCanvas();
+                var taken = portrait.Size * toScreen.Scale;
+                Check((taken - new Vector2(48, 64) * scale).Length() < 0.1f, $"The portrait takes {taken}: {where}");
+                // The pixels of the frame that are not of its edge start here, and its shadow is after the end of the header.
+                var edge = 7 * PixelGrid.UnitOf(Sheet);
+                var body = Sheet.GetChildren().OfType<VBoxContainer>().Single().GetChild<Control>(1).GetGlobalRect();
+                var inside = new Rect2(edge, edge, body.Size.X - 2 * edge, body.Position.Y - 2 * edge);
+                Check(inside.Encloses(portrait.GetGlobalRect()), $"The portrait takes {portrait.GetGlobalRect()}, out of {inside}: {where}");
+                Check(PartOf<UnitFigure>().GetGlobalRect().Position.X > portrait.GetGlobalRect().End.X, $"The unit is not next to its class: {where}");
+
+                // The numbers of the unit and its stats, but not its name, whose width changes.
+                string[] fixedNames = ["Level", "HP", "Avoid", "Strength", "Movement"];
+                var now = string.Join(" ", LabelsIn(Sheet).Where(label => fixedNames.Contains(label.Text)).Select(label => label.GetGlobalRect().Position.Y));
+                Check((places ??= now) == now, $"The values move from {places} to {now}: {where}");
+                var movement = LabelsIn(Sheet).Single(label => label.Text == "Movement").GetGlobalRect();
+                var details = Sheet.DetailsPlace.GetParent<Control>().GetGlobalRect();
+                Check(movement.End.Y <= details.Position.Y - 4, $"The last value ends at {movement.End.Y}, and what is under it starts at {details.Position.Y}: {where}");
+                await keyboard.CloseSheet();
+            }
+        }
+
+        // Without a portrait, the unit goes in its place.
+        GetWindow().Size = new Vector2I(1280, 720);
+        await Frames(3);
+        const int WithoutPortrait = 9;
+        Check(!File.Exists(Path.Combine(folder, $"{WithoutPortrait}.png")));
+        var arden = state.Unit(ArdenId);
+        Restart(state.With(arden with { Character = arden.Character with { Id = WithoutPortrait } }));
+        await keyboard.OpenSheet(new Vector2I(60, 10));
+        await CheckSheetPlaces("a unit without a portrait");
+        Check(!Sheet.FindChildren("*", "", true, false).OfType<UnitPortrait>().Any());
+        var figure = PartOf<UnitFigure>().GetGlobalRect();
+        Check(new Rect2(32, 24, 144, 192).Encloses(figure), $"The unit is at {figure}, and not in the place of its portrait");
+        await keyboard.CloseSheet();
+        Restart(state);
+        GetWindow().Size = before;
+        await Frames(3);
+
+        T PartOf<T>() => Sheet.FindChildren("*", "", true, false).OfType<T>().Single();
+    }
+
     /// <summary>From one item to another, each value stays in its place.</summary>
     private async Task CheckItemValuesInPlace()
     {

@@ -72,6 +72,10 @@ public partial class InputCheck
         var mixed = DataWithout("screens/mark-star.png");
         File.Copy(Path.Combine(mixed, "screens/mark-order.png"), Path.Combine(mixed, "screens/mark-star.png"));
         CheckThatItFails(new GameScreens(), screens => screens.Open(mixed));
+        // The one of a conversation also has the mouths.
+        mixed = DataWithout("unit-portraits/1.png");
+        File.Copy(Path.Combine(mixed, "portraits/1.png"), Path.Combine(mixed, "unit-portraits/1.png"));
+        CheckThatItFails(new GameScreens(), screens => screens.Open(mixed));
         // The same with what is said of them: a screen without its layer, one with more lines than its picture, and two of the same name.
         foreach (var change in new Func<ScreenData, ScreenData>[]
             {

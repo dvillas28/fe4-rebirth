@@ -62,9 +62,12 @@ public partial class PixelOrnament : Control
     {
         if (_textures.Count > 0)
         {
-            DrawOn(PixelGrid.Of(this, new Rect2(Vector2.Zero, Size)));
+            DrawOn(PixelGrid.Of(this, new Rect2(Vector2.Zero, Size), PixelScale));
         }
     }
+
+    /// <summary>How many of the screen's pixels each of its own takes, or null for the same as in the rest of the interface.</summary>
+    protected virtual int? PixelScale => null;
 
     /// <summary>What it needs to draw.</summary>
     protected virtual IEnumerable<ImageTexture> Load(ScreenPictures pictures) => [];
@@ -79,7 +82,7 @@ public partial class PixelOrnament : Control
     /// </summary>
     public void Fit()
     {
-        CustomMinimumSize = (Vector2)_size * PixelGrid.UnitOf(this);
+        CustomMinimumSize = (Vector2)_size * PixelGrid.UnitOf(this, PixelScale);
         QueueRedraw();
     }
 }

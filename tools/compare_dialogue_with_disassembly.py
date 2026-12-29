@@ -75,21 +75,26 @@ def english(cues, rom, offset):
     return offset + 1 - start
 
 
-def compare_portraits(folder, portraits, ids, sheets=ROOT / "extracted/portraits", replaced=None):
+def expected_portrait(folder, data, replaced=None):
+    """The size and pixels of a portrait, given the name of its data in the disassembly. Replaced has a color of the palette and which one it is."""
     graphics = read_rows(folder / "data/portraits/PortraitGraphicPointers.csv")
     palettes = read_rows(folder / "data/portraits/PortraitPalettePointers.csv")
     colors = (folder / "data/portraits/PortraitPalettes.asm").read_text()
+    index = next(i for i, row in enumerate(graphics) if row[0] == data)
+    source = Image.open(folder / f"gfx/portraits/{graphics[index][1].removeprefix('g4bppc').removeprefix('Portrait')}.png")
+    block = colors.split("\n" + palettes[index][1] + " ;")[1].split("\n\n")[0]
+    rgb = [int(v) * 8 + int(v) // 4 for v in re.findall(r"\d+", " ".join(re.findall(r"bgr555\((.*?)\)", block)))]
+    palette = [(0, 0, 0, 0)] + [(*rgb[i:i + 3], 255) for i in range(3, 48, 3)]
+    if replaced:
+        palette[replaced[0]] = replaced[1]
+    return source.size, [palette[x] for x in source.getdata()]
+
+
+def compare_portraits(folder, portraits, ids, sheets=ROOT / "extracted/portraits", replaced=None):
     for number in ids:
-        index = next(i for i, row in enumerate(graphics) if row[0] == portraits[number - 1][1])
-        name = graphics[index][1].removeprefix("g4bppcPortrait")
-        source = Image.open(folder / f"gfx/portraits/{name}.png")
-        block = colors.split("\n" + palettes[index][1] + " ;")[1].split("\n\n")[0]
-        rgb = [int(v) * 8 + int(v) // 4 for v in re.findall(r"\d+", " ".join(re.findall(r"bgr555\((.*?)\)", block)))]
-        palette = [(0, 0, 0, 0)] + [(*rgb[i:i + 3], 255) for i in range(3, 48, 3)]
-        if replaced:
-            palette[replaced[0]] = replaced[1]
+        name = portraits[number - 1][1]
         actual = Image.open(sheets / f"{number}.png")
-        if actual.size != source.size or list(actual.getdata()) != [palette[x] for x in source.getdata()]:
+        if (actual.size, list(actual.getdata())) != expected_portrait(folder, name, replaced):
             sys.exit(f"Portrait {number} differs from {name} or its palette.")
 
 

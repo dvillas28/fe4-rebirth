@@ -218,6 +218,7 @@ public partial class InputCheck
     {
         await Run(CheckScreenPictures);
         await Run(CheckSheetFits);
+        await Run(CheckSheetPortraits);
         await Run(CheckItemValuesInPlace);
         await Run(CheckSheetLetters);
     }

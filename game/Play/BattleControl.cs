@@ -61,6 +61,9 @@ public partial class BattleControl : Node
     private BattleSession _session = null!;
     private GameSettings _settings = null!;
 
+    // The folder with those of the units, for their sheets.
+    private string _portraits = "";
+
     private int _unitId;
     private bool _goesOut;
     private UnitChoices? _choices;
@@ -118,6 +121,7 @@ public partial class BattleControl : Node
     public void Start(MapScreen map, BattleSession session, GameSettings settings, string dataFolder)
     {
         (_map, _session, _settings) = (map, session, settings);
+        _portraits = UnitPortrait.FolderOf(dataFolder);
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
         if (session.IsResumed)
@@ -1076,7 +1080,7 @@ public partial class BattleControl : Node
             goBack();
         }
 
-        _sheet = new UnitSheetScreen(_session, _map.Units, unitId, CloseSheet);
+        _sheet = new UnitSheetScreen(_session, _map.Units, _portraits, unitId, CloseSheet);
         _map.Interface.AddChild(_sheet);
         Enter(BattleStep.Sheet, CloseSheet);
     }
