@@ -96,9 +96,26 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
     private const int PlayLastSong = 0x9BFB9F;
     private const int Load = 0x95F248;
 
+    // Those that go on in every frame, and the place that each one takes in the list of what goes on. Another one in the same place ends it, as
+    // the shadow does with the light. The original calls the rest only once.
+    private const int CalledOnce = 0x80;
+    private static readonly Dictionary<int, int> Places = new()
+    {
+        [0x95FCCC] = 0,
+        [0x95FCF4] = 0,
+        [0x9BF77A] = 1,
+        [DimColors] = 4,
+        [0x9BF332] = 6,
+        [0x9BFA11] = 7,
+        [0x9BF65C] = 7,
+        [0x9BF6D6] = 7,
+    };
+
+    private const int DimColors = 0x9BFAC6;
+
     // Halves the colors and darkens them, loads the screen of saving, and shows it.
     private static readonly int[] ExitRoutines =
-        [0x9BFAC6, 0x95F440, Load, 0x9BFA58, Load, 0x9BFA6E, Load, Load, Load, 0x9BFA85, 0x9BFAA1, 0x9BFB68];
+        [DimColors, 0x95F440, Load, 0x9BFA58, Load, 0x9BFA6E, Load, Load, Load, 0x9BFA85, 0x9BFAA1, 0x9BFB68];
 
     // What each routine of the list of cues does. Null is for those that only prepare something.
     private static readonly Dictionary<int, TitleEvent?> Cues = new()
@@ -246,6 +263,13 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
         if (from != trailFrom)
         {
             throw new RomException("What the sword of the title leaves behind does not start with it.");
+        }
+
+        // The script and the list of groups.
+        const int picture = 5;
+        if (!japanese.Bytes(FlyingSword, picture).SequenceEqual(japanese.Bytes(Sprites, picture)))
+        {
+            throw new RomException("The sword of the title has another picture while it flies.");
         }
 
         // The console counts from a place to the right of the screen, which is also to its left.
@@ -518,7 +542,15 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
             var routines = new List<int>();
             for (address += 2; japanese.Byte(address) != endOfEntry; address += 4)
             {
-                routines.Add(japanese.Pointer(address + 1));
+                var (place, routine) = (japanese.Byte(address), japanese.Pointer(address + 1));
+                // Those of the scenes of the intro are not known.
+                var isKnown = Cues.ContainsKey(routine) || routine == PlayLastSong || ExitRoutines.Contains(routine);
+                if (Places.TryGetValue(routine, out var expected) ? place != expected : isKnown && place < CalledOnce)
+                {
+                    throw new RomException($"The title calls the routine ${routine:X6} in the unknown way ${place:X2} at ${address:X6}.");
+                }
+
+                routines.Add(routine);
             }
 
             entries.Add((frame, [.. routines]));

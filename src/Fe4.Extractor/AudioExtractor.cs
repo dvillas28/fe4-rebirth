@@ -18,6 +18,8 @@ public sealed class AudioExtractor(Rom rom)
     // The weapons of the crusaders go away, and the name of the game turns white.
     private const int TitleWeapons = 0x10005;
     private const int TitleName = 0x10013;
+    // The instructions that play them.
+    private static readonly (int Address, int Command)[] TitleSounds = [(0x9BFBB0, TitleWeapons), (0x9BFBB8, TitleName)];
 
     private readonly byte[] _state = new byte[0x10200];
     private readonly List<byte> _uploads = [];
@@ -113,6 +115,15 @@ public sealed class AudioExtractor(Rom rom)
             SaveClip(folder, name, StartTitleSong, blocks, period, introSeconds);
             if (id == 2)
             {
+                const byte loadA = 0xA9;
+                foreach (var (address, command) in TitleSounds)
+                {
+                    if (rom.Byte(address) != loadA || rom.Word(address + 1) != (command & 0xFFFF))
+                    {
+                        throw Invalid(address);
+                    }
+                }
+
                 // These use what this song brings.
                 SaveClip(folder, "title-weapons", TitleWeapons, blocks, 0, 0);
                 SaveClip(folder, "title-name", TitleName, blocks, 0, 0);

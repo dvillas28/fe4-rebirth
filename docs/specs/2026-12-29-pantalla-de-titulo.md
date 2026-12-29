@@ -31,7 +31,7 @@ encender ─► logo de Nintendo ─► presentación ─► título ─► demo
 - **No dice «Pulsa Start».** El título no tiene ese texto ni un menú.
 - **Si nadie pulsa nada**, viene la demostración, y después la presentación otra vez.
 - **Al saltar**, la pantalla queda negra cerca de 1,4 s mientras carga la canción.
-- La demostración depende de las escenas de combate (DAN-72). Está fuera de este ticket, igual que las ocho escenas.
+- La demostración depende de las escenas de combate (DAN-72). Está fuera de este ticket, igual que las ocho escenas, que van en DAN-186.
 
 ### Cómo se arma, después de la presentación
 
@@ -99,7 +99,7 @@ Las de la ROM inglesa terminan en `-english`. Con las dos ROMs salen ambas, y DA
 | Cambios de color | `$99/FDC5`, `$99/FDCD`, `$99/FDD5`, `$99/FE18` y `$99/FE20` |
 | Caída, luz y sombra | en las instrucciones `$95/EE14`, `$9B/FA4B`, `$9B/F66B`, `$9B/F6B4`, `$9B/F6EC` y `$95/F426`. La luz inglesa, en `$42/2B80` |
 
-Un valor distinto del esperado detiene la extracción, sea una instrucción, una rutina o un color. Las rutinas de las siete primeras escenas se pasan por alto a propósito, porque nada de ellas se extrae aquí. De esa parte solo se exige la canción. Dos números están escritos en el extractor, porque salen de cómo el código copia y no de un dato: los 16 píxeles por cuadro del fondo y las tres estelas de la espada.
+Un valor distinto del esperado detiene la extracción, sea una instrucción, una rutina o un color. Las rutinas de las siete primeras escenas se pasan por alto a propósito, porque sus gráficos y efectos van en DAN-186. De esa parte solo se exigen la canción y el sonido `title-weapons`. Dos números están escritos en el extractor, porque salen de cómo el código copia y no de un dato: los 16 píxeles por cuadro del fondo y las tres estelas de la espada.
 
 ## Música y sonidos
 
@@ -108,8 +108,8 @@ Un valor distinto del esperado detiene la extracción, sea una instrucción, una
 | `title-intro` | 1 | no: termina a los 74 s |
 | `title-intro-end` | 2 | cada 45,4 s. El original vuelve al segundo 61,3, y el archivo, al 63,0 |
 | `title` | 3 | cada 45,4 s. El original vuelve al segundo 30,3, y el archivo, al 31,0 |
-| `title-name` | efecto `$13` del segundo canal | no |
-| `title-weapons` | efecto `$05` del segundo canal, cuando las armas de los cruzados se van. Es de las escenas | no |
+| `title-name` | efecto `$13` del segundo canal (`$9B/FBB8`) | no |
+| `title-weapons` | efecto `$05` del segundo canal (`$9B/FBB0`), cuando las armas de los cruzados se van. Es de las escenas | no |
 
 El archivo vuelve un poco después para unir el sonido donde no se note. Como dura lo mismo, se oye igual.
 

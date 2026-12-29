@@ -124,6 +124,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
     [Theory]
     [InlineData(0xF795EA)] // What the first song of the title does.
     [InlineData(0xF7AF2E)] // Which song starts when it is loaded.
+    [InlineData(0x9BFBB9)] // The sound of the name.
     public void UnknownTitleSongsStopTheExtraction(int address)
     {
         var folder = Directory.CreateTempSubdirectory();

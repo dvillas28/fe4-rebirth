@@ -168,6 +168,7 @@ class Title:
         definitions = re.findall(r"TITLE_SPRITE aTitleSpriteStill(\d+), aTitleSpriteFrames, \$(\w+), \$(\w+)", source.text(DATA))
         flying, trail, sword, *strokes = [(int(number), signed(int(x, 16), 9), int(y, 16)) for number, x, y in definitions]
         self.comparison.value("How many strokes there are", len(self.data["strokes"]), len(strokes))
+        self.comparison.value("The picture of the sword that flies", flying[0], sword[0])
         entrance = self.data["entrance"]
         for part, (frame, x, y) in ((self.data["sword"], sword), (entrance["swordTrail"], (trail[0], *sword[1:])), *zip(self.data["strokes"], strokes)):
             found = self.sprite(frame)

@@ -102,6 +102,11 @@ public sealed class TitleExtractorTests(ExtractedDataFixture fixture) : IClassFi
     [InlineData(0x97F160, "goes away")]
     [InlineData(0x97F164, "goes away")]
     [InlineData(0x97F195, "goes away")]
+    [InlineData(0x97F12F, "unknown way", 0x85)] // That the fade goes on in every frame.
+    [InlineData(0x97F13D, "unknown way", 0x85)] // The same, for the light.
+    [InlineData(0x97F15F, "unknown way", 0x85)] // The same, for the colors that go dark.
+    [InlineData(0x97F136, "unknown way", 0x05)] // That this one is called once.
+    [InlineData(0x99FE92, "flies")]
     [InlineData(0x9BF72C, "unknown time", 0)] // How long the shadow takes to go down by one pixel.
     [InlineData(0x9BF74B, "unknown time", 0)]
     [InlineData(0x9BFA4C, "unknown time", 0)] // The same, for the name.
