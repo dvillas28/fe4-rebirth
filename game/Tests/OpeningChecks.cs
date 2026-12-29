@@ -72,6 +72,18 @@ public partial class InputCheck
         var mixed = DataWithout("screens/mark-star.png");
         File.Copy(Path.Combine(mixed, "screens/mark-order.png"), Path.Combine(mixed, "screens/mark-star.png"));
         CheckThatItFails(new GameScreens(), screens => screens.Open(mixed));
+        // The same with what is said of them: a screen without its layer, one with more lines than its picture, and two of the same name.
+        foreach (var change in new Func<ScreenData, ScreenData>[]
+            {
+                data => WithLayers(data, "blood", layers => [.. layers.Where(layer => layer.Picture != "blood-wheel")]),
+                data => WithLayers(data, "sheet", layers => [.. layers.Select(layer => layer.Picture == "sheet-header" ? layer with { Lines = 89 } : layer)]),
+                data => data with { Pictures = [.. data.Pictures, data.Pictures[0]] },
+            })
+        {
+            var changed = Path.Combine(CopyOfData(), "screens");
+            change(ScreenData.Load(changed)).Save(changed);
+            CheckThatItFails(new GameScreens(), screens => screens.Open(Path.GetDirectoryName(changed)!));
+        }
 
         // The title does not need this one, so it stays.
         var screens = new GameScreens();
@@ -84,6 +96,11 @@ public partial class InputCheck
         Check(LooseNodes == 0);
         await CheckFailedReturn();
         DeleteBrokenData();
+
+        static ScreenData WithLayers(ScreenData data, string name, Func<ScreenLayer[], ScreenLayer[]> change) => data with
+        {
+            Screens = [.. data.Screens.Select(screen => screen.Name == name ? screen with { Layers = change(screen.Layers) } : screen)],
+        };
 
         static MapScreen NewMap() => GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
 

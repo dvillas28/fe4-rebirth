@@ -75,9 +75,9 @@ public partial class InputCheck
         var glints = BloodWheel.GlintsOf(baldr, isMajor: true);
         Check(glints.Select(glint => (glint.Name, glint.Ticks, glint.Pause)).SequenceEqual([("blood-glint-major", 7, 7), ("blood-glint", 11, 25)]));
         Check(BloodWheel.GlintsOf(baldr, isMajor: false).Single().Name == "blood-glint");
-        // The first picture of a glint is the longest.
+        // The first picture of a glint is the longest, and the last to be seen.
         Check(Enumerable.Range(0, 60).Select(time => BloodWheel.PictureAt(time, 10, 20)).SequenceEqual(
-            Enumerable.Range(0, 60).Select(time => (time % 50) switch { < 20 => 0, < 30 => 1, < 40 => 2, _ => 3 })));
+            Enumerable.Range(0, 60).Select(time => (time % 50) switch { < 10 => 1, < 20 => 2, < 30 => 3, _ => 0 })));
 
         Image AsInOriginal(Screen screen)
         {
@@ -154,9 +154,20 @@ public partial class InputCheck
             }
         }
 
-        Restart(WithEverything(english));
+        // With it open, the screen can change its shape. In the smaller ones, each pixel takes more than before, and so do the stars.
+        Restart(english.With(english.Unit(0) with { Inventory = [.. Enumerable.Repeat(english.Unit(0).Inventory[0], 8)] }));
+        foreach (var size in new Vector2I[] { new(640, 360), new(641, 361), new(800, 360), new(844, 390) })
+        {
+            GetWindow().Size = new Vector2I(1280, 720);
+            await Frames(3);
+            await keyboard.OpenSheet(Sigurd);
+            GetWindow().Size = size;
+            await Frames(3);
+            await CheckSheetPlaces($"it changed from 1280 x 720 to {size}");
+            await keyboard.CloseSheet();
+        }
 
-        // With it open, the screen can change its shape.
+        Restart(WithEverything(english));
         await keyboard.OpenSheet(Sigurd);
         foreach (var size in StyleSizes)
         {

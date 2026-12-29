@@ -95,9 +95,17 @@ public sealed class ScreenPictures
         }
 
         // The rest of what whoever plays would only find later.
-        foreach (var name in new[] { "sheet", "blood" })
+        foreach (var (name, picture) in new[] { ("sheet", "sheet-header"), ("sheet", "sheet-body"), ("blood", "blood-wheel") })
         {
-            _ = this[name];
+            if (this[name].Layers.Count(layer => layer.Picture == picture) != 1)
+            {
+                throw Missing($"the screen {name} with one {picture}");
+            }
+        }
+
+        if (_data.Screens.SelectMany(screen => screen.Layers).FirstOrDefault(layer => layer.Lines > Find(layer.Picture).Height) is { } layer)
+        {
+            throw Missing($"a picture {layer.Picture} with {layer.Lines} lines");
         }
 
         if (Enum.GetValues<HolyBloodline>().Except(_data.Bloodlines.Select(mark => mark.Bloodline)).ToArray() is [var bloodline, ..])

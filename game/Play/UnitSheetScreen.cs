@@ -224,6 +224,11 @@ public partial class UnitSheetScreen : GameWindow
     /// <summary>Leaves the texts inside the frames, whose pixels do not take the same with every size of the game's window.</summary>
     private void Fit()
     {
+        foreach (var ornament in FindChildren("*", "", true, false).OfType<PixelOrnament>())
+        {
+            ornament.Fit();
+        }
+
         var pixel = PixelGrid.UnitOf(this);
         var edge = Mathf.CeilToInt(Edge * pixel);
         SetMargins(_header, edge + Padding, edge, edge);

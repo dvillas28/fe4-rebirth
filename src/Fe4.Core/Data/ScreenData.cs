@@ -50,6 +50,7 @@ public sealed record ScreenData(
             && Pictures.All(picture => picture is { Name.Length: > 0, Columns: not null, Rows: not null }
                 && picture.Columns.Concat(picture.Rows).All(part => part is { First: >= 0, Size: > 0 } && part.Last >= part.First)),
             "A picture has no name, or a part that repeats without a size.");
+        Require(Pictures.DistinctBy(picture => picture.Name).Count() == Pictures.Length, "Two pictures have the same name.");
         Require(
             Screens is { Length: > 0 }
             && Screens.All(screen => screen is { Name.Length: > 0, Layers.Length: > 0, Shade: not null }

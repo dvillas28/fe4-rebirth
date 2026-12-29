@@ -73,8 +73,11 @@ public partial class PixelOrnament : Control
     {
     }
 
-    // A pixel does not take the same with every size of the game's window.
-    private void Fit()
+    /// <summary>
+    /// Takes the room it needs, because a pixel does not take the same with every size of the game's window. It does it by itself when that
+    /// changes, but whoever measures it then may be told before.
+    /// </summary>
+    public void Fit()
     {
         CustomMinimumSize = (Vector2)_size * PixelGrid.UnitOf(this);
         QueueRedraw();

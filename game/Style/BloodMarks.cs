@@ -105,11 +105,11 @@ public partial class BloodWheel : PixelOrnament
         }
     }
 
-    /// <summary>Which of the pictures of a glint is seen. The first one stays for the pause.</summary>
+    /// <summary>Which of the pictures of a glint is seen. As in the original, it starts with the second one, and the first one stays for the pause.</summary>
     internal static int PictureAt(int time, int ticks, int pause)
     {
         var at = time % (pause + (GlintPictures - 1) * ticks);
-        return at < pause ? 0 : 1 + (at - pause) / ticks;
+        return at < (GlintPictures - 1) * ticks ? 1 + at / ticks : 0;
     }
 
     private static ImageTexture Disc(ScreenPictures pictures)
