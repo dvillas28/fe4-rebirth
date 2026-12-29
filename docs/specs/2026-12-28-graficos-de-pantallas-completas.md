@@ -166,4 +166,4 @@ Con el **juego en Mesen**, píxel a píxel: las 18 pantallas enteras, sin letras
 
 `class-change-front` es al revés: el desensamblado solo trae su dibujo comprimido, así que se compara entera, pero solo con el juego.
 
-La comparación escribe tres veces en la memoria del juego: para que Sigurd pueda actuar después de entrar al castillo, para mostrar el cursor de `mark-target`, porque está solo y no tiene a quién dar, y para abrir el fin de la partida.
+La comparación cambia tres cosas en la memoria del juego: para que Sigurd pueda actuar después de entrar al castillo, para mostrar el cursor de `mark-target`, porque está solo y no tiene a quién dar, y para abrir el fin de la partida.

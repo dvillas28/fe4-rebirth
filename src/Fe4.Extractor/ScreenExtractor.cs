@@ -16,8 +16,8 @@ public sealed record ExtractedScreens(ScreenData Data, IReadOnlyDictionary<strin
 }
 
 /// <summary>
-/// Reads the backgrounds, shades and ornaments of the screens that fill the console's and that the prologue shows. Letters, portraits, and
-/// the icons of <see cref="IconExtractor"/> are not in them.
+/// Reads the backgrounds, shades and ornaments of the screens that fill the console's and that the prologue shows. Letters and portraits
+/// are not in them, and the icons of <see cref="IconExtractor"/> are only the ones that have other colors in these screens.
 /// </summary>
 public sealed class ScreenExtractor(Rom rom)
 {

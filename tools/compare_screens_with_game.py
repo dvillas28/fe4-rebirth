@@ -18,6 +18,7 @@ from pathlib import Path
 
 from compare_windows_with_game import COLUMNS, LINES, TILE, Screen, flip, load
 from mesen import emulator
+from mesen.state import is_same_route
 
 # What Sigurd has at the start.
 STEEL_SWORD, IRON_LANCE = 1, 28
@@ -182,10 +183,8 @@ class Comparison:
             if place not in seen:
                 self.check(screen, f"game-over, with the shadow in {place}", builds[place])
             seen.append(place)
-        # A capture can miss a frame, so the places have to be in order and all there, but some can last less than in the list.
-        order = iter(places[1:])
-        moving = [place for place in seen if place not in (places[0], places[-1])]
-        if seen[0] != places[0] or seen[-1] != places[-1] or set(seen) != set(places) or not all(place in order for place in moving):
+        # A capture can miss a frame, so how long each place lasts is not compared.
+        if not is_same_route(seen, places):
             sys.exit(f"The shadow of the end of the game goes through {seen}.")
 
     def sheet_marks(self, folder):
