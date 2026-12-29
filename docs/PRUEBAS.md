@@ -2,6 +2,22 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: el juego abre con el título del original y nuestro emblema (DAN-167)
+
+**Caso:** el título se arma con los tiempos y la música del original, se ve bien en cualquier ventana, y quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. En Mesen, con la ROM japonesa, dejar correr la presentación y anotar en qué cuadro el controlador de sonido empieza `title-intro-end` y en cuál cambia de parte.
+2. Con una escena temporal, abrir el juego y capturar cinco momentos de la animación, el título armado, el emblema subiendo, el menú, las opciones, los controles, *Load game* y el mensaje de una partida que no se puede cargar. En 1280 × 720, 1680 × 720, 844 × 390 y 640 × 360. Las opciones, también con letra negra. Con el sonido real del equipo, anotar en qué segundo va la canción durante la animación.
+3. Exportar el juego y abrirlo con una carpeta de datos propia que tiene la instalación de la versión 8, unos ajustes y un archivo en `saves`. Comparar los dos archivos antes y después. Repetirlo con la versión 9.
+
+**Esperado:** la animación completa, textos legibles y nada tapado. La canción, en el mismo lugar que en el original. Con la versión 8, la pantalla de las ROMs. Con la 9, el título. Los ajustes y la partida, intactos en las dos.
+
+**Obtenido:** lo esperado. En el original, la canción empieza en el cuadro 4422 y cambia de parte en el 6286. En el juego, en el cuadro 6246 iba en el segundo 30,36, y en el original va en el 30,35. El autor aprobó antes una muestra: el emblema solo, el menú al pulsar un botón, los costados en negro y el inicio desde negro.
+
+**Sin probar:** cómo se oye, porque la música se comprobó con números y no escuchándola. Tampoco un teléfono ni un control reales: los botones se comprobaron con eventos simulados.
+
 ## 2026-12-29: el guardado, los controles y el fin de la partida tienen el estilo del original (DAN-185)
 
 **Caso:** las pantallas se leen completas en cualquier forma de ventana, y los dibujos no se deforman.
