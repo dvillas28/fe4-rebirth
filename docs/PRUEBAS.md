@@ -2,6 +2,21 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: la ficha tiene el estilo del original (DAN-170 y DAN-157)
+
+**Caso:** la ficha se lee completa en cualquier forma de pantalla, y quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. Con una escena temporal, capturar dentro del juego la ficha de Sigurd, la de Gandolf (enemigo), una habilidad marcada, los nombres en japonés, la letra negra y una unidad con más datos de los que tiene cualquiera del juego. En 1280 × 720, 1680 × 720, 844 × 390 y 1024 × 768.
+2. Exportar el juego y abrirlo con una carpeta de datos propia que tiene la instalación de la versión 7, unos ajustes y un archivo en `saves`. Comparar los dos archivos antes y después. Repetirlo con la instalación en la versión 8.
+
+**Esperado:** textos completos y legibles. Con la versión 7, la pantalla de las ROMs, y los ajustes y la partida intactos. Con la 8, el título.
+
+**Obtenido:** lo esperado. La muestra la aprobó el orquestador, por delegación del autor. Después solo se alinearon las habilidades, las armas y la sangre en una columna, como pidió, y se ajustaron unos píxeles del alto.
+
+**Sin probar:** un teléfono real, ni la ficha junto al original en Mesen. Los fondos ya se compararon con el juego en DAN-176, y a 256 × 224 el juego los arma iguales a los archivos extraídos con su degradado.
+
 ## 2026-12-29: los diálogos y las ventanas de combate tienen el estilo del original (DAN-169)
 
 **Caso:** las ventanas se ven como los gráficos extraídos, se leen y no se cortan en ninguna forma de pantalla.

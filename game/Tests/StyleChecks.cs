@@ -263,21 +263,21 @@ public partial class InputCheck
         var before = unit.GetColor("font_color", nameof(Label));
         Screens.Style.UseLetters(LetterColor.White);
         Check(unit.GetColor("font_color", nameof(Label)) == before);
+    }
 
-        void CheckContrast(Theme theme, Color[] behind, string where)
+    private void CheckContrast(Theme theme, Color[] behind, string where)
+    {
+        var hasEdge = theme.GetConstant("outline_size", nameof(Label)) > 0;
+        foreach (var background in behind)
         {
-            var hasEdge = theme.GetConstant("outline_size", nameof(Label)) > 0;
-            foreach (var background in behind)
+            var around = hasEdge ? theme.GetColor("font_outline_color", nameof(Label)) : background;
+            foreach (var style in new[] { nameof(Label), WindowStyle.Dim, WindowStyle.Problem })
             {
-                var around = hasEdge ? theme.GetColor("font_outline_color", nameof(Label)) : background;
-                foreach (var style in new[] { nameof(Label), WindowStyle.Dim, WindowStyle.Problem })
-                {
-                    var color = theme.GetColor("font_color", style);
-                    // What the WCAG asks for a normal text.
-                    Check(Contrast(color, around) >= 4.5f, $"The contrast of {style} is {Contrast(color, around):F2} in {where}");
-                    var dimmed = Contrast(background.Lerp(color, WindowStyle.DimmedRow), background.Lerp(around, WindowStyle.DimmedRow));
-                    Check(dimmed >= 3, $"The contrast of {style} is {dimmed:F2} in a dimmed row, in {where}");
-                }
+                var color = theme.GetColor("font_color", style);
+                // What the WCAG asks for a normal text.
+                Check(Contrast(color, around) >= 4.5f, $"The contrast of {style} is {Contrast(color, around):F2} in {where}");
+                var dimmed = Contrast(background.Lerp(color, WindowStyle.DimmedRow), background.Lerp(around, WindowStyle.DimmedRow));
+                Check(dimmed >= 3, $"The contrast of {style} is {dimmed:F2} in a dimmed row, in {where}");
             }
         }
     }

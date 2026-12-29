@@ -1501,10 +1501,9 @@ public partial class InputCheck : Node
         var state = _map.Battle.State;
         await device.OpenSheet(new Vector2I(60, 13));
         Check(_map.Battle.Step == BattleStep.Sheet && Sheet is { UnitId: 0, Selected: 0 });
-        Check(SheetText.StartsWith("Sigurd|Knight Lord|Level|5|Experience|0|HP|35/35|Status|Healthy|<|>|Back|Strength|14|Magic|0|Skill|11|"));
-        Check(SheetText.Contains("|E|Steel sword|50/50|Iron lance|50/50|Might|24|Hit|102|Range|1|Avoid|25|Skills|Pursuit|Weapons|Sword|Lance|B|"));
-        Check(SheetText.Contains("|Holy blood|Baldr, major|Gold|5000|Leadership|Lover|None|Can talk to|None|"));
-        Check(Sheet.FindChildren("*", "", true, false).OfType<StarRow>().Select(stars => stars.Count).SequenceEqual([1, 2]));
+        Check(SheetText.StartsWith("Sigurd|Knight Lord|Level|5|Experience|0|HP|35/35|Status|Healthy|Might|24|Hit|102|Range|1|Avoid|25|<|>|Back|Gold|5000|Leadership|Lover|None|Can talk to|None|Strength|14|Magic|0|Skill|11|"));
+        Check(SheetText.Contains("|E|Steel sword|50/50|Iron lance|50/50|Skills|Pursuit|Weapons|Sword|Lance|B|Holy blood|Baldr, major|"));
+        Check(Sheet.FindChildren("*", "", true, false).OfType<StarRow>().Select(stars => stars.Count).SequenceEqual([2, 1]));
         Check(Sheet.Details == "Steel sword|Sword|B|Might|10|Hit|80|Range|1|Weight|3|Uses|50/50|Kills|0");
         await device.Mark(1);
         Check(Sheet.Details.StartsWith("Iron lance|Lance|"));
@@ -1637,33 +1636,30 @@ public partial class InputCheck : Node
         Check(_map.Battle.Step == BattleStep.Castle && Castle.Seat == 4);
         await keyboard.Back();
 
-        // A click out of the window closes it, but not one inside.
+        // It takes the whole screen, so a click never falls outside. The right button closes it.
         await mouse.OpenSheet(new Vector2I(60, 13));
         await mouse.Click(Sheet.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Left);
-        Check(_map.Battle.Step == BattleStep.Sheet);
-        await mouse.Click(Sheet.GetGlobalRect().Position - new Vector2(6, 6), MouseButton.Left);
-        Check(_map.Battle.Step == BattleStep.Free);
-        await mouse.OpenSheet(new Vector2I(60, 13));
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.GetGlobalRect() == GetViewport().GetVisibleRect());
         await mouse.Click(Sheet.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Right);
         Check(_map.Battle.Step == BattleStep.Free);
 
         // As the original shows these three, except for what is written in another way.
         Restart(state);
         await keyboard.OpenSheet(new Vector2I(59, 12));
-        Check(SheetText.StartsWith("Noish|Cavalier|Level|3|Experience|0|HP|33/33|Status|Healthy|<|>|Back|"
+        Check(SheetText.StartsWith("Noish|Cavalier|Level|3|Experience|0|HP|33/33|Status|Healthy|Might|21|Hit|94|Range|1|Avoid|14|<|>|Back|"
+            + "Gold|2000|Leader|Sigurd|Lover|None|Can talk to|None|"
             + "Strength|11|Magic|0|Skill|7|Speed|8|Luck|4|Defense|8|Resistance|0|Movement|8|E|Steel sword|50/50|"
-            + "Might|21|Hit|94|Range|1|Avoid|14|Skills|Critical|Accost|Weapons|Sword|B|Lance|C|Holy blood|None|"
-            + "Gold|2000|Leader|Sigurd|Lover|None|Can talk to|None|"));
+            + "Skills|Critical|Accost|Weapons|Sword|B|Lance|C|Holy blood|None|"));
         await keyboard.CloseSheet();
         await keyboard.OpenSheet(new Vector2I(33, 25));
-        Check(SheetText.StartsWith("Gandolf|Warrior|Level|20|Experience|—|HP|60/60|Status|Healthy|Back|"
+        Check(SheetText.StartsWith("Gandolf|Warrior|Level|20|Experience|—|HP|60/60|Status|Healthy|Might|27|Hit|82|Range|1–2|Avoid|-4|Back|Gold|3000|Leadership|Army|Evans, enemy|"
             + "Strength|17|Magic|0|Skill|11|+5|Speed|18|Luck|0|Defense|16|Resistance|5|Movement|6|E|Hand axe|Skill ring|Drops it|"
-            + "Might|27|Hit|82|Range|1–2|Avoid|-4|Skills|None|Weapons|Axe|A|Bow|B|Holy blood|None|Gold|3000|Leadership|Army|Evans, enemy|"));
+            + "Skills|None|Weapons|Axe|A|Bow|B|Holy blood|None|"));
         await keyboard.CloseSheet();
         await keyboard.OpenSheet(new Vector2I(33, 23));
-        Check(SheetText.StartsWith("Midir|Bow Knight|Level|2|Experience|—|HP|32/32|Status|Healthy|Back|"
+        Check(SheetText.StartsWith("Midir|Bow Knight|Level|2|Experience|—|HP|32/32|Status|Healthy|Might|19|Hit|84|Range|2|Avoid|5|Back|Gold|2000|Leadership|None|Army|Jungby, allied|"
             + "Strength|9|Magic|0|Skill|7|Speed|9|Luck|3|Defense|7|Resistance|0|Movement|8|E|Iron bow|"
-            + "Might|19|Hit|84|Range|2|Avoid|5|Skills|Pursuit|Accost|Weapons|Bow|B|Holy blood|None|Gold|2000|Leadership|None|Army|Jungby, allied|"));
+            + "Skills|Pursuit|Accost|Weapons|Bow|B|Holy blood|None|"));
         await keyboard.CloseSheet();
 
         // Someone without a weapon, and someone with everything.
@@ -1683,7 +1679,7 @@ public partial class InputCheck : Node
             },
         }));
         await keyboard.OpenSheet(new Vector2I(59, 12));
-        Check(SheetText.Contains("|Carries nothing|Might|—|Hit|—|Range|—|Avoid|") && Sheet.Details == $"Critical|{EnglishOf(Skill.Critical)}|Personal skill");
+        Check(SheetText.Contains("|Might|—|Hit|—|Range|—|Avoid|") && SheetText.Contains("|Carries nothing|Skills|") && Sheet.Details == $"Critical|{EnglishOf(Skill.Critical)}|Personal skill");
         await keyboard.CloseSheet();
         foreach (var size in new Vector2I[] { new(1680, 720), new(2400, 1080), new(1280, 800), new(1280, 720) })
         {
@@ -1766,7 +1762,7 @@ public partial class InputCheck : Node
         {
             await Frames(1);
             var window = Sheet.GetGlobalRect();
-            Check(window.Size == size && GetViewport().GetVisibleRect().Encloses(window));
+            Check(window.Size == size && GetViewport().GetVisibleRect().Encloses(window), $"The sheet takes {window} with \"{Sheet.Details}\"");
             Check(LabelsIn(Sheet).All(label => window.Encloses(label.GetGlobalRect())));
         }
     }

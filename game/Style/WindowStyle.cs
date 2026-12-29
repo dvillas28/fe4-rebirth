@@ -34,6 +34,9 @@ public enum WindowLook
 
     /// <summary>Without a window: only buttons.</summary>
     Buttons,
+
+    /// <summary>Of what fills the screen, on one of the original's. See <see cref="ScreenBackdrop"/>.</summary>
+    Screen,
 }
 
 /// <summary>
@@ -73,6 +76,9 @@ public sealed class WindowStyle
     /// <summary>The same for the row that is chosen.</summary>
     public const string MarkedRow = "MarkedListRow";
 
+    /// <summary>The style of a <see cref="PixelPanel"/> inside a full screen, with the frame of the menus.</summary>
+    public const string Inset = "InsetPanel";
+
     /// <summary>How much is seen of a row with something that cannot be done, or not as with the others.</summary>
     public const float DimmedRow = 0.75f;
 
@@ -84,6 +90,8 @@ public sealed class WindowStyle
 
     // In pixels of the original. The shadow of the menus is at the right and below.
     private const int Padding = 7;
+    private const int InsetSide = 8;
+    private const int InsetPadding = 4;
     private const int Shadow = 2;
 
     // Of the windows that are always as high as in the original, where the text is only in the middle.
@@ -106,6 +114,9 @@ public sealed class WindowStyle
     private const int RowPadding = 3;
     private const int RowSide = 10;
     private const int HandDistance = 6;
+
+    /// <summary>Where the text of a row starts, after the hand.</summary>
+    public const int RowStart = IconData.Size * PixelGrid.PixelSize + HandDistance;
 
     private readonly string _folder;
     private readonly WindowData _data;
@@ -137,6 +148,13 @@ public sealed class WindowStyle
 
         Add(WindowLook.Menu, null, MenuFrame(null), _white);
         Add(WindowLook.Buttons, null, new StyleBoxEmpty(), _white);
+        Screens = new ScreenPictures(Path.Combine(dataFolder, "screens"));
+        Add(WindowLook.Screen, null, new StyleBoxEmpty(), _white);
+        var screen = _themes[(WindowLook.Screen, null)];
+        screen.SetTypeVariation(Inset, nameof(PanelContainer));
+        var inset = WithPadding(new FrameBox(Load("menu", new(88, 56)), Corner), InsetPadding, Shadow);
+        inset.ContentMarginLeft = inset.ContentMarginRight = InsetSide * PixelGrid.PixelSize;
+        screen.SetStylebox("panel", Inset, inset);
         Add(WindowLook.Dialogue, null, new FrameBox(Load("dialogue", new(64, 64)), Corner), LetterPalette.Original(TextOf("dialogue")));
         using var parchment = LoadImage("experience", new(80, 56));
         Add(WindowLook.Level, null, WithPadding(new FrameBox(ImageTexture.CreateFromImage(parchment), Corner), Padding, 0), _black);
@@ -153,7 +171,7 @@ public sealed class WindowStyle
             Add(WindowLook.Phase, side, band, LetterPalette.Original(TextOf($"phase-{ColorOf(side)}")));
         }
 
-        foreach (var look in new[] { WindowLook.Menu, WindowLook.Buttons })
+        foreach (var look in new[] { WindowLook.Menu, WindowLook.Buttons, WindowLook.Screen })
         {
             var theme = _themes[(look, null)];
             AddLabel(theme, Button, ButtonText, ButtonColor, new(ButtonSide, ButtonPadding));
@@ -189,6 +207,12 @@ public sealed class WindowStyle
         Texture2D Arrow(string name) => PictureFile.Load(IconData.PictureFile(icons, name), new Vector2I(2 * IconData.Size, IconData.Size));
     }
 
+    /// <summary>The full screens, for a <see cref="ScreenBackdrop"/>.</summary>
+    public ScreenPictures Screens { get; }
+
+    /// <summary>What the windows with a light background have now.</summary>
+    public LetterColor Letters { get; private set; }
+
     /// <summary>What asks for a button, in its two pictures, one next to the other: over the map, and in front of a picture.</summary>
     public Texture2D Next { get; }
 
@@ -220,16 +244,20 @@ public sealed class WindowStyle
     /// <summary>Changes the letters of the windows with a light background, also of those on the screen.</summary>
     public void UseLetters(LetterColor color)
     {
+        Letters = color;
         var palette = color == LetterColor.Black ? _black : _white;
-        var theme = _themes[(WindowLook.Menu, null)];
-        palette.PutIn(theme);
-        AddRow(Row, new StyleBoxEmpty());
-        AddRow(MarkedRow, new MarkBox(_hand, palette.Band));
+        foreach (var look in new[] { WindowLook.Menu, WindowLook.Screen })
+        {
+            var theme = _themes[(look, null)];
+            palette.PutIn(theme);
+            AddRow(theme, Row, new StyleBoxEmpty());
+            AddRow(theme, MarkedRow, new MarkBox(_hand, palette.Band));
+        }
 
-        void AddRow(string name, StyleBox box)
+        static void AddRow(Theme theme, string name, StyleBox box)
         {
             box.SetContentMarginAll(RowPadding);
-            box.ContentMarginLeft = IconData.Size * PixelGrid.PixelSize + HandDistance;
+            box.ContentMarginLeft = RowStart;
             box.ContentMarginRight = RowSide;
             theme.SetTypeVariation(name, nameof(PanelContainer));
             theme.SetStylebox("panel", name, box);

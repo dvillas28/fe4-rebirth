@@ -26,6 +26,7 @@ public partial class InputCheck
         ("style", CheckStylePart),
         ("fight-style", CheckFightStylePart),
         ("forecast-style", CheckForecastStylePart),
+        ("sheet-style", CheckSheetStylePart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -207,6 +208,15 @@ public partial class InputCheck
 
     /// <summary>The same for the forecast, in its two places.</summary>
     private async Task CheckForecastStylePart() => await Run(CheckForecastInPlace);
+
+    /// <summary>The same for the sheet of a unit, and for the full screens of the original.</summary>
+    private async Task CheckSheetStylePart()
+    {
+        await Run(CheckScreenPictures);
+        await Run(CheckSheetFits);
+        await Run(CheckItemValuesInPlace);
+        await Run(CheckSheetLetters);
+    }
 
     /// <summary>Losing and winning the prologue.</summary>
     private async Task CheckEndingPart()
