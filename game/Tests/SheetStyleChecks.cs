@@ -234,17 +234,25 @@ public partial class InputCheck
             GetWindow().Size = size;
             await Frames(3);
             string? places = null;
-            foreach (var (tile, hasPortrait) in new[]
+            foreach (var (tile, character) in new[]
                 {
-                    (Sigurd, true), (ardensTile, true), (new Vector2I(33, 23), true), (new Vector2I(33, 25), true), (new Vector2I(51, 14), true), (ardensTile, false),
+                    (Sigurd, 1), (ardensTile, 4), (new Vector2I(33, 23), 7), (new Vector2I(33, 25), 77), (new Vector2I(51, 14), 69), (ardensTile, WithoutPortrait),
                 })
             {
+                var hasPortrait = character != WithoutPortrait;
                 Restart(hasPortrait ? state : without);
                 await keyboard.OpenSheet(tile);
                 await Frames(3);
                 var where = $"{tile} in {size}{(hasPortrait ? "" : ", without a portrait")}";
                 var portrait = PartOf<UnitPortrait>();
-                Check(portrait.HasPicture == hasPortrait, $"The portrait is not the one expected: {where}");
+                Check(portrait.HasPicture == hasPortrait && portrait.Picture is not null == hasPortrait, $"There is {(hasPortrait ? "no" : "a")} portrait: {where}");
+                if (portrait.Picture is { } shown)
+                {
+                    using var seen = shown.GetImage();
+                    using var own = Image.LoadFromFile(Path.Combine(folder, $"{character}.png"));
+                    Check(seen.GetFormat() == own.GetFormat() && seen.GetData().AsSpan().SequenceEqual(own.GetData()), $"The portrait is not the one of character {character}: {where}");
+                }
+
                 var toScreen = GetViewport().GetFinalTransform() * portrait.GetGlobalTransformWithCanvas();
                 var taken = portrait.Size * toScreen.Scale;
                 Check((taken - new Vector2(48, 64) * scale).Length() < 0.1f, $"The portrait takes {taken}: {where}");

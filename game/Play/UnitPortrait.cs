@@ -29,6 +29,9 @@ public partial class UnitPortrait : PixelOrnament
 
     public bool HasPicture => _path is not null;
 
+    /// <summary>What it draws, or null for nothing.</summary>
+    internal Texture2D? Picture => Textures.Count > 0 ? Textures[0] : null;
+
     public static string FolderOf(string dataFolder) => Path.Combine(dataFolder, "unit-portraits");
 
     /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if they are not usable.</summary>
