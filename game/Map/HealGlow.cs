@@ -23,7 +23,6 @@ public partial class HealGlow : Node2D
         Fill = GradientTexture2D.FillEnum.Radial,
         FillFrom = new Vector2(0.5f, 0.5f),
         FillTo = new Vector2(1, 0.5f),
-        Gradient = new Gradient { Colors = [Colors.White, new Color(1, 1, 1, 0)], Offsets = [0, 1] },
     };
 
     private float _progress;
@@ -32,8 +31,15 @@ public partial class HealGlow : Node2D
     {
         // Over any unit, even the upper half of a tall one.
         ZIndex = 2;
-        Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
+        // As in MapView, C# lets go of what Godot already keeps, so that its collector does not free it in another thread.
+        using var gradient = new Gradient { Colors = [Colors.White, new Color(1, 1, 1, 0)], Offsets = [0, 1] };
+        _light.Gradient = gradient;
+        using var material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add };
+        Material = material;
     }
+
+    // Only C# has this one.
+    public override void _ExitTree() => _light.Dispose();
 
     /// <param name="progress">From 0, when it starts, to 1, when nothing is left of it.</param>
     public void ShowAt(float progress)

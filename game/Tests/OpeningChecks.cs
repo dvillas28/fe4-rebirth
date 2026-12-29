@@ -1,3 +1,4 @@
+using Fe4.Core.Data;
 using Fe4.Game.Map;
 using Fe4.Game.Menus;
 using Godot;
@@ -97,6 +98,45 @@ public partial class InputCheck
 
             screen.Free();
             Check(LooseNodes == 0);
+        }
+    }
+
+    /// <summary>What a map and the light of a staff show goes away with them, in the main thread.</summary>
+    /// <remarks>
+    /// If C# still had it, its collector would free it later in another thread, and Godot sometimes crashes when that happens at the end
+    /// of the frame. That crash is too rare to look for it here.
+    /// </remarks>
+    private void CheckNothingIsLeftToCollect()
+    {
+        var folder = Path.Combine(DataFolder, "maps", "prologue");
+        var view = new MapView();
+        AddChild(view);
+        view.Show(MapData.Load(folder), folder);
+        CheckThatItGoesWith(
+            view, "tile_set", "tile_set.get_source(0)", "tile_set.get_source(0).texture", "tile_set.get_source(1)", "tile_set.get_source(1).texture");
+
+        var glow = new HealGlow();
+        AddChild(glow);
+        CheckThatItGoesWith(glow, "material", "_light", "_light.gradient");
+
+        void CheckThatItGoesWith(Node node, params string[] resources)
+        {
+            // Asking for one from C#, even with IsInstanceIdValid, gives C# an object that keeps it. Godot only says its number.
+            var numbers = resources.Select(NumberOf).ToArray();
+            node.Free();
+            foreach (var (resource, number) in resources.Zip(numbers))
+            {
+                Check(!GodotObject.IsInstanceIdValid(number), $"{resource} is still there after closing what had it");
+            }
+
+            ulong NumberOf(string resource)
+            {
+                using var expression = new Expression();
+                Check(expression.Parse($"node.{resource}.get_instance_id()", ["node"]) == Error.Ok);
+                var number = expression.Execute([node]).AsUInt64();
+                Check(!expression.HasExecuteFailed() && number != 0);
+                return number;
+            }
         }
     }
 
