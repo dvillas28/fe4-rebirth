@@ -97,7 +97,7 @@ public partial class InputCheck
             Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State.Turn == 1);
             Restart(OnlyLeft(start, 1));
             await ActWithNoish(device);
-            // The button does not need the pause, because nobody clicks there without having seen it.
+            // The button does not need the pause.
             var cancel = LabelsIn(_map.Interface).Single(label => label.IsVisibleInTree() && label.Text == "Cancel");
             await mouse.Click(cancel.GetGlobalRect().GetCenter(), MouseButton.Left);
             Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State.Turn == 1);

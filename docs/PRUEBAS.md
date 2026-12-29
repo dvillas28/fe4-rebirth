@@ -18,7 +18,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 `tools/check.sh` encontró que la fila nueva de *Options* tapaba el aviso del proyecto en la pantalla de título. Corregido, se capturó en 1280 × 720: el emblema se achica un poco y nada se tapa.
 
-La parte automática `auto-end-turn` prueba con mouse, teclado y control: apagada, encendida a mitad del turno, cancelar, adelantar y esperar. También las dos formas de atacar con `Canto`, el castillo en sus dos vistas, una aldea con evento, y un turno y una partida cargada donde todos duermen. El turno siguiente, con sus números aleatorios, es igual si lo termina la opción o el menú.
+La parte automática `auto-end-turn` prueba con mouse, teclado y control: apagada, encendida a mitad del turno, cancelar, adelantar, esperar y pulsar muchas veces seguidas. También las dos formas de atacar con `Canto`, el castillo en sus dos vistas, una aldea con evento, y un turno y una partida cargada donde todos duermen. El turno siguiente, con sus números aleatorios, es igual si lo termina la opción o el menú.
 
 **Sin probar:** un teléfono real, y una partida completa con la opción encendida.
 

@@ -19,7 +19,9 @@ El autor decidió lo siguiente el 29 de diciembre de 2026:
 | Cancelar | Con el botón *Cancel*, un clic en el mapa o los botones de volver. Ese turno ya solo se termina desde el menú |
 | Adelantar | Con el botón de aceptar del teclado o del control |
 
-Quien venía apurando el último combate no responde al aviso sin verlo. Como en el menú del título, se ignora cada botón o clic que llega a menos de 0,35 segundos del anterior, o de que salga el aviso, hasta la primera pausa. El botón *Cancel* responde siempre. Si no hay pausa, el turno termina igual a los 2 segundos.
+Quien venía apurando el último combate no responde al aviso sin verlo. Con una espera como la del menú del título, los botones de aceptar y de volver y los clics en el mapa se ignoran si llegan a menos de 0,35 segundos del anterior, o de que salga el aviso, hasta la primera pausa. Los demás botones no hacen nada ni cuentan.
+
+El botón *Cancel* responde siempre, también a un clic apurado que caiga justo ahí. Si no hay pausa, el turno termina igual a los 2 segundos, aunque se siga pulsando el de volver.
 
 Tampoco cuentan quienes no pueden recibir órdenes: los que duermen y los prisioneros. Un guardia que atacó y tiene pendiente su segundo movimiento sí cuenta.
 

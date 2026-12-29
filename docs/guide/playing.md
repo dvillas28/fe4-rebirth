@@ -46,7 +46,7 @@ To fight back with another weapon in the enemy's turn, choose *Equip* in the men
 
 *Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, whether the turn ends by itself, the speed and the color of the text, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
 
-*Auto end turn* is not in the original, so it starts off. With it on, the turn ends once nobody is left to act, on the map or inside your castle. Those who guard a castle do not count. *Ending turn…* appears first for two seconds: *Cancel*, a click on the map or the buttons to go back keep the turn, which then only ends from the map menu, and the accept button of the keyboard or the controller ends it at once. It does not appear before your first order of the turn.
+*Auto end turn* is not in the original, so it starts off. With it on, the turn ends once nobody is left to act, on the map or inside your castle. Those who guard a castle do not count. *Ending turn…* appears first for two seconds: *Cancel*, a click on the map or the buttons to go back keep the turn, which then only ends from the map menu, and the accept button of the keyboard or the controller ends it at once. If you were pressing buttons or clicking to speed up what came before, they do nothing until you pause for a moment, except *Cancel*. It does not appear before your first order of the turn.
 
 ## Saved games
 
