@@ -1,5 +1,6 @@
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
+using Fe4.Core.Rules;
 using Fe4.Game.Play;
 using Godot;
 
@@ -162,19 +163,21 @@ public partial class InputCheck
 
         Check(IsEndingTurn && _map.Battle.State.Turn == 2, "The notice comes in the turn after one that the player kept");
 
-        // Only Arden can act, and he guards. After he acts the turn ends, but the next one waits for an order.
+        // Only Arden can act, and he guards. After he acts the turn ends, but the next one waits for an order. It is late enough for
+        // nobody else to come.
         await OpenGame();
         var state = _map.Battle.State;
         Restart(state.WithUnits(state.Units.Select(unit => unit.Army == ChapterData.PlayerArmy && unit.Id != ArdenId
-            ? unit with { Status = UnitStatus.Sleep, StatusTurnsLeft = 5 } : unit)));
+            ? unit with { Status = UnitStatus.Sleep, StatusTurnsLeft = 5 } : unit)).WithPhase(20, ChapterData.PlayerArmy));
         await keyboard.Choose(Post);
         await keyboard.ChooseOption("Wait");
         await UntilReady();
         Check(IsEndingTurn);
         await Seconds(1.5 * EndTurnNotice.Time);
         await UntilReady();
+        Check(!TurnEnd.IsAnyoneLeft(_map.Battle.State));
         await Seconds(2 * EndTurnNotice.Time);
-        Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State.Turn == 2, "A turn without orders waits after one that had them");
+        Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State.Turn == 21, "A turn without orders waits after one that had them");
         DeleteSettings();
     }
 
