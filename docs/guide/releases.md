@@ -20,6 +20,37 @@ Godot can end with code 0 even if the export fails: check that it does not print
 
 A debug export includes paths of the computer where it was built, so it is not meant to be distributed.
 
+## Try it on Android
+
+This is an experiment, not a version to distribute: Godot 4.8 calls its C# support on Android experimental, and the game cannot extract its data there yet. The preset `Android arm64` makes a debug APK for 64-bit phones, without Gradle or the NDK, and with the same `net10.0` as the other platforms.
+
+You need, besides the development setup:
+
+- `android_debug.apk` from the package of templates above, in the same folder as the others.
+- Java 17, and an Android SDK with `platform-tools`, `build-tools/36.1.0` and `platforms/android-36`. Their paths go in the editor settings of Godot, in *Export > Android*. Godot also uses a debug keystore there, which it creates if there is none.
+- A folder `cmdline-tools/latest` in that SDK. Godot refuses to export without it, but this export uses nothing in it, so an empty folder is enough.
+
+```sh
+mkdir -p build/android
+tools/heavy.py dotnet build FE4.slnx
+tools/heavy.py godot --headless --path game --import
+tools/heavy.py godot --headless --path game --export-debug "Android arm64" "$PWD/build/android/FE4.apk"
+```
+
+`tools/heavy.py` waits if another worktree is running something heavy.
+
+One `ERROR` is expected, `No project icon specified`: the project has no icon, so the app gets the one of Godot. Any other means that the export failed.
+
+To try it on a phone with *USB debugging* turned on:
+
+```sh
+adb install build/android/FE4.apk
+```
+
+The app opens on the screen that asks for the ROMs. On the phone it was tried on, a Galaxy S23 with Android 16, the prologue also ran once the extracted data was copied by hand to its private folder. The test is in [PRUEBAS.md](../PRUEBAS.md), with what is still missing to play on a phone. `adb uninstall io.github.dvillas28.fe4rebirth` removes the app with its data and its saved games.
+
+Keep `runnable=false` in this preset. With `true`, Godot looks for phones in the background and prints an `ERROR` on closing, and `tools/release.py` then refuses to build the Linux and Windows packages.
+
 ## Release packages
 
 On Linux, with the build dependencies, Python 3, tar and zstd, use the Godot 4.8 .NET templates of the [official package](https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz). In the same folder, install `version.txt`, `linux_release.x86_64`, `windows_release_x86_64.exe` and `windows_release_x86_64_console.exe`.
