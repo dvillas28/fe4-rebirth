@@ -18,7 +18,7 @@ Aprobó una muestra dentro del juego:
 | Una espada apunta a la partida elegida: cuatro cuadros de 6, 6, 6 y 46 | Igual, y la fila se aclara |
 | Pregunta en un marco de 48 × 48 junto a la fila | Abajo, donde caben la pregunta y los motivos de un error. La respuesta se elige con la mano de los menús |
 | La fila del guardado automático es gris | No se usa: el guardado automático es de DAN-121 |
-| Fin de la partida: negro durante 32 cuadros, las letras aparecen en unos 90 y, desde el cuadro 132, la sombra se separa de ellas | Lo mismo, con esos tiempos. Fuente: `engine/menus/game_over.asm` |
+| Fin de la partida: negro durante 32 cuadros, las letras aparecen en 15 pasos de 6 y, desde el cuadro 132, la sombra se separa de ellas | Lo mismo, con esos tiempos. Fuente: `engine/menus/game_over.asm` |
 | Se sale con Start, una vez que se ve entera, o sola después de 1020 cuadros | Una vez que se ve entera, los mismos botones de antes abren *Return to title*. No sale sola |
 | No tiene pantalla de controles | La ventana de los menús. La página elegida es el botón azul |
 | Después del prólogo sigue el capítulo 1 | El cierre ya usaba el estilo de los menús desde DAN-138. No cambió |
@@ -40,6 +40,7 @@ Aprobó una muestra dentro del juego:
 - `WindowLook.Saves` es `WindowLook.Screen` con letra siempre blanca: el dibujo y las filas son oscuros, y ahí la negra no se lee. Los controles y el cierre sí siguen la opción.
 - `WindowStyle.SaveTitle`, `SaveRow` y `MarkedSaveRow` son los marcos. Miden siempre 32 píxeles del original de alto. A lo ancho crecen por la parte que el extractor marcó como repetible.
 - Entre los marcos hay hasta 4 píxeles. En las ventanas más bajas se acercan, y pueden montarse hasta 2, que son de su borde negro.
+- Debajo hay lugar para un mensaje de tres líneas. Los del sistema pueden traer una ruta de cualquier largo: si no cabe, se recorre con la rueda del mouse o con izquierda y derecha, que ahí no hacen otra cosa.
 - `WindowStyle.Stripe` es la franja de las tablas, con el color de la opción elegida.
 - `SaveSword` y `GameOverScreen` son adornos (`PixelOrnament`): sueltan sus texturas solos.
 

@@ -169,7 +169,7 @@ public partial class InputCheck
     {
         await OpenTitle();
         await new Keyboard(this).ChooseInTitle("Controls");
-        foreach (var size in StyleSizes.Append(new(1280, 720)))
+        foreach (var size in StyleSizes.Append(new(640, 360)))
         {
             GetWindow().Size = size;
             await Frames(3);

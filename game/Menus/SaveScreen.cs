@@ -29,7 +29,7 @@ public partial class SaveScreen : GameWindow
     private const int MostSeparation = 4;
     private const int LeastSeparation = -2;
 
-    // Enough for the longest reason why one cannot be loaded.
+    // Enough for almost every reason. Those with a long path can be moved to read the rest.
     private const int MessageLines = 3;
 
     private readonly SavePurpose _purpose;
@@ -40,6 +40,7 @@ public partial class SaveScreen : GameWindow
     private readonly VBoxContainer _list = new();
     private readonly SaveSword _sword = null!;
     private readonly Label _message = Text(" ", WindowStyle.SmallText);
+    private readonly ScrollContainer _messagePlace = null!;
     private readonly HBoxContainer _answers = new() { Alignment = BoxContainer.AlignmentMode.Center };
     private IReadOnlyList<SaveSlot> _slots = [];
     private ulong _askedInFrame;
@@ -67,6 +68,7 @@ public partial class SaveScreen : GameWindow
         _title = AddTitle();
         Lines.AddChild(_list);
         AddRows();
+        _messagePlace = Scrolling(_message);
         AddMessage();
         _sword = new SaveSword(() => IsAsking ? null : _rows.ElementAtOrDefault(Selected));
         AddChild(_sword);
@@ -115,7 +117,10 @@ public partial class SaveScreen : GameWindow
         base._ExitTree();
     }
 
-    /// <summary>Goes to another slot with y. If it is asking, to the other answer with either.</summary>
+    /// <summary>
+    /// Goes to another slot with y, and up and down with x in a message that does not fit. If it is asking, to the other answer with
+    /// either.
+    /// </summary>
     public void Move(int x, int y)
     {
         if (IsAsking)
@@ -129,6 +134,10 @@ public partial class SaveScreen : GameWindow
         else if (y != 0)
         {
             Select(Mathf.PosMod(Selected + y, _slots.Count));
+        }
+        else
+        {
+            _messagePlace.ScrollVertical += x * (int)LineHeight;
         }
     }
 
@@ -280,7 +289,9 @@ public partial class SaveScreen : GameWindow
         return line;
     }
 
-    private static float MessageHeight => MessageLines * LabelText.FontFor("").GetHeight(WindowStyle.SmallText) + 8;
+    private static float MessageHeight => MessageLines * LineHeight + 8;
+
+    private static float LineHeight => LabelText.FontFor("").GetHeight(WindowStyle.SmallText);
 
     private void AddMessage()
     {
@@ -291,11 +302,17 @@ public partial class SaveScreen : GameWindow
         };
         _message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _message.HorizontalAlignment = HorizontalAlignment.Center;
-        box.AddChild(_message);
+        // As tall as what it says, while it fits.
+        _message.MinimumSizeChanged += FitMessage;
+        _message.Resized += FitMessage;
+        box.AddChild(_messagePlace);
         _answers.AddThemeConstantOverride("separation", 8);
         box.AddChild(_answers);
         Lines.AddChild(box);
     }
+
+    private void FitMessage() =>
+        _messagePlace.CustomMinimumSize = new Vector2(0, Math.Min(MessageHeight, _message.GetCombinedMinimumSize().Y));
 
     private void ReadMouse(int index, PanelContainer row, InputEvent input)
     {
@@ -361,5 +378,6 @@ public partial class SaveScreen : GameWindow
     {
         _message.SetGameText(text);
         _message.ThemeTypeVariation = style ?? "";
+        _messagePlace.ScrollVertical = 0;
     }
 }

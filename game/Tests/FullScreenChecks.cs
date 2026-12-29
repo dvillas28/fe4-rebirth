@@ -12,7 +12,7 @@ namespace Fe4.Game.Tests;
 /// <summary>The saved games and the end of the game, which take the whole screen as in the original.</summary>
 public partial class InputCheck
 {
-    // Longer than any that the game writes, and with what only the font of Japanese has.
+    // Of those that fit, with what only the font of Japanese has.
     private const string LongProblem =
         "The game could not be saved. Check that the disk has room and can be written. Could not find a part of the path 'C:/ゲーム/saves/slot-1.json'.";
 
@@ -46,7 +46,9 @@ public partial class InputCheck
             }
         }
 
-        // With it open, the screen can change its shape. The reason is the longest one here.
+        await CheckLongProblem();
+
+        // With it open, the screen can change its shape.
         foreach (var isAsking in new[] { false, true })
         {
             var saves = new SaveScreen(SaveScreen.Slots.Read(), SavePurpose.Save, 4, _ => LongProblem, () => { });
@@ -70,6 +72,70 @@ public partial class InputCheck
         }
 
         DeleteSaves();
+    }
+
+    /// <summary>A path can have any length. With one that does not fit, all of the message can be read, with each device.</summary>
+    private async Task CheckLongProblem()
+    {
+        var folder = SaveScreen.Folder;
+        var keyboard = new Keyboard(this);
+        foreach (var size in StyleSizes.Append(new(640, 360)))
+        {
+            GetWindow().Size = size;
+            await OpenGame();
+            // Where the turn to delete is taken there is a folder, so what the system says has the whole path.
+            SaveScreen.Folder = $"{folder}/{string.Join("/", Enumerable.Repeat("a-folder-with-a-long-name", 24))}";
+            try
+            {
+                var path = ProjectSettings.GlobalizePath(SaveScreen.Folder);
+                Directory.CreateDirectory(Path.Combine(path, "saving.lock"));
+                SaveFile.Write(Path.Combine(path, "slot-1.json"), _map.Battle.Save());
+                await OpenTitle();
+                await keyboard.ChooseInTitle("Delete game");
+                await keyboard.ChooseSlot(1);
+                await keyboard.AnswerInSaves(true);
+                Check(Saves.Message.StartsWith("The game could not be deleted.") && Saves.Message.Contains(path), $"It says {Saves.Message}");
+                await CheckSavePlaces($"a long problem, {size}");
+                var message = LabelsIn(Saves).Single(label => label.Text == Saves.Message);
+                var place = (ScrollContainer)message.GetParent();
+                Check(message.Size.Y > place.Size.Y && place.ScrollVertical == 0, $"The message fits in {size}");
+                foreach (var (next, back) in new (InputEvent, InputEvent)[]
+                    {
+                        (PhysicalKey(Key.Right), PhysicalKey(Key.Left)),
+                        (new InputEventJoypadButton { ButtonIndex = JoyButton.DpadRight }, new InputEventJoypadButton { ButtonIndex = JoyButton.DpadLeft }),
+                    })
+                {
+                    for (var i = 0; i < message.GetLineCount(); i++)
+                    {
+                        await Tap(next);
+                    }
+
+                    Check(Math.Abs(message.GetGlobalRect().End.Y - place.GetGlobalRect().End.Y) <= 1, $"The end of the message is not seen in {size}");
+                    for (var i = 0; i < message.GetLineCount(); i++)
+                    {
+                        await Tap(back);
+                    }
+
+                    Check(place.ScrollVertical == 0 && Saves.Selected == 0);
+                }
+
+                var middle = place.GetGlobalRect().GetCenter();
+                await Press(MouseButton.WheelDown, middle, true);
+                await Press(MouseButton.WheelDown, middle, false);
+                Check(place.ScrollVertical > 0, $"The wheel does not move the message in {size}");
+                // Another slot starts from its beginning.
+                await Tap(PhysicalKey(Key.Down));
+                Check(place.ScrollVertical == 0 && Saves.Selected == 1);
+            }
+            finally
+            {
+                SaveScreen.Folder = folder;
+            }
+        }
+
+        DeleteSaves();
+        await OpenGame();
+        await PutSaves();
     }
 
     /// <summary>A game, the last one saved, one that is damaged and an empty slot.</summary>
@@ -98,10 +164,11 @@ public partial class InputCheck
         var labels = LabelsIn(saves).Where(label => label.Text.Trim() != "").ToArray();
         foreach (var label in labels)
         {
-            var text = label.GetGlobalRect();
+            // What does not fit of a message is seen by moving it.
+            var text = label.GetParent() is ScrollContainer scroll ? scroll.GetGlobalRect().Intersection(label.GetGlobalRect()) : label.GetGlobalRect();
             Check(screen.Encloses(text), $"\"{label.Text}\" takes {text}, out of {screen}: {where}");
             Check(label.Size.X >= label.GetMinimumSize().X - 0.01f && label.Size.Y >= label.GetMinimumSize().Y - 0.01f, $"\"{label.Text}\" is cut: {where}");
-            Check(labels.All(other => other == label || !other.GetGlobalRect().Grow(-1).Intersects(text.Grow(-1))), $"\"{label.Text}\" is over another: {where}");
+            Check(labels.All(other => other == label || other.GetParent() is ScrollContainer || !other.GetGlobalRect().Grow(-1).Intersects(text.Grow(-1))), $"\"{label.Text}\" is over another: {where}");
             if (frames.FirstOrDefault(frame => frame.IsAncestorOf(label)) is { } own)
             {
                 var inside = own.GetGlobalRect().Grow(-7 * pixel);
@@ -156,20 +223,27 @@ public partial class InputCheck
         Engine.TimeScale = 1;
         var state = _map.Battle.State;
         await _map.Battle.Playback.Show([new BattleEnded(BattleOutcome.Lost)], state, state);
-        var end = _map.Interface.GetChildren().OfType<GameOverScreen>().Single();
-        List<(float Light, Vector2I Shadow)> seen = [];
-        for (var i = 0; i < 180; i++)
+        Check(_map.Interface.GetChildren().OfType<GameOverScreen>().Count() == 1);
+
+        // Another one, to count from its first frame, which has to go at the new pace.
+        await Frames(1);
+        var end = new GameOverScreen();
+        _map.Interface.AddChild(end);
+        (int X, int Y)[] places =
+        [
+            (1, 1), (1, 1), (1, 1), (1, 2), (1, 2), (1, 2), (2, 3), (2, 3), (2, 3), (2, 4), (2, 4),
+            (2, 4), (3, 5), (3, 5), (3, 5), (3, 6), (3, 6), (3, 6), (4, 7), (4, 7), (4, 7), (4, 8),
+        ];
+        for (var frame = 0; frame < 180; frame++)
         {
-            seen.Add((end.Light, end.Shadow));
+            // Black for 32 frames, then a level of 15 for each 6, and from the 132 on, a place of the shadow for each one.
+            var light = frame < 38 ? 0 : frame >= 122 ? 1 : (frame - 32) / 6 / 15f;
+            var (x, y) = frame < 132 ? (0, 0) : places[Math.Min(frame - 132, 21)];
+            Check(end.Light == light && end.Shadow == new Vector2I(x, y), $"In the frame {frame} the light is {end.Light} and the shadow is at {end.Shadow}");
+            Check(end.IsSeen == frame >= 122);
             await Frames(1);
         }
 
-        var places = Screens.Style!.Screens.GameOverShadow.Select(place => new Vector2I(place.X, place.Y)).ToArray();
-        Check(seen[0] == (0, Vector2I.Zero) && seen[^1] == (1, places[^1]) && places[^1] == new Vector2I(4, 8));
-        Check(seen.Zip(seen.Skip(1)).All(pair => pair.Second.Light >= pair.First.Light));
-        // The whole picture is seen before the shadow moves, and it goes through all of its places.
-        Check(seen.All(moment => moment.Shadow == Vector2I.Zero || moment.Light == 1));
-        Check(seen.Select(moment => moment.Shadow).Where(shadow => shadow != Vector2I.Zero).Distinct().SequenceEqual(places.Distinct()));
         foreach (var size in StyleSizes)
         {
             GetWindow().Size = size;

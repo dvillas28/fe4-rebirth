@@ -11,10 +11,11 @@ public partial class GameOverScreen : PixelOrnament
 {
     private const float TicksPerSecond = 60;
 
-    // In frames of the original, from the beginning.
-    internal const int FadeStart = 32;
-    internal const int FadeTime = 90;
-    internal const int ShadowStart = 132;
+    // In frames of the original, from the beginning. The console has 15 levels of brightness, and it goes up one at a time.
+    private const int FadeStart = 32;
+    private const int LevelTime = 6;
+    private const int Levels = 15;
+    private const int ShadowStart = 132;
 
     private IReadOnlyList<ScreenPoint> _places = [];
     private double _time;
@@ -26,10 +27,13 @@ public partial class GameOverScreen : PixelOrnament
     public bool IsSeen => Light >= 1;
 
     /// <summary>Where the shadow is now, from the letters.</summary>
-    internal Vector2I Shadow => PlaceAt((int)_time);
+    internal Vector2I Shadow => PlaceAt(Ticks);
 
     /// <summary>How much of it is seen now, from 0 to 1.</summary>
-    internal float Light => Math.Clamp(((float)_time - FadeStart) / FadeTime, 0, 1);
+    internal float Light => Math.Clamp((Ticks - FadeStart) / LevelTime, 0, Levels) / (float)Levels;
+
+    // What is lost by adding the frames must not take one away.
+    private int Ticks => (int)(_time + 0.001);
 
     public override void _Process(double delta)
     {
