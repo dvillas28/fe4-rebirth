@@ -151,7 +151,7 @@ Project Naga trae los mismos gráficos, salvo dos:
 
 Con el **desensamblado**: todas las imágenes salvo `class-change-front`, todos los degradados, la luz de la fila, los lugares y tiempos de la sangre, la espada, la sombra de *Game Over* y que las partes repetidas calcen.
 
-Con el **juego en Mesen**, píxel a píxel: las 18 pantallas enteras, sin letras ni sprites, con la ficha en sus dos extremos. En *Game Over*, los 50 cuadros en que la sombra se mueve. De los adornos: los doce emblemas, los brillos de Baldr, los emblemas de Sigurd, Evans e Yngvi, los marcos y la espada del guardado, los iconos de la espada de acero y la lanza de hierro, y las marcas, salvo `mark-drop`.
+Con el **juego en Mesen**, píxel a píxel: las 18 pantallas enteras, sin letras ni sprites, con la ficha en sus dos extremos. En *Game Over*, 50 capturas seguidas mientras la sombra se mueve: pasa por todos sus lugares y en orden. De los adornos: los doce emblemas, los brillos de Baldr, los emblemas de Sigurd, Evans e Yngvi, los marcos y la espada del guardado, los iconos de la espada de acero y la lanza de hierro, y las marcas, salvo `mark-drop`.
 
 - ROM japonesa: 80 pantallas y adornos, 1 586 470 píxeles, sin diferencias.
 - ROM inglesa: 27 comparaciones de pantallas, 1 537 888 píxeles, sin diferencias. Se dejan fuera las baldosas de los nombres de la rueda y el cuadro de la cuenta de objetos, que el parche redibuja. Los adornos no se comparan con ella, porque el parche mueve algunos.
@@ -159,7 +159,7 @@ Con el **juego en Mesen**, píxel a píxel: las 18 pantallas enteras, sin letras
 **Sin comparar con el juego**, solo con el desensamblado:
 
 - `blood-glint-loptous`, `mark-drop`, los demás iconos de `items-in-sheet` y los once `banners` de otros ejércitos;
-- los tiempos de los brillos y de la espada;
+- los tiempos de los brillos y de la espada, y cuántos cuadros dura cada lugar de la sombra, porque a la captura se le escapa alguno;
 - los pasos de la luz de la fila que no salen en la captura, que tiene uno;
 - las partes repetidas, que el original no usa así;
 - el borde de `save-row-auto` y `save-confirm` que tapa la espada, de 8 píxeles.

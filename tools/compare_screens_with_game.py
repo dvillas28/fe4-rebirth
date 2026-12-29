@@ -171,7 +171,7 @@ class Comparison:
     def saving(self, folder):
         self.check_screen(folder, "save")
         places = [(0, 0), *((place["x"], place["y"]) for place in self.data["gameOverShadow"])]
-        # It is already bright, and it starts to move in one of these captures: from then on, there is one place for each frame.
+        # It is already bright, and it starts to move in one of these captures.
         builds = {place: self.build("game-over", move={"game-over-shadow": place}) for place in dict.fromkeys(places)}
         seen = []
         for i in range(GAME_OVER_FRAMES):
@@ -182,10 +182,10 @@ class Comparison:
             if place not in seen:
                 self.check(screen, f"game-over, with the shadow in {place}", builds[place])
             seen.append(place)
-        still = sum(place == places[0] for place in seen)
-        wanted = [*[places[0]] * still, *places[1:]]
-        wanted += [places[-1]] * (len(seen) - len(wanted))
-        if not still or len(wanted) != len(seen) or seen != wanted:
+        # A capture can miss a frame, so the places have to be in order and all there, but some can last less than in the list.
+        order = iter(places[1:])
+        moving = [place for place in seen if place not in (places[0], places[-1])]
+        if seen[0] != places[0] or seen[-1] != places[-1] or set(seen) != set(places) or not all(place in order for place in moving):
             sys.exit(f"The shadow of the end of the game goes through {seen}.")
 
     def sheet_marks(self, folder):
