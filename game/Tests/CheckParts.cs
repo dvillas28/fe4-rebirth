@@ -185,6 +185,8 @@ public partial class InputCheck
         await Run(CheckPixels);
         await Run(CheckStyledWindows);
         await Run(CheckWindowsInAnotherSize);
+        await Run(CheckLetters);
+        await Run(CheckRomScreen);
     }
 
     /// <summary>Losing and winning the prologue.</summary>

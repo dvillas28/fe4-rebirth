@@ -1,40 +1,87 @@
-using Fe4.Core.Data;
 using Fe4.Extractor;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game;
 
+/// <summary>Asks for the ROMs, and extracts what the game needs from them.</summary>
 public partial class RomSetup : GameWindow
 {
+    private const int Width = 780;
+
+    // What is left of the lowest screen, with some room around the window. A path can be very long.
+    private const int MessageHeight = 160;
+    private const int LineStep = 34;
+
     private readonly LineEdit _japanese = new();
     private readonly LineEdit _english = new();
     private readonly ProgressBar _progress = new();
-    private readonly Label _status = Text("", SmallText, ProblemColor);
+    private readonly ScrollContainer _message;
+    private readonly Label _status = Styled("", WindowStyle.SmallText, WindowStyle.Problem);
     private readonly Button _start = new() { Text = "Extract data" };
 
-    public RomSetup() : base(Allegiance.Own)
+    public RomSetup()
     {
-        CustomMinimumSize = new Vector2(740, 0);
+        RemoveThemeStyleboxOverride("panel");
+        ThemeTypeVariation = WindowStyle.Window;
+        Theme = SetupStyle.Create(GameSettings.Load().Letters);
+        // Only for the frame.
+        TextureFilter = TextureFilterEnum.Nearest;
+        Lines.TextureFilter = TextureFilterEnum.Linear;
+        CustomMinimumSize = new Vector2(Width, 0);
         Lines.AddThemeConstantOverride("separation", 12);
-        Lines.AddChild(Text("Prepare game data", LargeText));
-        Lines.AddChild(Text("Choose your cartridge files (.smc, .sfc or .zip).", SmallText, Dim));
+        Lines.AddChild(Text("Prepare game data", WindowStyle.TitleText));
+        Lines.AddChild(Styled("Choose your cartridge files (.smc, .sfc or .zip).", WindowStyle.SmallText, WindowStyle.Dim));
         AddPicker("Japanese 1.0", _japanese);
         AddPicker("Project Naga · optional English text", _english);
-        _start.AddThemeFontSizeOverride("font_size", MediumText);
-        var style = new StyleBoxFlat { BgColor = Highlight };
-        style.SetContentMarginAll(10);
-        _start.AddThemeStyleboxOverride("normal", style);
         Lines.AddChild(_start);
         Lines.AddChild(_progress);
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        Lines.AddChild(_status);
+        _message = Scrolling(_status);
+        var place = new PanelContainer { ThemeTypeVariation = SetupStyle.Message };
+        place.AddChild(_message);
+        _message.FocusEntered += () => place.ThemeTypeVariation = SetupStyle.FocusedMessage;
+        _message.FocusExited += () => place.ThemeTypeVariation = SetupStyle.Message;
+        _message.GuiInput += ScrollMessage;
+        Lines.AddChild(place);
+        // As tall as what it says, while it fits.
+        _status.MinimumSizeChanged += FitMessage;
+        _status.Resized += FitMessage;
+        FitMessage();
+    }
+
+    private void FitMessage()
+    {
+        var height = _status.GetCombinedMinimumSize().Y;
+        _message.CustomMinimumSize = new Vector2(0, Math.Min(MessageHeight, height));
+        // Only what has more to show has something to do with the keys.
+        _message.FocusMode = height > MessageHeight ? FocusModeEnum.All : FocusModeEnum.None;
+    }
+
+    /// <summary>The mouse already does it by itself. At the ends, the keys go on to the next control.</summary>
+    private void ScrollMessage(InputEvent input)
+    {
+        var step = input.IsActionPressed("ui_down", allowEcho: true) ? LineStep
+            : input.IsActionPressed("ui_up", allowEcho: true) ? -LineStep
+            : input.IsActionPressed("ui_page_down", allowEcho: true) ? MessageHeight - LineStep
+            : input.IsActionPressed("ui_page_up", allowEcho: true) ? LineStep - MessageHeight
+            : input.IsActionPressed("ui_end") ? (int)_status.Size.Y
+            : input.IsActionPressed("ui_home") ? -(int)_status.Size.Y
+            : 0;
+        var before = _message.ScrollVertical;
+        _message.ScrollVertical += step;
+        if (_message.ScrollVertical != before)
+        {
+            _message.AcceptEvent();
+        }
     }
 
     private void AddPicker(string title, LineEdit field)
     {
-        Lines.AddChild(Text(title, MediumText));
+        Lines.AddChild(Text(title, WindowStyle.LargeText));
         var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 10);
         Lines.AddChild(row);
         field.ClearButtonEnabled = true;
         field.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -48,7 +95,10 @@ public partial class RomSetup : GameWindow
             Title = title,
             Filters = ["*.smc,*.sfc,*.zip ; ROM files"]
         };
-        AddChild(dialog);
+        // It has a dark background of its own. A node that is not a control keeps the colors of this window from it.
+        var apart = new Node();
+        AddChild(apart);
+        apart.AddChild(dialog);
         browse.Pressed += () => dialog.PopupCenteredRatio();
         dialog.FileSelected += path => field.Text = path;
     }
@@ -82,7 +132,7 @@ public partial class RomSetup : GameWindow
                 if (IsInstanceValid(this))
                 {
                     _progress.Value = 100;
-                    GetParent().QueueFree();
+                    GetParent().GetParent().QueueFree();
                     open(folder);
                 }
             }

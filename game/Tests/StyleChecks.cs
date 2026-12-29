@@ -224,7 +224,8 @@ public partial class InputCheck
         Check(frame is FrameBox, $"No look in {where}");
         var inside = place.GrowIndividual(
             -frame.GetMargin(Side.Left), -frame.GetMargin(Side.Top), -frame.GetMargin(Side.Right), -frame.GetMargin(Side.Bottom)).Grow(0.5f);
-        foreach (var label in LabelsIn(window))
+        // The dialogs are windows of their own.
+        foreach (var label in LabelsIn(window).Where(label => label.GetWindow() == window.GetWindow()))
         {
             var text = label.GetGlobalRect();
             // Those of a list may be further down, but not to a side.
@@ -236,6 +237,104 @@ public partial class InputCheck
             Check(
                 label.Size.X >= label.GetMinimumSize().X && label.Size.Y >= label.GetMinimumSize().Y && !label.ClipText,
                 $"\"{label.Text}\" is cut in {where}");
+        }
+    }
+
+    /// <summary>With either color, the letters stand out from what they are on: their edge, or the background if they have none.</summary>
+    private async Task CheckLetters()
+    {
+        DeleteSettings();
+        await OpenTitle();
+        var menu = Screens.Title!.Menu;
+        using var picture = PictureFile.Load(Path.Combine(DataFolder, "windows", "menu-plain.png"), new Vector2I(88, 56));
+        using var pixels = picture.GetImage();
+        // All the tones of the pattern, inside the border.
+        var backgrounds = Enumerable.Range(16, 88 - 32).SelectMany(x => Enumerable.Range(16, 56 - 32).Select(y => pixels.GetPixel(x, y))).Distinct().ToArray();
+        Check(backgrounds.Length > 1);
+        foreach (var letters in Enum.GetValues<LetterColor>())
+        {
+            Screens.Style!.UseLetters(letters);
+            CheckContrast(menu.Theme, backgrounds, letters.ToString());
+            CheckContrast(SetupStyle.Create(letters), [SetupStyle.Paper, SetupStyle.Grain], $"{letters}, when it asks for the ROMs");
+        }
+
+        // The windows with the color of a side do not change.
+        var unit = Screens.Style!.ThemeOf(WindowLook.Unit, Allegiance.Enemy);
+        var before = unit.GetColor("font_color", nameof(Label));
+        Screens.Style.UseLetters(LetterColor.White);
+        Check(unit.GetColor("font_color", nameof(Label)) == before);
+
+        void CheckContrast(Theme theme, Color[] behind, string where)
+        {
+            var hasEdge = theme.GetConstant("outline_size", nameof(Label)) > 0;
+            foreach (var background in behind)
+            {
+                var around = hasEdge ? theme.GetColor("font_outline_color", nameof(Label)) : background;
+                foreach (var style in new[] { nameof(Label), WindowStyle.Dim, WindowStyle.Problem })
+                {
+                    var color = theme.GetColor("font_color", style);
+                    // What the WCAG asks for a normal text.
+                    Check(Contrast(color, around) >= 4.5f, $"The contrast of {style} is {Contrast(color, around):F2} in {where}");
+                    var dimmed = Contrast(background.Lerp(color, WindowStyle.DimmedRow), background.Lerp(around, WindowStyle.DimmedRow));
+                    Check(dimmed >= 3, $"The contrast of {style} is {dimmed:F2} in a dimmed row, in {where}");
+                }
+            }
+        }
+
+        static float Contrast(Color one, Color other) =>
+            Math.Max(LightOf(one), LightOf(other)) / Math.Min(LightOf(one), LightOf(other));
+    }
+
+    /// <summary>With what Godot's own controls look at, unlike the actions of the game.</summary>
+    private static InputEventKey Pressing(Key key) => new() { Keycode = key, PhysicalKeycode = key };
+
+    private static float LightOf(Color color) => color.SrgbToLinear().Luminance + 0.05f;
+
+    /// <summary>The window that asks for the ROMs is in the middle of the screen, and says all that it has to.</summary>
+    private async Task CheckRomScreen()
+    {
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await OpenTitle();
+            var main = GetChildren().OfType<Main>().Single();
+            Screens.Free();
+            main.Setup("Expected Japanese 1.0 and optional Project Naga. Check files and write access, then retry.\nIt could not be read.");
+            await Frames(3);
+            var setup = main.FindChildren("*", "PanelContainer", true, false).OfType<RomSetup>().Single();
+            var screen = GetViewport().GetVisibleRect();
+            Check((setup.GetGlobalRect().GetCenter() - screen.GetCenter()).Length() <= 1, $"It is at {setup.GetGlobalRect()} in {screen}");
+            Check(main.GetChildren().OfType<PixelPanel>().Single().GetGlobalRect() == screen);
+            CheckStyled(setup, $"what asks for the ROMs, {size}");
+
+            // Longer than the screen.
+            var message = LabelsIn(setup).Single(label => label.Text.EndsWith("It could not be read."));
+            message.SetGameText($"Could not find a part of the path '/{string.Concat(Enumerable.Repeat("a-folder/", 200))}game.zip'.");
+            await Frames(3);
+            Check(screen.Encloses(setup.GetGlobalRect()) && (setup.GetGlobalRect().GetCenter() - screen.GetCenter()).Length() <= 1,
+                $"With a long message it is at {setup.GetGlobalRect()} in {screen}");
+            var scroll = (ScrollContainer)message.GetParent();
+            Check(message.Size.Y > scroll.Size.Y);
+            // From the button above, with the keys and with the D-pad, and back.
+            setup.FindChildren("*", "Button", true, false).Cast<Button>().Single(button => button.Text == "Extract data").GrabFocus();
+            await Tap(Pressing(Key.Down));
+            Check(scroll.HasFocus() && scroll.ScrollVertical == 0 && IsMarked());
+            await Tap(Pressing(Key.Down));
+            var line = scroll.ScrollVertical;
+            Check(line > 0);
+            await Tap(new InputEventJoypadButton { ButtonIndex = JoyButton.DpadDown });
+            Check(scroll.ScrollVertical == 2 * line);
+            await Tap(Pressing(Key.Pagedown));
+            Check(scroll.ScrollVertical > 3 * line);
+            await Tap(Pressing(Key.End));
+            Check(
+                scroll.HasFocus() && Math.Abs(message.GetGlobalRect().End.Y - scroll.GetGlobalRect().End.Y) <= 1,
+                $"The message ends at {message.GetGlobalRect().End.Y}, and its place at {scroll.GetGlobalRect().End.Y}");
+            await Tap(Pressing(Key.Home));
+            await Tap(Pressing(Key.Up));
+            Check(scroll.ScrollVertical == 0 && !scroll.HasFocus() && !IsMarked());
+
+            bool IsMarked() => ((Control)scroll.GetParent()).GetThemeStylebox("panel") is StyleBoxFlat { BorderWidthTop: > 0 };
         }
     }
 

@@ -140,6 +140,14 @@ public partial class GameWindow : PixelPanel
         return label;
     }
 
+    /// <param name="style">One of those of <see cref="WindowStyle"/>.</param>
+    protected static Label Styled(string text, int size, string style)
+    {
+        var label = Text(text, size);
+        label.ThemeTypeVariation = style;
+        return label;
+    }
+
     /// <summary>Two texts, one at each end of the line.</summary>
     protected static HBoxContainer Pair(string name, string value, Color? valueColor = null, int size = SmallText)
     {
