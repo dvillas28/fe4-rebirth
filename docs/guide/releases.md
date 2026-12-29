@@ -32,10 +32,12 @@ You need, besides the development setup:
 
 ```sh
 mkdir -p build/android
-dotnet build FE4.slnx
-godot --headless --path game --import
-godot --headless --path game --export-debug "Android arm64" "$PWD/build/android/FE4.apk"
+tools/heavy.py dotnet build FE4.slnx
+tools/heavy.py godot --headless --path game --import
+tools/heavy.py godot --headless --path game --export-debug "Android arm64" "$PWD/build/android/FE4.apk"
 ```
+
+`tools/heavy.py` waits if another worktree is running something heavy.
 
 One `ERROR` is expected, `No project icon specified`: the project has no icon, so the app gets the one of Godot. Any other means that the export failed.
 
