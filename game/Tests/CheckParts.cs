@@ -216,7 +216,11 @@ public partial class InputCheck
     private async Task CheckForecastStylePart() => await Run(CheckForecastInPlace);
 
     /// <summary>That the forecast covers nobody who fights.</summary>
-    private async Task CheckForecastAttacksPart() => await Run(CheckForecastSeesBoth);
+    private async Task CheckForecastAttacksPart()
+    {
+        await Run(CheckForecastSeesBoth);
+        await Run(CheckForecastAfterChanges);
+    }
 
     /// <summary>The same wherever the camera is.</summary>
     private async Task CheckForecastPlacesPart() => await Run(CheckForecastPlaces);

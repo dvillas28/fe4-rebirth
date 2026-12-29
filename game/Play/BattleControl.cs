@@ -1161,10 +1161,16 @@ public partial class BattleControl : Node
         Place(_forecast, PlaceForecast);
     }
 
-    private void PlaceForecast(ForecastWindow forecast) => forecast.PlaceAway(
-        _map.BodyOf(VectorOf(State.Unit(_attack.TargetId).Position)),
-        _map.BodyOf(VectorOf(_attack.Destination)),
-        [.. AttacksOnTarget.Select(attack => _map.BodyOf(VectorOf(attack.Destination)))]);
+    private void PlaceForecast(ForecastWindow forecast)
+    {
+        var target = VectorOf(State.Unit(_attack.TargetId).Position);
+        // It also brings the camera, because a smaller screen may have left them out.
+        _map.Cursor.PlaceAt(target);
+        forecast.PlaceAway(
+            _map.BodyOf(target),
+            _map.BodyOf(VectorOf(_attack.Destination)),
+            [.. AttacksOnTarget.Select(attack => _map.BodyOf(VectorOf(attack.Destination)))]);
+    }
 
     /// <summary>The attacks on the target shown, one for each weapon that reaches it.</summary>
     private AttackChoice[] AttacksOnTarget => [.. _attacks.Where(attack => attack.TargetId == _attack.TargetId)];
@@ -1190,8 +1196,6 @@ public partial class BattleControl : Node
     private void ShowAttack(AttackChoice attack)
     {
         _attack = attack;
-        var target = VectorOf(State.Unit(attack.TargetId).Position);
-        _map.Cursor.PlaceAt(target);
         if (_isDirect)
         {
             ShowGoing(attack.Destination);

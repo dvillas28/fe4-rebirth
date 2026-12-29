@@ -220,6 +220,55 @@ public partial class InputCheck
         DeleteSettings();
     }
 
+    /// <summary>
+    /// If the screen becomes smaller, both are still in it and in sight. A click on another enemy only moves the forecast if it has to.
+    /// </summary>
+    private async Task CheckForecastAfterChanges()
+    {
+        var (from, left, right) = (new Vector2I(48, 14), new Vector2I(47, 14), new Vector2I(49, 14));
+        foreach (var place in Enum.GetValues<ForecastPlace>())
+        {
+            GetWindow().Size = new Vector2I(1680, 720);
+            UseForecast(place, showsOutcome: true);
+            await OpenGame();
+            var mouse = new Mouse(this);
+            var state = _map.Battle.State;
+            var foes = state.Units.Where(unit => unit.Army == 1).Take(2).ToArray();
+            Restart(state.WithUnits(
+            [
+                state.Unit(0) with { Position = TileOf(from) },
+                foes[0] with { Position = TileOf(left) },
+                foes[1] with { Position = TileOf(right) },
+            ]));
+            CenterOn(from);
+            await mouse.Choose(from);
+            await mouse.Choose(left);
+            await Frames(1);
+            var start = PlacesOfForecast;
+            foreach (var target in new[] { right, left })
+            {
+                await mouse.ChangeTarget(true, target);
+                await Frames(1);
+                Check(_map.Cursor.Tile == target && PlacesOfForecast.SequenceEqual(start), $"The forecast moved with a click on {target}, in {place}");
+                CheckSeen(target, AttackerTile, $"{place}, after a click on {target}");
+            }
+
+            foreach (var center in new Vector2I[] { new(36, 14), new(58, 14), new(48, 10), new(48, 18) })
+            {
+                GetWindow().Size = new Vector2I(1680, 720);
+                await Frames(3);
+                CenterOn(center);
+                GetWindow().Size = new Vector2I(640, 360);
+                await Frames(3);
+                CheckSeen(left, AttackerTile, $"{place}, smaller, from {center}");
+            }
+        }
+
+        DeleteSettings();
+
+        void CenterOn(Vector2I tile) => _map.Camera.CenterOn((tile.X + 0.5) * MapFrame.TileSize, (tile.Y + 0.5) * MapFrame.TileSize);
+    }
+
     /// <summary>The same wherever the map lets the camera be, with every zoom and in every size.</summary>
     private async Task CheckForecastPlaces()
     {
@@ -302,6 +351,8 @@ public partial class InputCheck
     {
         var wrong = WhatForecastHides(target, attacker);
         Check(wrong is null, $"{wrong}, in {where}");
+        var screen = GetViewport().GetVisibleRect();
+        Check(new[] { target, attacker }.All(tile => screen.Encloses(_map.BodyOf(tile))), $"{target} or {attacker} is out of the screen in {where}");
     }
 
     /// <summary>
