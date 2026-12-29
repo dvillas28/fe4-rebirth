@@ -2,6 +2,7 @@ using Fe4.Extractor;
 using Fe4.Game.Play;
 using Fe4.Game.Style;
 using Godot;
+using FileAccess = Godot.FileAccess;
 
 namespace Fe4.Game;
 
@@ -20,8 +21,11 @@ public partial class RomSetup : GameWindow
     private readonly ScrollContainer _message;
     private readonly Label _status = Styled("", WindowStyle.SmallText, WindowStyle.Problem);
     private readonly Button _start = new() { Text = "Extract data" };
+    // Only on a phone.
+    private readonly List<PhoneRom>? _phoneRoms;
 
-    public RomSetup()
+    /// <param name="onPhone">Whether the system chooses the files. It gives an address that only Godot can read, and not a path.</param>
+    public RomSetup(bool onPhone = false)
     {
         ThemeTypeVariation = WindowStyle.Window;
         Theme = SetupStyle.Create(GameSettings.Load().Letters);
@@ -32,8 +36,18 @@ public partial class RomSetup : GameWindow
         Lines.AddThemeConstantOverride("separation", 12);
         Lines.AddChild(Text("Prepare game data", WindowStyle.TitleText));
         Lines.AddChild(Styled("Choose your cartridge files (.smc, .sfc or .zip).", WindowStyle.SmallText, WindowStyle.Dim));
-        AddPicker("Japanese 1.0", _japanese);
-        AddPicker("Project Naga · optional English text", _english);
+        const string japanese = "Japanese 1.0";
+        const string english = "Project Naga · optional English text";
+        if (onPhone)
+        {
+            _phoneRoms = [AddPhonePicker(japanese, SupportedRoms.Japanese), AddPhonePicker(english, SupportedRoms.English)];
+        }
+        else
+        {
+            AddPicker(japanese, _japanese);
+            AddPicker(english, _english);
+        }
+
         Lines.AddChild(_start);
         Lines.AddChild(_progress);
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -76,17 +90,81 @@ public partial class RomSetup : GameWindow
         }
     }
 
-    private void AddPicker(string title, LineEdit field)
+    private Button AddRow(string title, LineEdit field)
     {
         Lines.AddChild(Text(title, WindowStyle.LargeText));
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 10);
         Lines.AddChild(row);
-        field.ClearButtonEnabled = true;
         field.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(field);
         var browse = new Button { Text = "Browse…" };
         row.AddChild(browse);
+        return browse;
+    }
+
+    private PhoneRom AddPhonePicker(string title, Func<Rom, string, Rom> check)
+    {
+        var rom = new PhoneRom(check);
+        rom.Browse = AddRow(title, rom.Field);
+        rom.Browse.Pressed += () =>
+        {
+            // Without a filter, because Android does not know the type of a ROM and would not let choose it.
+            var error = DisplayServer.FileDialogShow(title, "", "", false, DisplayServer.FileDialogMode.OpenFile, [],
+                Callable.From((bool chosen, string[] paths, int _) =>
+                {
+                    if (chosen && paths.Length == 1 && IsInstanceValid(this))
+                    {
+                        Choose(rom, paths[0]);
+                    }
+                }));
+            if (error != Error.Ok)
+            {
+                _status.SetGameText($"The files of the phone could not be opened ({error}). Retry.");
+            }
+        };
+        return rom;
+    }
+
+    /// <summary>What the file of the first ROM, or of the optional one, does on a phone.</summary>
+    internal void Choose(bool optional, string path) => Choose(_phoneRoms![optional ? 1 : 0], path);
+
+    /// <summary>Reads the file at once, because the permission to do it can end with the game, and says if it is not the ROM.</summary>
+    private void Choose(PhoneRom rom, string path)
+    {
+        try
+        {
+            rom.Set(null);
+            rom.Set(rom.Check(Rom.Read(ReadFile(path)), "This file"));
+            _status.SetGameText("");
+        }
+        catch (Exception error)
+        {
+            _status.SetGameText(error.Message);
+        }
+    }
+
+    private static byte[] ReadFile(string path)
+    {
+        // In this thread, because one of .NET that uses Android has to say so before it ends.
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read)
+            ?? throw new IOException($"The file could not be read ({FileAccess.GetOpenError()}). Copy it to the phone and choose it again.");
+        var length = file.GetLength();
+        if (length > Rom.MaxFileSize)
+        {
+            throw new RomException("This file is too large to be a SNES ROM.");
+        }
+
+        var bytes = file.GetBuffer((long)length);
+        return bytes.Length > 0 && (ulong)bytes.Length == length
+            ? bytes
+            : throw new IOException("The file could not be read whole. Copy it to the phone and choose it again.");
+    }
+
+    private void AddPicker(string title, LineEdit field)
+    {
+        field.ClearButtonEnabled = true;
+        var browse = AddRow(title, field);
         var dialog = new FileDialog
         {
             Access = FileDialog.AccessEnum.Filesystem,
@@ -109,13 +187,13 @@ public partial class RomSetup : GameWindow
         {
             var japanese = _japanese.Text;
             var english = _english.Text;
-            if (string.IsNullOrWhiteSpace(japanese))
+            if (_phoneRoms is null ? string.IsNullOrWhiteSpace(japanese) : _phoneRoms[0].Rom is null)
             {
                 _status.SetGameText("Choose the Japanese 1.0 ROM to continue.");
                 return;
             }
 
-            _start.Disabled = true;
+            SetBusy(true);
             _status.SetGameText("Extracting game data…");
             var progress = new Progress<int>(value =>
             {
@@ -127,7 +205,16 @@ public partial class RomSetup : GameWindow
             try
             {
                 var folder = await Task.Run(() => data.Install(path =>
-                    Extraction.Run(japanese, path, string.IsNullOrWhiteSpace(english) ? null : english, progress)));
+                {
+                    if (_phoneRoms is [{ Rom: { } rom }, var optional])
+                    {
+                        Extraction.Run(rom, path, optional.Rom, progress);
+                    }
+                    else
+                    {
+                        Extraction.Run(japanese, path, string.IsNullOrWhiteSpace(english) ? null : english, progress);
+                    }
+                }));
                 if (IsInstanceValid(this))
                 {
                     _progress.Value = 100;
@@ -139,11 +226,45 @@ public partial class RomSetup : GameWindow
             {
                 if (IsInstanceValid(this))
                 {
-                    _start.Disabled = false;
+                    SetBusy(false);
                     _progress.Value = 0;
-                    _status.SetGameText($"Expected Japanese 1.0 and optional Project Naga. Check files and write access, then retry.\n{error.Message}");
+                    _status.SetGameText(_phoneRoms is null
+                        ? $"Expected Japanese 1.0 and optional Project Naga. Check files and write access, then retry.\n{error.Message}"
+                        : DataInstallation.IsDiskFull(error)
+                        ? "There is not enough space on the phone. Free at least 200 MB and retry."
+                        : $"The data could not be extracted. Retry.\n{error.Message}");
                 }
             }
         };
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _start.Disabled = busy;
+        foreach (var rom in _phoneRoms ?? [])
+        {
+            rom.Browse.Disabled = busy;
+        }
+    }
+
+    /// <summary>A ROM that is chosen on a phone. It stays in memory, so nothing has to be copied or deleted.</summary>
+    private sealed class PhoneRom(Func<Rom, string, Rom> check)
+    {
+        public Func<Rom, string, Rom> Check { get; } = check;
+
+        /// <summary>Only shows if there is one. To write in it would bring the keyboard.</summary>
+        public LineEdit Field { get; } = new() { Text = NotChosen, Editable = false, FocusMode = FocusModeEnum.None, MouseFilter = MouseFilterEnum.Ignore };
+
+        public Button Browse { get; set; } = null!;
+
+        public Rom? Rom { get; private set; }
+
+        private const string NotChosen = "Not chosen";
+
+        public void Set(Rom? rom)
+        {
+            Rom = rom;
+            Field.Text = rom is null ? NotChosen : "Ready";
+        }
     }
 }

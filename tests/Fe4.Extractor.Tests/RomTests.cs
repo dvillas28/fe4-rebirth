@@ -64,6 +64,25 @@ public class RomTests
         WithZip(["game.smc"], path => Assert.Throws<RomException>(() => SupportedRoms.OpenJapanese(path)));
     }
 
+    [Fact]
+    public void FilesWithoutANameAreReadByWhatTheyHave()
+    {
+        Assert.Equal(new Rom(Image()).Sha1, Rom.Read(Image()).Sha1);
+        WithZip(["readme.txt", "game.smc"], path => Assert.Equal(new Rom(Image()).Sha1, Rom.Read(File.ReadAllBytes(path)).Sha1));
+        WithZip(["one.smc", "two.sfc"], path => Assert.Throws<RomException>(() => Rom.Read(File.ReadAllBytes(path))));
+        Assert.Throws<InvalidDataException>(() => Rom.Read("PK\x03\x04 that is not a ZIP"u8.ToArray()));
+    }
+
+    [Fact]
+    public void WrongRomSaysWhatWasExpected()
+    {
+        var rom = new Rom(Image());
+        var japanese = Assert.Throws<RomException>(() => SupportedRoms.Japanese(rom, "This file"));
+        Assert.Contains("This file is not the Japanese 1.0 ROM", japanese.Message);
+        Assert.Contains(SupportedRoms.JapaneseSha1, japanese.Message);
+        Assert.Contains(SupportedRoms.ProjectNagaSha1, Assert.Throws<RomException>(() => SupportedRoms.English(rom, "This file")).Message);
+    }
+
     private static byte[] Image()
     {
         var image = new byte[BankSize];

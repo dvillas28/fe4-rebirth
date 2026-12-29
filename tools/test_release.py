@@ -77,6 +77,10 @@ class InspectionTests(unittest.TestCase):
             with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "Unexpected Microsoft.DiaSymReader"):
                 verify(windows_package(**extra), "windows")
 
+    def test_library_of_another_platform(self):
+        with self.assertRaisesRegex(ValueError, "libfe4spc.so is for another platform"):
+            verify(windows_package(**{"libfe4spc.so": b"x"}), "windows")
+
     def test_remove_symbol_reader(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)

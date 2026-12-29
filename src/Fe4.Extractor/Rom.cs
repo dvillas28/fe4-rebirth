@@ -10,7 +10,7 @@ public sealed class RomException(string message) : Exception(message);
 public sealed class Rom
 {
     private const int CopierHeaderSize = 512;
-    private const int MaxFileSize = 16 * 1024 * 1024;
+    public const int MaxFileSize = 16 * 1024 * 1024;
     private static readonly string[] Extensions = [".smc", ".sfc"];
 
     private readonly byte[] _data;
@@ -31,13 +31,31 @@ public sealed class Rom
             return new Rom(File.ReadAllBytes(path));
         }
 
-        using var zip = ZipFile.OpenRead(path);
+        using var file = File.OpenRead(path);
+        return OnlyRomOf(file, path);
+    }
+
+    /// <summary>Reads what a ROM file has, or a ZIP that holds exactly one. For when there is no name to tell which it is.</summary>
+    public static Rom Read(byte[] file)
+    {
+        if (!file.AsSpan().StartsWith("PK\x03\x04"u8))
+        {
+            return new Rom(file);
+        }
+
+        using var stream = new MemoryStream(file, writable: false);
+        return OnlyRomOf(stream, "The ZIP");
+    }
+
+    private static Rom OnlyRomOf(Stream file, string name)
+    {
+        using var zip = new ZipArchive(file);
         var roms = zip.Entries
             .Where(entry => Extensions.Contains(Path.GetExtension(entry.Name).ToLowerInvariant()))
             .ToList();
         if (roms.Count != 1)
         {
-            throw new RomException($"{path} must hold exactly one .smc or .sfc file, but holds {roms.Count}.");
+            throw new RomException($"{name} must hold exactly one .smc or .sfc file, but holds {roms.Count}.");
         }
 
         if (roms[0].Length > MaxFileSize)

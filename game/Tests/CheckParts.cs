@@ -195,6 +195,7 @@ public partial class InputCheck
         await Run(CheckWindowsInAnotherSize);
         await Run(CheckLetters);
         await Run(CheckRomScreen);
+        await Run(CheckPhoneRomScreen);
     }
 
     /// <summary>The same for the conversations and what a fight shows.</summary>
