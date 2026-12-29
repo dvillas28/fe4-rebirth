@@ -2,6 +2,40 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: el juego abre en un teléfono Android (DAN-81)
+
+**Caso:** un APK de prueba se instala en el Galaxy S23 del autor, con Android 16, y muestra la pantalla que pide las ROMs. Con los datos ya extraídos, el prólogo se puede jugar.
+
+**Pasos**
+
+1. Exportar con el preset `Android arm64`, como explica [la guía](guide/releases.md#try-it-on-android), e instalar con `adb install`.
+2. Abrir la app, tocar *Extract data* sin elegir una ROM y apretar *Atrás*. Cerrarla y abrirla cinco veces más.
+3. Copiar `extracted/` a la carpeta privada de la app con `adb` y `run-as`, comparar la suma MD5 de cada archivo y crear `current-v10` a mano.
+4. Empezar una partida con toques simulados por `adb`: saltar la escena, abrir un castillo, mover una unidad, arrastrar el mapa, cambiar *Display*, guardar, terminar el turno y seguir la escena hasta el combate de Midir. Pasar la app a segundo plano y volver. Cerrarla y elegir *Continue*.
+5. El autor escucha el sonido, juzga el tamaño de los textos, aprieta *Atrás* en el mapa y abre *Browse…*.
+
+**Esperado:** la app abre y pide las ROMs. Lo demás se prueba para saber qué falta.
+
+**Obtenido**
+
+- La app abre al primer intento y pide las ROMs. El toque funciona como un clic.
+- El APK pesa 49,7 MB. Instalada ocupa unos 120 MB, más 133 MB de datos, y usa entre 580 y 630 MB de memoria.
+- La primera vez, Android tardó 3,8 s en darla por dibujada. En las cinco siguientes, la primera ventana salió en 0,34 a 0,38 s, y el motor terminó de iniciar los gráficos cerca de 1,1 s después de nacer el proceso. No se midió hasta ver la pantalla de las ROMs.
+- Los 433 archivos copiados son idénticos y el prólogo se juega. Los diálogos y los retratos aparecen, el combate de la escena termina con Midir en 0, y la partida guardada abre después de cerrar la app.
+- Se midieron 126 cuadros seguidos en 16 momentos. En 14 fueron de 112 a 120 por segundo. En los otros dos, al mover una unidad y en un diálogo, 59 y 74. El cuadro más lento tomó 67 ms.
+- El registro de la app, revisado hasta el turno enemigo y al continuar la partida, no tiene errores de Godot ni excepciones de C#. El del combate no se guardó.
+- El sonido se oye bien, según el autor.
+
+**Lo que falta para jugar en un teléfono**
+
+- *Atrás* cierra el juego, también en el mapa, sin preguntar.
+- El juego parte con *Display* en *Window*, y en Android eso muestra las barras del sistema. Con *Full screen* desaparecen, y el ajuste se conserva.
+- Si un arrastre termina en el borde de la pantalla, el mapa sigue moviéndose solo hasta su límite: para el juego, el mouse quedó ahí.
+- Los textos son algo más pequeños de lo que el autor prefiere.
+- *Browse…* muestra carpetas, pero no se comprobó que aparezcan las ROMs ni que se puedan abrir. El autor prefiere el selector de archivos de Android.
+- No se extrajeron datos en el teléfono. El APK lleva `libfe4spc.so`, que hace falta para extraer el audio, compilada para Linux x86-64, así que ahí no puede cargar.
+- No se probaron otros teléfonos, dos dedos a la vez, un control, sesiones largas ni un APK de *release*.
+
 ## 2026-12-29: la versión v0.3.1 y las imágenes del README (DAN-190)
 
 **Caso:** quien viene de `v0.3.0` tiene que extraer los datos una vez y conserva sus partidas y sus ajustes. Las imágenes del README muestran el juego tal como es.

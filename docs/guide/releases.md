@@ -39,6 +39,14 @@ godot --headless --path game --export-debug "Android arm64" "$PWD/build/android/
 
 One `ERROR` is expected, `No project icon specified`: the project has no icon, so the app gets the one of Godot. Any other means that the export failed.
 
+To try it on a phone with *USB debugging* turned on:
+
+```sh
+adb install build/android/FE4.apk
+```
+
+The app opens on the screen that asks for the ROMs. On the phone it was tried on, a Galaxy S23 with Android 16, the prologue also ran once the extracted data was copied by hand to its private folder. The test is in [PRUEBAS.md](../PRUEBAS.md), with what is still missing to play on a phone. `adb uninstall io.github.dvillas28.fe4rebirth` removes the app with its data and its saved games.
+
 Keep `runnable=false` in this preset. With `true`, Godot looks for phones in the background and prints an `ERROR` on closing, and `tools/release.py` then refuses to build the Linux and Windows packages.
 
 ## Release packages
