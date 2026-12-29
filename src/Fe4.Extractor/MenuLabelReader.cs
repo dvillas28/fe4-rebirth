@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Fe4.Extractor;
 
 /// <summary>Reads the names that Project Naga's menus show, which are pictures made with the ROM's own letters.</summary>
@@ -71,6 +73,20 @@ public sealed class MenuLabelReader
     public string ReadLine(int pictureOffset, int tilesPerRow, int firstTile, int tiles, bool startsSentence)
     {
         var line = ReadColumns(pictureOffset + firstTile * BytesPerTile, tiles, tilesPerRow * BytesPerTile);
+        return ReadLine(line, startsSentence, $"0x{pictureOffset:X}, tile {firstTile}");
+    }
+
+    /// <summary>
+    /// The same, for a line whose tiles go in pairs, each one with the one below. It can have names in the middle: "l" only starts a word
+    /// before a vowel, so before anything else it is "I".
+    /// </summary>
+    public string ReadColumnPairs(int pictureOffset, int columns, bool startsSentence) => Regex.Replace(
+        ReadLine(ReadColumns(pictureOffset, columns, BytesPerTile, GlyphTiles * BytesPerTile), startsSentence, $"0x{pictureOffset:X}"),
+        @"(?<!\S)l(?![aeiouy])",
+        "I");
+
+    private string ReadLine(Column[] line, bool startsSentence, string place)
+    {
         if (line.All(column => column == default))
         {
             return "";
@@ -81,7 +97,7 @@ public sealed class MenuLabelReader
         return readings.Count == 1
             ? readings[0].Trim()
             : throw new RomException(
-                $"the line at 0x{pictureOffset:X}, tile {firstTile}, "
+                $"the line at {place}, "
                 + (readings.Count == 0
                     ? "has something that is not a known letter."
                     : $"can be read as '{readings[0]}' or '{readings[1]}'."));
@@ -141,17 +157,17 @@ public sealed class MenuLabelReader
             : throw new RomException($"The letter '{letter}' of the English font does not fit its width of {advance}.");
     }
 
-    private Column[] ReadColumns(int offset, int tiles, int bytesToLowerHalf)
+    private Column[] ReadColumns(int offset, int tiles, int bytesToLowerHalf, int bytesToNextTile = BytesPerTile)
     {
         var columns = new Column[tiles * TileSize];
         for (var half = 0; half < LabelHeight / TileSize; half++)
         {
-            var data = _rom.FileBytes(offset + half * bytesToLowerHalf, tiles * BytesPerTile);
+            var data = _rom.FileBytes(offset + half * bytesToLowerHalf, (tiles - 1) * bytesToNextTile + BytesPerTile);
             for (var x = 0; x < columns.Length; x++)
             {
                 for (var y = 0; y < TileSize; y++)
                 {
-                    var row = x / TileSize * BytesPerTile + y * 2;
+                    var row = x / TileSize * bytesToNextTile + y * 2;
                     var bit = TileSize - 1 - x % TileSize;
                     var color = (data[row] >> bit & 1) | (data[row + 1] >> bit & 1) << 1;
                     columns[x] = columns[x].With(color, half * TileSize + y);

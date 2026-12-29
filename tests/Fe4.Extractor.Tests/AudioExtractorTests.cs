@@ -68,7 +68,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
             [
                 "text", "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
                 "menu-switch", "menu-open", "accept", "save-write", "invalid", "status-down", "status-up",
-                "minimap-open", "minimap-close", "title-fade", "title-flash", "title-intro", "title-weapons", "title-name",
+                "minimap-open", "minimap-close", "title-fade", "title-flash", "title-intro", "jugdral-history", "title-weapons", "title-name",
                 "unit-previous", "unit-next", "transaction",
                 "hit", "ranged", "fatal", "no-damage", "dodge", "critical", "skill",
                 "cry-1", "cry-2", "cry-3", "raid", "destroyed", "fire-launch", "fire-impact",
@@ -114,6 +114,23 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
                     }
                 }
             }
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(0xF7988B)] // How the history starts to load its song.
+    [InlineData(0xF79890)] // And how it plays it.
+    [InlineData(0xF7A68D)] // The first part of the song.
+    public void AnUnknownSongOfTheHistoryStopsTheExtraction(int address)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            Assert.Throws<RomException>(() => new AudioExtractor(fixture.Damaged(address, 0x7D)).SaveHistory(folder.FullName));
         }
         finally
         {

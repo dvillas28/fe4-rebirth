@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compares the extracted English names and descriptions with the pictures and texts of the Project Naga ROM.
+"""Compares the extracted English names, descriptions and history of Jugdral with the pictures and texts of the Project Naga ROM.
 
 Usage: compare_english_names.py <English ROM> [extracted folder]
 
@@ -58,6 +58,13 @@ SKILL_NUMBERS = {
 }
 SKILL_COUNT = 31
 ARMY_NAMES = (0x03D8E8, 0x505000, 55)
+# The rows of the history: a drawing, a year and where the record of its text is in its bank. A record starts with the size of its picture, which has
+# two tiles for each column, and where it is.
+HISTORY, HISTORY_RECORDS, HISTORY_COUNT = 0x11B34C, 0x110000, 54
+HISTORY_TITLE = 0xFF
+HISTORY_TOP = 224
+# The only word of the history that starts with a capital I.
+HISTORY_CAPITALS = {"Isaach."}
 
 
 class Rom:
@@ -235,6 +242,31 @@ def compare_armies(rom, folder, result):
     return len(armies)
 
 
+def compare_history(rom, folder, result):
+    """Draws each line again. Where it starts in the screen is compared with the game, by compare_opening_with_game.py."""
+    lines = json.loads((folder / "opening/opening.json").read_text(encoding="utf-8"))["history"]["english"]["lines"]
+    rows = [[rom.number(HISTORY + i * 6 + field, 2) for field in (0, 2, 4)] for i in range(HISTORY_COUNT + 1)]
+    result.check("the history", rows[-1][0] == 0xFFFF, "it does not end where it should")
+    shown = [(i, year, record) for i, (_, year, record) in enumerate(rows[:-1]) if year == HISTORY_TITLE or record]
+    result.check("the history", len(shown) == len(lines), f"{len(lines)} lines, and {len(shown)} in the ROM")
+    for line, (i, year, record) in zip(lines, shown):
+        where, text = f"the history, row {i}", line["text"]
+        result.check(where, line["y"] == HISTORY_TOP + i * 16, f"it is at {line['y']}")
+        if year == HISTORY_TITLE:
+            # It has letters of its own, and compare_opening_with_game.py compares its picture.
+            continue
+        result.check(where, line.get("year", 0) == year, f"the year is {year}")
+        size, picture = rom.number(HISTORY_RECORDS + record, 2), rom.number(HISTORY_RECORDS + record + 2, 3)
+        shown_pixels = rom.pixels([[picture + (column * 2 + half) * 16 for column in range(size // 32)] for half in range(2)])
+        left = min(x for x, _ in shown_pixels)
+        drawn = rom.draw(text)
+        first = min(x for x, _ in drawn)
+        result.check(where, {(x + left - first, y): color for (x, y), color in drawn.items()} == shown_pixels, f"{text!r} is not what the picture shows")
+        for word in text.split(" "):
+            result.check(where, not word.startswith("l") and ("I" not in word or word in HISTORY_CAPITALS), f"{word!r} has an I or an l that may be the other")
+    return len(lines)
+
+
 def compare_texts(rom, characters, classes, items, result):
     for index, row in enumerate(characters[:63]):
         text = rom.text(0x505C00 + index * 16)
@@ -264,7 +296,7 @@ def main():
     folder = Path(sys.argv[2] if len(sys.argv) == 3 else "extracted")
     data = {group: json.loads((folder / f"{group}.json").read_text(encoding="utf-8")) for group in GROUPS}
 
-    pictures, texts, descriptions, armies = Comparison(), Comparison(), Comparison(), Comparison()
+    pictures, texts, descriptions, armies, history = (Comparison() for _ in range(5))
     for group, rows in data.items():
         compare_pictures(rom, group, rows, pictures)
         print(f"{group}: {len(rows)} names, {len({row.get('englishName') for row in rows})} different")
@@ -275,7 +307,9 @@ def main():
     print(f"descriptions: {sum('englishDescription' in row for row in data['items'])} items and {len(skills)} skills")
     print(f"armies: {compare_armies(rom, folder, armies)}")
 
-    results = {"pictures": pictures, "texts": texts, "descriptions": descriptions, "armies": armies}
+    print(f"history: {compare_history(rom, folder, history)} lines")
+
+    results = {"pictures": pictures, "texts": texts, "descriptions": descriptions, "armies": armies, "history": history}
     for name, result in results.items():
         print(f"{name}: {result.count} checks, {len(result.mismatches)} mismatches")
         for mismatch in result.mismatches:
