@@ -127,6 +127,29 @@ function parts.castle()
     assert(town, "The town does not come back from " .. shop[1])
     pause(60)
   end
+  -- Back in the courtyard, the fourth command.
+  tap("b", 200)
+  tap("a", 60)
+  for _ = 1, 3 do tap("right", 20) end
+  tap("a", 150)
+  shoot("class-change")
+end
+
+parts["castle-marks"] = function()
+  pause(60)
+  enterCastle()
+  -- wCastleCursorState, as when choosing who gets the gold. Sigurd is alone, so the original does not offer it.
+  emu.writeWord(0x891, 5, workRam)
+  pause(2)
+  shootMany("target", 4, 8)
+  emu.writeWord(0x891, 0, workRam)
+  pause(10)
+  tap("a", 60)
+  tap("a", 120)
+  tap("a", 130)
+  shoot("shop")
+  tap("b", 130)
+  shootMany("goodbye", 12, 4)
 end
 
 function parts.saving()

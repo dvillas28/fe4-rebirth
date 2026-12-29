@@ -13,7 +13,7 @@ public sealed class ScreenExtractorTests(ExtractedDataFixture fixture) : IClassF
         Assert.Equal(
             [
                 "sheet", "blood", "units", "items", "items-order", "skills", "armies", "army", "courtyard", "courtyard-commands", "town",
-                "secondhand", "repair", "depot", "augury", "save", "game-over",
+                "secondhand", "repair", "depot", "augury", "class-change", "save", "game-over",
             ],
             data.Screens.Select(screen => screen.Name));
         Assert.Equal(pictures.Keys.Order(), data.Pictures.Select(picture => picture.Name).Order());
@@ -24,8 +24,8 @@ public sealed class ScreenExtractorTests(ExtractedDataFixture fixture) : IClassF
     {
         var (data, pictures) = fixture.Screens;
 
-        // The screen of saving and the end of the game have black around, and the background of the augury has two black pixels.
-        Assert.All(data.Screens.Where(screen => screen.Name is not ("save" or "game-over" or "augury")), screen =>
+        // The screen of saving and the end of the game have black around.
+        Assert.All(data.Screens.Where(screen => screen.Name is not ("save" or "game-over")), screen =>
         {
             for (var i = 0; i < ScreenData.Width * ScreenData.Height; i++)
             {
@@ -155,8 +155,24 @@ public sealed class ScreenExtractorTests(ExtractedDataFixture fixture) : IClassF
     [InlineData(0x91E4B3, 0x03, "sword")]
     [InlineData(0x87C6DC, 0x20, "shadow")]
     [InlineData(0x8BB9A9, 0x03, "steps")]
+    [InlineData(0x898FD4, 0x00, "time 0")] // The glints of holy blood.
+    [InlineData(0x899081, 0x00, "time 0")]
+    [InlineData(0x898E20, 0x00, "time 0")]
+    [InlineData(0x8BB9B9, 0x00, "time 0")] // The light of a row.
+    [InlineData(0x8AB23E, 0xFF, "unknown line 255")] // Where the shade of the shops starts.
+    [InlineData(0x899261, 0x80, "unknown band")] // More lines than the console counts at once.
     public void UnknownValueStopsTheExtraction(int address, byte value, string problem) => Assert.Contains(
         problem, Assert.Throws<RomException>(() => new ScreenExtractor(fixture.Damaged(address, value)).Extract()).Message);
+
+    [Fact]
+    public void AShadowThatDoesNotMoveStopsTheExtraction()
+    {
+        const int places = 0x07C6DC;
+        var image = fixture.Original.FileBytes(0, 0x400000).ToArray();
+        image[places] = image[places + 1] = 0;
+
+        Assert.Contains("does not move", Assert.Throws<RomException>(() => new ScreenExtractor(new Rom(image)).Extract()).Message);
+    }
 
     [Fact]
     public void WhatIsMissingStopsTheExtraction() =>

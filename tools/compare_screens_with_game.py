@@ -16,24 +16,53 @@ import sys
 import tempfile
 from pathlib import Path
 
-from compare_windows_with_game import COLUMNS, LINES, TILE, Screen, clip, flip, load
+from compare_windows_with_game import COLUMNS, LINES, TILE, Screen, flip, load
 from mesen import emulator
 
+# What Sigurd has at the start.
+STEEL_SWORD, IRON_LANCE = 1, 28
 SCREENS = emulator.ROOT / "extracted/screens"
 WIDTH = COLUMNS * TILE
 NO_LETTERS = "--snes.hideBgLayer3=true"
 NO_SPRITES = "--snes.hideSprites=true"
-PARTS = ("sheet", "lists", "castle", "saving", "sheet-marks", "list-marks", "save-marks")
-SHOPS = ("repair", "secondhand", "depot", "augury")
+PARTS = ("sheet", "lists", "castle", "saving", "sheet-marks", "list-marks", "castle-marks", "save-marks")
+SHOPS = ("repair", "secondhand", "depot", "augury", "class-change")
 # The first unit of the list, which starts chosen, and the rows of each one.
 FIRST_UNIT, UNIT_LINES = 55, 16
 # The icons of the commands that a unit may not have, in pixels.
 COMMANDS = [(column * TILE, 168, 16, 16) for column in (9, 13, 17, 21, 25)]
 TURNED = 0x8000
-# What the translation draws again: the names around the wheel of holy blood, and the list of items without the box of its count.
-# The columns and lines are left out of the comparison with the English ROM.
-ITEM_COUNT = range(145, 255), range(192, 208)
-TRANSLATED = {"blood": (range(16, 248), range(90, 222)), "items": ITEM_COUNT, "items-order": ITEM_COUNT}
+# What the translation draws again, which is left out of the comparison with the English ROM. Around the wheel of holy blood, the tiles
+# with a # have its title, its names and what is left of other letters.
+WHEEL_TOP = 84
+WHEEL = '''
+..#......#......#......#......#.
+..#.......############.#......#.
+..........###########...........
+....######......................
+....######......................
+..######........................
+..######...#...#................
+................................
+..####....................####..
+..####....................####..
+................................
+..........................####..
+..........................####..
+....####........#...#...........
+.....###........................
+.....##................####.....
+..#..##..#......#......###....#.
+..#......#......#......#......#.
+'''.split()
+# The list of items does not have the box of how many there are.
+ITEM_COUNT = [(x, y) for y in range(192, 208) for x in range(145, 255)]
+TRANSLATED = {
+    "blood": [
+        (x, y) for y in range(WHEEL_TOP, LINES) for x in range(WIDTH) if WHEEL[(y - WHEEL_TOP) // TILE][x // TILE] == "#"
+    ],
+    "items": ITEM_COUNT, "items-order": ITEM_COUNT,
+}
 # Enough for the shadow of the end of the game to start and to stop.
 GAME_OVER_FRAMES = 50
 # The sword covers the left side of what it points to.
@@ -79,10 +108,8 @@ class Comparison:
 
     def check_screen(self, folder, capture, name=None, **options):
         rows = self.build(name or capture, **options)
-        columns, lines = self.translated.get(name or capture, ((), ()))
-        for y in lines:
-            for x in columns:
-                rows[y][x] = None
+        for x, y in self.translated.get(name or capture, ()):
+            rows[y][x] = None
         self.check(Screen(folder, capture), name or capture, rows)
 
     def check_any(self, shots, what, picture, left, top):
@@ -178,15 +205,67 @@ class Comparison:
         # Sigurd has all of the blood of Baldr. The small glint is in front of the center of the other one.
         mark = self.data["bloodlines"][0]
         small, big = mark["glint"], mark["majorGlint"]
+        covers = [[row[i * 8:(i + 1) * 8] for row in load(SCREENS, "blood-glint")] for i in range(4)]
+        cover = covers[0]
+        if any(bool(pixel) != bool(first) for other in covers for row, own in zip(other, cover) for pixel, first in zip(row, own)):
+            sys.exit("The pictures of the small glint do not cover the same.")
         for i in range(4):
             picture = [row[i * 8:(i + 1) * 8] for row in load(SCREENS, "blood-glint")]
             self.check_any(shots, f"blood-glint {i}", picture, small["x"], small["y"])
             picture = [row[i * 16:(i + 1) * 16] for row in load(SCREENS, "blood-glint-major")]
-            clip(picture, [[None] * 8] * 8, small["x"] - big["x"], small["y"] - big["y"])
-            if any(pixel for row in picture for pixel in row):
-                self.check_any(shots, f"blood-glint-major {i}", picture, big["x"], big["y"])
+            for y, row in enumerate(cover, small["y"] - big["y"]):
+                for x, pixel in enumerate(row, small["x"] - big["x"]):
+                    picture[y][x] = None if pixel else picture[y][x]
+            self.check_any(shots, f"blood-glint-major {i}", picture, big["x"], big["y"])
+
+        self.check_items(Screen(folder, "sheet-0"), {STEEL_SWORD: [(134, 105)], IRON_LANCE: [(134, 121)]})
+
+    def check_items(self, screen, places):
+        numbers = json.loads((SCREENS.parent / "icons/icons.json").read_text(encoding="utf-8"))["items"]
+        for item, spots in places.items():
+            row, column = divmod(numbers[item], 8)
+            icon = [line[column * 16:(column + 1) * 16] for line in load(SCREENS, "items-in-sheet")[row * 16:(row + 1) * 16]]
+            for left, top in spots:
+                self.check(screen, f"items-in-sheet, item {item}", icon, left, top)
+
+    def castle_marks(self, folder):
+        shots = [Screen(folder, f"target-{i}") for i in range(4)]
+        target = load(SCREENS, "mark-target")
+        cursor = json.loads((SCREENS.parent / "map-sprites/map-sprites.json").read_text(encoding="utf-8"))["cursor"]
+        # Its four corners go where those of the cursor of the map do, closed and open.
+        for name in ("closed", "open"):
+            near, far = cursor[name]["near"], cursor[name]["far"]
+            whole = [[None] * (far - near + 8) for _ in range(far - near + 8)]
+            for y in range(16):
+                for x in range(16):
+                    whole[y + (far - near - 8 if y >= 8 else 0)][x + (far - near - 8 if x >= 8 else 0)] = target[y][x]
+            shot = next((shot for shot in shots if self.places(shot, whole)), None)
+            if not shot:
+                sys.exit(f"target: the cursor is not {name} in any capture.")
+            self.check(shot, f"mark-target, {name}", whole, *self.places(shot, whole)[0])
+        screen = Screen(folder, "shop")
+        hand = load(SCREENS, "mark-hand-shop")
+        places = self.places(screen, hand)
+        if len(places) != 1:
+            sys.exit(f"shop: the hand is in {len(places)} places instead of in one.")
+        self.check(screen, "mark-hand-shop", hand, *places[0])
+        shots = [Screen(folder, f"goodbye-{i}") for i in range(12)]
+        for i in range(2):
+            arrow = [row[i * 16:(i + 1) * 16] for row in load(SCREENS, "mark-next-shop")]
+            self.check_any(shots, f"mark-next-shop {i}", arrow, 232, 54)
+
+    @staticmethod
+    def places(screen, picture):
+        return [
+            (x, y) for y in range(LINES - len(picture) + 1) for x in range(WIDTH - len(picture[0]) + 1)
+            if not screen.difference(picture, x, y, limit=0)[0]
+        ]
 
     def list_marks(self, folder):
+        for name, left in (("units", 0), ("items", 0), ("armies", 5)):
+            self.check_line(Screen(folder, name), "mark-hand", load(SCREENS, "mark-hand"), left)
+        # The units after Sigurd have an iron or steel sword.
+        self.check_items(Screen(folder, "units-page-0"), {STEEL_SWORD: [(79, 55), (79, 71)]})
         order = load(SCREENS, "mark-order")
         self.check(Screen(folder, "units"), "mark-order, turned", flip(order, TURNED), 58, 9)
         shots = [Screen(folder, f"units-page-{i}") for i in range(5)]

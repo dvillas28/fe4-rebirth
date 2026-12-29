@@ -19,6 +19,7 @@ Los datos quedan en `extracted/screens`: los PNG y `screens.json`. El formato es
 | Patio del castillo, y las órdenes de una unidad | `courtyard`, `courtyard-commands` | se abrió |
 | Ciudad | `town` | se abrió |
 | Segunda mano, reparación, depósito y adivino | `secondhand`, `repair`, `depot`, `augury` | se abrieron en Chalphy |
+| Cambio de clase | `class-change` | se abrió con Sigurd: el original revisa el nivel después de abrirla |
 | Guardar y cargar | `save` | se abrió al guardar; al cargar usa la misma |
 | Fin de la partida | `game-over` | se forzó, sin perder la partida |
 
@@ -31,7 +32,7 @@ Las opciones ya las extrajo DAN-137.
 | Pantalla | Por qué |
 | --- | --- |
 | Tienda de objetos (`g4bppcCastleArmoryBGTiles`, `$D22430`) y arena | ningún castillo del prólogo las tiene |
-| Cambio de clase, y la marca «OK!» de quien puede cambiar | pide nivel 20 |
+| La marca «OK!» de quien puede cambiar de clase, y el cambio en sí | piden nivel 20 |
 | Revivir a un caído | pide el bastón Valkyrie |
 | Sangre sagrada con toda la de Loptous (`$DE1E80`, degradado en `$89/9289`) | nadie del prólogo la tiene |
 
@@ -63,7 +64,7 @@ La consola muestra 256 × 224 píxeles. Cada pantalla tiene una o dos capas de f
 | `courtyard` | `courtyard`. Las órdenes, `courtyard-commands`, van delante desde la línea 160 | no tiene |
 | `town` | `town` | `$8A/9CFE` |
 | tiendas | `<tienda>-back` y `<tienda>-front` | parejo, solo atrás y desde la línea 72 |
-| `augury` | `augury-back` y `augury-front` | no tiene |
+| `augury`, `class-change` | `<nombre>-back` y `<nombre>-front` | no tiene |
 | `save` | `save` | no tiene |
 | `game-over` | `game-over-shadow` y `game-over-letters` | no tiene |
 
@@ -107,12 +108,16 @@ No hay mezclas en estas pantallas, solo restas. La única excepción es de las l
 | `mark-star` | mando de quien dirige, y bajas de un arma en *Objetos* |
 | `mark-drop` | la bolsa junto al objeto que alguien deja al caer |
 | `mark-order` | orden ascendente. Volteada, descendente |
+| `mark-hand`, `mark-hand-shop` | la mano de `icons` con los colores que tiene en la ficha y las listas, y en las tiendas. En el patio y la ciudad es la de `icons` |
+| `mark-next-shop` | la flecha que pide un botón, con los colores de las tiendas. Dos cuadros, como `next` |
+| `mark-target` | el cursor del patio al elegir a quién dar oro o usar un bastón. Sus esquinas van como las de `map-sprites/cursor.png` |
+| `items-in-sheet` | los iconos de `items`, en los mismos lugares, con los colores que tienen en la ficha y la lista de unidades. En las demás pantallas son los de `icons` |
 
 `bloodlines` dice dónde va cada emblema y cada brillo, y cuánto dura. La sombra de *Game Over* se separa de las letras cuadro por cuadro hasta (4, 8): son los 22 lugares de `gameOverShadow`, y empieza 132 cuadros después de abrir la pantalla.
 
 ### Qué no se repite
 
-El retrato, los sprites de las unidades, los asientos del patio, la mano, los iconos de objetos, habilidades y tipos de arma, y los marcos de los menús ya están en `portraits`, `map-sprites`, `castle-seats.json`, `icons` y `windows`. La ficha no tiene barras: los HP y la experiencia son números. El cuadro donde hablan los tenderos es el de `dialogue`, pero viene dibujado en su capa.
+El retrato, los sprites de las unidades, los asientos del patio, los iconos de habilidades y tipos de arma, y los marcos de los menús ya están en `portraits`, `map-sprites`, `castle-seats.json`, `icons` y `windows`. La mano, la flecha y los iconos de objetos se repiten solo donde el original cambia sus colores. La ficha no tiene barras: los HP y la experiencia son números. El cuadro donde hablan los tenderos es el de `dialogue`, pero viene dibujado en su capa.
 
 Los retratos de los tenderos no se extraen: son retratos, no fondos. Van en el hueco de 48 × 64 que empieza en (8, 8).
 
@@ -125,7 +130,7 @@ Cada imagen trae en `columns` y `rows` las partes que se pueden repetir sin cost
 | Ficha, sangre (marco), listas, objetos, habilidades, ejércitos | sí | sí |
 | Tiendas | sí, en cualquiera de sus dos cuadros | sí |
 | Filas y título del guardado | sí | no |
-| Patio, ciudad, adivino, guardado, rueda de la sangre | no: son dibujos | no |
+| Patio, ciudad, adivino, cambio de clase, guardado, rueda de la sangre | no: son dibujos | no |
 
 En los dibujos, `columns` o `rows` pueden traer algo, como un borde vacío o los botones de la ciudad, pero agrandarlos por ahí no sirve.
 
@@ -144,19 +149,21 @@ Project Naga trae los mismos gráficos, salvo dos:
 
 ## Qué se comparó
 
-Con el **desensamblado**: todas las imágenes, todos los degradados, la luz de la fila, los lugares y tiempos de la sangre, la espada, la sombra de *Game Over* y que las partes repetidas calcen.
+Con el **desensamblado**: todas las imágenes salvo `class-change-front`, todos los degradados, la luz de la fila, los lugares y tiempos de la sangre, la espada, la sombra de *Game Over* y que las partes repetidas calcen.
 
-Con el **juego en Mesen**, píxel a píxel: las 17 pantallas enteras, sin letras ni sprites, con la ficha en sus dos extremos. En *Game Over*, los 50 cuadros en que la sombra se mueve. De los adornos: los doce emblemas, los brillos de Baldr, los emblemas de Sigurd, Evans e Yngvi, los marcos y la espada del guardado, y las marcas, salvo `mark-drop`.
+Con el **juego en Mesen**, píxel a píxel: las 18 pantallas enteras, sin letras ni sprites, con la ficha en sus dos extremos. En *Game Over*, los 50 cuadros en que la sombra se mueve. De los adornos: los doce emblemas, los brillos de Baldr, los emblemas de Sigurd, Evans e Yngvi, los marcos y la espada del guardado, los iconos de la espada de acero y la lanza de hierro, y las marcas, salvo `mark-drop`.
 
-- ROM japonesa: 67 pantallas y adornos, 1 527 942 píxeles, sin diferencias.
-- ROM inglesa: las mismas pantallas, sin contar lo que el parche redibuja (los nombres de la rueda y el cuadro de la cuenta de objetos), sin diferencias. Los adornos no se comparan con ella, porque el parche mueve algunos.
+- ROM japonesa: 80 pantallas y adornos, 1 586 470 píxeles, sin diferencias.
+- ROM inglesa: 27 comparaciones de pantallas, 1 537 888 píxeles, sin diferencias. Se dejan fuera las baldosas de los nombres de la rueda y el cuadro de la cuenta de objetos, que el parche redibuja. Los adornos no se comparan con ella, porque el parche mueve algunos.
 
 **Sin comparar con el juego**, solo con el desensamblado:
 
-- `blood-glint-loptous`, `mark-drop` y los once `banners` de otros ejércitos;
+- `blood-glint-loptous`, `mark-drop`, los demás iconos de `items-in-sheet` y los once `banners` de otros ejércitos;
 - los tiempos de los brillos y de la espada;
 - los pasos de la luz de la fila que no salen en la captura, que tiene uno;
 - las partes repetidas, que el original no usa así;
 - el borde de `save-row-auto` y `save-confirm` que tapa la espada, de 8 píxeles.
 
-La comparación escribe dos veces en la memoria del juego: para que Sigurd pueda actuar después de entrar al castillo, y para abrir el fin de la partida.
+`class-change-front` es al revés: el desensamblado solo trae su dibujo comprimido, así que se compara entera, pero solo con el juego.
+
+La comparación escribe tres veces en la memoria del juego: para que Sigurd pueda actuar después de entrar al castillo, para mostrar el cursor de `mark-target`, porque está solo y no tiene a quién dar, y para abrir el fin de la partida.

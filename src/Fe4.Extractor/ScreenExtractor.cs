@@ -148,11 +148,14 @@ public sealed class ScreenExtractor(Rom rom)
     private const int FirstPortraitTile = 0x200;
     private const int PortraitTiles = 0x41;
     private const int ShopShadeTop = 0x8AB23E;
-    private const int AuguryFrontTiles = 0xD269F9;
-    private const int AuguryBackTiles = 0xD24CA4;
-    private const int AuguryBackTilesSize = 0x2000;
-    private const int AuguryFront = 0xD272B9;
-    private const int AuguryColors = 0x8CDA00;
+    private const int FirstDrawingTile = 0x100;
+    private const int DrawingTilesSize = 0x2000;
+    private static readonly (string Name, int Tiles, int Drawing, int Map, int Colors)[] DrawnShops =
+    [
+        ("augury", 0xD269F9, 0xD24CA4, 0xD272B9, 0x8CDA00),
+        // It opens for anyone, and then says whether that unit can change.
+        ("class-change", 0xD240B0, 0xD22C0B, 0xD24914, 0x8CD000),
+    ];
 
     private const int BytesBetweenChannels = 6;
 
@@ -194,6 +197,12 @@ public sealed class ScreenExtractor(Rom rom)
     // The pointing marks of the menus, the bag of who drops an item, and the order of the list of units.
     private const int MenuMarks = 0xDE44C0;
     private const int MenuMarksSize = 0x400;
+    private const int Cursors = 0xDE40C0;
+    private const int CursorsSize = 0x400;
+    private const int FirstCursor = 0x80;
+    private const int Items = 0xD84000;
+    private const int CastleColors = 0x8C9D00;
+    private const int ShopColors = 0x8C9700;
     private const int PlainColors = 0xDE0100;
     private const int DropColors = 0xDE0160;
     private const int GreenColors = 0xDE0180;
@@ -215,7 +224,7 @@ public sealed class ScreenExtractor(Rom rom)
         ReadCourtyard();
         ReadTown();
         ReadShops();
-        ReadAugury();
+        ReadDrawnShops();
         var ticks = ReadSaving();
         var shadow = ReadGameOver();
         ReadMenuMarks();
@@ -266,14 +275,14 @@ public sealed class ScreenExtractor(Rom rom)
                 (HolyBloodline)i,
                 new ScreenPoint(crest.X, crest.Y),
                 new ScreenPoint(place.X + glint.X, place.Y + glint.Y),
-                rom.Word(GlintTicks + i * 2),
-                rom.Word(GlintPauses + i * 2),
+                ReadTicks(GlintTicks + i * 2),
+                ReadTicks(GlintPauses + i * 2),
                 new ScreenPoint(place.X + major.X, place.Y + major.Y),
-                rom.Word(MajorGlintTicks + i * 2)));
+                ReadTicks(MajorGlintTicks + i * 2)));
         }
 
         AddStrip("blood-crests", [.. order.Select(crest => DrawSprites(sheet, [crest]))]);
-        marks.Add(new BloodMark(HolyBloodline.Loptous, null, LoptousGlint, rom.Word(LoptousGlintTicks), rom.Word(LoptousGlintPause), null, null));
+        marks.Add(new BloodMark(HolyBloodline.Loptous, null, LoptousGlint, ReadTicks(LoptousGlintTicks), ReadTicks(LoptousGlintPause), null, null));
         return [.. marks];
 
         Image Draw(Sprite[] sprites) => DrawSprites(sheet, sprites);
@@ -312,7 +321,7 @@ public sealed class ScreenExtractor(Rom rom)
                 throw new RomException($"The shade of row {i} of the list of units is unknown: ${shade[0]:X2} ${shade[1]:X2}.");
             }
 
-            bands.Add(ReadBand(Math.Min(UnitHeight, left - i * UnitHeight), shade[2], UnitsShade + i * 3));
+            bands.Add(ReadBand(UnitHeight, left - i * UnitHeight, shade[2], UnitsShade + i * 3));
         }
 
         AddScreen("units", [.. bands], Shaded("units", 0));
@@ -323,7 +332,7 @@ public sealed class ScreenExtractor(Rom rom)
             throw new RomException($"The light of the list of units has {steps} steps.");
         }
 
-        return new RowGlow(UnitHeight, steps, rom.Word(GlowTicks), [.. Enumerable.Range(0, UnitHeight + steps - 1).Select(i => ReadLight(UnitsGlow + i * 3))]);
+        return new RowGlow(UnitHeight, steps, ReadTicks(GlowTicks), [.. Enumerable.Range(0, UnitHeight + steps - 1).Select(i => ReadLight(UnitsGlow + i * 3))]);
     }
 
     /// <summary>Reads whether a line adds or takes, and how much of each channel. The two bytes that say it name all the channels.</summary>
@@ -431,7 +440,13 @@ public sealed class ScreenExtractor(Rom rom)
                 throw new RomException($"The shade of the screen {name} is unknown: {string.Join(", ", levels)}.");
             }
 
+            // The console counts up to 127 lines at once.
             var top = rom.Byte(ShopShadeTop);
+            if (top is 0 or >= 0x80)
+            {
+                throw new RomException($"The shade of the screen {name} starts in the unknown line {top}.");
+            }
+
             AddScreen(
                 name,
                 [new ShadeBand(top, 0, 0, 0), new ShadeBand(ScreenData.Height - top, levels[0], levels[1], levels[2])],
@@ -440,12 +455,25 @@ public sealed class ScreenExtractor(Rom rom)
         }
     }
 
-    private void ReadAugury()
+    /// <summary>The augury and the class change have a drawing of their own in front, with tiles that the other shops do not have.</summary>
+    private void ReadDrawnShops()
     {
-        var sheet = ShopSheet(AuguryFrontTiles, AuguryColors).Add(FirstTownTile, Decompressor.Decompress(rom, AuguryBackTiles, AuguryBackTilesSize));
-        AddScreenPicture("augury-back", sheet, Map(ShopBack, WholeMap));
-        AddScreenPicture("augury-front", sheet, Map(AuguryFront, WholeMap));
-        AddScreen("augury", [], Plain("augury-back", 0), Plain("augury-front", 0));
+        foreach (var (name, tiles, drawing, map, colors) in DrawnShops)
+        {
+            var sheet = ShopSheet(tiles, colors).Add(FirstDrawingTile, Decompressor.Decompress(rom, drawing, DrawingTilesSize));
+            var back = sheet.Draw(Columns, Map(ShopBack, WholeMap)[..(VisibleRows * Columns)]);
+            // The background has two pixels without color, where the console shows the first one of the list.
+            var behind = new Image(back.Width, back.Height);
+            for (var i = 0; i < back.Width * back.Height; i++)
+            {
+                behind[i % back.Width, i / back.Width] = TileGraphics.ReadColor(rom.Bytes(colors, 2));
+            }
+
+            Paste(back, behind, 0, 0);
+            AddPicture($"{name}-back", behind);
+            AddScreenPicture($"{name}-front", sheet, Map(map, WholeMap));
+            AddScreen(name, [], Plain($"{name}-back", 0), Plain($"{name}-front", 0));
+        }
     }
 
     private TileSheet ShopSheet(int tiles, int colors)
@@ -511,7 +539,7 @@ public sealed class ScreenExtractor(Rom rom)
             }
         }
 
-        return [.. places];
+        return places.Count > 0 ? [.. places] : throw new RomException("The shadow of the end of the game does not move.");
     }
 
     private void ReadMenuMarks()
@@ -519,8 +547,12 @@ public sealed class ScreenExtractor(Rom rom)
         const int plain = 0;
         const int drop = 1;
         const int green = 2;
+        const int castle = 3;
+        const int shop = 4;
         var sheet = new TileSheet().Add(0, rom.Bytes(MenuMarks, MenuMarksSize))
-            .Color(plain, 0, Colors(PlainColors)).Color(drop, 0, Colors(DropColors)).Color(green, 0, Colors(GreenColors));
+            .Add(FirstCursor, rom.Bytes(Cursors, CursorsSize))
+            .Color(plain, 0, Colors(PlainColors)).Color(drop, 0, Colors(DropColors)).Color(green, 0, Colors(GreenColors))
+            .Color(castle, 0, Colors(CastleColors)).Color(shop, 0, Colors(ShopColors));
         // Which type of weapon wins over which, more to one side, more below, and the stars of who leads.
         AddMark("mark-advantage", 0x00, 2, 2, plain);
         AddMark("mark-more-left", 0x0A, 2, 2, plain);
@@ -528,11 +560,33 @@ public sealed class ScreenExtractor(Rom rom)
         AddMark("mark-star", 0x0E, 2, 2, plain);
         AddMark("mark-drop", 0x07, 2, 2, drop);
         AddMark("mark-order", 0x09, 1, 2, green);
+        // The hand and the arrow of the icons, and the cursor of the map, with the colors or the look that they only have here.
+        AddMark("mark-hand", FirstCursor + 0x02, 2, 2, plain);
+        AddMark("mark-hand-shop", FirstCursor + 0x02, 2, 2, shop);
+        AddMark("mark-target", FirstCursor + 0x06, 2, 2, castle);
+        AddStrip("mark-next-shop", [.. new[] { 0x0A, 0x08 }.Select(tile => DrawMark(FirstCursor + tile, 2, 2, shop))]);
+        ReadItems();
 
-        void AddMark(string name, int tile, int columns, int rows, int palette) => AddPicture(
-            name,
-            sheet.Draw(columns, [.. from row in Enumerable.Range(0, rows) from column in Enumerable.Range(0, columns) select tile + row * 16 + column | palette << 10]),
-            canRepeat: false);
+        void AddMark(string name, int tile, int columns, int rows, int palette) => AddPicture(name, DrawMark(tile, columns, rows, palette), canRepeat: false);
+
+        Image DrawMark(int tile, int columns, int rows, int palette) =>
+            sheet.Draw(columns, [.. from row in Enumerable.Range(0, rows) from column in Enumerable.Range(0, columns) select tile + row * 16 + column | palette << 10]);
+    }
+
+    /// <summary>Reads the icons of the items with the colors that they have in the sheet and in the list of units. They go where those of the icons do.</summary>
+    private void ReadItems()
+    {
+        const int columns = 16;
+        const int rows = 32;
+        var sheet = new TileSheet().Add(0, rom.Bytes(Items, columns * rows * TileGraphics.BytesPerTile)).Color(0, 0, Colors(DropColors));
+        AddPicture("items-in-sheet", sheet.Draw(columns, [.. Enumerable.Range(0, columns * rows)]), canRepeat: false);
+    }
+
+    private int ReadTicks(int address)
+    {
+        const int most = 255;
+        var ticks = rom.Word(address);
+        return ticks is > 0 and <= most ? ticks : throw new RomException($"What moves in a screen has the unknown time {ticks} at ${address:X6}.");
     }
 
     /// <summary>Reads lines and levels in turns, until 0 lines or the end of the screen.</summary>
@@ -549,20 +603,21 @@ public sealed class ScreenExtractor(Rom rom)
                 break;
             }
 
-            bands.Add(ReadBand(Math.Min(lines, left), rom.Byte(address + 1), address));
+            bands.Add(ReadBand(lines, left, rom.Byte(address + 1), address));
             left -= lines;
         }
 
         return [.. bands];
     }
 
-    private static ShadeBand ReadBand(int lines, byte level, int address)
+    /// <param name="left">How many lines of the screen are left. The band can have more.</param>
+    private static ShadeBand ReadBand(int lines, int left, byte level, int address)
     {
         // The upper bits say red, green and blue.
         const int channels = 0xE0;
         var amount = level & 0x1F;
         return lines is > 0 and < 0x80 && (level & channels) == channels
-            ? new ShadeBand(lines, amount, amount, amount)
+            ? new ShadeBand(Math.Min(lines, left), amount, amount, amount)
             : throw new RomException($"The shade at ${address:X6} has the unknown band {lines}, ${level:X2}.");
     }
 

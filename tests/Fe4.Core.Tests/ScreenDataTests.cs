@@ -34,6 +34,7 @@ public sealed class ScreenDataTests : IDisposable
         { "shade", Example with { Screens = [new Screen("town", [Layer], [new ShadeBand(223, 0, 0, 0)])] } },
         { "glint", Example with { Bloodlines = [Mark with { Glint = null! }] } },
         { "bloodline", Example with { Bloodlines = [Mark with { GlintTicks = 0 }] } },
+        { "bloodline", Example with { Bloodlines = [Mark with { MajorGlintTicks = 0 }] } },
         { "glow", Example with { RowGlow = Example.RowGlow with { Steps = 3 } } },
         { "sword", Example with { SwordTicks = [] } },
         { "shadow", Example with { GameOverShadow = [] } },

@@ -60,7 +60,7 @@ public sealed record ScreenData(
                 && screen.Shade.Sum(band => band.Lines) is 0 or Height),
             $"The shade of a screen does not have {Height} lines, or has a level that is not between 0 and {WindowShade.Darkest}.");
         Require(
-            Bloodlines is not null && Bloodlines.All(mark => mark is { Glint: not null, GlintTicks: > 0, GlintPause: > 0 }),
+            Bloodlines is not null && Bloodlines.All(mark => mark is { Glint: not null, GlintTicks: > 0, GlintPause: > 0, MajorGlintTicks: null or > 0 }),
             "A bloodline has no glint.");
         Require(
             RowGlow is { Lines: > 0, Steps: > 0, Ticks: > 0, Colors: not null } && RowGlow.Colors.Length == RowGlow.Lines + RowGlow.Steps - 1

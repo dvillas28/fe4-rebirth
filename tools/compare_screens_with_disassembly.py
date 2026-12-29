@@ -3,7 +3,7 @@
 
 Usage: compare_screens_with_disassembly.py <disassembly folder>
 
-Builds every picture again from the disassembly's own graphics, tile maps, lists of
+Builds the pictures again, all but the drawing of the class change, from the disassembly's own graphics, tile maps, lists of
 sprites and lists of colors, and compares all the pixels. It also compares the
 shades, the light of the list of units, the places and times of the marks of holy
 blood, how the sword and the shadow of the end of the game move, and that the parts
@@ -31,6 +31,8 @@ CASTLE = "data/palettes/BGPalettes8C.asm"
 BLOODLINES = ("baldr", "naga", "dain", "njorun", "od", "ullr", "nal", "vala", "thrud", "forseti", "bragi", "hodr")
 # Which tile the crest of each one starts with, by the weapon that it shows: its name in the wheel is next to it.
 CRESTS = (0x146, 0x166, 0x14C, 0x140, 0x14A, 0x144, 0x142, 0x14E, 0x160, 0x162, 0x164, 0x148)
+# The disassembly only has the tiles of this drawing packed, so only compare_screens_with_game.py compares it.
+PACKED = "class-change-front.png"
 SHOPS = {
     "secondhand": ("g4bppcCastleRepairShopBGTiles", "aCastleSecondhandShopBGPalettes", (2, 2, 2)),
     "repair": ("g4bppcCastlePawnShopBGTiles", "aCastleRepairShopBGPalettes", (6, 3, 2)),
@@ -200,6 +202,13 @@ class Screens:
         ):
             first = 128 + palette * 16
             self.picture(f"mark-{name}", draw(grouped(tile, columns, rows), tiles, [colors[first:first + 16]]))
+        cursors = numbered(0, self.source.tiles("gfx/ui/CursorSprites.4bpp.png"))
+        castle, shop = (self.source.values("engine/core/graphics/palettes.asm", label, 16) for label in ("aMapAndCastleSpriteOAMPalettes", "aCastleVendorOAMPalettes"))
+        self.picture("mark-hand", draw(grouped(0x02, 2, 2), cursors, [colors[128:144]]))
+        self.picture("mark-hand-shop", draw(grouped(0x02, 2, 2), cursors, [shop]))
+        self.picture("mark-target", draw(grouped(0x06, 2, 2), cursors, [castle]))
+        self.picture("mark-next-shop", beside([draw(grouped(tile, 2, 2), cursors, [shop]) for tile in (0x0A, 0x08)]))
+        self.picture("items-in-sheet", draw(grouped(0, 16, 32), numbered(0, self.source.tiles("gfx/icons/ItemIcons.4bpp.png")), [colors[176:192]]))
 
     def castle(self):
         source = self.source
@@ -228,11 +237,18 @@ class Screens:
             self.layout(f"{name}-back", "CastleFacilityBG2", tiles, colors)
             # These levels, and the line where they start, are in the code.
             self.shade([name], [0] * 72 + [levels] * (LINES - 72))
-        tiles = {**numbered(0, self.stream("D05673", "g4bppcAuguryBG1Tiles")), **numbered(0x100, self.stream("D05673", "g4bppcAuguryBG2Tiles")), **frames}
-        colors = source.values(CASTLE, "aCastleAuguryBGPalettes", 128)
-        self.layout("augury-front", "AuguryBG", tiles, colors)
-        self.layout("augury-back", "CastleFacilityBG2", tiles, colors)
-        self.shade(["augury"], [])
+        for name, plain, drawing, label, grid in (
+            ("augury", "g4bppcAuguryBG1Tiles", "g4bppcAuguryBG2Tiles", "aCastleAuguryBGPalettes", "AuguryBG"),
+            ("class-change", "g4bppcClassChangeBGTiles", None, "aCastleClassChangeBGPalettes", None),
+        ):
+            tiles = {**numbered(0, self.stream("D05673", plain)), **(numbered(0x100, self.stream("D05673", drawing)) if drawing else {}), **frames}
+            colors = source.values(CASTLE, label, 128)
+            if grid:
+                self.layout(f"{name}-front", grid, tiles, colors)
+            # Where the background has nothing, the console shows the first color.
+            back = draw(source.grid(f"{LAYOUTS}/CastleFacilityBG2.csv")[:ROWS], tiles, palettes(colors))
+            self.picture(f"{name}-back", [[colors[0] if pixel is None else pixel for pixel in row] for row in back])
+            self.shade([name], [])
 
     def saving(self):
         source = self.source
@@ -291,10 +307,10 @@ def main():
     screens.game_over()
     screens.repeats()
     comparison = screens.comparison
-    left = sorted(path.name for path in SCREENS.glob("*.png") if path not in comparison.seen)
+    left = sorted(path.name for path in SCREENS.glob("*.png") if path not in comparison.seen and path.name != PACKED)
     if left or screens.shades:
         sys.exit(f"These were not compared: {', '.join([*left, *(f'the shade of {name}' for name in screens.shades)])}.")
-    print(f"{len(comparison.seen)} pictures, {comparison.pixels} pixels and {comparison.values} other values. No differences.")
+    print(f"{len(comparison.seen)} pictures, {comparison.pixels} pixels and {comparison.values} other values. No differences. {PACKED} is only compared with the game.")
 
 
 if __name__ == "__main__":
