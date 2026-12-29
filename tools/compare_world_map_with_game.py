@@ -324,6 +324,8 @@ class Comparison:
             place = tuple(int(part) for part in place.split())
             for step in steps.split(";"):
                 if step.startswith("scrollWorldMap"):
+                    if levels:
+                        self.check_arrival(number, before[0], target)
                     x, x_high, y, y_high = (int(part) for part in step.split()[1:])
                     target, since = (x | x_high << 8, y | y_high << 8), number
                     self.left_from = before[0] if before else place
@@ -331,6 +333,7 @@ class Comparison:
             # Until the map appears, the screen before it goes dark.
             is_open |= before is not None and level == 0 and place == target
             if is_ending and level > BRIGHTEST:
+                self.check_arrival(number, place, target)
                 break
             self.narration.is_waiting = before is not None and before[1] & ARROW != 0
             self.narration.run(steps)
@@ -347,6 +350,11 @@ class Comparison:
         else:
             sys.exit("The capture ends before the narration does.")
         self.check_fades(levels)
+
+    @staticmethod
+    def check_arrival(number, place, target):
+        if place != target:
+            sys.exit(f"The map is still at {place} in frame {number}, and it had to get to {target}.")
 
     def check_place(self, number, old, new, target, since):
         step = self.narration.data["view"]["scrollStep"]

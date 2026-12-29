@@ -87,7 +87,7 @@ Start, A, B, X, Y y Select se probaron en Mesen con la ROM japonesa. Los demás,
 
 ### Cuánto dura
 
-Si se pulsa A apenas aparece la flecha, unos 6400 cuadros (1 min 47 s) en japonés. En inglés los textos son más largos: unos 11 500 cuadros (3 min 11 s).
+Si se pulsa A apenas aparece la flecha, unos 6060 cuadros (1 min 41 s) en japonés. En inglés los textos son más largos: unos 11 090 cuadros (3 min 5 s).
 
 ## Qué parte del mapa se ve
 
