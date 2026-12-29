@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Compares the history of Jugdral and the card of the chapter with the original game in Mesen.
 
-It starts a new game twice. In the first one nobody touches the pad, and the history
-goes up to its end: it checks how long each part takes, and compares one of each seven
+It starts a new game twice. In the first one, Start is pressed before the paper moves,
+and then all the other buttons, one by one, which must not change anything: it checks how long each part takes, and compares one of each seven
 frames, and all of the first and the last ones, until the screen is black. In the second one, Start skips the
-history and the narration, and the buttons are pressed over and over during the card,
-which must not notice: it compares all of its frames. Each frame is put together with
+history and the narration, and every button is pressed during the card, which
+must not notice: it compares all of its frames. Each frame is put together with
 the extracted pictures and times. With --english it does the same with the English ROM.
 
 Needs Pillow and Mesen. See docs/guide/comparisons.md.
@@ -36,6 +36,12 @@ MOVED = 2
 # The steps of the original, by their number.
 SETUP, FIRST_ROW, SCROLL, HOLD, NEW_GAME, NARRATION = 0x1C, 0x1F, 0x20, 0x21, 0x22, 0x2A
 CARD_IN, CARD_HOLD, CARD_OUT = 0x25, 0x26, 0x27
+# One of each so many frames of the history is captured.
+EACH = 7
+# How long the original takes from when it starts the new game, which depends on what it loads. One more or less, by the parity of the frame.
+LOADING = {"the narration": 11, "black": 29, "the map appears": 103}
+# The original adds the wave of the card to what its memory had. In these lines that leaves the texture this far to the left.
+LEFTOVERS = {93: 4, 94: 38, 96: 52, 99: 39, 103: 61, 110: 101, 112: 93, 115: 45}
 # Where the paper is in its layer when it starts.
 PAPER_TOP = 0x20
 Frame = namedtuple("Frame", "number step brightness clouds paper text song across")
@@ -108,14 +114,20 @@ class Comparison:
         for i, frame in enumerate(scroll):
             self.equal(f"Where the paper is in frame {i}", (frame.paper - PAPER_TOP, frame.text - PAPER_TOP), (offset(i), offset(i)))
             self.equal(f"Where the clouds are in frame {i}", (frame.clouds - clouds, frame.across), (i // data["cloudTicks"], scroll[0].across))
-        self.equal("How far the paper goes", hold[0].paper - PAPER_TOP, data["scrollPixels"])
+        # When it would show the last line, it finds the end instead.
+        self.equal("How many frames the paper moves for", len(scroll), first + ticks * data["scrollPixels"])
+        self.equal("Where the paper stays", {(frame.paper - PAPER_TOP, frame.text - PAPER_TOP) for frame in hold}, {(data["scrollPixels"],) * 2})
+        self.equal("Where the clouds stay", {(frame.clouds, frame.across) for frame in hold}, {(clouds + len(scroll) // data["cloudTicks"], scroll[0].across)})
 
         paper, paper_mask = load(data["paper"]["name"])
         text, text_mask = load(data[self.language]["picture"])
         tint, tint_mask = load(data["clouds"])
         tint = Image.composite(tint, plain((0, 0, 0), tint.size), tint_mask)
         placed = {frame.number: frame for frame in frames}
-        for number in numbers_of(folder, "history"):
+        numbers = numbers_of(folder, "history")
+        black = next(frame.number for frame in frames if frame.step == NARRATION and frame.brightness & OFF)
+        self.covers("history", numbers, scroll[0].number + DELAY, black, EACH)
+        for number in numbers:
             frame = placed[number - DELAY]
             if frame.step < SCROLL:
                 # The menu goes away.
@@ -131,6 +143,13 @@ class Comparison:
             self.check(folder, "history", number, screen.point([value * brightness // BRIGHTEST for value in range(256)] * 3))
         self.story(frames)
 
+    @staticmethod
+    def covers(part, numbers, first, last, each=1):
+        """Nothing is left without a capture for longer than it should."""
+        inside = [number for number in numbers if first <= number <= last]
+        if not inside or inside[0] - first >= each or last - inside[-1] >= each or any(later - number > each for number, later in zip(inside, inside[1:])):
+            sys.exit(f"The captures of {part} do not cover the frames from {first} to {last}.")
+
     def story(self, frames):
         """How long each thing takes, for the spec."""
         begin = next(frame.number for frame in frames if frame.step == SETUP)
@@ -138,6 +157,10 @@ class Comparison:
             ("the paper moves", lambda frame: frame.step == SCROLL), ("the end", lambda frame: frame.step == HOLD),
             ("the new game", lambda frame: frame.step == NEW_GAME), ("the narration", lambda frame: frame.step == NARRATION),
             ("black", lambda frame: frame.brightness & OFF), ("the map appears", lambda frame: frame.step == -1 and frame.brightness == 1))]
+        start = dict(marks)["the new game"]
+        for name, at in marks:
+            if name in LOADING and abs(at - start - LOADING[name]) > 1:
+                sys.exit(f"The game takes {at - start} frames until {name}, instead of {LOADING[name]}.")
         print("  Frames since a new game is chosen: " + ", ".join(f"{name} {at}" for name, at in marks))
 
     def card(self, folder):
@@ -165,7 +188,10 @@ class Comparison:
                   *zip(data["fadeOut"]["brightness"], data["fadeOut"]["shade"])]
         start = appear[0].number
         tops = {frame.number: frame.paper for frame in frames}
-        for number in numbers_of(folder, "card"):
+        numbers = numbers_of(folder, "card")
+        # Also the first one that is black again.
+        self.covers("card", numbers, start + DELAY, start + DELAY + len(levels))
+        for number in numbers:
             i = number - start - DELAY
             brightness, shade = levels[i] if 0 <= i < len(levels) else (0, MOST)
             waving = self.waving(texture, tops[number - DELAY], waves)
@@ -200,16 +226,14 @@ class Comparison:
     def waves(self, folder):
         """How far to the left the console shows each line of the texture.
 
-        The original adds what the ROM says to what its memory had, so some lines are in another place. They can only be those that wave.
+        The original adds what the ROM says to what its memory had, so some lines are in another place.
         """
         told = [tuple(map(int, line.split())) for line in (folder / "wave.txt").read_text(encoding="utf-8").splitlines()]
         actual = [offset % WIDTH for count, offset in told for _ in range(count)]
-        first, last = told[0][0], len(actual)
         actual += [actual[-1]] * (HEIGHT - len(actual))
         expected = [line["wave"] for line in self.data["card"]["lines"]]
-        changed = [y for y, (one, other) in enumerate(zip(actual, expected, strict=True)) if one != other]
-        if any(not first <= y < last for y in changed):
-            sys.exit(f"The texture of the card is somewhere else in the lines {changed}.")
+        changed = {y: one for y, (one, other) in enumerate(zip(actual, expected, strict=True)) if one != other}
+        self.equal("The lines with something else in the memory", changed, LEFTOVERS)
         print(f"  What the memory had moves the texture in {len(changed)} lines: {', '.join(f'{y} ({expected[y]} to {actual[y]})' for y in changed)}")
         return actual
 

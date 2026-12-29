@@ -98,9 +98,16 @@ public sealed class HistoryExtractor(Rom japanese, Rom? english = null)
             throw new RomException($"The history goes up in the unknown frames ${mask:X4}. Check the ROM.");
         }
 
+        // Its file is made from this one.
+        var song = japanese.Number(SetSong, Instructions.LoadA);
+        if (song != AudioExtractor.HistorySong)
+        {
+            throw new RomException($"The history has the unknown song {song}. Check the ROM.");
+        }
+
         var data = new HistoryData(
             new ScreenPicture("history-paper", columns, rows), "history-clouds", original, translation,
-            japanese.Number(SetSong, Instructions.LoadA), japanese.Ticks(StartTicks, Instructions.CompareA),
+            song, japanese.Ticks(StartTicks, Instructions.CompareA),
             // It finds the end in the frame in which it would show the last line.
             ScrollTicks: mask + 1, ScrollPixels: count * RowHeight - 1, CloudTicks: 1, japanese.Ticks(HoldTicks, Instructions.LoadA));
         return (data, _images);
@@ -244,8 +251,8 @@ public sealed class HistoryExtractor(Rom japanese, Rom? english = null)
         var columns = size / TileGraphics.BytesPerTile;
         // The map has 32 lines, and the first half of them is the second one of the memory.
         var row = TextMap + ((number & 16) == 0 ? MapSize : 0) + number % 16 * PaperRowSize;
-        var column = (rom.Pointer(address + 7) - row) / TileSheet.BytesPerEntry;
-        if (size % TileGraphics.BytesPerTile != 0 || columns is < 1 or > MostEnglishColumns || column < 0 || column + columns > Columns
+        var (column, half) = Math.DivRem(rom.Pointer(address + 7) - row, TileSheet.BytesPerEntry);
+        if (size % TileGraphics.BytesPerTile != 0 || columns is < 1 or > MostEnglishColumns || column < 0 || half != 0 || column + columns > Columns
             || !record[10..].SequenceEqual<byte>([0, 0, 0, 0, 1, 1]))
         {
             throw new RomException($"The record of the English history at ${address:X6} is unknown. Check that the ROM is Project Naga.");

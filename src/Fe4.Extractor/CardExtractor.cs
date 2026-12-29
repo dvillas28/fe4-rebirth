@@ -16,6 +16,9 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
     private const int BytesPerRow = Columns * TileSheet.BytesPerEntry;
     private const int BytesPerColor = 2;
     private const byte ToVideoMemory = 2;
+    private const byte InOrder = 0x80;
+    // Those that the cards ask for. The last chapter does not change the music.
+    private static readonly int[] Songs = [0, 0x26, 0x55, 0x56, 0x63, 0x66, 0x6B, 0x7A, 0x81];
 
     // What is unpacked and copied: the size, where it goes in the memory of the graphics, a kind, and from where.
     private const int LettersCopy = 0x80F42B;
@@ -103,6 +106,11 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
 
         var song = japanese.Word(japanese.Target(LoadSong, Instructions.LoadFrom) + chapter * 2);
         var hold = japanese.Word(japanese.Target(LoadHold, Instructions.CompareWith) + chapter * 2);
+        if (!Songs.Contains(song))
+        {
+            throw new RomException($"The card of the chapter {chapter} has the unknown song {song}.");
+        }
+
         return hold is > 0 and < 1024
             ? new ChapterCard(
                 chapter, song == 0 ? null : song, hold, ReadName(japanese, chapter, ""), english is null ? null : ReadName(english, chapter, "-english"))
@@ -121,7 +129,7 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
         rom.Expect(routine, Instructions.Call, 0xBD, 0xA4, 0x80, ToVideoMemory);
         var (from, size, to) = (rom.Pointer(routine + 5), rom.Word(routine + 8), rom.Word(routine + 11));
         var (first, row) = (from - rom.LoadedAddress(UnpackedMaps), Math.DivRem(to - LettersMap, Columns));
-        if (size == 0 || size % BytesPerRow != 0 || size / BytesPerRow > MostRows || first != chapter * size || row.Remainder != 0
+        if (rom.Byte(routine + 10) != InOrder || size == 0 || size % BytesPerRow != 0 || size / BytesPerRow > MostRows || first != chapter * size || row.Remainder != 0
             || row.Quotient < 0 || (row.Quotient + size / BytesPerRow) * Tile > ScreenData.Height)
         {
             throw new RomException($"The name of the chapter {chapter} is copied in an unknown way at ${routine:X6}.");
@@ -162,9 +170,9 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
     private CardLine[] ReadLines()
     {
         var (plain, still) = (japanese.SmallNumber(PlainLines, Instructions.LoadA), japanese.SmallNumber(StillLines, Instructions.LoadA));
-        var waves = Offsets(japanese.Number(WaveOffsets, Instructions.AddFromY), japanese.Number(WaveSize, Instructions.CompareY) / 2);
+        var waves = Offsets(japanese.Number(WaveOffsets, Instructions.AddFromY), Lines(japanese.Number(WaveSize, Instructions.CompareY), TileSheet.BytesPerEntry));
         var slides = Offsets(
-            japanese.Number(SlideOffsets, Instructions.LoadFromY), japanese.Number(SlideTableEnd, Instructions.CompareX) / BytesPerLine - 1);
+            japanese.Number(SlideOffsets, Instructions.LoadFromY), Lines(japanese.Number(SlideTableEnd, Instructions.CompareX), BytesPerLine) - 1);
         return
         [
             .. Enumerable.Range(0, ScreenData.Height).Select(line => new CardLine(
@@ -172,6 +180,10 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
                 // It says where the screen is over the letters, so they go to the other side.
                 -At(slides, line - still))),
         ];
+
+        // The code goes on until it gets to this size exactly.
+        static int Lines(int size, int bytesPerLine) =>
+            size % bytesPerLine == 0 ? size / bytesPerLine : throw new RomException($"A table of the card has the unknown size {size}.");
 
         int[] Offsets(int address, int count) =>
             count is > 0 and < ScreenData.Height

@@ -114,6 +114,11 @@ public sealed class OpeningExtractorTests(ExtractedDataFixture fixture) : IClass
     [InlineData(0x91F7D3, "another instruction")]
     [InlineData(0x91F799, "before it appears", 0x10)] // How many steps the letters take.
     [InlineData(0x91F995, "lines that move", 0)]
+    [InlineData(0x91F995, "unknown size", 0x31)]
+    [InlineData(0x91FA10, "unknown size", 0x4C)]
+    [InlineData(0x91E70A, "unknown song", 0)] // That of the history.
+    [InlineData(0x91F7B8, "unknown song", 0xFF)] // That of the card.
+    [InlineData(0x80F44D, "copied", 0)] // How the name is copied.
     [InlineData(0x80F3CA, "does not have", 0x01)] // What goes around the name.
     public void UnknownValuesStopTheExtraction(int address, string problem, byte value = 0x7D)
     {
@@ -126,11 +131,12 @@ public sealed class OpeningExtractorTests(ExtractedDataFixture fixture) : IClass
     [InlineData(0x91B2F9, "instruction")]
     [InlineData(0x91FB00, "record")] // The size of the first picture.
     [InlineData(0x91FB0E, "record")] // The empty text.
+    [InlineData(0x91FB07, "record", 0x9B)] // A place in the middle of a tile.
     [InlineData(0x460030, "not a known letter")]
     [InlineData(0x80F449, "copied")]
-    public void AnotherTranslationStopsTheExtraction(int address, string problem)
+    public void AnotherTranslationStopsTheExtraction(int address, string problem, byte value = 0x7D)
     {
-        var error = Assert.Throws<RomException>(() => new OpeningExtractor(fixture.Original, fixture.DamagedTranslation(address, 0x7D)).Extract());
+        var error = Assert.Throws<RomException>(() => new OpeningExtractor(fixture.Original, fixture.DamagedTranslation(address, value)).Extract());
 
         Assert.Contains(problem, error.Message);
     }

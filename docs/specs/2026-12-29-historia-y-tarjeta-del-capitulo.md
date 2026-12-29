@@ -39,7 +39,9 @@ El paso a la narración es la frontera con DAN-142: hasta que la pantalla queda 
 | Narración | **Start**, sin otro botón a la vez, la salta entera y pasa a la tarjeta |
 | Tarjeta | **ninguno**. No se puede apurar ni saltar |
 
-En la historia, A y B no hacen nada, y nada la acelera. El original tiene una rutina para saltar la tarjeta (`$91/D6E3`), pero nada la usa. Se comprobó pulsando todos los botones una y otra vez mientras se ve.
+En la historia, ningún otro botón hace algo, y nada la acelera. El original tiene una rutina para saltar la tarjeta (`$91/D6E3`), pero nada la usa.
+
+En Mesen se probó Start mientras sube la historia, en los primeros cuadros y en la narración, los otros once botones en la historia, y los doce en la tarjeta. Cortar la espera del final con Start, que la narración pida Start sin otro botón y lo que pasa con la música al saltar salen del desensamblado. L, R, Select y Start a la vez reinician la consola, como en todo el juego.
 
 ### ¿Se ven otra vez?
 
@@ -161,12 +163,12 @@ Con el **juego en Mesen**, píxel a píxel, armando cada cuadro con lo extraído
 | Diferencias | ninguna | ninguna |
 
 - **Todos los cuadros**, también los que no se capturan: dónde van el papel, el texto y las nubes, y cuánto dura cada parte.
-- **Botones.** Durante la tarjeta se pulsan todos a la vez, una y otra vez, y no cambia nada. Start salta la historia y la narración.
+- **Botones.** Durante la tarjeta se pulsan los doce, uno por uno, y también Start con A, B, X e Y a la vez. Durante la historia, todos menos Start, uno por uno. No cambia nada. En la otra pasada, Start salta la historia y la narración.
 - **Cargar una partida** guardada en el primer turno: pasa del menú al mapa, sin historia, narración ni tarjeta. Se probó una vez, con la ROM japonesa.
 
 Con el **desensamblado**: las 5 imágenes japonesas, 691 200 píxeles, y otros 396 valores, incluidos los 32 niveles de color de cada cuadro de los fundidos. También la canción, muestra por muestra, convertida con la misma biblioteca, y 17 registros de sonido de la consola con el juego.
 
-Con la **ROM inglesa**, sin código del extractor: cada línea de la historia se dibuja otra vez con su letra y es igual a su dibujo.
+Con la **ROM inglesa**, sin código del extractor: cada línea de la historia se dibuja otra vez con su letra, es igual a su dibujo y está en su lugar. Del título se comparan las letras y el lugar.
 
 Los archivos que ya se extraían salen idénticos, byte a byte.
 

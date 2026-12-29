@@ -16,7 +16,7 @@ public sealed class AudioExtractor(Rom rom)
     private const int StartTitleSong = 0xC0 | TitleSong;
     private const int IntroSongSeconds = 85;
     // The history of Jugdral. It ends when the history does.
-    private const int HistorySong = 4;
+    internal const int HistorySong = 4;
     private const int HistorySongSeconds = 40;
     // The weapons of the crusaders go away, and the name of the game turns white.
     private const int TitleWeapons = 0x10005;

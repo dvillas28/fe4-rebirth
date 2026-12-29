@@ -63,6 +63,11 @@ ARMY_NAMES = (0x03D8E8, 0x505000, 55)
 HISTORY, HISTORY_RECORDS, HISTORY_COUNT = 0x11B34C, 0x110000, 54
 HISTORY_TITLE = 0xFF
 HISTORY_TOP = 224
+# The title has letters of its own, in rows of 16 with the lower halves below, and starts with A. Its codes are apart, and two instructions say where it
+# starts, in bytes of a map of two for each tile. Another one says how far to the left the screen is.
+HISTORY_TITLE_CODES, HISTORY_TITLE_LETTERS, HISTORY_TITLE_A, HISTORY_TITLE_BLANK = 0x11FAE0, 0x44F000, 0x0A, 0x3F
+HISTORY_TITLE_PLACES, HISTORY_TEXT_LEFT = (0x11B21B, 0x11B27F), 0x11DFAF
+HISTORY_MAP = 0x9B88
 # The only word of the history that starts with a capital I.
 HISTORY_CAPITALS = {"Isaach."}
 
@@ -243,7 +248,8 @@ def compare_armies(rom, folder, result):
 
 
 def compare_history(rom, folder, result):
-    """Draws each line again. Where it starts in the screen is compared with the game, by compare_opening_with_game.py."""
+    """Draws each line again, in its place."""
+    side = rom.data[HISTORY_TEXT_LEFT]
     lines = json.loads((folder / "opening/opening.json").read_text(encoding="utf-8"))["history"]["english"]["lines"]
     rows = [[rom.number(HISTORY + i * 6 + field, 2) for field in (0, 2, 4)] for i in range(HISTORY_COUNT + 1)]
     result.check("the history", rows[-1][0] == 0xFFFF, "it does not end where it should")
@@ -253,12 +259,20 @@ def compare_history(rom, folder, result):
         where, text = f"the history, row {i}", line["text"]
         result.check(where, line["y"] == HISTORY_TOP + i * 16, f"it is at {line['y']}")
         if year == HISTORY_TITLE:
-            # It has letters of its own, and compare_opening_with_game.py compares its picture.
+            codes = [HISTORY_TITLE_BLANK if letter == " " else ord(letter) - ord("A") + HISTORY_TITLE_A for letter in text]
+            stored = list(rom.data[HISTORY_TITLE_CODES:HISTORY_TITLE_CODES + len(codes) + 1])
+            result.check(where, stored == [*codes, 0], f"{text!r} is not the title")
+            tile = HISTORY_TITLE_LETTERS + (codes[0] // 16 * 32 + codes[0] % 16) * 16
+            left = min(x for x, _ in rom.pixels([[tile], [tile + 0x100]]))
+            place = sum(rom.number(offset, 2) for offset in HISTORY_TITLE_PLACES) // 2 * 8 + left - side
+            result.check(where, line["x"] == place, f"it starts at {line['x']} instead of {place}")
             continue
         result.check(where, line.get("year", 0) == year, f"the year is {year}")
         size, picture = rom.number(HISTORY_RECORDS + record, 2), rom.number(HISTORY_RECORDS + record + 2, 3)
         shown_pixels = rom.pixels([[picture + (column * 2 + half) * 16 for column in range(size // 32)] for half in range(2)])
         left = min(x for x, _ in shown_pixels)
+        place = (rom.number(HISTORY_RECORDS + record + 7, 2) - HISTORY_MAP) // 2 % 32 * 8 + left - side
+        result.check(where, line["x"] == place, f"it starts at {line['x']} instead of {place}")
         drawn = rom.draw(text)
         first = min(x for x, _ in drawn)
         result.check(where, {(x + left - first, y): color for (x, y), color in drawn.items()} == shown_pixels, f"{text!r} is not what the picture shows")

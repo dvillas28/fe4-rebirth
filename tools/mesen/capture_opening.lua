@@ -1,6 +1,6 @@
 -- Captures what the original shows around the narration of a new game. It runs without start_game.lua. OUTPUT .. "part" says what:
---   history  nobody presses anything from when a new game is chosen until the narration starts
---   card     Start skips the history and the narration, and then all the buttons are pressed over and over while the card shows
+--   history  Start is pressed before the paper moves, and then every other button, one by one, until the narration starts
+--   card     Start skips the history and the narration, and then every button is pressed while the card shows, one by one and several at once
 -- Each capture is named after the frame of the emulator. times.txt has, for each frame, the step of the original, the brightness, how far
 -- down the clouds, the paper and the text are, the song that is asked for, and how far across the clouds are. wave.txt has the rows of the texture of the card that the
 -- console is told to show.
@@ -51,8 +51,19 @@ local function saveWave()
   wave:close()
 end
 
+local BUTTONS = { "a", "b", "x", "y", "l", "r", "select", "up", "down", "left", "right" }
+-- Each one for three frames, and three more without any. One more place is for Start.
+local function oneByOne(number, withStart)
+  if number % 6 >= 3 then return {} end
+  local turn = number // 6 % (#BUTTONS + (withStart and 2 or 0)) + 1
+  if turn == #BUTTONS + 1 then return { start = true } end
+  -- Not all: with L, R and Select, Start turns the console off and on.
+  if turn == #BUTTONS + 2 then return { start = true, a = true, b = true, x = true, y = true } end
+  return { [BUTTONS[turn]] = true }
+end
+
 local frame, buttons = 0, {}
-local since, began, after
+local since, began, after, pressed
 
 local function step()
   frame = frame + 1
@@ -68,7 +79,9 @@ local function step()
     return
   end
   if part == "history" then
-    buttons = {}
+    pressed = (pressed or 0) + 1
+    if pressed < 12 then buttons = { start = pressed % 4 < 2 } else buttons = oneByOne(pressed) end
+    if now == -1 then buttons = {} end
     if now == SCROLL and not since then since = frame end
     local paper = emu.readWord(PAPER, memory)
     if since and now ~= -1 and (frame < since + FIRST_FRAMES or frame % EACH == 0 or paper > LAST_LINE and frame % 2 == 0 or now == HISTORY_END) then
@@ -83,8 +96,7 @@ local function step()
       since = frame
       saveWave()
     end
-    local isPressed = frame % 6 < 3
-    buttons = { start = isPressed, a = isPressed, b = isPressed, x = isPressed, y = isPressed }
+    buttons = oneByOne(frame - since, true)
     shoot(frame)
   elseif since then
     -- The map of the chapter comes next. The last frames of the card take a moment to show.
