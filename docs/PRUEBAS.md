@@ -21,7 +21,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 - En 1680 × 720 ya había espacio y nada cambió.
 - La barra de abajo pasa arriba.
 
-Las partes automáticas prueban las dos formas de atacar, los cuatro lados y las diagonales, a distancia 1 y 2, y cambian de arma. `forecast-places` recorre las casillas visibles con cada acercamiento en nueve tamaños. Si se quita la elección del lugar, las dos partes nuevas fallan. También achican la ventana de 1680 × 720 a 640 × 360 con el pronóstico abierto, y los dos siguen en pantalla y a la vista.
+Las partes automáticas prueban las dos formas de atacar, los cuatro lados y las diagonales, a distancia 1 y 2, y cambian de arma. `forecast-places` recorre las casillas visibles con cada acercamiento en nueve tamaños. Si se quita la elección del lugar, las dos partes nuevas fallan. También achican la ventana de 1680 × 720 a 640 × 360 con el pronóstico abierto, y los dos siguen en pantalla y a la vista. Y prueban un caso sin espacio para las casillas de dos armas: la barra cambia de lado con el arma, y siempre se ven los dos.
 
 **Sin probar:** un teléfono real, y armas de alcance 3 o más.
 

@@ -18,7 +18,7 @@ La regla del original sigue siendo el lugar habitual. Las ventanas solo se corre
 | Abajo | Abajo, y si no, arriba |
 
 - **Qué cuenta como tapar:** la casilla de cada unidad y un cuarto de casilla alrededor. Ahí caben la cabeza de un jinete y las esquinas del cursor.
-- **Cambiar de arma:** en el flujo directo, cada arma puede atacar desde otra casilla. El lugar se elige contando todas, para que nada se mueva.
+- **Cambiar de arma:** en el flujo directo, cada arma puede atacar desde otra casilla. El lugar se elige contando todas, para que nada se mueva mientras haya espacio.
 - **Cambiar de enemigo:** las ventanas se quedan donde están, salvo que tapen al nuevo o a quien ataca.
 - **Cambiar el tamaño de la ventana del juego:** el lugar se vuelve a comprobar. Si el enemigo quedó cerca del borde o fuera, la cámara lo sigue, igual que al elegirlo.
 
@@ -28,7 +28,9 @@ Los tamaños, los textos y los controles no cambian. Abrir el pronóstico no mue
 
 Se usa el lugar que tapa a menos unidades. Primero cuentan el enemigo y el atacante donde se ven ahora; después, las casillas de las otras armas. Entonces las ventanas sí pueden moverse al cambiar de arma, porque ver a los dos importa más.
 
-No se encontró ningún caso así a distancia 1 y 2, en nueve tamaños, de 640 × 360 a 2400 × 1080, y con todos los acercamientos. Puede pasar con armas de más alcance, que el prólogo no le da al jugador.
+A distancia 1 y 2, el enemigo y el atacante que se ven siempre caben: se probó en nueve tamaños, de 640 × 360 a 2400 × 1080, y con todos los acercamientos. Con armas de más alcance no se probó.
+
+Las casillas de las otras armas pueden no caber, sobre todo con la barra y la cámara muy cerca. Por ejemplo, en 1600 × 900 con el acercamiento máximo, si la jabalina ataca desde abajo del enemigo y la espada desde arriba, la barra cambia de lado con el arma. Solo pasa en el flujo directo.
 
 ## Enfoques
 

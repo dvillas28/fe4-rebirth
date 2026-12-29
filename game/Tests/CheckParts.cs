@@ -220,6 +220,7 @@ public partial class InputCheck
     {
         await Run(CheckForecastSeesBoth);
         await Run(CheckForecastAfterChanges);
+        await Run(CheckForecastWithoutRoom);
     }
 
     /// <summary>The same wherever the camera is.</summary>

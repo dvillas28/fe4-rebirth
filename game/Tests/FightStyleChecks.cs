@@ -280,6 +280,47 @@ public partial class InputCheck
         void CenterOn(Vector2I tile) => _map.Camera.CenterOn((tile.X + 0.5) * MapFrame.TileSize, (tile.Y + 0.5) * MapFrame.TileSize);
     }
 
+    /// <summary>
+    /// As close as the camera gets, if one weapon attacks from above and another from below, the bar has no place away from both tiles.
+    /// Then it moves with the weapon, because seeing the two who fight matters more.
+    /// </summary>
+    private async Task CheckForecastWithoutRoom()
+    {
+        GetWindow().Size = new Vector2I(1600, 900);
+        UseForecast(ForecastPlace.Bottom, showsOutcome: true);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        var (from, target) = (new Vector2I(44, 5), new Vector2I(44, 3));
+        var state = _map.Battle.State;
+        var foe = state.UnitAt(new Tile(Barbarian.X, Barbarian.Y))!;
+        var sigurd = state.Unit(0);
+        // The friends leave only the tile above for the sword.
+        var friends = state.Units.Where(unit => unit.Army == 0 && unit.Id != 0 && unit.InsideCastle is null).Take(3)
+            .Zip([new Tile(44, 4), new Tile(43, 3), new Tile(45, 3)], (unit, tile) => unit with { Position = tile });
+        Restart(state.WithUnits(
+        [
+            sigurd with { Position = TileOf(from), Inventory = [sigurd.Inventory[0], Weapon("Javelin")] },
+            foe with { Position = TileOf(target) },
+            .. friends,
+        ]));
+        await keyboard.Choose(from);
+        Frame.ZoomBy(Frame.MaxZoom - Frame.Zoom, 0, 0);
+        await keyboard.Choose(target);
+        var tiles = new HashSet<Vector2I>();
+        var places = new HashSet<Vector2>();
+        for (var i = 0; i < 4; i++)
+        {
+            await Frames(1);
+            tiles.Add(AttackerTile);
+            places.Add(PlacesOfForecast.Single());
+            CheckSeen(target, AttackerTile, $"no room, {WeaponShown}");
+            await keyboard.ChangeWeapon(true);
+        }
+
+        Check(tiles.SetEquals([from, new(44, 2)]) && places.Count == 2, $"It attacks from {string.Join(" ", tiles)}, with the bar at {string.Join(" ", places)}");
+        DeleteSettings();
+    }
+
     /// <summary>The same wherever the map lets the camera be, with every zoom and in every size.</summary>
     private async Task CheckForecastPlaces()
     {
