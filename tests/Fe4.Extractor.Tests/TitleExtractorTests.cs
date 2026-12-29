@@ -98,9 +98,16 @@ public sealed class TitleExtractorTests(ExtractedDataFixture fixture) : IClassFi
     [InlineData(0x9BF6B4, "instruction")]
     [InlineData(0x95EE77, "not loaded")]
     [InlineData(0xE02753, "shadow")]
-    public void UnknownValuesStopTheExtraction(int address, string problem)
+    [InlineData(0x97EF5B, "last song")]
+    [InlineData(0x97F160, "goes away")]
+    [InlineData(0x97F164, "goes away")]
+    [InlineData(0x97F195, "goes away")]
+    [InlineData(0x9BF72C, "unknown time", 0)] // How long the shadow takes to go down by one pixel.
+    [InlineData(0x9BF74B, "unknown time", 0)]
+    [InlineData(0x9BFA4C, "unknown time", 0)] // The same, for the name.
+    public void UnknownValuesStopTheExtraction(int address, string problem, byte value = 0x7D)
     {
-        var error = Assert.Throws<RomException>(() => new TitleExtractor(fixture.Damaged(address, 0x7D)).Extract());
+        var error = Assert.Throws<RomException>(() => new TitleExtractor(fixture.Damaged(address, value)).Extract());
 
         Assert.Contains(problem, error.Message);
     }

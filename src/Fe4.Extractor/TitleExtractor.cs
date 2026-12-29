@@ -93,12 +93,16 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
     private const int NoPicture = 0x80;
 
     private const int SetUpLastScene = 0x95EE00;
+    private const int PlayLastSong = 0x9BFB9F;
     private const int Load = 0x95F248;
+
+    // Halves the colors and darkens them, loads the screen of saving, and shows it.
+    private static readonly int[] ExitRoutines =
+        [0x9BFAC6, 0x95F440, Load, 0x9BFA58, Load, 0x9BFA6E, Load, Load, Load, 0x9BFA85, 0x9BFAA1, 0x9BFB68];
 
     // What each routine of the list of cues does. Null is for those that only prepare something.
     private static readonly Dictionary<int, TitleEvent?> Cues = new()
     {
-        [0x9BFB9F] = TitleEvent.LastSong,
         [SetUpLastScene] = TitleEvent.Letters,
         [0x95F3E7] = TitleEvent.Flash,
         [0x9BFA11] = TitleEvent.Fall,
@@ -176,8 +180,8 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
         var strokes = Enumerable.Range(1, StrokeCount)
             .Select(i => ReadSprite($"emblem-{i}", sheet, Sprites + i * BytesPerSprite, EmblemPalette)).ToArray();
         var entrance = ReadEntrance(sheet, sword);
-        TitleCue[] afterIntro = [new TitleCue(0, TitleEvent.IntroSong), .. ReadCues(IntroCues, SetUpLastScene)];
-        var atOnce = ReadCues(TitleCues, first: null);
+        var afterIntro = ReadIntroCues();
+        var atOnce = CuesOf(ReadTimeline(TitleCues));
         var lightFrames = LightFrames(atOnce);
         if (lightFrames != LightFrames(afterIntro))
         {
@@ -270,8 +274,8 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
         return new TitleEntrance(
             ReadColorFade(LettersFade, ToColors, NamePalette * TileGraphics.ColorsPerPalette + 1, ShownColors, NameColors),
             ReadColorFade(FlashFade, ToColors, NamePalette * TileGraphics.ColorsPerPalette + 1, ShownColors, NameColors),
-            Number(japanese, FallHeight, LoadA),
-            Number(japanese, FallTicks, CompareA),
+            Ticks(FallHeight, LoadA),
+            Ticks(FallTicks, CompareA),
             new TitleColor(dimmed & 0x1F, dimmed >> 5 & 0x1F, dimmed >> 10 & 0x1F),
             ReadColorFade(SubtitleFade, ToColors, SubtitlePalette * TileGraphics.ColorsPerPalette + 1, ShownColors, SubtitleColors),
             // It is in how the code copies the columns: two more from each side in each frame.
@@ -445,14 +449,14 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
 
     private TitleShadowStep[] ReadShadowSteps()
     {
-        var frames = Number(japanese, ShadowFrames, LoadA);
-        var (down, right) = (Number(japanese, ShadowTicksDown, CompareA), Number(japanese, ShadowTicksRight, CompareA));
+        var frames = Ticks(ShadowFrames, LoadA);
+        var (down, right) = (Ticks(ShadowTicksDown, CompareA), Ticks(ShadowTicksRight, CompareA));
         var first = Number(japanese, FirstShadowColor, LoadA);
         ReadColorFade(ShadowFade, ToColors, ShadowPalette * ColorsPerSmallPalette + 1, 1, ShadowColors, ticks: 1);
         var last = japanese.Word(ShadowColors);
-        if (!IsGray(first) || !IsGray(last) || frames is < 1 or > 255)
+        if (!IsGray(first) || !IsGray(last))
         {
-            throw new RomException("The shadow of the title is not gray, or moves for an unknown time.");
+            throw new RomException("The shadow of the title is not gray.");
         }
 
         var (from, to) = (first & 0x1F, last & 0x1F);
@@ -466,17 +470,9 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
         var letters = ReadColorFade(ExitLetters, ToBlack, TileGraphics.ColorsPerPalette + 1, 0x38, colors: null);
         var sword = ReadColorFade(ExitSword, ToBlack, FirstSpriteColor + SwordPalette * TileGraphics.ColorsPerPalette + 1, ShownColors, colors: null);
         var emblem = ReadColorFade(ExitEmblem, ToBlack, FirstSpriteColor + EmblemPalette * TileGraphics.ColorsPerPalette + 1, ShownColors, colors: null);
-        var ticks = 0;
-        for (var address = ExitCues; japanese.Word(address) != 0xFFFF; address++)
-        {
-            ticks = japanese.Word(address);
-            for (address += 2; japanese.Byte(address) != 0xFF; address += 4)
-            {
-            }
-        }
-
-        return sword == emblem && ticks is > 0 and < 256
-            ? new TitleExit(letters, sword, ticks)
+        var timeline = ReadTimeline(ExitCues);
+        return sword == emblem && timeline.SelectMany(entry => entry.Routines).SequenceEqual(ExitRoutines)
+            ? new TitleExit(letters, sword, timeline[^1].Frame)
             : throw new RomException("The title goes away in an unknown way.");
     }
 
@@ -508,42 +504,66 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
     }
 
     /// <summary>
-    /// Reads a list of cues: the frame of each, and the routines that it calls. The original runs one per frame at most, so one that comes
-    /// after a later one waits for it.
+    /// Reads the frame of each entry of a list, and the routines that it calls. The original runs one entry per frame at most, so one that
+    /// comes after a later one waits for it.
     /// </summary>
-    /// <param name="first">The routine from which on all of them are known, or null for the whole list. Before it, only the songs matter.</param>
-    private TitleCue[] ReadCues(int address, int? first)
+    private List<(int Frame, int[] Routines)> ReadTimeline(int address)
+    {
+        const int endOfList = 0xFFFF;
+        const int endOfEntry = 0xFF;
+        var entries = new List<(int Frame, int[] Routines)>();
+        for (; japanese.Word(address) != endOfList; address++)
+        {
+            var frame = Math.Max(entries.Count > 0 ? entries[^1].Frame + 1 : 0, japanese.Word(address));
+            var routines = new List<int>();
+            for (address += 2; japanese.Byte(address) != endOfEntry; address += 4)
+            {
+                routines.Add(japanese.Pointer(address + 1));
+            }
+
+            entries.Add((frame, [.. routines]));
+        }
+
+        return entries.Count > 0 ? entries : throw new RomException($"The list of cues at ${address:X6} is empty.");
+    }
+
+    /// <summary>What happens from the last scene of the intro on, and the song that starts before it. The rest of the intro is of its scenes.</summary>
+    private TitleCue[] ReadIntroCues()
+    {
+        var timeline = ReadTimeline(IntroCues);
+        var last = timeline.FindIndex(entry => entry.Routines.Contains(SetUpLastScene));
+        var songs = timeline.Take(Math.Max(last, 0)).Where(entry => entry.Routines.Contains(PlayLastSong)).ToArray();
+        return songs.Length == 1
+            ? [new TitleCue(0, TitleEvent.IntroSong), new TitleCue(songs[0].Frame, TitleEvent.LastSong), .. CuesOf(timeline.Skip(last))]
+            : throw new RomException("The intro does not have its last song once before its last scene.");
+    }
+
+    private static TitleCue[] CuesOf(IEnumerable<(int Frame, int[] Routines)> timeline)
     {
         var cues = new List<TitleCue>();
-        var (now, isKnown) = (-1, first is null);
-        for (; japanese.Word(address) != 0xFFFF; address++)
+        foreach (var (frame, routines) in timeline)
         {
-            now = Math.Max(now + 1, japanese.Word(address));
-            var marks = 0;
-            for (address += 2; japanese.Byte(address) != 0xFF; address += 4)
+            foreach (var routine in routines)
             {
-                var routine = japanese.Pointer(address + 1);
-                isKnown |= routine == first;
-                marks += routine == Load ? 1 : 0;
-                if (!Cues.TryGetValue(routine, out var what) && isKnown)
+                if (!Cues.TryGetValue(routine, out var what))
                 {
-                    throw new RomException($"The title calls the unknown routine ${routine:X6} at ${address:X6}.");
+                    throw new RomException($"The title calls the unknown routine ${routine:X6} in frame {frame}.");
                 }
 
-                if (what is { } cue && (isKnown || cue == TitleEvent.LastSong))
+                // The last parts of the letters are loaded with the light. When the intro is skipped, they are there from the start.
+                if (what == TitleEvent.Light && routines.Count(other => other == Load) == 2)
                 {
-                    // The last parts of the letters are loaded with the light. When the intro is skipped, they are there from the start.
-                    if (cue == TitleEvent.Light && marks == 2)
-                    {
-                        cues.Add(new TitleCue(now, TitleEvent.Marks));
-                    }
+                    cues.Add(new TitleCue(frame, TitleEvent.Marks));
+                }
 
-                    cues.Add(new TitleCue(now, cue));
+                if (what is { } cue)
+                {
+                    cues.Add(new TitleCue(frame, cue));
                 }
             }
         }
 
-        return isKnown && cues.Count > 0 ? [.. cues] : throw new RomException($"The list of cues at ${address:X6} does not have the title.");
+        return [.. cues];
     }
 
     // The instructions of the console whose number is read.
@@ -551,6 +571,12 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
     private const byte CompareA = 0xC9;
     private const byte Subtract = 0xE9;
     private const byte Jump = 0x5C;
+
+    /// <summary>Reads a time or a distance, which cannot be nothing.</summary>
+    private int Ticks(int address, byte instruction) =>
+        Number(japanese, address, instruction) is var ticks and > 0 and < 256
+            ? ticks
+            : throw new RomException($"The title moves for an unknown time or distance at ${address:X6}.");
 
     private static int Number(Rom rom, int address, byte instruction) =>
         rom.Byte(address) == instruction

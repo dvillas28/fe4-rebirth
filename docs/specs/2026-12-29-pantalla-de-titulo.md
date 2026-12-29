@@ -10,23 +10,24 @@ Los tiempos son en cuadros, a 60 por segundo. Se midieron en Mesen con la ROM ja
 
 ```
 encender ─► logo de Nintendo ─► presentación ─► título ─► demostración ─┐
-                   │                 ▲  │ Start     │ Start              │
-                   │ Start           │  └─► título ─┴─► menú de partidas │
-                   ▼                 └───────────────────────────────────┘
-             menú de partidas            (con Start, la demostración va directo al título)
+                                     ▲  │ Start     │ Start              │
+                                     │  └─► título ─┴─► menú de partidas │
+                                     └───────────────────────────────────┘
+                                 (con Start, la demostración va directo al título)
 ```
 
 | Momento | Qué se ve | Qué suena | Cuánto dura | Start |
 | --- | --- | --- | --- | --- |
-| Logo de Nintendo | aparece y brilla | `title-flash` | unos 4 s | va al menú de partidas |
-| Presentación | ocho escenas ilustradas con textos | `title-intro`, y desde el cuadro 4366, `title-intro-end` | 5913 cuadros (98 s) | va al título, con el sonido `accept` |
-| Se arma el título | el logo se forma sobre la última escena (abajo) | `title-name` cuando el logo se pone blanco | 378 cuadros (6 s) | desde el cuadro 6276 |
-| Título | quieto | sigue `title-intro-end` | 870 cuadros (14 s), y se oscurece en 118 | lleva al menú de partidas |
-| Título, tras saltar | ya armado; aparece desde negro | `title`, desde el principio | 1054 cuadros (17,5 s), con sus fundidos | igual |
+| Logo de Nintendo | aparece y brilla | `title-flash` | 1,6 s. La presentación empieza a los 4 s de encender | ver abajo |
+| Presentación | ocho escenas ilustradas con textos | `title-intro`, y desde el cuadro 4366, `title-intro-end` | 5913 cuadros (98 s) | va al título ya armado, con el sonido `accept` |
+| Se arma el título | el logo se forma sobre la última escena (abajo) | `title-name` cuando el logo se pone blanco | 378 cuadros (6 s) | hasta el cuadro 6252, igual que en la presentación. Del 6253 al 6275 no hace nada |
+| Título | quieto | sigue `title-intro-end` | 870 cuadros (14 s), y se oscurece en 118 | desde el cuadro 6276, lleva al menú de partidas |
+| Título, tras saltar | ya armado; aparece desde negro | `title`, desde el principio | 1054 cuadros (17,5 s), con sus fundidos | desde el cuadro 1, lleva al menú de partidas |
 | Salida | el logo se desvanece y queda el fondo | `title-fade` | 49 cuadros | — |
-| Demostración | créditos, batallas y conversaciones | no se revisó | no se midió | vuelve al título, ya armado |
+| Demostración | créditos, batallas y conversaciones | no se revisó | no se midió | según el desensamblado, vuelve al título ya armado |
 
-- **Solo sirve Start.** Ningún otro botón salta ni confirma. Mientras se carga una canción, Start no responde.
+- **En el logo**, pulsar Start no hace nada. Si ya está apretado cuando el logo se prepara, va al menú de partidas. Si sigue apretado cuando termina, abre el título ya armado, sin presentación.
+- **Solo sirve Start.** Ningún otro botón salta ni confirma: el código solo mira ese. Mientras se carga una canción, Start no responde.
 - **No dice «Pulsa Start».** El título no tiene ese texto ni un menú.
 - **Si nadie pulsa nada**, viene la demostración, y después la presentación otra vez.
 - **Al saltar**, la pantalla queda negra cerca de 1,4 s mientras carga la canción.
@@ -98,23 +99,25 @@ Las de la ROM inglesa terminan en `-english`. Con las dos ROMs salen ambas, y DA
 | Cambios de color | `$99/FDC5`, `$99/FDCD`, `$99/FDD5`, `$99/FE18` y `$99/FE20` |
 | Caída, luz y sombra | en las instrucciones `$95/EE14`, `$9B/FA4B`, `$9B/F66B`, `$9B/F6B4`, `$9B/F6EC` y `$95/F426`. La luz inglesa, en `$42/2B80` |
 
-Todo se comprueba al leerlo: una instrucción, una rutina o un color distinto del esperado detiene la extracción. Dos números están escritos en el extractor, porque salen de cómo el código copia y no de un dato: los 16 píxeles por cuadro del fondo y las tres estelas de la espada.
+Un valor distinto del esperado detiene la extracción, sea una instrucción, una rutina o un color. Las rutinas de las siete primeras escenas se pasan por alto a propósito, porque nada de ellas se extrae aquí. De esa parte solo se exige la canción. Dos números están escritos en el extractor, porque salen de cómo el código copia y no de un dato: los 16 píxeles por cuadro del fondo y las tres estelas de la espada.
 
 ## Música y sonidos
 
 | Archivo | Canción o sonido | Se repite |
 | --- | --- | --- |
 | `title-intro` | 1 | no: termina a los 74 s |
-| `title-intro-end` | 2 | desde los 61,3 s, cada 45,4 s |
-| `title` | 3 | desde los 30,3 s, cada 45,4 s |
+| `title-intro-end` | 2 | cada 45,4 s. El original vuelve al segundo 61,3, y el archivo, al 63,0 |
+| `title` | 3 | cada 45,4 s. El original vuelve al segundo 30,3, y el archivo, al 31,0 |
 | `title-name` | efecto `$13` del segundo canal | no |
 | `title-weapons` | efecto `$05` del segundo canal, cuando las armas de los cruzados se van. Es de las escenas | no |
+
+El archivo vuelve un poco después para unir el sonido donde no se note. Como dura lo mismo, se oye igual.
 
 `title-fade`, `title-flash` y `accept` ya se extraían. Suenan igual con los instrumentos del título.
 
 Estas canciones no tienen orden de inicio: el controlador de sonido las empieza solo al terminar de cargarlas. La biblioteca de conversión descarta la primera décima de segundo después de cargar, y se perdería el comienzo. Por eso el extractor guarda aparte ese aviso y las inicia con una orden. El resultado es el mismo, y `native/spc` no cambia.
 
-Los archivos suman 33 MB a `extracted/audio`, que tenía 125.
+Los archivos suman 34 MB a `extracted/audio`, que tenía 96.
 
 ## Versión de los datos
 
@@ -133,14 +136,14 @@ Con el **juego en Mesen**, cada cuadro y cada píxel, armando la pantalla con lo
 
 - **Un píxel queda fuera** en la inglesa, el (128, 124). En esa línea hay 36 baldosas de sprites, y la consola dibuja 34, así que falta un trozo de la espada. En la japonesa lo tapa una letra.
 - **Hasta que el fondo cubre la pantalla**, solo se compara lo que está sobre la última escena de la presentación.
-- **La canción del título** se repite en el juego cada 2723 cuadros, medido dos veces, y en el archivo cada 2723,4. Vuelve a la misma parte.
+- **La canción del título** se repite en el juego cada 2723 o 2724 cuadros, y en el archivo cada 2723,4. Se midieron dos vueltas con cada ROM.
+- **Start** se probó pulsándolo en varios momentos, con la ROM japonesa. Lo hizo quien revisó el cambio.
 
-Con el **desensamblado**: las 21 imágenes de la ROM japonesa, los lugares, los fundidos, el camino de la espada y todos los tiempos. También las canciones y los sonidos, muestra por muestra, convertidos con la misma biblioteca.
+Con el **desensamblado**: las 27 imágenes de las dos ROMs y todos los valores de `title.json`. También las canciones y los sonidos, muestra por muestra, convertidos con la misma biblioteca.
 
 **Sin comparar:**
 
 - los 44 cuadros en que el nombre aparece sumado al mar, porque el mar es de las escenas. Sus tiempos sí están comparados con el desensamblado;
-- las letras inglesas con otra fuente que no sea el juego: el desensamblado no las tiene;
 - el sonido con una grabación del juego. Se compararon los registros de la consola y cuándo cambia de parte la canción;
 - dónde se repite `title-intro-end` en el juego, que nunca llega a esa parte. Usa la misma secuencia que `title`;
 - si la canción sigue sonando en el menú de partidas, y cuánto dura la demostración.

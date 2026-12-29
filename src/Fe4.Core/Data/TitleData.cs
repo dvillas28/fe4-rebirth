@@ -195,7 +195,9 @@ public enum TitleEvent
     /// <summary>The next stroke of the emblem is drawn.</summary>
     Stroke,
 
-    /// <summary>From here on, pressing Start leaves the title.</summary>
+    /// <summary>
+    /// From here on, pressing Start leaves the title. Before that, it goes to the title at once, but for a moment while it is put together.
+    /// </summary>
     AcceptsStart,
 
     Shadow,

@@ -31,8 +31,9 @@ DELAY, LOADING = 2, 2
 # The first lines of the capture are above the screen.
 FIRST_LINE = 7
 EVERY_FRAME = ("--snes.disableFrameSkipping=true",)
-# The start of the song of the title and where it goes back to, as the driver has them when it is there.
-FIRST_PART, REPEATED_PART = "BC10", "BC18"
+# Where the list of parts of the song of the title starts, and where it goes back to, as the driver has it when it is there. The driver only has
+# the first address for about a frame, so a capture can miss it.
+SONG_PARTS, REPEATED_PART = "BC1", "BC18"
 # The frames of the console per second, and the samples of its sound. The files say 32000.
 FRAME_RATE, SOUND_RATE = 60.0988, 32040
 
@@ -252,7 +253,7 @@ class Comparison:
         """The song must go back to the same part after what its file repeats."""
         parts = [line.split() for line in (folder / "times.txt").read_text(encoding="utf-8").splitlines()]
         returns = [int(frame) for frame, part in parts if part == REPEATED_PART]
-        began = next(int(frame) for frame, part in parts if part == FIRST_PART)
+        began = next(int(frame) for frame, part in parts if part.startswith(SONG_PARTS))
         header = (emulator.ROOT / "extracted/audio/title.wav").read_bytes()[:112]
         start, end = struct.unpack_from("<II", header, 88)
         expected = (end + 1 - start) / SOUND_RATE * FRAME_RATE

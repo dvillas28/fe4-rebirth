@@ -3,11 +3,10 @@
 
 Usage: compare_title_with_disassembly.py <disassembly folder>
 
-Builds the pictures of the Japanese title again from the disassembly's own graphics,
-tile maps, sprites and colors, and compares all the pixels. It also compares the
-fades, the path of the sword, the places of each part and when each thing happens.
-The disassembly does not have the letters of the English ROM: only
-compare_title_with_game.py compares them. Exits with 1 if anything differs.
+Builds the pictures of both titles again from the disassembly's own graphics,
+tile maps, sprites and colors, and compares all the pixels. It also compares all the
+values of title.json: the places of each part, how it moves and changes its colors,
+the fades, and when each thing happens. Exits with 1 if anything differs.
 
 Needs Pillow.
 """
@@ -22,6 +21,8 @@ from compare_windows_with_disassembly import Comparison, Disassembly, draw, entr
 
 TITLE = Path(__file__).resolve().parents[1] / "extracted/title"
 GRAPHICS, DATA, TIMELINES = "gfx/build/E02EBD", "engine/title/title_data.asm", "engine/title/title_timelines.asm"
+SCENES, LOCALIZED = "engine/title/title_scenes.asm", "engine/localization/title_logo.asm"
+ENGLISH = f"locales/eng/{GRAPHICS}"
 COLORS = "engine/battle_scene/data.asm"
 # What the routines of the timelines show. The rest prepares something, or is of the scenes of the intro.
 EVENTS = {
@@ -45,8 +46,13 @@ class Title:
         self.data = json.loads((TITLE / "title.json").read_text(encoding="utf-8"))
         self.comparison = Comparison()
 
-    def words(self, name):
-        data = (self.source.folder / GRAPHICS / f"{name}.bin").read_bytes()
+    def code(self, path, routine):
+        """The numbers that a routine gives to the console, in order."""
+        block = self.source.text(path).split(f"      {routine}")[1].split(".databank 0")[0]
+        return [int(value, 16) for value in re.findall(r"#\$([0-9A-F]+)\b", block)]
+
+    def words(self, name, folder=GRAPHICS):
+        data = (self.source.folder / folder / f"{name}.bin").read_bytes()
         return [data[i] | data[i + 1] << 8 for i in range(0, len(data), 2)]
 
     def colors(self, label, count):
@@ -70,38 +76,78 @@ class Title:
         self.comparison.value(f"The place of {name}", (part["x"], part["y"]), (left * 8, top * 8))
         self.comparison.picture(TITLE, name, [row[left * 8:(right + 1) * 8] for row in rows[top * 8:(bottom + 1) * 8]])
 
-    def letters(self):
-        data = self.data["japanese"]
-        tiles = numbered(0, self.source.tiles(f"{GRAPHICS}/g4bppcTitleSceneTilesF55B0E.4bpp.png"))
+    def letters(self, language, folder, marks):
+        """marks are the tiles of the trade mark, where there is nothing else."""
+        data = self.data[language]
+        tiles = numbered(0, self.source.tiles(f"{folder}/g4bppcTitleSceneTilesF55B0E.4bpp.png"))
         colors = {
             0: [None] * 16, LETTERS: [None, *self.colors("aTitleScreenPalette1", 15)], SUBTITLE: [None, *self.colors("aTitleScreenPalette3", 15)],
             COPYRIGHT: [None, *self.colors("aTitleScreenPalette5", 8), *self.colors("aTitleScreenPalette6", 1)],
         }
-        words = self.words("acTitleSceneTilemapF57599")
-        # The trade mark is the only thing in these two tiles.
-        marks = {(29, 15), (30, 15)}
-        palette = lambda word: word >> 10 & 7
+        words = self.words("acTitleSceneTilemapF57599", folder)
+
+        def palette(word):
+            return word >> 10 & 7
+
         self.cut(data["name"], self.map(words, tiles, colors, lambda x, y, word: palette(word) in (0, LETTERS) and (x, y) not in marks))
         self.cut(data["subtitle"], self.map(words, tiles, colors, lambda x, y, word: palette(word) == SUBTITLE))
         self.cut(data["tradeMark"], self.map(words, tiles, colors, lambda x, y, word: (x, y) in marks))
         self.cut(data["copyright"], self.map(words, tiles, colors, lambda x, y, word: palette(word) == COPYRIGHT))
 
-        small = {**numbered(0, [[[0] * 8] * 8] * 0x20), **numbered(0x20, self.source.tiles(f"{GRAPHICS}/g2bppcTitleSceneTilesF57765.2bpp.png"))}
+        small = {**numbered(0, [[[0] * 8] * 8] * 0x20), **numbered(0x20, self.source.tiles(f"{folder}/g2bppcTitleSceneTilesF57765.2bpp.png"))}
         own = [None, *self.colors("aTitleLogoGlintColors", 12), *self.colors("aTitleLogoPaletteE02753", 3)]
-        light = self.words("acTitleSceneTilemapF57B55")
+        light = self.words("acTitleSceneTilemapF57B55", folder)
         halves = [self.map(light[i:i + 1024], small, [own[p:p + 4] for p in range(0, 16, 4)]) for i in (0, 1024)]
         self.comparison.picture(TITLE, data["light"], [left + right for left, right in zip(*halves, strict=True)])
-        places = [{"x": -((0xF8 - 12 * i) % 512), "y": 0} for i in range(1, 33)]
-        self.comparison.value("The places of the light", data["lightPlaces"], places)
+        self.comparison.value(f"The places of the light in {language}", data["lightPlaces"], self.light(language))
 
-        shadow = self.words("acTitleSceneTilemapF57C2D")
-        for part, number, level in zip(data["shadows"], (3, 0), (None, 4), strict=True):
+        shadow = self.words("acTitleSceneTilemapF57C2D", folder)
+        wanted = {3: None, 0: own[1] & 31}
+        used = [number for number in wanted if any(palette(word) == number and any(any(row) for row in small[word & 0x3FF]) for word in shadow)]
+        for part, number in zip(data["shadows"], used, strict=True):
             self.cut(part, self.map(shadow, small, {i: [None, 0, None, None] for i in (0, 3)}, lambda x, y, word: palette(word) == number))
-            self.comparison.value(f"The level of {part['picture']}", part.get("level"), level)
-        self.comparison.value("The color of the shadow of the trade mark", own[1], 4 | 4 << 5 | 4 << 10)
-        # It starts with 22 and ends with 6, and moves one pixel in both directions every four frames.
-        self.comparison.value("The steps of the shadow", self.data["shadowSteps"], [{"x": i // 4, "y": i // 4, "level": 22 - i} for i in range(1, 17)])
-        self.comparison.value("The last color of the shadow", own[13], 6 | 6 << 5 | 6 << 10)
+            self.comparison.value(f"The level of {part['picture']}", part.get("level"), wanted[number])
+
+    def light(self, language):
+        """Where the light is until the shadow takes its place."""
+        x = next(value for value in self.code(SCENES, "rlStartTitleLogoGlintScroll ;") if value == 0xF8)
+        if language == "english":
+            step, at, down, to = self.code(LOCALIZED, "rlLocalizedStepTitleLogoGlintScroll")[:4]
+        else:
+            step, at, down, to = self.code(SCENES, "rlStepTitleLogoGlintScroll ;")[0], None, 0, 0
+        y, places = 0, []
+        for _ in range(32):
+            x = x - step
+            if x == at:
+                x, y = to, down & 0xFF
+            x &= 0x1FF
+            places.append({"x": -x, "y": -y})
+        return places
+
+    def movements(self):
+        """What is in the code, and not in a list."""
+        entrance = self.data["entrance"]
+        setup = self.source.text(SCENES).split("rlSetUpTitleIntroScene8 ;")[1]
+        height = int(re.search(r"lda #\$(\w+)\s+sta wBufferBG1VOFS", setup).group(1), 16)
+        self.comparison.value("How far the name falls", entrance["fallHeight"], height)
+        self.comparison.value("How fast it falls", entrance["fallTicks"], self.code(SCENES, "rlStepTitleIntroScene8BG1Scroll ;")[-2])
+        delay = self.code("engine/title/title_screen.asm", "rlTitleIntroScene8SpriteInitTrail ;")[1]
+        self.comparison.value("What the sword leaves behind", entrance["swordTrailDelays"], [delay * i - 1 for i in (1, 2, 3)])
+        # Each step of the background copies two more tiles from each side.
+        steps = [int(count, 16) for count in re.findall(r"ldy #\$(\w{4})\s+_F\w+\s+lda \$7E9C", self.source.text(SCENES))]
+        self.comparison.value("The steps of the background", [count * 8 for count in steps], [entrance["backgroundStep"] * i for i in range(3, 8)])
+        # The subtitle starts with half of the first color of the sea.
+        sea = self.colors("aTitleGraphicsPaletteE02667", 1)[0] >> 1 & 0x3DEF
+        self.comparison.value("The first color of the subtitle", entrance["subtitleColor"], {"red": sea & 31, "green": sea >> 5 & 31, "blue": sea >> 10})
+
+        frames = self.code(SCENES, "rlStartTitleLogoBG3Drift ;")[1]
+        ticks = [value for value in self.code(SCENES, "rlStepTitleLogoBG3Drift ;") if 0 < value < 0x10]
+        first = self.code(SCENES, "rlTitleStartLogoPaletteEffect ;")[0]
+        last = self.colors("aTitleLogoPaletteE02753", 1)[0]
+        self.comparison.value("The colors of the shadow", [color & 31 | (color & 31) << 5 | (color & 31) << 10 for color in (first, last)], [first, last])
+        self.comparison.value("How many steps the shadow has", len(self.data["shadowSteps"]), frames)
+        steps = [{"x": i // ticks[1], "y": i // ticks[0], "level": max(last & 31, (first & 31) - i)} for i in range(1, frames + 1)]
+        self.comparison.value("The steps of the shadow", self.data["shadowSteps"], steps)
 
     def sprite(self, frame):
         """The sprites of a frame, which the disassembly has as bytes."""
@@ -138,6 +184,7 @@ class Title:
         source = self.source
         tiles = numbered(0, source.tiles("gfx/build/9C8000/g4bppcSaveMenuMainTiles.4bpp.png"))
         colors = palettes(source.values("data/palettes/SaveMenuPalettes.asm", "acSaveMenuPalettes", 128))
+        self.comparison.value("The place of the background", self.data["background"], {"picture": "background", "x": 0, "y": 0})
         self.comparison.picture(TITLE, "background", draw(source.grid(f"{LAYOUTS}/SaveMenuBG1.csv")[4:], tiles, colors))
 
     def times(self):
@@ -185,15 +232,17 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     title = Title(Disassembly(Path(sys.argv[1])))
-    title.letters()
+    title.letters("japanese", GRAPHICS, {(29, 15), (30, 15)})
+    title.letters("english", ENGLISH, {(29, 14), (30, 14)})
+    title.movements()
     title.sprites()
     title.background()
     title.times()
     comparison = title.comparison
-    left = sorted(name for name in title.data["pictures"] if TITLE / f"{name}.png" not in comparison.seen and not name.endswith("-english"))
+    left = sorted(name for name in title.data["pictures"] if TITLE / f"{name}.png" not in comparison.seen)
     if left:
         sys.exit(f"These were not compared: {', '.join(left)}.")
-    print(f"{len(comparison.seen)} pictures, {comparison.pixels} pixels and {comparison.values} other values. No differences. Those of the English ROM are only compared with the game.")
+    print(f"{len(comparison.seen)} pictures, {comparison.pixels} pixels and {comparison.values} other values. No differences.")
 
 
 if __name__ == "__main__":
