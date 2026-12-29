@@ -18,19 +18,19 @@ public partial class FrameBox : StyleBox
 
     /// <param name="border">How many pixels of each side of the picture do not repeat.</param>
     public FrameBox(Texture2D picture, int border)
-        : this(picture, new Vector2(border, border), Colors.White, isStrip: false)
+        : this(picture, new Vector2(border, border), new Vector2(border, border), Colors.White, isStrip: false)
     {
     }
 
-    private FrameBox(Texture2D picture, Vector2 border, Color color, bool isStrip)
+    private FrameBox(Texture2D picture, Vector2 topLeft, Vector2 bottomRight, Color color, bool isStrip)
     {
         (_picture, _color) = (picture, color);
         // The pictures have some room around that nobody sees. With it, the window would look smaller than it is.
         using var image = picture.GetImage();
         _seen = image.GetUsedRect();
         Height = isStrip ? (int)_seen.Size.Y : null;
-        _topLeft = (border - _seen.Position).Max(Vector2.Zero);
-        _bottomRight = (border - (picture.GetSize() - _seen.End)).Max(Vector2.Zero);
+        _topLeft = (topLeft - _seen.Position).Max(Vector2.Zero);
+        _bottomRight = (bottomRight - (picture.GetSize() - _seen.End)).Max(Vector2.Zero);
     }
 
     /// <summary>How many pixels high the window always is, or null if it can have any height.</summary>
@@ -39,7 +39,11 @@ public partial class FrameBox : StyleBox
     /// <summary>A window that only repeats to the sides, so it is always as high as its picture.</summary>
     /// <param name="border">How many pixels of the left and of the right do not repeat.</param>
     /// <param name="color">What to multiply the picture by.</param>
-    public static FrameBox Strip(Texture2D picture, int border, Color color) => new(picture, new Vector2(border, 0), color, isStrip: true);
+    public static FrameBox Strip(Texture2D picture, int border, Color color) => Strip(picture, border, border, color);
+
+    /// <summary>The same when each side has its own.</summary>
+    public static FrameBox Strip(Texture2D picture, int left, int right, Color color) =>
+        new(picture, new Vector2(left, 0), new Vector2(right, 0), color, isStrip: true);
 
     public override void _Draw(Rid toCanvasItem, Rect2 rect)
     {

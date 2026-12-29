@@ -37,6 +37,9 @@ public enum WindowLook
 
     /// <summary>Of what fills the screen, on one of the original's. See <see cref="ScreenBackdrop"/>.</summary>
     Screen,
+
+    /// <summary>The same for the saved games, whose drawing and rows are dark. Its letters are always white.</summary>
+    Saves,
 }
 
 /// <summary>
@@ -79,6 +82,21 @@ public sealed class WindowStyle
     /// <summary>The style of a <see cref="PixelPanel"/> inside a full screen, with the frame of the menus.</summary>
     public const string Inset = "InsetPanel";
 
+    /// <summary>The style of what is behind one of every two rows of a table.</summary>
+    public const string Stripe = "TableStripe";
+
+    /// <summary>The style of the title of the saved games, which is always <see cref="SaveRowLines"/> high.</summary>
+    public const string SaveTitle = "SaveTitle";
+
+    /// <summary>The same for one of the saved games.</summary>
+    public const string SaveRow = "SaveRow";
+
+    /// <summary>The same for the one that is chosen.</summary>
+    public const string MarkedSaveRow = "MarkedSaveRow";
+
+    /// <summary>How high those are, in pixels of the original.</summary>
+    public const int SaveRowLines = 32;
+
     /// <summary>How much is seen of a row with something that cannot be done, or not as with the others.</summary>
     public const float DimmedRow = 0.75f;
 
@@ -110,6 +128,15 @@ public sealed class WindowStyle
 
     private const int LabelCorner = 4;
     private static readonly Rect2I LabelInFight = new(12, 1, 64, 14);
+
+    // Of the frames of the saved games, whose middle repeats. The rest is as the extractor found it.
+    private const int SaveRowStart = 32;
+    private const int SaveRowPart = 32;
+    private const int SaveRowEnd = 24;
+    private const int SaveRowSide = 12;
+    private static readonly Color MarkedSaveRowLight = new(1.6f, 1.6f, 1.5f);
+
+    private const int StripeSide = 12;
 
     private const int RowPadding = 3;
     private const int RowSide = 10;
@@ -155,6 +182,8 @@ public sealed class WindowStyle
         var inset = WithPadding(new FrameBox(Load("menu", new(88, 56)), Corner), InsetPadding, Shadow);
         inset.ContentMarginLeft = inset.ContentMarginRight = InsetSide * PixelGrid.PixelSize;
         screen.SetStylebox("panel", Inset, inset);
+        Add(WindowLook.Saves, null, new StyleBoxEmpty(), _white);
+        AddSaveRows(_themes[(WindowLook.Saves, null)]);
         Add(WindowLook.Dialogue, null, new FrameBox(Load("dialogue", new(64, 64)), Corner), LetterPalette.Original(TextOf("dialogue")));
         using var parchment = LoadImage("experience", new(80, 56));
         Add(WindowLook.Level, null, WithPadding(new FrameBox(ImageTexture.CreateFromImage(parchment), Corner), Padding, 0), _black);
@@ -171,7 +200,7 @@ public sealed class WindowStyle
             Add(WindowLook.Phase, side, band, LetterPalette.Original(TextOf($"phase-{ColorOf(side)}")));
         }
 
-        foreach (var look in new[] { WindowLook.Menu, WindowLook.Buttons, WindowLook.Screen })
+        foreach (var look in new[] { WindowLook.Menu, WindowLook.Buttons, WindowLook.Screen, WindowLook.Saves })
         {
             var theme = _themes[(look, null)];
             AddLabel(theme, Button, ButtonText, ButtonColor, new(ButtonSide, ButtonPadding));
@@ -245,13 +274,17 @@ public sealed class WindowStyle
     public void UseLetters(LetterColor color)
     {
         Letters = color;
-        var palette = color == LetterColor.Black ? _black : _white;
-        foreach (var look in new[] { WindowLook.Menu, WindowLook.Screen })
+        foreach (var look in new[] { WindowLook.Menu, WindowLook.Screen, WindowLook.Saves })
         {
+            var palette = color == LetterColor.Black && look != WindowLook.Saves ? _black : _white;
             var theme = _themes[(look, null)];
             palette.PutIn(theme);
             AddRow(theme, Row, new StyleBoxEmpty());
             AddRow(theme, MarkedRow, new MarkBox(_hand, palette.Band));
+            var stripe = new StyleBoxFlat { BgColor = palette.Band };
+            stripe.ContentMarginLeft = stripe.ContentMarginRight = StripeSide;
+            theme.SetTypeVariation(Stripe, nameof(PanelContainer));
+            theme.SetStylebox("panel", Stripe, stripe);
         }
 
         static void AddRow(Theme theme, string name, StyleBox box)
@@ -259,6 +292,34 @@ public sealed class WindowStyle
             box.SetContentMarginAll(RowPadding);
             box.ContentMarginLeft = RowStart;
             box.ContentMarginRight = RowSide;
+            theme.SetTypeVariation(name, nameof(PanelContainer));
+            theme.SetStylebox("panel", name, box);
+        }
+    }
+
+    private void AddSaveRows(Theme theme)
+    {
+        // The title is as a row, but shorter.
+        var picture = RowPicture("save-row");
+        Add(SaveTitle, RowPicture("save-title"), Colors.White);
+        Add(SaveRow, picture, Colors.White);
+        Add(MarkedSaveRow, picture, MarkedSaveRowLight);
+
+        // What repeats has to be in the picture only once, so that it is cut only at its end.
+        ImageTexture RowPicture(string name)
+        {
+            using var whole = Screens.ImageOf(name);
+            using var row = Image.CreateEmpty(SaveRowStart + SaveRowPart + SaveRowEnd, SaveRowLines, false, whole.GetFormat());
+            row.BlitRect(whole, new Rect2I(0, 0, SaveRowStart + SaveRowPart, SaveRowLines), Vector2I.Zero);
+            row.BlitRect(whole, new Rect2I(whole.GetWidth() - SaveRowEnd, 0, SaveRowEnd, SaveRowLines), new Vector2I(SaveRowStart + SaveRowPart, 0));
+            return ImageTexture.CreateFromImage(row);
+        }
+
+        void Add(string name, Texture2D texture, Color color)
+        {
+            var box = FrameBox.Strip(texture, SaveRowStart, SaveRowEnd, color);
+            box.SetContentMarginAll(0);
+            box.ContentMarginLeft = box.ContentMarginRight = SaveRowSide * PixelGrid.PixelSize;
             theme.SetTypeVariation(name, nameof(PanelContainer));
             theme.SetStylebox("panel", name, box);
         }
