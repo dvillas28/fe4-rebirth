@@ -203,9 +203,11 @@ public partial class PhaseWindow : GameWindow
     {
         _army = army;
         SetLook(WindowLook.Phase, side);
+        // It takes the middle of the screen, and the map goes on having the mouse.
+        MouseFilter = Lines.MouseFilter = _line.MouseFilter = MouseFilterEnum.Ignore;
         Lines.Alignment = BoxContainer.AlignmentMode.Center;
         _line.AddThemeConstantOverride("separation", 28);
-        var texts = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        var texts = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
         texts.AddThemeConstantOverride("separation", 0);
         if (turn is not null)
         {

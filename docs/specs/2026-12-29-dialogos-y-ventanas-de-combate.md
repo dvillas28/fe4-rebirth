@@ -18,7 +18,7 @@ Aprobó una muestra dentro del juego, en 1280 × 720 y en 844 × 390, y eligió 
 | Botones para saltar | No los tiene | La etiqueta del nombre de `fight`, con el color claro |
 | Pronóstico | marco de menú, sin color | El mismo marco. El nombre va en la etiqueta de `fight`, con el color del ejército |
 | Datos del arma | marco de menú | Igual que antes, pero la flecha tiene su propio espacio |
-| HP | `fight` en el color del ejército, su sombra y la barra | Igual, y más ancha si el nombre lo necesita |
+| HP | `fight` en el color del ejército, su sombra y la barra. Las dos van juntas | Igual, y más ancha si el nombre lo necesita. Una va sobre los combatientes y la otra debajo, como ya estaban, o a un lado si no caben |
 | Experiencia | `experience`, 3 filas, con sombra | Igual. En una sola línea: nombre, puntos y barra |
 | Aviso de un combate | `experience`, 4 filas, con sombra | Igual |
 | Subida de nivel | Solo se comparó la del combate a pantalla completa (DAN-72) | El marco de `experience`, sin sombra, porque es más alta |
@@ -42,7 +42,7 @@ Aprobó una muestra dentro del juego, en 1280 × 720 y en 844 × 390, y eligió 
 - `WindowLook` agrega `Dialogue`, `Experience`, `FightNotice`, `Level`, `CastleName`, `Phase` y `Buttons`. `FightThemeOf` da el tema de un ejército.
 - `FrameBox.Strip` solo se repite hacia los lados. `GameWindow` ajusta su alto al tamaño real de cada píxel, que cambia con la ventana del juego.
 - `Gauge` es la barra, y `PixelPicture`, el emblema. Los dos usan `PixelGrid`, como los marcos.
-- `StyledButton` y `ArmyName` dan los botones y los nombres. Los botones lisos siguen en las pantallas de DAN-170.
+- `StyledButton` y `ArmyName` dan los botones y los nombres. Los botones lisos siguen en las pantallas de DAN-170. Miden lo mismo de alto, para tocarlos con el dedo.
 - Los avisos, el nivel y el pronóstico se anclan a la pantalla, así que siguen en su lugar si cambia de tamaño.
 
 ### Que nada se mueva
@@ -51,7 +51,4 @@ El pronóstico tiene columnas de ancho fijo, donde cabe el nombre más largo del
 
 ### Contraste
 
-Las letras llegan a 4,5, contra su borde o contra el fondo, con estas salvedades:
-
-- **La experiencia y los avisos de combate** tienen sombra y letra sin borde. Contra el tono medio de la línea del texto, la experiencia llega a 4,5 y el aviso a 3,7, que supera el 3 que pide la WCAG para una letra de su tamaño. Contra las motas más oscuras del fondo es menos. Con el borde claro del original el número sube, pero en una ventana pequeña se lee peor.
-- **El azul oscuro de Yngvi y de Arvis** en la etiqueta del pronóstico queda en 4,47. En el prólogo son aliados y nunca aparecen ahí.
+Las letras llegan a 4,5, contra su borde o contra el fondo, con una salvedad. **La experiencia y los avisos de combate** tienen sombra y letra sin borde: contra el tono medio de la línea del texto, la experiencia llega a 4,5 y el aviso se queda en 3,7. Contra las motas más oscuras del fondo es menos. En 1280 × 720 eso supera el 3 que la WCAG pide para una letra grande, pero en una ventana de teléfono la letra es más chica y no llega al 4,5 que le correspondería. Con el borde claro del original el número sube, pero en pequeño se lee peor. Se dejó como el autor lo aprobó.

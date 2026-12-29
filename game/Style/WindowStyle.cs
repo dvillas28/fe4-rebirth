@@ -96,7 +96,8 @@ public sealed class WindowStyle
     private const string ButtonColor = "4";
     private const int ButtonSide = 8;
     private const int NarrowButtonSide = 5;
-    private const int ButtonPadding = 2;
+    private const int ButtonPadding = 3;
+    private const int NarrowButtonPadding = 2;
     private const int NamePadding = 1;
 
     private const int LabelCorner = 4;
@@ -156,7 +157,7 @@ public sealed class WindowStyle
         {
             var theme = _themes[(look, null)];
             AddLabel(theme, Button, ButtonText, ButtonColor, new(ButtonSide, ButtonPadding));
-            AddLabel(theme, NarrowButton, ButtonText, ButtonColor, new(NarrowButtonSide, ButtonPadding));
+            AddLabel(theme, NarrowButton, ButtonText, ButtonColor, new(NarrowButtonSide, NarrowButtonPadding));
             AddLabel(theme, MainButton, MainButtonText, MainButtonColor, new(ButtonSide, ButtonPadding));
             for (var army = 0; army < _data.Armies.Length; army++)
             {

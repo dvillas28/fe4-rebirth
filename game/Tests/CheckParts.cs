@@ -200,6 +200,9 @@ public partial class InputCheck
         await Run(CheckDialogueBoxes);
         await Run(CheckLettersOfFight);
         await Run(CheckGauge);
+        await Run(CheckClickOnPhase);
+        await Run(CheckHpWindowsInPlace);
+        await Run(CheckLowerWindows);
     }
 
     /// <summary>The same for the forecast, in its two places.</summary>

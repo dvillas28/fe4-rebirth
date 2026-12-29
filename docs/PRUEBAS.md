@@ -16,6 +16,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Obtenido:** los textos se leen completos. Los bordes de las ventanas de HP de Sigurd y de Verdane, la experiencia, el aviso, el nivel, el pronóstico, el diálogo y el nombre de castillo son iguales a los extraídos. En la fase propia y en la enemiga solo difiere el sprite de una unidad, que se anima. El autor aprobó la muestra.
 
+Después de la primera revisión se repitieron dos capturas en 1280 × 720. En la conversación con fondo, la línea clara del cuadro sigue a la misma altura a través de cada cola. En un combate en la primera fila del mapa, las ventanas de HP no tapan a los combatientes.
+
 **Sin probar:** un teléfono real.
 
 ## 2026-12-29: el mapa se ve igual y no se rompe al cerrarse al instante (DAN-182)

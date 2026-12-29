@@ -169,7 +169,7 @@ public partial class DialogueSide : Control
         var picture = _isLeft ? style.TailDown : style.TailUp;
         var size = picture.GetSize();
         // The edge of the text goes on through it.
-        var place = new Rect2(_isLeft ? new Vector2(380, 119) : new Vector2(770, 555), size * PixelGrid.PixelSize);
+        var place = new Rect2(_isLeft ? new Vector2(380, 116) : new Vector2(770, 556), size * PixelGrid.PixelSize);
         PixelGrid.Of(this, place).Draw(this, picture, new Rect2(Vector2.Zero, size));
     }
 

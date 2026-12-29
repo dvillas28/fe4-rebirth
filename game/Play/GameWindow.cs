@@ -104,6 +104,11 @@ public partial class GameWindow : PixelPanel
             var pixel = PixelGrid.UnitOf(this);
             CustomMinimumSize = CustomMinimumSize with { Y = height * pixel };
             FitPixels(pixel);
+            // With smaller pixels it has to be lower, and Godot only makes it higher by itself.
+            if (Size.Y > CustomMinimumSize.Y)
+            {
+                Size = Size with { Y = CustomMinimumSize.Y };
+            }
         }
     }
 
@@ -138,12 +143,20 @@ public partial class GameWindow : PixelPanel
         }
 
         var left = tile.GetCenter().X - Size.X / 2;
-        PlaceAt(sides.Append(new(left, tile.End.Y + EdgeDistance)).Append(new(left, tile.Position.Y - EdgeDistance - Size.Y)).MinBy(Covered));
+        PlaceAtFirstFree(
+            [.. sides, new(left, tile.End.Y + EdgeDistance), new(left, tile.Position.Y - EdgeDistance - Size.Y)], [.. uncovered, tile]);
+    }
 
-        int Covered(Vector2 side)
+    /// <summary>Puts the window in the first of some places, or in the one where it covers less if it covers something in all of them.</summary>
+    /// <param name="uncovered">What should be seen.</param>
+    protected internal void PlaceAtFirstFree(IReadOnlyList<Vector2> places, IReadOnlyList<Rect2> uncovered)
+    {
+        PlaceAt(places.MinBy(Covered));
+
+        int Covered(Vector2 place)
         {
-            PlaceAt(side);
-            return uncovered.Append(tile).Count(other => GetRect().Intersects(other));
+            PlaceAt(place);
+            return uncovered.Count(other => GetRect().Intersects(other));
         }
     }
 

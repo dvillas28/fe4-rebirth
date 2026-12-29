@@ -269,8 +269,7 @@ public partial class InputCheck
             }
         }
 
-        // The armies of a forecast in the prologue: the player's and the enemy's. The others are not enemies.
-        foreach (var label in new[] { WindowStyle.ButtonText, WindowStyle.MainButtonText, WindowStyle.NameTextOf(0), WindowStyle.NameTextOf(1) })
+        foreach (var label in Enumerable.Range(0, 4).Select(WindowStyle.NameTextOf).Append(WindowStyle.ButtonText).Append(WindowStyle.MainButtonText))
         {
             CheckLabel("menu", style.ThemeOf(WindowLook.Menu, null), label, label);
         }
@@ -296,6 +295,106 @@ public partial class InputCheck
             var usual = level == 0 ? contrasts[0] : contrasts[contrasts.Length / 2];
             // The WCAG asks for less of a text as large as that of a notice. The gains are only in the window of the new level.
             Check(usual >= (name == "notice" ? 3 : 4.5f) || (label == WindowStyle.Gain && name != "level"), $"The contrast of {label} is {usual:F2} in {name}");
+        }
+    }
+
+    /// <summary>A click hurries the phase wherever it is, also on its band.</summary>
+    private async Task CheckClickOnPhase()
+    {
+        GetWindow().Size = new Vector2I(1280, 720);
+        var scale = Engine.TimeScale;
+        foreach (var (place, isOnBand) in new (Vector2, bool)[] { (new(640, 360), true), (new(200, 400), true), (new(640, 600), false) })
+        {
+            await OpenGame();
+            var keyboard = new Keyboard(this);
+            await keyboard.OpenMapMenu();
+            Engine.TimeScale = 1;
+            await keyboard.ChooseOption("End turn");
+            for (var i = 0; !Bands().Any() && i < 300; i++)
+            {
+                await Frames(1);
+            }
+
+            await Frames(3);
+            var bands = Bands().ToArray();
+            Check(bands.Length == 1 && bands[0].GetGlobalRect().HasPoint(place) == isOnBand);
+            await new Mouse(this).Click(place, MouseButton.Left);
+            await Frames(3);
+            Check(!Bands().Contains(bands[0]), $"A click on {place} does not hurry the phase");
+            Engine.TimeScale = scale;
+        }
+
+        IEnumerable<PhaseWindow> Bands() =>
+            _map.Interface.GetChildren().OfType<PhaseWindow>().Where(window => !window.IsQueuedForDeletion());
+    }
+
+    /// <summary>Wherever two fight, neither of their windows covers them or the other window.</summary>
+    private async Task CheckHpWindowsInPlace()
+    {
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await OpenGame();
+            var state = _map.Battle.State;
+            var foe = state.UnitAt(new Tile(Barbarian.X, Barbarian.Y))!;
+            foreach (var y in new[] { 1, 2, 3, 15, 28, 29, 30 })
+            {
+                foreach (var x in new[] { 1, 2, 31, 61, 62 })
+                {
+                    foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1) })
+                    {
+                        if (y + dy is < 1 or > 30 || x + dx is < 1 or > 62)
+                        {
+                            continue;
+                        }
+
+                        var both = new[] { state.Unit(0) with { Position = new Tile(x, y) }, foe with { Position = new Tile(x + dx, y + dy) } };
+                        var alone = state.WithUnits(both);
+                        Restart(alone);
+                        var show = _map.Battle.Playback.Show([new FightStarted(new BattleForecast(1, FighterOf(0), FighterOf(foe.Id)))], alone, alone);
+                        var windows = _map.Interface.GetChildren().OfType<HpWindow>().Where(window => !window.IsQueuedForDeletion()).Select(window => window.GetRect()).ToArray();
+                        var bodies = both.Select(unit => _map.PlaceOf(VectorOf(unit.Position))).Select(tile => tile.GrowSide(Side.Top, tile.Size.Y)).ToArray();
+                        var where = $"({x}, {y}) against ({x + dx}, {y + dy}) in {size}";
+                        Check(windows.Length == 2 && !windows[0].Intersects(windows[1]), $"The windows are at {string.Join(" ", windows)}, {where}");
+                        Check(!windows.Any(window => bodies.Any(body => window.Intersects(body))), $"{string.Join(" ", windows)} cover {string.Join(" ", bodies)}, {where}");
+                        _map.Battle.Playback.Hurry();
+                        await show;
+                        await Frames(1);
+                    }
+                }
+            }
+        }
+
+        static FighterForecast FighterOf(int id) => new(id, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+    }
+
+    /// <summary>A window with the original's height goes on having it when the pixels become smaller.</summary>
+    private async Task CheckLowerWindows()
+    {
+        GetWindow().Size = new Vector2I(844, 390);
+        await OpenGame();
+        GameWindow[] windows =
+            [new HpWindow("Sigurd", 35, 35, 0), new ExperienceWindow("Sigurd", 30, 10), new MessageWindow("Steel sword broke", WindowLook.FightNotice), new PhaseWindow("Enemy phase", null, 1, Allegiance.Enemy)];
+        foreach (var window in windows)
+        {
+            _map.Interface.AddChild(window);
+        }
+
+        await Frames(2);
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            foreach (var window in windows)
+            {
+                var height = ((FrameBox)window.GetThemeStylebox("panel")).Height!.Value * PixelGrid.UnitOf(window);
+                Check(Math.Abs(window.Size.Y - height) < 1, $"{window.GetType().Name} is {window.Size.Y} high, not {height}, in {size}");
+            }
+        }
+
+        foreach (var window in windows)
+        {
+            window.Free();
         }
     }
 
