@@ -26,6 +26,9 @@ jobs:
       - name: Test battle state comparison
         run: python3 tools/test_state.py
 
+      - name: Test the checks of the game
+        run: python3 tools/test_check_game.py
+
       - name: Test the release tools
         run: |
           python3 tools/test_release.py

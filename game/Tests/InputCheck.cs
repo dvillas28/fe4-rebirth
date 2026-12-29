@@ -10,130 +10,70 @@ using Godot;
 namespace Fe4.Game.Tests;
 
 /// <summary>Plays the map with made-up input and checks where the camera and the cursor end up.</summary>
-/// <remarks>Runs without a screen: <c>godot --headless --fixed-fps 60 --path game res://Tests/InputCheck.tscn</c>.</remarks>
+/// <remarks>
+/// Its checks are divided in the parts of CheckParts.cs. <c>tools/check_game.py</c> runs each one in a game of its own, and
+/// <c>tools/check_game.py map</c> only one. After <c>--</c>, Godot takes the names of the parts to run, all of them if there are none,
+/// or <c>--list</c> to say which there are.
+/// </remarks>
 public partial class InputCheck : Node
 {
     private readonly List<string> _failures = [];
     private int _checks;
+    private int _openings;
     private MapScreen _map = null!;
 
     private MapFrame Frame => _map.Camera.Frame;
 
     public override async void _Ready()
     {
+        var names = OS.GetCmdlineUserArgs();
+        if (names is ["--list"])
+        {
+            GD.Print($"Parts: {string.Join(" ", Parts.Select(part => part.Name))}");
+            GetTree().Quit();
+            return;
+        }
+
+        if (names.FirstOrDefault(name => Parts.All(part => part.Name != name)) is { } unknown)
+        {
+            GD.PrintErr($"There is no part {unknown}. There are: {string.Join(" ", Parts.Select(part => part.Name))}.");
+            GetTree().Quit(1);
+            return;
+        }
+
+        // The player's own must stay as they are.
+        GameSettings.DefaultFile = SettingsFile;
+        SaveScreen.Folder = SavesFolder;
+        var hasFailed = false;
+        foreach (var (name, check) in Parts.Where(part => names.Length == 0 || names.Contains(part.Name)))
+        {
+            (_checks, _openings) = (0, 0);
+            _failures.Clear();
+            await CheckPart(check);
+            foreach (var failure in _failures)
+            {
+                GD.PrintErr($"FAILED: {failure}");
+            }
+
+            // tools/check_game.py looks for this line, which is only there if the part got to its end.
+            GD.Print($"{name}: {_checks} input checks, {_failures.Count} failures.");
+            hasFailed |= _failures.Count > 0;
+        }
+
+        GetTree().Quit(hasFailed ? 1 : 0);
+    }
+
+    private async Task CheckPart(Func<Task> check)
+    {
         try
         {
             // Without a screen, the window starts almost without size.
             GetWindow().Size = new Vector2I(1280, 720);
-            // The player's own must stay as they are.
-            GameSettings.DefaultFile = SettingsFile;
-            DeleteSettings();
-            SaveScreen.Folder = SavesFolder;
-            DeleteSaves();
-            await OpenGame();
-            await CheckCursorLook();
-            await CheckCursorKeys();
-            await CheckCameraKeys();
-            await CheckZoomKeys();
-            await CheckMouse();
-            await CheckGamepad();
-            await CheckUnitPanel();
-            await CheckPanelWithoutEnglishNames();
-            await CheckMenuFonts();
-            // These play a lot, and nothing in them depends on how long it takes.
+            // They play a lot, and almost nothing depends on how long it takes. What does sets its own.
             Engine.TimeScale = 4;
-            CheckConversationsFit();
-            foreach (var input in SceneInputs())
-            {
-                await CheckSceneInput(input);
-            }
-
-            await CheckSkippedEvents();
-            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
-            {
-                await CheckTurn(device);
-                await CheckPlaces(device);
-                await CheckCastle(device);
-                await CheckCastleWindow(device);
-                await CheckTown(device);
-                await CheckVisit(device);
-                await CheckGifts(device);
-                await CheckTalks(device);
-                await CheckHealing(device);
-                await CheckEquipping(device);
-                await CheckSheet(device);
-            }
-
-            foreach (var (device, input) in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) }.Zip(SceneInputs()))
-            {
-                await CheckMeetingAtHome(device, input);
-            }
-
-            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
-            {
-                await CheckSaving(device);
-            }
-
-            await CheckUnusableSaves();
-            await CheckFailedOpenings();
-            await CheckChangedMap();
-            await CheckCastleKeys();
-            await CheckTownKeys();
-            await CheckManyGifts();
-            await CheckClicksOnTargets();
-            await CheckSheetKeys();
-            await CheckHomeGate();
-            await CheckEquippingElsewhere();
-            await CheckNotices();
-            await CheckHurriedNotices();
-            await CheckFightNotices();
-            await CheckCastleNotice();
-            await CheckJumps();
-
-            await CheckRoute();
-            await CheckClassicAttack();
-            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
-            {
-                await CheckClassicForecast(device);
-                await CheckModernForecast(device);
-            }
-
-            await CheckForecastAtCastle();
-            await CheckCanceling();
-            await CheckCanto();
-            await CheckOptions();
-            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
-            {
-                await OpenGame();
-                await device.OpenMapMenu();
-                await device.ChooseOption("Options");
-                await CheckGeneralOptions(device, device.ChooseOption, () => OpenedMenu);
-                await device.Back();
-                Check(MenuText == MapMenu);
-            }
-
-            CheckControlNames();
-            foreach (var device in new Device[] { new Mouse(this), new Keyboard(this), new Gamepad(this) })
-            {
-                await CheckControls(device);
-            }
-
-            await CheckControlsFit();
-
-            await CheckOptionsInAnotherSize();
-            await CheckDamagedSettings();
-            await CheckLooking();
-            await CheckBars();
-            await CheckMusic();
-            await CheckCastleMusic();
-            await CheckFightSounds();
-            await CheckMenuSounds();
-            await CheckStepsAfterAccepting();
-            await CheckEveryEvent();
-            await CheckExperience();
-            await CheckDefeat();
-            await CheckVictory();
-            await SoundUntilTheEnd();
+            DeleteSettings();
+            DeleteSaves();
+            await check();
         }
         catch (Exception error)
         {
@@ -143,14 +83,26 @@ public partial class InputCheck : Node
         DeleteSettings();
         DeleteSaves();
         DeleteBrokenData();
-        foreach (var failure in _failures)
-        {
-            GD.PrintErr($"FAILED: {failure}");
-        }
-
-        GD.Print($"{_checks} input checks, {_failures.Count} failures.");
-        GetTree().Quit(_failures.Count == 0 ? 0 : 1);
     }
+
+    /// <summary>Runs one of the checks of a part, which fails if it checks nothing by itself.</summary>
+    private async Task Run(Func<Task> check, [CallerArgumentExpression(nameof(check))] string name = "")
+    {
+        var before = _checks - _openings;
+        await check();
+        if (_checks - _openings == before)
+        {
+            _failures.Add($"{name} checked nothing.");
+        }
+    }
+
+    private Task Run(Action check, [CallerArgumentExpression(nameof(check))] string name = "") => Run(
+        () =>
+        {
+            check();
+            return Task.CompletedTask;
+        },
+        name);
 
     private async Task CheckCursorLook()
     {
@@ -2649,6 +2601,7 @@ public partial class InputCheck : Node
         await OpenTitle();
         await new Keyboard(this).ChooseInTitle("New game");
         Check(Screens.Title is null);
+        _openings++;
         _map = Screens.Map!;
         await Frames(2);
     }
@@ -3187,12 +3140,15 @@ public partial class InputCheck : Node
     private void Check(
         bool condition,
         [CallerArgumentExpression(nameof(condition))] string text = "",
-        [CallerLineNumber] int line = 0)
+        [CallerLineNumber] int line = 0,
+        // Not the file, whose path would end up in the packages.
+        [CallerMemberName] string member = "")
     {
         _checks++;
         if (!condition)
         {
-            _failures.Add(!IsInstanceValid(_map) ? $"line {line}: {text}. In the title." : $"line {line}: {text}. Cursor {_map.Cursor.Tile}, left {Frame.Left}, top {Frame.Top}, zoom {Frame.Zoom}.");
+            var place = $"{member}, line {line}";
+            _failures.Add(!IsInstanceValid(_map) ? $"{place}: {text}. In the title." : $"{place}: {text}. Cursor {_map.Cursor.Tile}, left {Frame.Left}, top {Frame.Top}, zoom {Frame.Zoom}.");
         }
     }
 }

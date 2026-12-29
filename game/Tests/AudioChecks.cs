@@ -25,7 +25,7 @@ public partial class InputCheck
 
     /// <summary>
     /// Leaves sounds playing just after the mixer has mixed, which is the worst moment to close: if the game does not wait for it,
-    /// Godot says that they leaked, and tools/check.sh fails.
+    /// Godot says that they leaked, and tools/check_game.py fails.
     /// </summary>
     private async Task SoundUntilTheEnd()
     {
