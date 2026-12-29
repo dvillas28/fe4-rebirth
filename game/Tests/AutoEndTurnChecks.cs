@@ -126,6 +126,8 @@ public partial class InputCheck
         [
             (() => Press(PhysicalKey(Key.Enter)), BattleStep.Busy),
             (() => Press(PhysicalKey(Key.Escape)), BattleStep.Free),
+            (() => Press(new InputEventJoypadButton { ButtonIndex = JoyButton.A }), BattleStep.Busy),
+            (() => Press(new InputEventJoypadButton { ButtonIndex = JoyButton.B }), BattleStep.Free),
             (() => mouse.Click(new Vector2(640, 400), MouseButton.Left), BattleStep.Free),
             (() => mouse.Click(new Vector2(640, 400), MouseButton.Right), BattleStep.Free),
         ];
