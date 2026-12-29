@@ -12,6 +12,9 @@ public partial class TitleScreen : Control
     private const int MessageWidth = 900;
     private const int NoticeText = 18;
 
+    // In seconds. Less than what the menu takes to appear, so whoever waits for it can choose at once.
+    private const double Hurry = 0.35;
+
     private readonly TitleStage _stage = new();
 
     // What makes room for another window.
@@ -24,6 +27,10 @@ public partial class TitleScreen : Control
     private SaveScreen? _saves;
     private ControlsScreen? _controls;
     private Action _goBack = () => { };
+
+    // Whether the last buttons were to get to the menu, and how long ago the last one was.
+    private bool _isHurrying;
+    private double _sinceButton;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private TitleScreen()
@@ -78,7 +85,7 @@ public partial class TitleScreen : Control
         }
     }
 
-    /// <summary>Goes to the menu without waiting for anything.</summary>
+    /// <summary>Goes to the menu without waiting for anything. For the tests.</summary>
     internal void ShowMenu()
     {
         _stage.Rise(isInstant: true);
@@ -92,10 +99,23 @@ public partial class TitleScreen : Control
             if (IsAnyButton(@event))
             {
                 GetViewport().SetInputAsHandled();
+                _sinceButton = 0;
                 GoOn();
             }
 
             return;
+        }
+
+        // Whoever presses many times to get here has not seen what there is to choose.
+        if (_isHurrying && IsAnyButton(@event))
+        {
+            _isHurrying = _sinceButton < Hurry;
+            _sinceButton = 0;
+            if (_isHurrying)
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
         }
 
         Action? action = @event.IsActionPressed("accept") ? Accept
@@ -110,6 +130,7 @@ public partial class TitleScreen : Control
 
     public override void _Process(double delta)
     {
+        _sinceButton += delta;
         if (_menu is null)
         {
             OpenMenuIfRisen();
@@ -147,12 +168,13 @@ public partial class TitleScreen : Control
     private static bool IsAnyButton(InputEvent input) => input switch
     {
         InputEventKey key => key is { Pressed: true, Echo: false } && key.Keycode is not (Key.Shift or Key.Ctrl or Key.Alt or Key.Meta),
-        InputEventMouseButton button => button.Pressed && button.ButtonIndex is MouseButton.Left or MouseButton.Right or MouseButton.Middle,
+        InputEventMouseButton button => button.Pressed && button.ButtonIndex
+            is not (MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight),
         InputEventJoypadButton button => button.Pressed,
         _ => false,
     };
 
-    /// <summary>First the title is whole, then it makes room for the menu, and then the menu is there.</summary>
+    /// <summary>First the title is whole, and then it makes room for the menu.</summary>
     private void GoOn()
     {
         if (!_stage.IsWhole)
@@ -163,10 +185,7 @@ public partial class TitleScreen : Control
         {
             this.Sound("title-fade");
             _stage.Rise();
-        }
-        else
-        {
-            ShowMenu();
+            _isHurrying = true;
         }
     }
 

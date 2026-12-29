@@ -156,7 +156,7 @@ public partial class TitleStage : Control
     }
 
     /// <summary>Leaves room for the menu.</summary>
-    /// <param name="isInstant">Whether it does not take any time.</param>
+    /// <param name="isInstant">Whether it does not take any time. For the tests.</param>
     public void Rise(bool isInstant = false)
     {
         Skip();
@@ -300,9 +300,11 @@ public partial class TitleStage : Control
         side = Mathf.Lerp(side, inMenu, Risen);
         center = center.Lerp(new Vector2(center.X, Edge + room / 2), Risen);
         var (brightness, white, fallen) = _isAtOnce ? (1, 0, 0) : Entrance(Ticks - EmblemDelay);
+        // It comes from as far as the top of the screen lets it, so a low window does not cut it.
+        var drop = Math.Min(-fallen * unit, Math.Max(0, center.Y - side / 2 - Edge));
         var shadow = Ticks - ShadowStart;
         _emblem.Show(
-            new Rect2(center - new Vector2(side, side) / 2 + new Vector2(0, fallen * unit), new Vector2(side, side)),
+            new Rect2(center - new Vector2(side, side) / 2 + new Vector2(0, -drop), new Vector2(side, side)),
             unit,
             brightness,
             white,

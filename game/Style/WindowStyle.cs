@@ -38,6 +38,9 @@ public enum WindowLook
     /// <summary>Of what fills the screen, on one of the original's. See <see cref="ScreenBackdrop"/>.</summary>
     Screen,
 
+    /// <summary>The same on one that is too dark for the black letters, which are not for it.</summary>
+    DarkScreen,
+
     /// <summary>The same for the saved games, whose drawing and rows are dark. Its letters are always white.</summary>
     Saves,
 }
@@ -82,6 +85,9 @@ public sealed class WindowStyle
     /// <summary>The style of a <see cref="PixelPanel"/> inside a full screen, with the frame of the menus.</summary>
     public const string Inset = "InsetPanel";
 
+    /// <summary>The style of a panel behind what is over a drawing, which has light places too. Only for a dark screen.</summary>
+    public const string Plate = "DarkPlate";
+
     /// <summary>The style of what is behind one of every two rows of a table.</summary>
     public const string Stripe = "TableStripe";
 
@@ -110,6 +116,9 @@ public sealed class WindowStyle
     private const int Padding = 7;
     private const int InsetSide = 8;
     private const int InsetPadding = 4;
+
+    // All that its corners need, so that one with a single line of text keeps them whole.
+    private const int InsetCorner = 12;
     private const int Shadow = 2;
 
     // Of the windows that are always as high as in the original, where the text is only in the middle.
@@ -128,6 +137,10 @@ public sealed class WindowStyle
 
     private const int LabelCorner = 4;
     private static readonly Rect2I LabelInFight = new(12, 1, 64, 14);
+
+    // The band of the menus could not be seen on a dark screen.
+    private static readonly Color LightBand = new("#ffffff40");
+    private static readonly Color PlateColor = new("#00000090");
 
     // Of the frames of the saved games, whose middle repeats. The rest is as the extractor found it.
     private const int SaveRowStart = 32;
@@ -176,12 +189,20 @@ public sealed class WindowStyle
         Add(WindowLook.Menu, null, MenuFrame(null), _white);
         Add(WindowLook.Buttons, null, new StyleBoxEmpty(), _white);
         Screens = new ScreenPictures(Path.Combine(dataFolder, "screens"));
-        Add(WindowLook.Screen, null, new StyleBoxEmpty(), _white);
-        var screen = _themes[(WindowLook.Screen, null)];
-        screen.SetTypeVariation(Inset, nameof(PanelContainer));
-        var inset = WithPadding(new FrameBox(Load("menu", new(88, 56)), Corner), InsetPadding, Shadow);
+        var inset = WithPadding(new FrameBox(Load("menu", new(88, 56)), InsetCorner), InsetPadding, Shadow);
         inset.ContentMarginLeft = inset.ContentMarginRight = InsetSide * PixelGrid.PixelSize;
-        screen.SetStylebox("panel", Inset, inset);
+        foreach (var look in new[] { WindowLook.Screen, WindowLook.DarkScreen })
+        {
+            Add(look, null, new StyleBoxEmpty(), _white);
+            var screen = _themes[(look, null)];
+            screen.SetTypeVariation(Inset, nameof(PanelContainer));
+            screen.SetStylebox("panel", Inset, inset);
+        }
+
+        var dark = _themes[(WindowLook.DarkScreen, null)];
+        AddRows(dark, _white with { Band = LightBand });
+        dark.SetTypeVariation(Plate, nameof(PanelContainer));
+        dark.SetStylebox("panel", Plate, new StyleBoxFlat { BgColor = PlateColor });
         Add(WindowLook.Saves, null, new StyleBoxEmpty(), _white);
         AddSaveRows(_themes[(WindowLook.Saves, null)]);
         Add(WindowLook.Dialogue, null, new FrameBox(Load("dialogue", new(64, 64)), Corner), LetterPalette.Original(TextOf("dialogue")));
@@ -200,7 +221,7 @@ public sealed class WindowStyle
             Add(WindowLook.Phase, side, band, LetterPalette.Original(TextOf($"phase-{ColorOf(side)}")));
         }
 
-        foreach (var look in new[] { WindowLook.Menu, WindowLook.Buttons, WindowLook.Screen, WindowLook.Saves })
+        foreach (var look in new[] { WindowLook.Menu, WindowLook.Buttons, WindowLook.Screen, WindowLook.DarkScreen, WindowLook.Saves })
         {
             var theme = _themes[(look, null)];
             AddLabel(theme, Button, ButtonText, ButtonColor, new(ButtonSide, ButtonPadding));
@@ -279,13 +300,18 @@ public sealed class WindowStyle
             var palette = color == LetterColor.Black && look != WindowLook.Saves ? _black : _white;
             var theme = _themes[(look, null)];
             palette.PutIn(theme);
-            AddRow(theme, Row, new StyleBoxEmpty());
-            AddRow(theme, MarkedRow, new MarkBox(_hand, palette.Band));
+            AddRows(theme, palette);
             var stripe = new StyleBoxFlat { BgColor = palette.Band };
             stripe.ContentMarginLeft = stripe.ContentMarginRight = StripeSide;
             theme.SetTypeVariation(Stripe, nameof(PanelContainer));
             theme.SetStylebox("panel", Stripe, stripe);
         }
+    }
+
+    private void AddRows(Theme theme, LetterPalette palette)
+    {
+        AddRow(theme, Row, new StyleBoxEmpty());
+        AddRow(theme, MarkedRow, new MarkBox(_hand, palette.Band));
 
         static void AddRow(Theme theme, string name, StyleBox box)
         {

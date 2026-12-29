@@ -27,8 +27,10 @@ public partial class InputCheck
         ("fight-style", CheckFightStylePart),
         ("forecast-style", CheckForecastStylePart),
         ("sheet-style", CheckSheetStylePart),
+        ("castle-style", CheckCastleStylePart),
         ("full-screens", CheckFullScreensPart),
         ("title", CheckTitlePart),
+        ("title-buttons", CheckTitleButtonsPart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -220,6 +222,16 @@ public partial class InputCheck
         await Run(CheckSheetLetters);
     }
 
+    /// <summary>The same for the castle and the town.</summary>
+    private async Task CheckCastleStylePart()
+    {
+        await Run(CheckLargeDrawings);
+        await Run(CheckCastleFits);
+        await Run(CheckTownFits);
+        await Run(CheckTownInAnotherSize);
+        await Run(CheckCastleLetters);
+    }
+
     /// <summary>The same for the saved games and the end of the game.</summary>
     private async Task CheckFullScreensPart()
     {
@@ -229,11 +241,13 @@ public partial class InputCheck
         await Run(CheckGameOver);
     }
 
+    /// <summary>What gets to the menu of the title. It waits as long as the title takes.</summary>
+    private async Task CheckTitleButtonsPart() => await Run(CheckTitleButtons);
+
     /// <summary>The title, until it has its menu, and what is seen and heard with it.</summary>
     private async Task CheckTitlePart()
     {
         await Run(CheckTitleTimes);
-        await Run(CheckTitleButtons);
         await Run(CheckTitleFits);
         await Run(CheckTitleMusic);
         await Run(CheckTitleWithoutEnglish);

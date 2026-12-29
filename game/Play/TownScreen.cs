@@ -1,6 +1,8 @@
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
+using Fe4.Game.Map;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -17,31 +19,64 @@ public enum TownTab
 
 /// <summary>The town of a castle: a tab for each thing to do, the items, and what each one would cost.</summary>
 /// <remarks>
-/// The original goes through a menu for the service, another for what to do, and the item. Here it is all in one window, and
+/// The original goes through a menu for the service, another for what to do, and the item. Here it is all in one screen, and
 /// what costs or gives gold is asked again, as there.
 /// </remarks>
 public partial class TownScreen : GameWindow
 {
-    private const int TitleSize = 28;
-    private const int RowHeight = 44;
+    private const string TownPicture = "town";
 
-    // More than a unit can carry, and enough for the question to fit beside them.
-    private const int VisibleRows = 9;
+    // Of the original's screens of the shops, in its pixels: where the header ends, the line between the columns, and where the gold is.
+    private const int HeaderEnd = 72;
+    private const int Divider = 80;
+    private const int GoldStart = 192;
+    private const int GoldHeight = ScreenData.Height - GoldStart;
 
-    private static readonly Color TabColor = new(0.22f, 0.24f, 0.34f);
+    // The box of what is said starts before the line between the columns, and its tail even more.
+    private const int BoxTop = 8;
+    private const int BoxOverlap = 16;
+    private const int TailOverlap = 24;
+    private const int Edge = 8;
+    private const int Padding = 3;
+
+    // How many lines of the drawing of the town have to be seen.
+    private const int LeastLines = 130;
+
+    // In units of the interface, as the rest.
+    private const int HeaderHeight = 216;
+    private const int DetailsWidth = 330;
+    private const int RowHeight = 40;
+    private const int DetailHeight = 34;
+
     private static readonly string[] TabNames = ["Repair", "Buy", "Sell", "Store", "Take out"];
 
     private readonly BattleSession _session = null!;
     private readonly int _unitId;
     private readonly Action<Order> _send = _ => { };
     private readonly Action _close = () => { };
-    private readonly StyleBoxFlat[] _tabs = new StyleBoxFlat[TabNames.Length];
-    private readonly List<StyleBoxFlat> _rows = [];
+    private readonly Func<int> _frame = () => 0;
+    private readonly MapUnit _picture = null!;
+    private readonly PixelPanel[] _tabs = new PixelPanel[TabNames.Length];
+    private readonly List<PixelPanel> _rows = [];
     private readonly VBoxContainer _list = new();
     private readonly ScrollContainer _scroll = null!;
-    private readonly VBoxContainer _details = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
-    private readonly Label _message = Text(" ", MediumText);
-    private readonly Label _done = Text("", MediumText, Dim);
+    private readonly VBoxContainer _details = new();
+    private readonly VBoxContainer _gold = new() { Alignment = BoxContainer.AlignmentMode.Center };
+    private readonly HBoxContainer _question = new();
+    private readonly Label _message = Styled(" ", WindowStyle.SmallText, WindowStyle.Problem);
+    private readonly Label _done = Styled(" ", WindowStyle.SmallText, WindowStyle.Gain);
+
+    // Each one is over a frame of the background. The town itself has none, so there they have their own.
+    private readonly PixelPanel _said = Frame();
+    private readonly PixelPanel _goldBox = Frame();
+    private readonly HBoxContainer _header = new();
+    private readonly VBoxContainer _left = new();
+    private readonly Control _who = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly MarginContainer _saidPlace = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly MarginContainer _detailsPlace = new() { SizeFlagsVertical = SizeFlags.ExpandFill };
+    private readonly MarginContainer _goldPlace = new();
+    private readonly MarginContainer _listPlace = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly Dictionary<string, ScreenBackdrop> _backdrops = [];
     private IReadOnlyList<TownOffer> _offers = [];
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
@@ -50,22 +85,19 @@ public partial class TownScreen : GameWindow
     }
 
     /// <param name="unitId">Who is in the town.</param>
+    /// <param name="picture">Of who is in the town.</param>
+    /// <param name="frame">Tells which standing frame it shows.</param>
     /// <param name="send">Gives an order, which has to be done when it returns.</param>
     /// <param name="close">Leaves the town.</param>
-    public TownScreen(BattleSession session, int unitId, Action<Order> send, Action close)
+    public TownScreen(BattleSession session, int unitId, MapUnit picture, Func<int> frame, Action<Order> send, Action close)
     {
-        (_session, _unitId, _send, _close) = (session, unitId, send, close);
+        (_session, _unitId, _picture, _frame, _send, _close) = (session, unitId, picture, frame, send, close);
+        SetLook(WindowLook.DarkScreen);
+        SetAnchorsPreset(LayoutPreset.FullRect);
         _scroll = Scrolling(_list);
-        Lines.AddThemeConstantOverride("separation", 10);
-        AddTitle();
-        AddTabs();
+        Lines.AddThemeConstantOverride("separation", 0);
+        AddHeader();
         AddColumns();
-        // A warning can contain the unit name even when the rest of the line is in English.
-        _message.CustomMinimumSize = new Vector2(0, LabelText.FontFor(Names.Of(Unit)).GetHeight(MediumText));
-        Lines.AddChild(_message);
-        ShowTab(Enum.GetValues<TownTab>().FirstOrDefault(HasService));
-        SetAnchorsPreset(LayoutPreset.Center);
-        (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
     }
 
     public TownTab Tab { get; private set; }
@@ -83,11 +115,54 @@ public partial class TownScreen : GameWindow
     public string Message => _message.Text;
 
     /// <summary>What was just done.</summary>
-    public string Done => _done.Text;
+    public string Done => _done.Text.Trim();
+
+    /// <summary>How the background is, for one of its services.</summary>
+    internal ScreenLayout LayoutNow
+    {
+        get
+        {
+            var (name, backdrop) = _backdrops.Single(pair => pair.Value.Visible);
+            return Arrange(PixelGrid.Of(backdrop, new Rect2(Vector2.Zero, backdrop.Size)), name);
+        }
+    }
 
     private BattleUnit Unit => _session.State.Unit(_unitId);
 
     private TownOffer? Offer => _offers.ElementAtOrDefault(Selected);
+
+    public override void _EnterTree()
+    {
+        base._EnterTree();
+        var pictures = this.Style()?.Screens ?? throw new InvalidOperationException("The town needs the pictures of GameScreens.");
+        foreach (var name in Enum.GetValues<TownTab>().Select(PictureOf).Append(TownPicture).Distinct())
+        {
+            var isTown = name == TownPicture;
+            var backdrop = new ScreenBackdrop(pictures, pictures[name], grid => isTown ? ScreenLayout.Drawing : Arrange(grid, name))
+            {
+                LeastLines = isTown ? LeastLines : null,
+                Visible = false,
+            };
+            _backdrops.Add(name, backdrop);
+            AddChild(backdrop);
+            MoveChild(backdrop, 0);
+        }
+    }
+
+    public override void _Ready()
+    {
+        GetViewport().SizeChanged += Fit;
+        ShowTab(Enum.GetValues<TownTab>().FirstOrDefault(HasService));
+        Fit();
+    }
+
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= Fit;
+        base._ExitTree();
+    }
+
+    public override void _Process(double delta) => _picture.ShowFrame(_frame());
 
     /// <summary>Goes to another tab with x, and to another item with y. If it is asking, to the other answer.</summary>
     public void Move(int x, int y)
@@ -158,52 +233,162 @@ public partial class TownScreen : GameWindow
 
     private bool HasService(TownTab tab) => TownOffers.ServicesOf(_session.State, Unit).Contains(ServiceOf(tab));
 
-    private void AddTitle()
+    private static string PictureOf(TownTab tab) => ServiceOf(tab) switch
     {
-        var line = new HBoxContainer();
-        var title = Text($"Town — {Names.Of(Unit)}", TitleSize);
-        line.AddChild(title);
-        _done.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _done.HorizontalAlignment = HorizontalAlignment.Center;
-        _done.ClipText = true;
-        line.AddChild(_done);
-        line.AddChild(TallButton("Leave", _close, TabColor, out _));
-        Lines.AddChild(line);
+        TownService.RepairShop => "repair",
+        TownService.SecondhandShop => "secondhand",
+        _ => "depot",
+    };
+
+    /// <summary>Puts the frames of the background where what they have inside is.</summary>
+    private ScreenLayout Arrange(PixelGrid grid, string name)
+    {
+        var unit = PixelGrid.UnitOf(this);
+        var frames = $"{name}-front";
+        var (width, height) = ((int)grid.Size.X, (int)grid.Size.Y);
+        var header = Mathf.RoundToInt(_header.CustomMinimumSize.Y / unit);
+        return new(
+            [new(Divider, Math.Min(Mathf.RoundToInt(_left.CustomMinimumSize.X / unit), width), frames)],
+            [new(HeaderEnd, header), new(GoldStart, Math.Max(header, height - GoldHeight), frames)]);
     }
 
-    private void AddTabs()
+    /// <summary>Leaves everything inside the frames, whose pixels do not take the same with every size of the game's window.</summary>
+    private void Fit()
+    {
+        var unit = PixelGrid.UnitOf(this);
+        var edge = Mathf.CeilToInt((Edge + Padding) * unit);
+        _header.CustomMinimumSize = new Vector2(0, Mathf.RoundToInt(HeaderHeight / unit) * unit);
+        var left = Mathf.CeilToInt((DetailsWidth + 2 * edge) / unit);
+        _left.CustomMinimumSize = new Vector2(left * unit, 0);
+        _who.CustomMinimumSize = new Vector2((left - TailOverlap) * unit, 0);
+        SetMargins(_saidPlace, (TailOverlap - BoxOverlap) * unit, BoxTop * unit, 0, 0);
+        SetMargins(_detailsPlace, edge, edge, edge, edge);
+        SetMargins(_goldPlace, 0, 0, 0, 0);
+        _goldPlace.CustomMinimumSize = new Vector2(0, GoldHeight * unit);
+        SetMargins(_listPlace, edge, edge, edge, edge);
+        foreach (var backdrop in _backdrops.Values)
+        {
+            backdrop.QueueRedraw();
+        }
+
+        ShowRow(_scroll, () => Selected);
+
+        static void SetMargins(MarginContainer box, float left, float top, float right, float bottom)
+        {
+            foreach (var (side, margin) in new[] { ("left", left), ("top", top), ("right", right), ("bottom", bottom) })
+            {
+                box.AddThemeConstantOverride($"margin_{side}", Mathf.RoundToInt(margin));
+            }
+        }
+    }
+
+    private static PixelPanel Frame() => new() { TextureFilter = TextureFilterEnum.Nearest, MouseFilter = MouseFilterEnum.Pass };
+
+    private void AddHeader()
+    {
+        _header.AddThemeConstantOverride("separation", 0);
+        _question.AddThemeConstantOverride("separation", 16);
+        var who = new HBoxContainer { TextureFilter = TextureFilterEnum.Linear, MouseFilter = MouseFilterEnum.Ignore };
+        who.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        who.AddThemeConstantOverride("separation", 12);
+        who.AddChild(new Control { CustomMinimumSize = new Vector2(16, 0), MouseFilter = MouseFilterEnum.Ignore });
+        var place = PlaceFor(_picture);
+        place.CustomMinimumSize = new Vector2(PictureSize + 16, PictureSize + 32);
+        place.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        who.AddChild(place);
+        var names = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+        names.AddThemeConstantOverride("separation", 8);
+        names.AddChild(Text("Town", WindowStyle.TitleText));
+        names.AddChild(ArmyName(Names.Of(Unit), Unit.Army));
+        who.AddChild(names);
+        _who.AddChild(who);
+        _header.AddChild(_who);
+
+        var lines = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, TextureFilter = TextureFilterEnum.Linear };
+        lines.AddThemeConstantOverride("separation", 4);
+        var first = new HBoxContainer();
+        _done.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        first.AddChild(_done);
+        var leave = StyledButton("Leave", _close);
+        leave.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        first.AddChild(leave);
+        lines.AddChild(first);
+        // A warning can contain the unit name even when the rest of the line is in English.
+        _message.CustomMinimumSize = new Vector2(0, LabelText.FontFor(Names.Of(Unit)).GetHeight(WindowStyle.SmallText));
+        lines.AddChild(_message);
+        lines.AddChild(_question);
+        _said.AddChild(lines);
+        _saidPlace.AddChild(_said);
+        _header.AddChild(_saidPlace);
+        Lines.AddChild(_header);
+    }
+
+    private void AddColumns()
+    {
+        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        columns.AddThemeConstantOverride("separation", 0);
+        _left.AddThemeConstantOverride("separation", 0);
+        _details.AddThemeConstantOverride("separation", 0);
+        _detailsPlace.AddChild(_details);
+        _left.AddChild(_detailsPlace);
+        _gold.TextureFilter = TextureFilterEnum.Linear;
+        _goldBox.AddChild(_gold);
+        _goldPlace.AddChild(_goldBox);
+        _left.AddChild(_goldPlace);
+        columns.AddChild(_left);
+
+        var right = new VBoxContainer();
+        right.AddThemeConstantOverride("separation", 8);
+        right.AddChild(Tabs());
+        _scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _list.AddThemeConstantOverride("separation", 0);
+        right.AddChild(_scroll);
+        _listPlace.AddChild(right);
+        columns.AddChild(_listPlace);
+        Lines.AddChild(columns);
+    }
+
+    private HBoxContainer Tabs()
     {
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 8);
         foreach (var tab in Enum.GetValues<TownTab>())
         {
-            var button = TallButton(TabNames[(int)tab], () => ShowTab(tab), TabColor, out _tabs[(int)tab]);
-            button.CustomMinimumSize = new Vector2(164, 0);
-            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            button.Modulate = HasService(tab) ? Colors.White : new Color(1, 1, 1, 0.5f);
+            var button = StyledButton(TabNames[(int)tab], () => ShowTab(tab));
+            button.Modulate = HasService(tab) ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow);
+            _tabs[(int)tab] = button;
             line.AddChild(button);
         }
 
-        Lines.AddChild(line);
+        return line;
     }
 
-    private void AddColumns()
+    private void ShowBackground()
     {
-        var columns = new HBoxContainer();
-        columns.AddThemeConstantOverride("separation", 16);
-        _scroll.CustomMinimumSize = new Vector2(520, VisibleRows * RowHeight);
-        _scroll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _list.AddThemeConstantOverride("separation", 0);
-        columns.AddChild(_scroll);
-        var style = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.05f) };
-        style.SetCornerRadiusAll(4);
-        style.SetContentMarginAll(14);
-        var box = new PanelContainer { CustomMinimumSize = new Vector2(330, 0) };
-        box.AddThemeStyleboxOverride("panel", style);
-        _details.AddThemeConstantOverride("separation", 2);
-        box.AddChild(_details);
-        columns.AddChild(box);
-        Lines.AddChild(columns);
+        var name = HasService(Tab) ? PictureOf(Tab) : TownPicture;
+        foreach (var (picture, backdrop) in _backdrops)
+        {
+            backdrop.Visible = picture == name;
+        }
+
+        foreach (var frame in new[] { _said, _goldBox })
+        {
+            if (name == TownPicture)
+            {
+                frame.RemoveThemeStyleboxOverride("panel");
+                frame.ThemeTypeVariation = WindowStyle.Inset;
+                // It is light, so it can have the black letters.
+                frame.Theme = this.Style()!.ThemeOf(WindowLook.Screen, null);
+            }
+            else
+            {
+                var empty = new StyleBoxEmpty();
+                empty.SetContentMarginAll((Edge + Padding) * PixelGrid.PixelSize);
+                empty.ContentMarginTop = empty.ContentMarginBottom = Edge * PixelGrid.PixelSize;
+                frame.AddThemeStyleboxOverride("panel", empty);
+                frame.Theme = null;
+            }
+        }
     }
 
     /// <param name="done">What was just done, to say it.</param>
@@ -217,9 +402,11 @@ public partial class TownScreen : GameWindow
         Tab = tab;
         for (var i = 0; i < _tabs.Length; i++)
         {
-            _tabs[i].BgColor = i == (int)tab ? Highlight : TabColor;
+            _tabs[i].ThemeTypeVariation = i == (int)tab ? WindowStyle.MainButton : WindowStyle.Button;
+            _tabs[i].GetChild<Label>(0).ThemeTypeVariation = i == (int)tab ? WindowStyle.MainButtonText : WindowStyle.ButtonText;
         }
 
+        ShowBackground();
         _offers = HasService(tab) ? _session.OffersOf(_unitId, tab) : [];
         Empty(_list);
         _rows.Clear();
@@ -236,29 +423,34 @@ public partial class TownScreen : GameWindow
     private void AddRow(int index)
     {
         var offer = _offers[index];
-        var style = new StyleBoxFlat { BgColor = Colors.Transparent };
-        style.SetCornerRadiusAll(4);
-        style.ContentMarginLeft = style.ContentMarginRight = 12;
-        var row = new PanelContainer { CustomMinimumSize = new Vector2(0, RowHeight) };
-        row.AddThemeStyleboxOverride("panel", style);
+        var row = new PixelPanel
+        {
+            CustomMinimumSize = new Vector2(0, RowHeight),
+            ThemeTypeVariation = WindowStyle.Row,
+            TextureFilter = TextureFilterEnum.Nearest,
+        };
         var isEquipped = Tab is TownTab.Repair or TownTab.Sell or TownTab.Store && Unit.EquippedSlot == offer.Slot;
-        var line = new HBoxContainer { Modulate = offer.Problem is null ? Colors.White : new Color(1, 1, 1, 0.45f) };
+        var line = new HBoxContainer
+        {
+            Modulate = offer.Problem is null ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow),
+            TextureFilter = TextureFilterEnum.Linear,
+        };
         line.AddThemeConstantOverride("separation", 12);
-        var mark = Text(isEquipped ? "E" : "", MediumText, Dim);
+        var mark = Styled(isEquipped ? "E" : "", WindowStyle.SmallText, WindowStyle.Dim);
         mark.CustomMinimumSize = new Vector2(16, 0);
         line.AddChild(mark);
-        var name = Text(Names.Of(offer.Item.Item), MediumText);
+        var name = Text(Names.Of(offer.Item.Item), WindowStyle.SmallText);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(name);
-        line.AddChild(Text(UsesOf(offer.Item) ?? "", MediumText, Dim));
-        var price = Text(PriceOf(offer), MediumText);
+        line.AddChild(Styled(UsesOf(offer.Item) ?? "", WindowStyle.SmallText, WindowStyle.Dim));
+        var price = Text(PriceOf(offer), WindowStyle.SmallText);
         price.CustomMinimumSize = new Vector2(100, 0);
         price.HorizontalAlignment = HorizontalAlignment.Right;
         line.AddChild(price);
         row.AddChild(line);
         row.GuiInput += input => ReadMouse(index, row, input);
         _list.AddChild(row);
-        _rows.Add(style);
+        _rows.Add(row);
     }
 
     private void ReadMouse(int index, PanelContainer row, InputEvent input)
@@ -285,7 +477,7 @@ public partial class TownScreen : GameWindow
         (Selected, IsAsking) = (index, false);
         for (var i = 0; i < _rows.Count; i++)
         {
-            _rows[i].BgColor = i == index ? Highlight : Colors.Transparent;
+            _rows[i].ThemeTypeVariation = i == index ? WindowStyle.MarkedRow : WindowStyle.Row;
         }
 
         _done.SetGameText("");
@@ -293,11 +485,11 @@ public partial class TownScreen : GameWindow
         ShowDetails();
         if (ProblemOf() is { } problem)
         {
-            Say(problem, ProblemColor);
+            Say(problem, WindowStyle.Problem);
         }
         else
         {
-            Say(IsRepairPartial ? $"The gold is only enough for {Uses(Offer!.Uses)}" : " ", Dim);
+            Say(IsRepairPartial ? $"The gold is only enough for {Uses(Offer!.Uses)}" : " ", WindowStyle.Dim);
         }
     }
 
@@ -316,7 +508,7 @@ public partial class TownScreen : GameWindow
         Empty(_details);
         if (Offer is { } offer)
         {
-            _details.AddChild(Text(Names.Of(offer.Item.Item), LargeText));
+            _details.AddChild(Text(Names.Of(offer.Item.Item), WindowStyle.LargeText));
             if (offer.Item.Item.Weapon is { } weapon && offer.Item.Item.EquipmentType == EquipmentType.Weapon)
             {
                 AddDetail("Might", $"{weapon.Might}");
@@ -336,8 +528,9 @@ public partial class TownScreen : GameWindow
             }
         }
 
-        _details.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-        AddDetail("Gold", Change(Unit.Gold, Offer?.GoldAfter ?? Unit.Gold));
+        Empty(_gold);
+        _gold.AddChild(Detail("Gold", Change(Unit.Gold, Offer?.GoldAfter ?? Unit.Gold)));
+        Empty(_question);
         if (IsAsking)
         {
             AddQuestion();
@@ -348,35 +541,48 @@ public partial class TownScreen : GameWindow
 
     private void AddDetail(string name, string value)
     {
+        var line = Detail(name, value);
+        line.CustomMinimumSize = new Vector2(0, DetailHeight);
+        _details.AddChild(line);
+    }
+
+    private static HBoxContainer Detail(string name, string value)
+    {
         var line = new HBoxContainer();
-        var left = Text(name, MediumText, Dim);
+        var left = Styled(name, WindowStyle.SmallText, WindowStyle.Dim);
         left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(left);
-        line.AddChild(Text(value, MediumText));
-        _details.AddChild(line);
+        line.AddChild(Text(value, WindowStyle.SmallText));
+        return line;
     }
 
     private void AddQuestion()
     {
-        _details.AddChild(Text($"{TabNames[(int)Tab]} for {Offer!.Price} gold?", MediumText));
-        var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 8);
+        var question = Text($"{TabNames[(int)Tab]} for {Offer!.Price} gold?", WindowStyle.SmallText);
+        question.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _question.AddChild(question);
         foreach (var (text, isYes) in new[] { ("Yes", true), ("No", false) })
         {
-            var button = TallButton(
-                text,
-                () =>
+            var answer = new PixelPanel
+            {
+                CustomMinimumSize = new Vector2(120, 0),
+                ThemeTypeVariation = IsYes == isYes ? WindowStyle.MarkedRow : WindowStyle.Row,
+                TextureFilter = TextureFilterEnum.Nearest,
+            };
+            var label = Text(text, WindowStyle.SmallText);
+            label.TextureFilter = TextureFilterEnum.Linear;
+            answer.AddChild(label);
+            answer.GuiInput += input =>
+            {
+                if (IsClick(input))
                 {
+                    answer.AcceptEvent();
                     IsYes = isYes;
                     Accept();
-                },
-                IsYes == isYes ? Highlight : TabColor,
-                out _);
-            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            line.AddChild(button);
+                }
+            };
+            _question.AddChild(answer);
         }
-
-        _details.AddChild(line);
     }
 
     private void Trade()
@@ -457,9 +663,9 @@ public partial class TownScreen : GameWindow
 
     private static string Uses(int count) => count == 1 ? "1 use" : $"{count} uses";
 
-    private void Say(string text, Color color)
+    private void Say(string text, string style)
     {
         _message.SetGameText(text);
-        _message.AddThemeColorOverride("font_color", color);
+        _message.ThemeTypeVariation = style;
     }
 }

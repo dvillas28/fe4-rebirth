@@ -6,34 +6,19 @@ using Godot;
 namespace Fe4.Game.Play;
 
 /// <summary>
-/// A box over the map with lines of text. It keeps the mouse from the map. It is dark, unless it has one of the looks of the original.
+/// A box over the map with lines of text. It keeps the mouse from the map. Each one asks for its look with
+/// <see cref="SetLook(WindowLook, Allegiance?)"/>.
 /// </summary>
 public partial class GameWindow : PixelPanel
 {
     public const int EdgeDistance = 16;
-    protected const int SmallText = 18;
-    protected const int MediumText = 22;
-    protected const int LargeText = 24;
 
     private const int PictureScale = 3;
     protected const int PictureSize = MapFrame.TileSize * PictureScale;
-    private const int Corner = 6;
-
-    protected static readonly Color Dim = new(0.76f, 0.78f, 0.85f);
-    protected static readonly Color Highlight = new(0.21f, 0.35f, 0.77f);
-    protected static readonly Color ProblemColor = new(1, 0.72f, 0.45f);
 
     private Func<WindowStyle, Theme>? _look;
 
-    protected GameWindow()
-    {
-        var style = new StyleBoxFlat { BgColor = new Color(0.05f, 0.06f, 0.1f, 0.92f) };
-        style.SetCornerRadiusAll(Corner);
-        style.SetContentMarginAll(12);
-        style.ContentMarginLeft = style.ContentMarginRight = 16;
-        AddThemeStyleboxOverride("panel", style);
-        AddChild(Lines);
-    }
+    protected GameWindow() => AddChild(Lines);
 
     protected VBoxContainer Lines { get; } = new();
 
@@ -76,7 +61,6 @@ public partial class GameWindow : PixelPanel
             return;
         }
 
-        RemoveThemeStyleboxOverride("panel");
         ThemeTypeVariation = WindowStyle.Window;
         Theme = _look(style);
         // Only for the pictures. The letters are not made of the original's pixels.
@@ -148,16 +132,11 @@ public partial class GameWindow : PixelPanel
         Position = position.Clamp(edge, (GetViewportRect().Size - Size - edge).Max(edge));
     }
 
-    protected static Label Text(string text, int size = SmallText, Color? color = null)
+    protected static Label Text(string text, int size)
     {
         var label = new Label();
         label.SetGameText(text);
         label.AddThemeFontSizeOverride("font_size", size);
-        if (color is { } value)
-        {
-            label.AddThemeColorOverride("font_color", value);
-        }
-
         return label;
     }
 
@@ -170,31 +149,15 @@ public partial class GameWindow : PixelPanel
     }
 
     /// <summary>Two texts, one at each end of the line.</summary>
-    protected static HBoxContainer Pair(string name, string value, Color? valueColor = null, int size = SmallText)
+    protected static HBoxContainer Pair(string name, string value, int size)
     {
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 28);
         var left = Text(name, size);
         left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(left);
-        line.AddChild(Text(value, size, valueColor));
+        line.AddChild(Text(value, size));
         return line;
-    }
-
-    /// <summary>Something that can be clicked.</summary>
-    protected static PanelContainer Button(string text, Action pressed, Color color)
-    {
-        var button = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var style = new StyleBoxFlat { BgColor = color };
-        style.SetCornerRadiusAll(Corner);
-        style.ContentMarginLeft = style.ContentMarginRight = 14;
-        style.ContentMarginTop = style.ContentMarginBottom = 4;
-        button.AddThemeStyleboxOverride("panel", style);
-        var label = Text(text);
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        button.AddChild(label);
-        OnClick(button, pressed);
-        return button;
     }
 
     private static void OnClick(Control button, Action pressed) => button.GuiInput += input =>
@@ -206,7 +169,7 @@ public partial class GameWindow : PixelPanel
         }
     };
 
-    /// <summary>The same with the look of the original, in a window that has it.</summary>
+    /// <summary>Something that can be clicked.</summary>
     /// <param name="isMain">Whether it is the one that goes on.</param>
     protected static PixelPanel StyledButton(string text, Action pressed, bool isMain = false)
     {
@@ -239,18 +202,6 @@ public partial class GameWindow : PixelPanel
         label.TextureFilter = TextureFilterEnum.Linear;
         tag.AddChild(label);
         return tag;
-    }
-
-    /// <summary>A button as tall as a finger needs, and only as wide as its text.</summary>
-    /// <param name="style">To change its color.</param>
-    protected static PanelContainer TallButton(string text, Action pressed, Color color, out StyleBoxFlat style)
-    {
-        var button = Button(text, pressed, color);
-        button.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        style = (StyleBoxFlat)button.GetThemeStylebox("panel");
-        style.ContentMarginTop = style.ContentMarginBottom = 8;
-        button.GetChild<Label>(0).AddThemeFontSizeOverride("font_size", MediumText);
-        return button;
     }
 
     /// <summary>A list that moves up and down if it does not fit.</summary>

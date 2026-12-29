@@ -72,6 +72,9 @@ public partial class InputCheck
                 new InputEventJoypadButton { ButtonIndex = JoyButton.A }, new InputEventJoypadButton { ButtonIndex = JoyButton.Start },
                 new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = center },
                 new InputEventMouseButton { ButtonIndex = MouseButton.Right, Position = center },
+                new InputEventMouseButton { ButtonIndex = MouseButton.Middle, Position = center },
+                new InputEventMouseButton { ButtonIndex = MouseButton.Xbutton1, Position = center },
+                new InputEventMouseButton { ButtonIndex = MouseButton.Xbutton2, Position = center },
             })
         {
             await OpenTitleToWatch();
@@ -89,16 +92,48 @@ public partial class InputCheck
             await Seconds(0.5);
             Check(title.HasMenu && Stage.IsRisen && TitleText.StartsWith(TitleMenu));
 
-            // Pressing it once and again gets to the same place, and no further.
-            await OpenTitleToWatch();
-            for (var i = 0; i < 3; i++)
+            // Pressing it once and again gets to the same place, and no further, from the beginning and once the title is whole.
+            foreach (var (isWhole, isFast) in new[] { (false, false), (false, true), (true, false), (true, true) })
             {
-                await Tap(button);
-            }
+                await OpenTitleToWatch();
+                if (isWhole)
+                {
+                    await Seconds((TitleWhole - TitleStart + 5) / 60.0);
+                }
 
-            Check(Screens.Title is { HasMenu: true, Saves: null, Controls: null } && Stage.IsRisen && Screens.Map is null, $"Pressing {button} in a hurry");
-            Check(TitleText.StartsWith(TitleMenu));
+                // Where the mouse is, there will be something to choose.
+                for (var i = 0; i < (isFast ? 20 : 8); i++)
+                {
+                    if (isFast)
+                    {
+                        await Send(button, true);
+                        await Send(button, false);
+                        await Frames(2);
+                    }
+                    else
+                    {
+                        await Tap(button);
+                    }
+                }
+
+                Check(
+                    Screens is { Map: null, Title: { HasMenu: true, Saves: null, Controls: null } } && Stage.IsRisen && TitleText.StartsWith(TitleMenu),
+                    $"Pressing {button.AsText()} in a hurry, {(isWhole ? "once the title is whole" : "from the beginning")}, {(isFast ? "fast" : "slowly")}");
+            }
         }
+
+        // Whoever waits for the menu can choose as soon as it is there.
+        await OpenTitleToWatch();
+        await Tap(PhysicalKey(Key.Enter));
+        await Tap(PhysicalKey(Key.Enter));
+        while (!Screens.Title!.HasMenu)
+        {
+            await Frames(1);
+        }
+
+        await Tap(PhysicalKey(Key.Enter));
+        await Frames(2);
+        Check(Screens is { Map: not null, Title: null });
 
         // Once it is whole by itself, the first one opens the menu, and the song goes on.
         await OpenTitleToWatch();
@@ -131,9 +166,15 @@ public partial class InputCheck
         {
             GetWindow().Size = size;
             await OpenTitleToWatch();
-            await Tap(PhysicalKey(Key.Enter));
-            await Frames(3);
             var screen = GetViewport().GetVisibleRect();
+            // Where it starts, on its way and in its place. This goes faster than the title.
+            while (!Stage.IsWhole)
+            {
+                Check(screen.Encloses(Stage.Emblem.GetGlobalRect()), $"In the frame {Stage.Ticks} the emblem takes {Stage.Emblem.GetGlobalRect()} in {size}");
+                await Frames(1);
+            }
+
+            await Frames(3);
             var notice = PlaceOf(TitleScreen.Notice);
             var version = PlaceOf(About.Version);
             Check(Stage.GetGlobalRect() == screen, $"The title takes {Stage.GetGlobalRect()} in {size}");

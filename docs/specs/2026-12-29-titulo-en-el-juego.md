@@ -24,7 +24,7 @@ Los cuadros se cuentan desde que empieza la presentación, como en `title.json`.
 | Aparecen el subtítulo, la espada y el emblema azul, y una luz cruza las letras | No hay: son del logo, o tienen la forma de sus letras |
 | El fondo entra por los dos lados en el cuadro 6240 | Igual, en el mismo cuadro. El emblema termina de bajar justo entonces |
 | La sombra aparece en el 6291 y se separa 4 píxeles | Igual, con la forma del emblema |
-| Start salta al título armado, con el sonido `accept`. La pantalla queda negra 1,4 s mientras carga | Cualquier botón, y sin la espera |
+| Start salta al título armado, con el sonido `accept`. La pantalla queda negra 1,4 s mientras carga | Cualquier botón, y sin la espera ni el fundido desde negro. La sombra aparece 15 cuadros después, como al armarse solo, y no a los 90, que cuentan el fundido |
 | Desde el cuadro 6276, Start abre el menú de partidas, con `title-fade`: el logo se apaga en 49 cuadros | Cualquier botón, con el mismo sonido: el emblema sube en 24 cuadros y se va el © |
 | Si nadie pulsa nada, a los 14 s se oscurece y empieza la demostración | Se queda ahí. La demostración está fuera del ticket |
 | Tras la demostración, el título aparece completo desde negro | Así se ve al volver de una batalla, con `fadeIn` |
@@ -51,8 +51,8 @@ La canción sigue con las opciones, los controles y las partidas abiertas. Termi
 - `TitleEmblem` dibuja el emblema con sus efectos: luz, blanco y sombra.
 - `TitleScreen` tiene el menú y las ventanas, y decide qué hace cada botón.
 - **Las ocho escenas** (DAN-186 y DAN-187) entran en `TitleScreen.Open`, antes de `TitleStage.Begin`, que empieza donde termina la última.
-- **Botones:** sirve cualquiera de teclado, mouse o control. No cuentan la rueda, las palancas ni Shift, Ctrl, Alt y Meta. Pulsar varias veces seguidas llega al menú, sin elegir nada.
-- **Tamaños:** el fondo usa la cuadrícula de `PixelGrid`. En ventanas bajas se corta por arriba y por abajo, como en el guardado, pero el emblema se achica, y el © sube si el aviso del proyecto lo taparía.
+- **Botones:** sirve cualquiera de teclado, mouse o control. No cuentan la rueda, las palancas ni Shift, Ctrl, Alt y Meta. Quien pulsa muchas veces seguidas para llegar al menú no elige nada en él: se ignora cada botón que llega a menos de 0,35 s del anterior, hasta la primera pausa. El menú tarda 0,4 s en aparecer, así que quien lo espera puede elegir enseguida.
+- **Tamaños:** el fondo usa la cuadrícula de `PixelGrid`. En ventanas bajas se corta por arriba y por abajo, como en el guardado, pero el emblema se achica y baja desde menos altura si no caben los 32 píxeles, y el © sube si el aviso del proyecto lo taparía.
 - **Letras:** los avisos van en blanco con borde, porque el fondo es oscuro. El menú sigue la opción.
 - **Sin la ROM inglesa** no cambia nada: el © sale de la japonesa.
 - **Errores:** lo que falla al empezar o cargar se dice en un marco sobre el emblema.

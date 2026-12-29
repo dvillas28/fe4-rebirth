@@ -9,7 +9,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Pasos**
 
 1. En Mesen, con la ROM japonesa, dejar correr la presentación y anotar en qué cuadro el controlador de sonido empieza `title-intro-end` y en cuál cambia de parte.
-2. Con una escena temporal, abrir el juego y capturar cinco momentos de la animación, el título armado, el emblema subiendo, el menú, las opciones, los controles, *Load game* y el mensaje de una partida que no se puede cargar. En 1280 × 720, 1680 × 720, 844 × 390 y 640 × 360. Las opciones, también con letra negra. Con el sonido real del equipo, anotar en qué segundo va la canción durante la animación.
+2. Con una escena temporal, abrir el juego y capturar cinco momentos de la animación, el título armado, el emblema subiendo, el menú, las opciones, los controles, *Load game* y el mensaje de una partida que no se puede cargar. En 1280 × 720, 1680 × 720, 844 × 390 y 640 × 360, salvo la animación, que se capturó solo en la primera. Las opciones, también con letra negra. Con el sonido real del equipo, anotar en qué segundo va la canción durante la animación.
 3. Exportar el juego y abrirlo con una carpeta de datos propia que tiene la instalación de la versión 8, unos ajustes y un archivo en `saves`. Comparar los dos archivos antes y después. Repetirlo con la versión 9.
 
 **Esperado:** la animación completa, textos legibles y nada tapado. La canción, en el mismo lugar que en el original. Con la versión 8, la pantalla de las ROMs. Con la 9, el título. Los ajustes y la partida, intactos en las dos.
@@ -17,6 +17,18 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Obtenido:** lo esperado. En el original, la canción empieza en el cuadro 4422 y cambia de parte en el 6286. En el juego, en el cuadro 6246 iba en el segundo 30,36, y en el original va en el 30,35. El autor aprobó antes una muestra: el emblema solo, el menú al pulsar un botón, los costados en negro y el inicio desde negro.
 
 **Sin probar:** cómo se oye, porque la música se comprobó con números y no escuchándola. Tampoco un teléfono ni un control reales: los botones se comprobaron con eventos simulados.
+
+## 2026-12-29: el castillo y la ciudad tienen el estilo del original (DAN-184)
+
+**Caso:** las pantallas se leen completas en cualquier forma de ventana, y los dibujos no se deforman.
+
+**Pasos:** con una escena temporal, capturar dentro del juego el patio con las órdenes de Noish y con los 24 lugares ocupados, las cinco pestañas de la ciudad, la pregunta de reparar y una ciudad sin servicios. En 1280 × 720, 1680 × 720 y 844 × 390. También con los nombres en japonés y con letra negra. Repetir el patio y la calle a la escala de los marcos, como segunda variante.
+
+**Esperado:** textos completos y legibles, y el dibujo con sus proporciones.
+
+**Obtenido:** lo esperado. En una ventana de 844 × 390, las esquinas de los marcos con una sola línea salían cortadas, y se corrigió. El autor eligió la variante del patio agrandado, pero ninguna lo convence: el aspecto queda como provisional.
+
+**Sin probar:** un teléfono real, ni estas pantallas junto al original en Mesen. Los dibujos ya se compararon con el juego en DAN-176. Después de las capturas se trajo DAN-185 y se quitó el aspecto anterior de las ventanas; eso se comprobó con las pruebas, no con capturas nuevas.
 
 ## 2026-12-29: el guardado, los controles y el fin de la partida tienen el estilo del original (DAN-185)
 
