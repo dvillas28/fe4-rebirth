@@ -25,7 +25,17 @@ public class RomTests
         Assert.Equal(0x3412, rom.Word(0x808000));
     }
 
+    [Fact]
+    public void LargerRomsHaveMoreBanks()
+    {
+        var image = new byte[0x410000];
+        image[0x40_0123] = 7;
+
+        Assert.Equal(7, new Rom(image).Byte(0x400123));
+    }
+
     [Theory]
+    [InlineData(0x400000)]
     [InlineData(0x7E0000)]
     [InlineData(0x800000)]
     [InlineData(0xC10000)]

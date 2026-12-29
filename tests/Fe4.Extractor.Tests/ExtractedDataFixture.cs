@@ -196,6 +196,12 @@ public sealed class ExtractedDataFixture
 
     public ExtractedScreens Screens => new ScreenExtractor(Original).Extract();
 
+    public ExtractedTitle Title(bool translated)
+    {
+        Assert.SkipWhen(_original is null || (translated && _translation is null), "Missing ROMs. See README.");
+        return new TitleExtractor(_original, translated ? _translation : null).Extract();
+    }
+
     public ExtractedIcons Icons => new IconExtractor(Original).Extract();
 
     /// <summary>The original with another value in one byte.</summary>
