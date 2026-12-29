@@ -27,6 +27,9 @@ PATTERN_RETURNS = {
     "town-grannvale": (1982, 1440067, 2878083, 4316179),
     "town-verdane": (1833, 700846, 1399918, 2098990),
     "ending": (250363, 1339264, 2428176, 3517056),
+    # $24 returns to $BC18 for these two. The first song of the intro ends.
+    "title-intro-end": (1962124, 3414028, 4865868, 6317772),
+    "title": (969544, 2421452, 3873292, 5325196),
 }
 
 
@@ -153,7 +156,7 @@ def compare(root, output, reference=None):
         elif command == 11:
             if len(pcm) < 128000 * 2:
                 raise ValueError("Experience counter needs at least two seconds before its stop command")
-        elif command in (0x1E, 201) or 0x91 <= command <= 0x95:
+        elif command in (0x1E, 201, 0x10005, 0x10013) or name == "title-intro" or 0x91 <= command <= 0x95:
             if max(map(abs, memoryview(expected.raw)[len(pcm):].cast("h"))) > 1:
                 raise ValueError(f"{name}: signal above the echo floor after the WAV")
         elif any(expected.raw[len(pcm):]):
@@ -179,6 +182,31 @@ def compare(root, output, reference=None):
         if name == "prologue":
             for effect, command in effects.items():
                 check(effect, command, command == 0x1B or 0x1001 <= command <= 0x1005)
+
+    # Scripts 1 to 3, which have the sequences at $C500 and $BC00. The driver starts these songs by itself when chunk 337 or 33A reaches $FFF8:
+    # that is the number of the song, and its address is at $FF7E and twice that number. The command $C5 starts the fifth one.
+    title = [0x12D, 0xDC, 0xE3, 0x12E, 0x12F, 0xDA, 0xDB]
+    for script, name, sequence, address, instruments, samples, first in (
+        (1, "title-intro", 0x94, 0xC500, 0x1AC, [0xDC, 0x12B, 0x108, 0x11A, 0x103, 0x12C], None),
+        (2, "title-intro-end", 0x95, 0xBC00, 0x1AE, title, 0x33B),
+        (3, "title", 0x95, 0xBC00, 0x1AE, title, 0x33C),
+    ):
+        blocks = bytearray(startup)
+        upload(address, "sequences", sequence)
+        upload(0xFE00, "instruments", instruments)
+        upload(0xFD00, "directories", instruments + 1)
+        upload(0x5000, "samples", *samples)
+        if first:
+            upload(0x2380, "chunks", 0xD6)
+            upload(0xFEE4, "instruments", 0x32E)
+            upload(0xFD98, "directories", 0x32F)
+            upload(0x4BA7, "samples", 0x330)
+            upload(0xFF88, "chunks", first)
+        blocks.extend(bytes(4))
+        check(name, 0xC5, first is not None, script)
+        if script == 2:
+            check("title-weapons", 0x10005, False)
+            check("title-name", 0x10013, False)
 
 
 if __name__ == "__main__":

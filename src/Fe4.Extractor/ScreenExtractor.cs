@@ -253,7 +253,7 @@ public sealed class ScreenExtractor(Rom rom)
         AddStrip("blood-glint-loptous", [.. ReadFrames(LoptousGlints).Select(Draw)]);
 
         // Each crest is outside the wheel, next to the glint of its bloodline: on the same side, and in the same order from top to bottom.
-        var crests = InOrder(ReadSprites(Crests).Select(crest => crest with { X = crest.X + CrestsCenter.X, Y = crest.Y + CrestsCenter.Y }), crest => crest.X, crest => crest.Y);
+        var crests = InOrder(Sprite.Read(rom, Crests).Select(crest => crest with { X = crest.X + CrestsCenter.X, Y = crest.Y + CrestsCenter.Y }), crest => crest.X, crest => crest.Y);
         var places = Enumerable.Range(0, BloodlinesWithCrest)
             .Select(i => new ScreenPoint(rom.Word(GlintX + i * 2) + GlintOffset.X, rom.Word(GlintY + i * 2) + GlintOffset.Y)).ToArray();
         var ordered = InOrder(places, place => place.X, place => place.Y);
@@ -281,14 +281,14 @@ public sealed class ScreenExtractor(Rom rom)
                 ReadTicks(MajorGlintTicks + i * 2)));
         }
 
-        AddStrip("blood-crests", [.. order.Select(crest => DrawSprites(sheet, [crest]))]);
+        AddStrip("blood-crests", [.. order.Select(crest => Sprite.Draw(sheet, [crest]))]);
         marks.Add(new BloodMark(HolyBloodline.Loptous, null, LoptousGlint, ReadTicks(LoptousGlintTicks), ReadTicks(LoptousGlintPause), null, null));
         return [.. marks];
 
-        Image Draw(Sprite[] sprites) => DrawSprites(sheet, sprites);
+        Image Draw(Sprite[] sprites) => Sprite.Draw(sheet, sprites);
 
         Sprite[][] ReadFrames(int address) =>
-            [.. Enumerable.Range(0, GlintFrames).Select(i => ReadSprites(address & 0xFF0000 | rom.Word(address + i * 2)))];
+            [.. Enumerable.Range(0, GlintFrames).Select(i => Sprite.Read(rom, address & 0xFF0000 | rom.Word(address + i * 2)))];
 
         static ScreenPoint OffsetOf(Sprite[][] frames) =>
             frames.All(frame => frame.Length == 1) && frames.Select(frame => (frame[0].X, frame[0].Y)).Distinct().Count() == 1
@@ -469,7 +469,7 @@ public sealed class ScreenExtractor(Rom rom)
                 behind[i % back.Width, i / back.Width] = TileGraphics.ReadColor(rom.Bytes(colors, 2));
             }
 
-            Paste(back, behind, 0, 0);
+            Sprite.Paste(back, behind, 0, 0);
             AddPicture($"{name}-back", behind);
             AddScreenPicture($"{name}-front", sheet, Map(map, WholeMap));
             AddScreen(name, [], Plain($"{name}-back", 0), Plain($"{name}-front", 0));
@@ -507,8 +507,8 @@ public sealed class ScreenExtractor(Rom rom)
         AddFrame("save-row-auto", SaveRow, auto);
         AddFrame("save-confirm", SaveConfirm, plain);
 
-        AddStrip("save-sword", [.. Enumerable.Range(0, SwordPictures).Select(i => DrawSprites(
-            sprites, ReadSprites(SwordFrames & 0xFF0000 | rom.Word(SwordFrames + i * 2), small: 16)))]);
+        AddStrip("save-sword", [.. Enumerable.Range(0, SwordPictures).Select(i => Sprite.Draw(
+            sprites, Sprite.Read(rom, SwordFrames & 0xFF0000 | rom.Word(SwordFrames + i * 2), small: 16)))]);
 
         // Which picture goes in each frame: all of the first, then all of the second, and so on.
         var order = rom.Bytes(SwordOrder, SwordOrderLength).ToArray();
@@ -517,7 +517,7 @@ public sealed class ScreenExtractor(Rom rom)
             : throw new RomException("The sword of the screen of saving moves in an unknown way.");
 
         void AddFrame(string name, int address, int palette) => AddPicture(
-            name, DrawSprites(sprites, [.. ReadSprites(address, small: 16, large: 32).Select(sprite => sprite with { Entry = sprite.Entry | palette << 10 })]));
+            name, Sprite.Draw(sprites, [.. Sprite.Read(rom, address, small: 16, large: 32).Select(sprite => sprite with { Entry = sprite.Entry | palette << 10 })]));
     }
 
     private ScreenPoint[] ReadGameOver()
@@ -621,64 +621,6 @@ public sealed class ScreenExtractor(Rom rom)
             : throw new RomException($"The shade at ${address:X6} has the unknown band {lines}, ${level:X2}.");
     }
 
-    private Sprite[] ReadSprites(int address, int small = 8, int large = 16)
-    {
-        const int most = 32;
-        const int bytesPerSprite = 5;
-        var count = rom.Word(address);
-        if (count is < 1 or > most)
-        {
-            throw new RomException($"The list of sprites at ${address:X6} has {count}.");
-        }
-
-        return
-        [
-            .. Enumerable.Range(0, count).Select(i =>
-            {
-                var place = address + 2 + i * bytesPerSprite;
-                var (x, look) = (rom.Word(place), rom.Word(place + 3));
-                return new Sprite(
-                    (x & 0x1FF ^ 0x100) - 0x100,
-                    (sbyte)rom.Byte(place + 2),
-                    (x & 0x8000) != 0 ? large : small,
-                    // Sprites have their palette one bit lower than maps, and no other thing that matters here.
-                    look & 0xC1FF | (look >> 9 & 7) << 10);
-            }),
-        ];
-    }
-
-    /// <summary>Draws a group of sprites, cut to where they are. The first one goes in front.</summary>
-    private static Image DrawSprites(TileSheet sheet, Sprite[] sprites)
-    {
-        var (left, top) = (sprites.Min(sprite => sprite.X), sprites.Min(sprite => sprite.Y));
-        var whole = new Image(sprites.Max(sprite => sprite.X + sprite.Size) - left, sprites.Max(sprite => sprite.Y + sprite.Size) - top);
-        foreach (var sprite in sprites.Reverse())
-        {
-            if ((sprite.Entry & 0xC000) != 0)
-            {
-                throw new RomException("A sprite of a screen is turned.");
-            }
-
-            var tiles = sprite.Size / Tile;
-            var image = sheet.Draw(tiles, [.. Enumerable.Range(0, tiles * tiles).Select(i => sprite.Entry + i / tiles * 16 + i % tiles)]);
-            Paste(image, whole, sprite.X - left, sprite.Y - top);
-        }
-
-        return whole;
-    }
-
-    private static void Paste(Image image, Image onto, int left, int top)
-    {
-        for (var i = 0; i < image.Width * image.Height; i++)
-        {
-            var (y, x) = Math.DivRem(i, image.Width);
-            if (image[x, y].Alpha > 0)
-            {
-                onto[left + x, top + y] = image[x, y];
-            }
-        }
-    }
-
     private TileSheet FramesSheet(int colors)
     {
         var sheet = new TileSheet().Add(FirstFrame, rom.Bytes(Frames, FramesSize));
@@ -732,7 +674,7 @@ public sealed class ScreenExtractor(Rom rom)
                 throw new RomException($"The pictures of {name} do not have the same size.");
             }
 
-            Paste(images[i], strip, i * images[0].Width, 0);
+            Sprite.Paste(images[i], strip, i * images[0].Width, 0);
         }
 
         AddPicture(name, strip, canRepeat: false);
@@ -776,7 +718,4 @@ public sealed class ScreenExtractor(Rom rom)
     private static ScreenLayer Shaded(string picture, int y) => new(picture, 0, y, IsShaded: true);
 
     private static ScreenLayer Plain(string picture, int y) => new(picture, 0, y, IsShaded: false);
-
-    /// <param name="Entry">The tile, palette and flips, as a map has them.</param>
-    private sealed record Sprite(int X, int Y, int Size, int Entry);
 }

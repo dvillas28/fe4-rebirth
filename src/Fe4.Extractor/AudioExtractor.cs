@@ -7,6 +7,20 @@ public sealed class AudioExtractor(Rom rom)
 {
     private const int Header = 0xF77C00;
     private const int Bank = 0xF70000;
+
+    // The songs of the title start by themselves once they are loaded: the driver looks here for the number of one, and in a list for its address.
+    private const int StartWhenLoaded = 0xFFF8;
+    private const int SongAddresses = 0xFF7E;
+    // A command can only start the first songs of that list, so the others take the place of this one.
+    private const int TitleSong = 5;
+    private const int StartTitleSong = 0xC0 | TitleSong;
+    private const int IntroSongSeconds = 85;
+    // The weapons of the crusaders go away, and the name of the game turns white.
+    private const int TitleWeapons = 0x10005;
+    private const int TitleName = 0x10013;
+    // The instructions that play them.
+    private static readonly (int Address, int Command)[] TitleSounds = [(0x9BFBB0, TitleWeapons), (0x9BFBB8, TitleName)];
+
     private readonly byte[] _state = new byte[0x10200];
     private readonly List<byte> _uploads = [];
 
@@ -83,14 +97,74 @@ public sealed class AudioExtractor(Rom rom)
                 }
             }
         }
+
+        SaveTitle(folder);
+    }
+
+    /// <summary>Saves the two songs of the intro, the one of the title, which is the second from its third part on, and the sounds of the last scenes.</summary>
+    public void SaveTitle(string folder)
+    {
+        foreach (var (id, name, period, introSeconds) in new[]
+        {
+            (1, "title-intro", 0, 0), (2, "title-intro-end", 1451904, 62), (3, "title", 1451904, 31)
+        })
+        {
+            _uploads.Clear();
+            PrepareTitle(id);
+            var blocks = _uploads.ToArray();
+            SaveClip(folder, name, StartTitleSong, blocks, period, introSeconds);
+            if (id == 2)
+            {
+                const byte loadA = 0xA9;
+                foreach (var (address, command) in TitleSounds)
+                {
+                    if (rom.Byte(address) != loadA || rom.Word(address + 1) != (command & 0xFFFF))
+                    {
+                        throw Invalid(address);
+                    }
+                }
+
+                // These use what this song brings.
+                SaveClip(folder, "title-weapons", TitleWeapons, blocks, 0, 0);
+                SaveClip(folder, "title-name", TitleName, blocks, 0, 0);
+            }
+        }
+    }
+
+    private void PrepareTitle(int id)
+    {
+        PrepareDriver();
+        int script = Local(Local(Header + 4) + (id - 1) * 2);
+        if (rom.Word(script) != 0x2C00 || rom.Word(script + 4) != 0)
+        {
+            throw Invalid(script);
+        }
+
+        var song = 0;
+        Upload(Local(script + 2), false, (destination, bytes) =>
+        {
+            if (destination == StartWhenLoaded)
+            {
+                // Without it nothing sounds until the command, so the first note is not lost.
+                song = bytes[0];
+                return null;
+            }
+
+            return destination == SongAddresses + 0x10 * 2 ? SongAddresses + TitleSong * 2 : destination;
+        });
+        if (song != (id == 1 ? TitleSong : 0x10))
+        {
+            throw Invalid(script);
+        }
     }
 
     private void SaveClip(string folder, string name, int command, byte[] blocks, int period, int intro)
     {
         int frames = command switch
         {
-            0x1E => 5 * 32000,
+            0x1E or TitleWeapons or TitleName => 5 * 32000,
             0xC9 => 20 * 32000,
+            StartTitleSong when period == 0 => IntroSongSeconds * 32000,
             >= 0x91 and <= 0x95 => 8 * 32000,
             _ => period == 0 ? 96000 : period + (intro + 1) * 32000 + 2
         };
@@ -105,13 +179,14 @@ public sealed class AudioExtractor(Rom rom)
             throw new RomException("Missing or incompatible fe4spc library. Rebuild the extractor for Linux or Windows x64.");
         }
 
-        if (status < 0 || command is 0xCB or 0xC8 && (status & 2) == 0 || !pcm.Any(value => value != 0))
+        // A song that ends is no longer playing.
+        if (status < 0 || (command is 0xCB or 0xC8 || command == StartTitleSong && period > 0) && (status & 2) == 0 || !pcm.Any(value => value != 0))
         {
             throw new RomException($"SPC command ${command:X2} failed ({status}). Check the ROM and fe4spc library.");
         }
 
-        // The echo on the title fade, jingles and game over settles at +/-1 indefinitely.
-        if (command is 0x1E or 0xC9 or (>= 0x91 and <= 0x95))
+        // The echo on the title fade, the last sounds of the intro, jingles, game over and the song that ends settles at +/-1 indefinitely.
+        if (command is 0x1E or 0xC9 or TitleWeapons or TitleName or (>= 0x91 and <= 0x95) || command == StartTitleSong && period == 0)
         {
             int last = Array.FindLastIndex(pcm, sample => sample is < -1 or > 1);
             if (last < 0 || last >= pcm.Length - 32000)
@@ -127,7 +202,7 @@ public sealed class AudioExtractor(Rom rom)
 
     private int Local(int address) => Bank + rom.Word(address);
 
-    private int Prepare(int id)
+    private void PrepareDriver()
     {
         "SNES-SPC700 Sound File Data"u8.CopyTo(_state);
         _state[0x2B] = 0xFF;
@@ -152,6 +227,11 @@ public sealed class AudioExtractor(Rom rom)
         }
 
         Upload(Local(Local(Header + 14)), false);
+    }
+
+    private int Prepare(int id)
+    {
+        PrepareDriver();
         int script = Local(Local(Header + 4) + (id - 1) * 2);
         int play = id switch
         {
@@ -169,7 +249,8 @@ public sealed class AudioExtractor(Rom rom)
         return rom.Word(script + 6);
     }
 
-    private void Upload(int list, bool indirect)
+    /// <param name="place">Where each block goes, or null to leave it out. By default, where the list says.</param>
+    private void Upload(int list, bool indirect, Func<int, byte[], int?>? place = null)
     {
         int destination = 0;
         for (int p = list; p < list + 128; p += 2)
@@ -192,9 +273,15 @@ public sealed class AudioExtractor(Rom rom)
                 continue;
             }
 
-            if (id == 0x3C && !indirect)
+            if (id == 0xB000)
             {
-                Upload(Local(Local(Header + 8) + id * 2), true);
+                // The game forgets what it had unpacked.
+                continue;
+            }
+
+            if (id is 0x3C or 0x3D && !indirect)
+            {
+                Upload(Local(Local(Header + 8) + id * 2), true, place);
                 continue;
             }
 
@@ -219,7 +306,14 @@ public sealed class AudioExtractor(Rom rom)
                 1 or 3 => Decompressor.Decompress(rom, address, length),
                 _ => throw Invalid(entry)
             };
-            _uploads.AddRange([(byte)destination, (byte)(destination >> 8), (byte)length, (byte)(length >> 8)]);
+            var actual = place is null ? destination : place(destination, bytes.ToArray());
+            if (actual is not { } start)
+            {
+                destination += length;
+                continue;
+            }
+
+            _uploads.AddRange([(byte)start, (byte)(start >> 8), (byte)length, (byte)(length >> 8)]);
             _uploads.AddRange(bytes);
             if ((length & 1) != 0)
             {
