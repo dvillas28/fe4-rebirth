@@ -9,6 +9,12 @@ namespace Fe4.Game.Style;
 /// </summary>
 public static class SetupStyle
 {
+    /// <summary>The style of what has the message, which can be longer than its place.</summary>
+    public const string Message = "SetupMessage";
+
+    /// <summary>The same while the keys scroll it.</summary>
+    public const string FocusedMessage = "FocusedSetupMessage";
+
     // In the pixels of a drawing, which look as large as the original's.
     private const int Border = 8;
     private const int Pattern = 24;
@@ -42,7 +48,19 @@ public static class SetupStyle
         AddField(theme);
         AddButtons(theme);
         AddProgress(theme);
+        // Around a message that is longer than its place, and outside of it, so that it covers no letter.
+        var around = Box(Colors.Transparent, Gold);
+        around.SetContentMarginAll(0);
+        around.SetExpandMarginAll(2 * FieldBorder);
+        AddPanel(Message, new StyleBoxEmpty());
+        AddPanel(FocusedMessage, around);
         return theme;
+
+        void AddPanel(string name, StyleBox box)
+        {
+            theme.SetTypeVariation(name, nameof(PanelContainer));
+            theme.SetStylebox("panel", name, box);
+        }
     }
 
     private static void AddField(Theme theme)

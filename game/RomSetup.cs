@@ -12,6 +12,7 @@ public partial class RomSetup : GameWindow
 
     // What is left of the lowest screen, with some room around the window. A path can be very long.
     private const int MessageHeight = 160;
+    private const int LineStep = 34;
 
     private readonly LineEdit _japanese = new();
     private readonly LineEdit _english = new();
@@ -38,15 +39,43 @@ public partial class RomSetup : GameWindow
         Lines.AddChild(_progress);
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _message = Scrolling(_status);
-        Lines.AddChild(_message);
+        var place = new PanelContainer { ThemeTypeVariation = SetupStyle.Message };
+        place.AddChild(_message);
+        _message.FocusEntered += () => place.ThemeTypeVariation = SetupStyle.FocusedMessage;
+        _message.FocusExited += () => place.ThemeTypeVariation = SetupStyle.Message;
+        _message.GuiInput += ScrollMessage;
+        Lines.AddChild(place);
         // As tall as what it says, while it fits.
         _status.MinimumSizeChanged += FitMessage;
         _status.Resized += FitMessage;
         FitMessage();
     }
 
-    private void FitMessage() =>
-        _message.CustomMinimumSize = new Vector2(0, Math.Min(MessageHeight, _status.GetCombinedMinimumSize().Y));
+    private void FitMessage()
+    {
+        var height = _status.GetCombinedMinimumSize().Y;
+        _message.CustomMinimumSize = new Vector2(0, Math.Min(MessageHeight, height));
+        // Only what has more to show has something to do with the keys.
+        _message.FocusMode = height > MessageHeight ? FocusModeEnum.All : FocusModeEnum.None;
+    }
+
+    /// <summary>The mouse already does it by itself. At the ends, the keys go on to the next control.</summary>
+    private void ScrollMessage(InputEvent input)
+    {
+        var step = input.IsActionPressed("ui_down", allowEcho: true) ? LineStep
+            : input.IsActionPressed("ui_up", allowEcho: true) ? -LineStep
+            : input.IsActionPressed("ui_page_down", allowEcho: true) ? MessageHeight - LineStep
+            : input.IsActionPressed("ui_page_up", allowEcho: true) ? LineStep - MessageHeight
+            : input.IsActionPressed("ui_end") ? (int)_status.Size.Y
+            : input.IsActionPressed("ui_home") ? -(int)_status.Size.Y
+            : 0;
+        var before = _message.ScrollVertical;
+        _message.ScrollVertical += step;
+        if (_message.ScrollVertical != before)
+        {
+            _message.AcceptEvent();
+        }
+    }
 
     private void AddPicker(string title, LineEdit field)
     {

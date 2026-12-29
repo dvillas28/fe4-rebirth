@@ -285,6 +285,9 @@ public partial class InputCheck
             Math.Max(LightOf(one), LightOf(other)) / Math.Min(LightOf(one), LightOf(other));
     }
 
+    /// <summary>With what Godot's own controls look at, unlike the actions of the game.</summary>
+    private static InputEventKey Pressing(Key key) => new() { Keycode = key, PhysicalKeycode = key };
+
     private static float LightOf(Color color) => color.SrgbToLinear().Luminance + 0.05f;
 
     /// <summary>The window that asks for the ROMs is in the middle of the screen, and says all that it has to.</summary>
@@ -311,9 +314,27 @@ public partial class InputCheck
             Check(screen.Encloses(setup.GetGlobalRect()) && (setup.GetGlobalRect().GetCenter() - screen.GetCenter()).Length() <= 1,
                 $"With a long message it is at {setup.GetGlobalRect()} in {screen}");
             var scroll = (ScrollContainer)message.GetParent();
-            scroll.ScrollVertical = int.MaxValue;
-            await Frames(3);
-            Check(message.GetGlobalRect().End.Y <= scroll.GetGlobalRect().End.Y + 1 && message.Size.Y > scroll.Size.Y, "The end of the message is out of reach");
+            Check(message.Size.Y > scroll.Size.Y);
+            // From the button above, with the keys and with the D-pad, and back.
+            setup.FindChildren("*", "Button", true, false).Cast<Button>().Single(button => button.Text == "Extract data").GrabFocus();
+            await Tap(Pressing(Key.Down));
+            Check(scroll.HasFocus() && scroll.ScrollVertical == 0 && IsMarked());
+            await Tap(Pressing(Key.Down));
+            var line = scroll.ScrollVertical;
+            Check(line > 0);
+            await Tap(new InputEventJoypadButton { ButtonIndex = JoyButton.DpadDown });
+            Check(scroll.ScrollVertical == 2 * line);
+            await Tap(Pressing(Key.Pagedown));
+            Check(scroll.ScrollVertical > 3 * line);
+            await Tap(Pressing(Key.End));
+            Check(
+                scroll.HasFocus() && Math.Abs(message.GetGlobalRect().End.Y - scroll.GetGlobalRect().End.Y) <= 1,
+                $"The message ends at {message.GetGlobalRect().End.Y}, and its place at {scroll.GetGlobalRect().End.Y}");
+            await Tap(Pressing(Key.Home));
+            await Tap(Pressing(Key.Up));
+            Check(scroll.ScrollVertical == 0 && !scroll.HasFocus() && !IsMarked());
+
+            bool IsMarked() => ((Control)scroll.GetParent()).GetThemeStylebox("panel") is StyleBoxFlat { BorderWidthTop: > 0 };
         }
     }
 

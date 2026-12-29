@@ -123,7 +123,7 @@ public partial class InputCheck
                 Check(
                     GameSettings.Load() is
                     {
-                        MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, Letters: LetterColor.White, ForecastPlace: ForecastPlace.Side,
+                        MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, Letters: LetterColor.White, ForecastPlace: ForecastPlace.Side, CastleView: CastleView.Full,
                         ShowsOutcome: false, IsFullScreen: false,
                     },
                     $"The options {text}");

@@ -28,7 +28,7 @@ Aparece antes de extraer, y ni el repositorio ni los ZIP pueden llevar gráficos
 
 No usa baldosas ni colores del original, aunque sigue la misma idea.
 
-La ventana queda al centro de la pantalla, con cualquier forma. Los campos, los botones, la barra y los mensajes toman sus colores de `SetupStyle`. Un mensaje largo, como el de una ruta que no existe, se desplaza dentro de su espacio para que la ventana siempre quepa.
+La ventana queda al centro de la pantalla, con cualquier forma. Los campos, los botones, la barra y los mensajes toman sus colores de `SetupStyle`. Un mensaje largo, como el de una ruta que no existe, se desplaza dentro de su espacio, con mouse, teclado o control, para que la ventana siempre quepa.
 
 **Selector de archivos.** El que abre *Browse…* es el de Godot, y sigue con sus colores oscuros. Se podría cambiar de dos formas: usar el del sistema, que cada jugador ya conoce pero que en Linux depende del escritorio, o darle los colores del juego, que obliga a definir unos quince controles más. Por ahora solo se evita que herede los de esta ventana, que lo dejarían ilegible.
 
