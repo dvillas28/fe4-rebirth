@@ -25,6 +25,23 @@ Las partes automáticas prueban las dos formas de atacar, los cuatro lados y las
 
 **Sin probar:** un teléfono real, y armas de alcance 3 o más.
 
+## 2026-12-29: la historia de Jugdral y la tarjeta del capítulo (DAN-183)
+
+**Caso:** una partida nueva muestra la historia y la tarjeta como el original, en inglés y en japonés y en cualquier forma de ventana. Quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. Con una escena temporal, capturar en el juego la historia y la tarjeta en 1280 × 720, 1680 × 720, 1920 × 1080 y 640 × 360, con las variantes por decidir. Mostrárselas al autor.
+2. `python3 tools/compare_opening_with_game.py`, con las dos ROMs: lo que se ve en Mesen es lo que se arma con los datos y los tiempos extraídos.
+3. `python3 tools/check_opening_view.py`: lo que dibuja el juego es lo mismo que arma el paso 2. Son uno de cada 13 cuadros de la historia y todos los de la tarjeta, en los dos idiomas, y seis cuadros en otros cuatro tamaños.
+4. Exportar el juego para Linux y abrirlo con una carpeta de usuario propia, que tiene los datos de la versión 10, un archivo de partida y ajustes. Comparar su pantalla con `tools/rom_screen.png`. Después, marcar esos datos como de la versión 11 y abrirlo otra vez.
+
+**Esperado:** el autor elige. Ninguna diferencia en los pasos 2 y 3. El juego exportado pide las ROMs, y con los datos nuevos abre el título. La partida y los ajustes no cambian.
+
+**Obtenido:** lo esperado. El autor eligió la letra original, el negro a los lados, la distancia original de las líneas y poder saltar la tarjeta. En Mesen, 871 cuadros por ROM sin diferencias. En el juego, 1238 capturas sin diferencias. La pantalla de las ROMs tiene 0 píxeles distintos.
+
+**Sin probar:** un control físico y el sonido de oído. Los botones están cubiertos con eventos simulados, y la música, con qué canción suena y a qué volumen. El archivo de partida del paso 4 no es una partida real: solo se comprobó que no cambia.
+
 ## 2026-12-29: el juego abre en un teléfono Android (DAN-81)
 
 **Caso:** un APK de prueba se instala en el Galaxy S23 del autor, con Android 16, y muestra la pantalla que pide las ROMs. Con los datos ya extraídos, el prólogo se puede jugar.
