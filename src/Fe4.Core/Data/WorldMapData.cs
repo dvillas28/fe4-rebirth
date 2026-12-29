@@ -14,7 +14,10 @@ namespace Fe4.Core.Data;
 /// </remarks>
 /// <param name="Pictures">See <see cref="PictureFile"/>.</param>
 /// <param name="Map">The whole continent, with the names that the Japanese ROM writes.</param>
-/// <param name="EnglishMap">The same with those of the English ROM, or null without it.</param>
+/// <param name="EnglishMap">
+/// The same with those of the English ROM, or null without it. It has a transparent pixel, where the color of the region or of the shadow is seen
+/// as it is, and black without them.
+/// </param>
 /// <param name="Lines">The folds of the paper. They repeat over the whole map from its corner, and move with it.</param>
 /// <param name="Regions">Those that the narration lights up.</param>
 /// <param name="Markers">Those that the narration shows.</param>
@@ -157,7 +160,9 @@ public sealed record WorldMapShadow(string Picture, [property: JsonRequired] int
 /// <param name="PieceTicks">How long each piece takes to appear after the one before.</param>
 /// <param name="Colors">How many colors the pieces that shine go through before starting again.</param>
 /// <param name="ColorTicks">How long each one lasts.</param>
-/// <param name="ShadowSteps">In how many equal steps a shadow lights up, and then goes away.</param>
+/// <param name="ShadowSteps">
+/// In how many equal steps a shadow lights up, and then goes away. Each way also has a step without changes before them and two after them.
+/// </param>
 /// <param name="ShadowInTicks">How long each step takes while it lights up.</param>
 /// <param name="ShadowOutTicks">The same, while it goes away.</param>
 public sealed record WorldMapMarkerTimes(

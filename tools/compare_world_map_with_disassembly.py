@@ -64,8 +64,6 @@ class WorldMap:
         middle = [int(value, 16) for value in re.findall(r"\$([0-9A-F]{4})\b", "\n".join(line for line in japanese.splitlines() if ".word" in line))]
         self.colors = [*self.source.values(MARKERS, "aWorldMapPartialBGPalettes", 24), *middle, *self.source.values(MARKERS, "aWorldMapMarkerShadowRedPalette", 168)]
         assert len(self.colors) == 256
-        # Behind everything there is black.
-        self.colors[0] = 0
 
     def stream(self, name):
         data = (self.source.folder / STREAMS / f"{name}.comp").read_bytes()
@@ -99,7 +97,7 @@ class WorldMap:
         for row in range(SQUARES * 2):
             cells.append([entry(squares[places[row // 2 * SQUARES + column // 2] * 4 + column % 2 * 2 + row % 2]) for column in range(SQUARES * 2)])
         picture = draw(cells, numbered(0, graphics(tiles, 4)), self.palettes())
-        self.comparison.picture(FOLDER, name, [[0 if pixel is None else pixel for pixel in row] for row in picture])
+        self.comparison.picture(FOLDER, name, picture)
 
     def raw(self, name):
         return words((self.source.folder / f"gfx/build/ui/tilemaps/{name}.bin").read_bytes())
@@ -251,6 +249,10 @@ class WorldMap:
             "scrollStep": number("engine/events/event_procs.asm", "rlProcWorldMapScrollCycle", r"lda #(\d+)\s+sta wMapScrollSpeed"),
         }
         value("What is seen of the map", self.data["view"], view)
+        # A line for each level, and one in black. The panel is only shown after that.
+        dimmed = levels("rlWorldMapBottomEdgeFadeOut")[:-1]
+        value("The levels of the bottom edge", dimmed, list(range(14, 0, -2)))
+        value("The hidden rows of the box", self.data["box"]["hiddenRows"], last + len(dimmed) + 1 - sum(counts))
         value("How fast Start leaves", view["fadeOutTicks"], number(MAP, "rlWorldMapRunFrame", r"lda #(\d+)\s+sta wScreenFadingProcInput"))
 
 

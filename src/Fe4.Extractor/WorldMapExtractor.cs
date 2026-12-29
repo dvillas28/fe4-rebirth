@@ -97,6 +97,8 @@ public sealed class WorldMapExtractor(Rom japanese, Rom? english = null)
 
     private const int TopLevels = 0x8B949F;
     private const int BottomLevels = 0x8B95CB;
+    private const int BottomLevelCount = 7;
+    private const int NoPicture = 0x80;
     private const int BytesPerLevel = 0x1D;
     private const int EdgeLines = 8;
     private const int LinesToWait = 2;
@@ -170,18 +172,7 @@ public sealed class WorldMapExtractor(Rom japanese, Rom? english = null)
             entries[i] = squares[square * TilesPerSquare + column % 2 * 2 + row % 2];
         }
 
-        // Behind the map there is only black, which shows through an empty pixel that the English one has.
-        var map = sheet.Draw(columns, entries);
-        for (var i = 0; i < map.Width * map.Height; i++)
-        {
-            var (y, x) = Math.DivRem(i, map.Width);
-            if (map[x, y].Alpha == 0)
-            {
-                map[x, y] = new Rgba(0, 0, 0, byte.MaxValue);
-            }
-        }
-
-        return Add(name, map);
+        return Add(name, sheet.Draw(columns, entries));
     }
 
     /// <summary>
@@ -218,7 +209,7 @@ public sealed class WorldMapExtractor(Rom japanese, Rom? english = null)
         var (left, right) = (Small(LeftEdge), Small(RightEdge));
         // The lines that the console counts until the map stops, and those where the code that dims the edges starts. That code first waits, and at
         // the bottom it goes on dimming when the map is no longer there.
-        var end = Small(FirstLines) + Small(MapLines) + Small(MoreMapLines);
+        var end = MapEnd();
         var top = japanese.Word(TopLine + 2) + LinesToWait;
         var bottom = japanese.Word(BottomLine + 2) + LinesToWait;
         if (left >= right || top + EdgeLines > bottom || end <= bottom || end - bottom >= EdgeLines)
@@ -232,6 +223,22 @@ public sealed class WorldMapExtractor(Rom japanese, Rom? english = null)
             Same(Ticks(0x8B801F, LoadA), Ticks(0x91CC45, LoadA), "goes dark"),
             Ticks(0x828FBA, LoadA));
     }
+
+    /// <summary>
+    /// The original dims one line at a time, leaves one in black while it changes to the box, and only then shows it. By then, the box should have
+    /// already started.
+    /// </summary>
+    private int ReadHiddenRows()
+    {
+        var bottom = japanese.Word(BottomLine + 2) + LinesToWait;
+        ReadLevels(BottomLevels, BottomLevelCount);
+        return Small(BottomLevels + BottomLevelCount * BytesPerLevel) == NoPicture
+            ? bottom + BottomLevelCount + 1 - MapEnd()
+            : throw new RomException("The box of the narration appears in an unknown way.");
+    }
+
+    /// <summary>The first line without the map, as the console counts them.</summary>
+    private int MapEnd() => Small(FirstLines) + Small(MapLines) + Small(MoreMapLines);
 
     private int[] ReadLevels(int address, int count)
     {
@@ -455,7 +462,7 @@ public sealed class WorldMapExtractor(Rom japanese, Rom? english = null)
 
         var smallColors = Colors(0, ColorsPerSmallPalette);
         return new WorldMapBox(
-            Add("box", picture), left, (BoxMapPlace - BoxLayer) / Columns * Tile + top, LinesToWait,
+            Add("box", picture), left, (BoxMapPlace - BoxLayer) / Columns * Tile + top, ReadHiddenRows(),
             // The column counts bytes of the map of tiles, and the row counts tiles.
             (place & 0xFF) / BytesPerEntry * Tile, (place >> 8) * Tile, 2 * Tile,
             new WindowText("narration", Hex(smallColors[2..]), Hex(smallColors[4..]), Hex(smallColors[6..])),

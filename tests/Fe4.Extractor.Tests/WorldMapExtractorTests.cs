@@ -32,6 +32,21 @@ public sealed class WorldMapExtractorTests(ExtractedDataFixture fixture) : IClas
     }
 
     [Fact]
+    public void TheEnglishMapHasAnEmptyPixel()
+    {
+        var pictures = fixture.WorldMap(translated: true).Pictures;
+
+        Assert.Empty(Holes(pictures["map"]));
+        Assert.Equal([(519, 569)], Holes(pictures["map-english"]));
+
+        static IEnumerable<(int X, int Y)> Holes(Image image) =>
+            from y in Enumerable.Range(0, image.Height)
+            from x in Enumerable.Range(0, image.Width)
+            where image[x, y].Alpha == 0
+            select (x, y);
+    }
+
+    [Fact]
     public void ThereIsWhatTheNarrationUses()
     {
         var narration = fixture.PrologueNarration(translated: true).Data;
@@ -94,6 +109,7 @@ public sealed class WorldMapExtractorTests(ExtractedDataFixture fixture) : IClas
         Assert.Equal((48, 15, 2), (data.Light.Levels.Length, data.Light.Levels[^1], data.Light.Ticks));
         Assert.Equal(new WorldMapMarkerTimes(8, 16, 4, 16, 4, 2), data.MarkerTimes);
         Assert.Equal([20, 18, 16, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], data.PortraitFade.Floors);
+        Assert.Equal(2, data.Box.HiddenRows);
         Assert.Equal((16, 176, 3), (data.Box.TextX, data.Box.TextY, data.Box.LetterTicks));
         Assert.Equal(new WorldMapNext("next-bright", "next-dark", 226, 196, 32, 12), data.Box.Next);
     }
@@ -115,6 +131,7 @@ public sealed class WorldMapExtractorTests(ExtractedDataFixture fixture) : IClas
     [InlineData(0x8B9782, "unknown piece")] // Its tile.
     [InlineData(0x8B8B81, "change in an unknown way")] // How many colors of the shadow change.
     [InlineData(0x8B8FDD, "fade in an unknown way")]
+    [InlineData(0x8B9697, "appears in an unknown way")] // The black line before the box.
     [InlineData(0x8B9241, "unknown look")]
     [InlineData(0x8ADBB3, "arrow")]
     [InlineData(0x828FBB, "unknown time", 0)] // How fast the map moves.

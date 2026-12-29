@@ -97,11 +97,11 @@ public sealed record ScrollWorldMap([property: JsonRequired] int X, [property: J
 public sealed record HighlightRegion([property: JsonRequired] MapRegion Region) : WorldMapStep;
 
 /// <summary>
-/// The narrator speaks in a box of two lines. <see cref="DialogueAction.Scroll"/> takes out all that it has.
+/// The narrator speaks in a box of two lines, which is always there. <see cref="DialogueAction.Scroll"/> takes out all that it has.
 /// </summary>
 public sealed record Narrate(Conversation Text) : WorldMapStep;
 
-/// <summary>Removes the box of the narrator, and with it the region or the shadow of a marker if they are still lit.</summary>
+/// <summary>Removes the text, and with it the region or the shadow of a marker if they are still lit. The box stays empty.</summary>
 public sealed record ClearNarration : WorldMapStep;
 
 /// <summary>

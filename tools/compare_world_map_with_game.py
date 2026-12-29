@@ -34,8 +34,6 @@ ARROW = 0xC000
 BLACK = (0, 0, 0)
 # The brightness of the line under the map, where the bottom edge goes on.
 STRAY_LEVEL = 2
-# The translation left this pixel of its map empty. The color of what lights up is behind, and then black.
-ENGLISH_HOLE = (519, 569)
 
 
 def five_bits(picture):
@@ -96,8 +94,7 @@ class Narration:
     def __init__(self, is_english):
         self.data = json.loads((FOLDER / "world-map.json").read_text(encoding="utf-8"))
         self.pictures = {name: five_bits(Image.open(FOLDER / f"{name}.png")) for name in self.data["pictures"]}
-        self.map = self.pictures[self.data["englishMap" if is_english else "map"]][0]
-        self.hole = ENGLISH_HOLE if is_english else None
+        self.map, self.map_mask = self.pictures[self.data["englishMap" if is_english else "map"]]
         lines, mask = self.pictures[self.data["lines"]]
         # Enough to cut a screen from any place of what repeats.
         size = (WIDTH + lines.width, HEIGHT + 2 * lines.height)
@@ -222,16 +219,15 @@ class Narration:
     def draw(self, camera, brightness):
         view = self.data["view"]
         x, y = camera
-        rows = self.map.crop((x, y, x + WIDTH, y + HEIGHT))
+        there = (x, y, x + WIDTH, y + HEIGHT)
         light, sprites = self.shown
         taken = light.copy()
         left, up = x % self.lines_size[0], y % self.lines_size[1]
         where = (left, up, left + WIDTH, up + HEIGHT)
         taken.paste(self.lines.crop(where), (0, 0), self.lines_mask.crop(where))
-        rows = ImageChops.subtract(rows, taken)
-        if self.hole and x <= self.hole[0] < x + WIDTH and y <= self.hole[1] < y + HEIGHT:
-            place = self.hole[0] - x, self.hole[1] - y
-            rows.putpixel(place, light.getpixel(place))
+        # Where the map is empty, what lights up is seen as it is.
+        rows = light.copy()
+        rows.paste(ImageChops.subtract(self.map.crop(there), taken), (0, 0), self.map_mask.crop(there))
         for picture, mask, left, up in sprites:
             rows.paste(picture, (left, up), mask)
         shown = Image.new("RGB", (WIDTH, HEIGHT))
@@ -278,7 +274,7 @@ class Narration:
 
 
 def read_frames(folder):
-    """The state of each frame, and its whole picture if it has one. The capture only has the lines that changed."""
+    """The state and the whole picture of each frame. The capture only has the lines that changed."""
     lines = [bytes(WIDTH * 2)] * LINES
     data = (folder / "lines.bin").open("rb")
     head = data.read(4)
@@ -288,9 +284,6 @@ def read_frames(folder):
         while len(head) == 4 and struct.unpack("<HH", head)[0] == number:
             lines[struct.unpack("<HH", head)[1]] = data.read(WIDTH * 2)
             head = data.read(4)
-        if not parts.pop():
-            yield parts, None
-            continue
         picture = Image.frombytes("RGB", (WIDTH, HEIGHT), b"".join(lines[FIRST_LINE:FIRST_LINE + HEIGHT]), "raw", "BGR;15")
         blue, green, red = picture.split()
         yield parts, Image.merge("RGB", (red, green, blue)).point(lambda value: value >> 3)
@@ -345,8 +338,7 @@ class Comparison:
             counter = counters[-1] if counters else before[2] if before else 0
             if is_open:
                 old_place = before[0]
-                if picture:
-                    self.check(number, self.narration.draw(old_place, level), picture, level)
+                self.check(number, self.narration.draw(old_place, level), picture, level)
                 if levels:
                     self.check_place(number, old_place, place, target, since)
                 if not levels or levels[-1][0] != level:
@@ -358,9 +350,10 @@ class Comparison:
 
     def check_place(self, number, old, new, target, since):
         step = self.narration.data["view"]["scrollStep"]
-        for was, now, to in zip(old, new, target):
-            if was != now and now != was + max(-step, min(step, to - was)):
-                sys.exit(f"The map goes from {old} to {new} in frame {number}, on its way to {target}.")
+        # Both sides move at once, until each one gets there.
+        closer = tuple(was + max(-step, min(step, to - was)) for was, to in zip(old, target))
+        if new not in (old, closer):
+            sys.exit(f"The map goes from {old} to {new} in frame {number}, on its way to {target}.")
         if new == target and old != target:
             # The original waits one frame after the first step. It takes longer if it is loading something.
             distance = max(abs(to - was) for was, to in zip(self.left_from, target)) // step

@@ -32,7 +32,7 @@ La pantalla es de 256 × 224 píxeles, y los tiempos son en cuadros, a 60 por se
 | `highlightRegion`, `highlight` | la región pasa a verde azulado: se le quita rojo | 48 pasos de 2 cuadros, de 0 a 15 (`light`) |
 | `endHighlight` | vuelve a la normalidad por los mismos pasos | 96 cuadros |
 | `showMarker` | los dibujos aparecen de a uno, en orden | uno cada 8 cuadros (`pieceTicks`) |
-| — su sombra | cuando están todos, se enciende y se apaga sola | 16 pasos de 4 cuadros, y luego 16 de 2: 1,7 s |
+| — su sombra | cuando están todos, se enciende y se apaga sola | 1,8 s, [abajo](#la-sombra-de-un-marcador) |
 | `hideMarker` | el marcador desaparece de golpe. Su sombra sigue | — |
 | `fadeInMapPortrait` | el retrato aparece casi blanco y toma sus colores | 16 pasos de 4 cuadros |
 | `fadeOutMapPortrait` | hace lo contrario y desaparece | 16 pasos de 2 cuadros |
@@ -47,20 +47,43 @@ Detalles que DAN-143 necesita:
 - **Los pasos dependen de un contador global**, no de cuándo empezó el efecto. El primer paso puede durar menos que los demás.
 - **Los retratos** nunca bajan de un mínimo en cada canal, que baja de 20 a 0 (`portraitFade.floors`).
 - **Los castillos brillan**: el PNG tiene 16 colores en fila, y cada uno dura 4 cuadros. Los puntos del camino no cambian.
-- **El texto** muestra una letra cada 3 cuadros, sin importar la velocidad elegida en las opciones.
-- **La flecha** es oscura 12 cuadros y clara 20.
-- **Las sombras** cambian en partes iguales y sin decimales: en cada paso se avanza lo que falta dividido por los pasos que quedan.
 - El original se demora un cuadro o dos más cuando descomprime un retrato, una región o una sombra. No está en los datos.
+
+### La sombra de un marcador
+
+El original cuenta 19 pasos para encender y 19 para apagar, no 16:
+
+1. En el primero no cambia nada.
+2. En los 16 siguientes el color avanza en partes iguales y sin decimales: lo que falta, dividido por los pasos que quedan.
+3. En los dos últimos no cambia nada.
+
+Cada paso dura 4 cuadros al encender y 2 al apagar. Medido en Mesen: unos 72 cuadros desde que el marcador está completo hasta que pasa a apagarse, y 37 más. La sombra se queda en su punto más alto unos 10 cuadros.
+
+### El texto en la caja
+
+Medido en Mesen, con las dos ROMs:
+
+| Orden | Qué se ve | Tiempo |
+| --- | --- | --- |
+| letra | aparece una | 3 cuadros, sin importar la velocidad elegida en las opciones |
+| `newLine` | si queda una línea libre, sigue en ella sin mover nada. Si no, el texto sube 16 píxeles y se pierde la línea de arriba | 8 cuadros en los dos casos. Sube de a 2 píxeles |
+| `scroll` | el texto sube hasta que la caja queda vacía | 24 cuadros, de a 2 píxeles: son tres líneas de 8. La primera letra nueva aparece 26 cuadros después del primer movimiento |
+| `pause` | nada | los cuadros que diga |
+| `waitForInput` | la flecha: oscura 12 cuadros y clara 20 | hasta pulsar A o B |
+
+En japonés, el texto siempre se borra con `scroll` antes de una tercera línea. En inglés no: hay hasta seis `newLine` seguidos.
+
+Las órdenes del mapa dentro de un texto (marcadores, retratos y regiones) no detienen el texto: la letra siguiente sale mientras el efecto avanza. Los pasos de la narración, en cambio, esperan en cada `waitForScene` a que termine el movimiento de la cámara, la pausa o el texto. Los demás efectos no se esperan.
 
 ### Botones
 
 | Botón | Qué hace |
 | --- | --- |
-| Start | salta toda la narración, en cualquier momento, también mientras aparece el mapa. La oscurece igual que al final y sigue la tarjeta del capítulo |
+| Start | salta toda la narración, en cualquier momento, también mientras aparece el mapa. La oscurece igual que al final y sigue la tarjeta del capítulo. No sirve si se pulsa otro botón en el mismo cuadro |
 | A o B | pasa al texto siguiente, solo cuando está la flecha. **No acelera el texto** |
 | Los demás | nada |
 
-Start, A, B, X, Y y Select se probaron en Mesen con la ROM japonesa. Los demás, según el código.
+Start, A, B, X, Y y Select se probaron en Mesen con la ROM japonesa. Los demás, y Start junto con otro, según el código.
 
 ### Cuánto dura
 
@@ -78,7 +101,7 @@ La cámara va entre x 144 y 528, e y 368 y 576. El continente ocupa de (144, 224
 
 Solo el mapa: Project Naga vuelve a dibujar los nombres, como *Grannvale* por *Grandbell*. Son 1702 píxeles distintos. Todo lo demás es igual, también los tiempos, y se saca de la ROM japonesa. Los textos ya los extrajo DAN-119.
 
-En el mapa inglés falta un píxel, el (519, 569), y se ve negro. Queda negro en el PNG.
+En el mapa inglés falta un píxel, el (519, 569), que queda transparente en el PNG. Ahí se ve el color de la región o de la sombra tal como está, sin restarlo, y si no hay ninguna, negro.
 
 ## Los demás capítulos
 
@@ -105,7 +128,7 @@ Para M5 faltaría extraer las narraciones de los otros capítulos y la del epíl
 | Niveles de la región y mínimos de los retratos | `$8B/9057` y `$8B/8FBD` |
 | Tiempos, bordes y lugares | en las instrucciones de cada rutina, y se comprueba que sean las esperadas |
 
-Un valor desconocido detiene la extracción. Hay dos números escritos en el extractor, porque salen de cómo el código espera a la consola: los bordes empiezan dos líneas después de lo que dice su lista, y eso mismo oculta las dos filas de la caja.
+Un valor desconocido detiene la extracción. Un número está escrito en el extractor, porque sale de cómo el código espera a la consola: los bordes empiezan dos líneas después de lo que dice su lista.
 
 ## Versión de los datos
 
@@ -117,12 +140,11 @@ Con el **juego en Mesen**, la narración completa, cuadro a cuadro, armada con l
 
 | | ROM japonesa | ROM inglesa |
 | --- | --- | --- |
-| Cuadros | 5992 | 8788 |
-| Píxeles | 343,6 millones | 503,9 millones |
+| Cuadros, todos los de la narración | 6386 | 11 444 |
+| Píxeles | 366,2 millones | 656,2 millones |
 | Diferencias | ninguna | ninguna |
 
-- De la captura se toma en qué cuadro corre cada orden y avanza cada efecto, dónde está la cámara, que se comprueba que avance como dicen los datos, y cuándo se ve la flecha. Lo demás sale de los datos.
-- Cuando nada se mueve por más de 4 s, se compara un cuadro de cada ocho.
+- De la captura se toma en qué cuadro corre cada orden y avanza cada efecto, dónde está la cámara (se comprueba que los dos ejes avancen a la vez y cuánto tarda), y cuándo se ve la flecha. Lo demás sale de los datos.
 - **Las letras no se comparan**, porque la letra pixelada quedó fuera por decisión del autor. Se comprueba que tengan los tres colores extraídos.
 - **La línea bajo el mapa** (y = 168) muestra un resto de la sombra en dos marcadores. Es un defecto del original: la comparación lo reproduce, y no está en los datos.
 
