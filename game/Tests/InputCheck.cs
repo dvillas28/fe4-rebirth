@@ -2278,8 +2278,12 @@ public partial class InputCheck : Node
         Check(_map.Battle.State.Units.All(unit => unit.Character.Id != 1));
         var end = _map.Interface.GetChildren().OfType<GameOverScreen>().Single();
         Check(_map.Battle.Step == BattleStep.Over && end.GetGlobalRect() == GetViewport().GetVisibleRect());
-        // Whoever was hurrying the last phase still sees it.
+        // Whoever was hurrying the last phase still sees it. The map is behind, and nothing moves it.
+        var (tile, place, left) = (_map.Cursor.Tile, _map.Cursor.Position, Frame.Left);
+        var mouse = new Mouse(this);
         Check(!end.IsSeen);
+        await mouse.Click(new Vector2(1200, 360), MouseButton.Left);
+        await mouse.Click(new Vector2(80, 360), MouseButton.Left);
         await keyboard.Accept();
         await Tap(PhysicalKey(Key.M));
         Check(!end.IsSeen && _map.Battle.Step == BattleStep.Over && MenuText == "");
@@ -2288,11 +2292,12 @@ public partial class InputCheck : Node
             await Frames(1);
         }
 
-        // The map is behind, and nothing moves it.
-        var (tile, left) = (_map.Cursor.Tile, Frame.Left);
         await Tap(PhysicalKey(Key.Left));
         await Hold(PhysicalKey(Key.A), 0.5);
-        Check(_map.Cursor.Tile == tile && Frame.Left == left);
+        await mouse.Click(new Vector2(1200, 360), MouseButton.Left);
+        Check(MenuText == "Return to title");
+        await keyboard.Back();
+        Check(_map.Cursor.Tile == tile && _map.Cursor.Position == place && Frame.Left == left);
         await Seconds(1);
         Check(Screens.Sound.Song == "game-over" && !Screens.Sound.IsWalking && !Screens.Sound.IsQuiet);
         await CheckEndMenu(keyboard);

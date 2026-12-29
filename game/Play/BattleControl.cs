@@ -392,6 +392,10 @@ public partial class BattleControl : Node
             case BattleStep.Busy:
                 Playback.Hurry();
                 break;
+            case BattleStep.Over when State.Outcome != BattleOutcome.Won:
+                // The end of the game covers the map, so no tile was chosen.
+                Accept();
+                break;
             default:
                 _map.Cursor.PlaceAt(tile);
                 Accept();
