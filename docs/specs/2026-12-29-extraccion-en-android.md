@@ -28,6 +28,10 @@ La dirección no siempre trae el nombre del archivo. Por eso un ZIP se reconoce 
 
 **La biblioteca de audio.** Se compila con el NDK 27.1 en `native/spc/build.sh`, alineada a 16 KB. `char` no tiene signo en ARM, así que se pide con signo, como en x64. Cada exportación lleva solo la suya: Godot dice para qué plataforma compila, y `tools/release.py` rechaza un paquete con la de otra.
 
+**Qué significa que los datos sean iguales.** Los JSON y el audio salen idénticos byte por byte. En las imágenes, los píxeles son idénticos, pero más de la mitad de los PNG se comprimen de otra forma en el teléfono: el compresor de .NET no garantiza los mismos bytes en procesadores distintos. No se cambió, porque el juego solo usa los píxeles. Por eso, la comparación descomprime los PNG que difieren.
+
+**Si la app pasa a segundo plano.** Android pausa la extracción, y sigue donde estaba al volver. No hace falta un servicio en segundo plano para un trabajo de segundos.
+
 ## Límites
 
 - Cambia solo lo que necesita esta pantalla. Los controles, *Atrás* y el tamaño de los textos son de DAN-77. *Atrás* durante la extracción cierra el juego, y al volver se empieza de nuevo.
