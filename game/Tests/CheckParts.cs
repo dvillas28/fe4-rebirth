@@ -26,6 +26,8 @@ public partial class InputCheck
         ("style", CheckStylePart),
         ("fight-style", CheckFightStylePart),
         ("forecast-style", CheckForecastStylePart),
+        ("forecast-attacks", CheckForecastAttacksPart),
+        ("forecast-places", CheckForecastPlacesPart),
         ("sheet-style", CheckSheetStylePart),
         ("castle-style", CheckCastleStylePart),
         ("full-screens", CheckFullScreensPart),
@@ -212,6 +214,12 @@ public partial class InputCheck
 
     /// <summary>The same for the forecast, in its two places.</summary>
     private async Task CheckForecastStylePart() => await Run(CheckForecastInPlace);
+
+    /// <summary>That the forecast covers nobody who fights.</summary>
+    private async Task CheckForecastAttacksPart() => await Run(CheckForecastSeesBoth);
+
+    /// <summary>The same wherever the camera is.</summary>
+    private async Task CheckForecastPlacesPart() => await Run(CheckForecastPlaces);
 
     /// <summary>The same for the sheet of a unit, and for the full screens of the original.</summary>
     private async Task CheckSheetStylePart()

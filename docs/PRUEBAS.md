@@ -2,6 +2,29 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: el pronóstico no tapa a quienes pelean (DAN-191)
+
+**Caso:** al elegir un enemigo, se ven enteros él y quien ataca, con las dos posiciones del pronóstico.
+
+**Pasos**
+
+1. Con una escena temporal, poner a Sigurd junto a un bárbaro, dar a Sigurd una jabalina y elegir al bárbaro directamente. Capturar lo mismo antes y después del cambio.
+2. Casos: Sigurd a la derecha, a distancia 1, en 1600 × 900, en medio del mapa y cerca del borde de arriba. A distancia 2, en 1600 × 900, 1680 × 720 y 844 × 390. Con el pronóstico abajo, los dos en la parte baja de la pantalla, en 1600 × 900.
+3. Sin ventana, `tools/check_game.py forecast-style forecast-attacks forecast-places`.
+
+**Esperado:** nadie queda tapado, y las ventanas siguen en su lugar habitual si ahí no estorban.
+
+**Obtenido:** lo esperado. Antes, Sigurd quedaba tapado en cinco de las seis capturas. Ahora se ven los dos en todas:
+
+- En las tres del costado en 1600 × 900, queda una ventana en cada costado.
+- En 844 × 390, las dos pasan a la otra mitad.
+- En 1680 × 720 ya había espacio y nada cambió.
+- La barra de abajo pasa arriba.
+
+Las partes automáticas prueban las dos formas de atacar, los cuatro lados y las diagonales, a distancia 1 y 2, y cambian de arma. `forecast-places` recorre las casillas visibles con cada acercamiento en nueve tamaños. Si se quita la elección del lugar, las dos partes nuevas fallan.
+
+**Sin probar:** un teléfono real, y armas de alcance 3 o más.
+
 ## 2026-12-29: el juego abre en un teléfono Android (DAN-81)
 
 **Caso:** un APK de prueba se instala en el Galaxy S23 del autor, con Android 16, y muestra la pantalla que pide las ROMs. Con los datos ya extraídos, el prólogo se puede jugar.

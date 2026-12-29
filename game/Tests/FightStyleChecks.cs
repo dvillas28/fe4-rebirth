@@ -84,10 +84,7 @@ public partial class InputCheck
             {
                 foreach (var showsOutcome in new[] { false, true })
                 {
-                    DeleteSettings();
-                    var settings = GameSettings.Load();
-                    (settings.ForecastPlace, settings.ShowsOutcome) = (place, showsOutcome);
-                    settings.Save();
+                    UseForecast(place, showsOutcome);
                     await OpenGame();
                     PlaceEnemies();
                     WithLongestNames(isJapanese);
@@ -101,16 +98,20 @@ public partial class InputCheck
                     var before = Values();
                     Check(before.Length == (showsOutcome ? 10 : 8), $"There are {before.Length} values in {where}");
                     CheckForecast(where);
-                    var start = Forecast.GetChild<Control>(0).Position;
+                    var start = PlacesOfForecast;
                     for (var i = 0; i < 4; i++)
                     {
                         // The third weapon is the javelin, which reaches an enemy that no other weapon reaches.
                         var isWeapon = i < 2;
+                        var last = RectsOfForecast;
                         await (isWeapon ? keyboard.ChangeWeapon(true) : keyboard.ChangeTarget(true, _map.Cursor.Tile));
                         await Frames(2);
                         var now = Values();
-                        // Another enemy may be on the other half of the screen, and then all of it goes away from there.
-                        Check(!isWeapon || Forecast.GetChild<Control>(0).Position == start, $"The forecast moved in {where}");
+                        // With another enemy, only if they would cover someone.
+                        Check(!isWeapon || PlacesOfForecast.SequenceEqual(start), $"The forecast moved in {where}");
+                        Check(
+                            RectsOfForecast.SequenceEqual(last) || WhatForecastHides(_map.Cursor.Tile, AttackerTile, last) is not null,
+                            $"The forecast moved with the enemy in {where}");
                         Check(
                             now.Zip(before).All(pair => (pair.First - pair.Second).Length() < 0.1f) && now.Length == before.Length,
                             $"The values moved from {string.Join(" ", before)} to {string.Join(" ", now)} in {where}");
@@ -119,17 +120,19 @@ public partial class InputCheck
 
                     GetWindow().Size = new Vector2I(1680, 720);
                     await Frames(3);
-                    CheckForecast($"{where}, then wider", isResized: true);
+                    CheckForecast($"{where}, then wider");
                     GetWindow().Size = size;
                     await Frames(3);
-                    CheckForecast($"{where}, and back", isResized: true);
+                    CheckForecast($"{where}, and back");
                 }
             }
         }
 
         DeleteSettings();
 
-        Vector2[] Values() => [.. ValuesIn(Forecast).Select(place => place - Forecast.GetChild<Control>(0).GlobalPosition)];
+        // In each window, because the two may be together or apart.
+        Vector2[] Values() =>
+            [.. Forecast.GetChildren().Cast<Control>().SelectMany(window => ValuesIn(window).Select(place => place - window.GlobalPosition))];
 
         void WithLongestNames(bool isJapanese)
         {
@@ -151,22 +154,172 @@ public partial class InputCheck
             ]));
         }
 
-        void CheckForecast(string where, bool isResized = false)
+        void CheckForecast(string where)
         {
-            var windows = Forecast.FindChildren("*", "PanelContainer", true, false).OfType<GameWindow>().ToArray();
-            Check(windows.Length == (Forecast.GetChild(0) is GameWindow ? 1 : 2));
-            foreach (var window in windows)
+            foreach (var window in Forecast.GetChildren().Cast<GameWindow>())
             {
                 CheckStyled(window, where);
             }
 
-            // The windows at the side leave the target in sight. The map moves with the size of the screen, and they do not.
-            if (windows.Length == 2 && !isResized)
+            CheckSeen(_map.Cursor.Tile, AttackerTile, where);
+        }
+    }
+
+    /// <summary>
+    /// With both ways to attack, from the four sides, near and from afar, and in several places of the map: the forecast covers
+    /// neither of those who fight, and does not move with the weapon.
+    /// </summary>
+    private async Task CheckForecastSeesBoth()
+    {
+        var keyboard = new Keyboard(this);
+        foreach (var size in new Vector2I[] { new(1600, 900), new(1680, 720), new(844, 390) })
+        {
+            GetWindow().Size = size;
+            foreach (var place in Enum.GetValues<ForecastPlace>())
             {
-                var target = _map.PlaceOf(_map.Cursor.Tile);
-                Check(!windows.Any(window => window.GetGlobalRect().Intersects(target)), $"They cover the target in {where}");
+                UseForecast(place, showsOutcome: true);
+                await OpenGame();
+                var state = _map.Battle.State;
+                var foe = state.UnitAt(new Tile(Barbarian.X, Barbarian.Y))!;
+                var sigurd = state.Unit(0) with { Inventory = [.. state.Unit(0).Inventory.Take(2), Weapon("Javelin")] };
+                foreach (var target in new Vector2I[] { new(48, 14), new(52, 3), new(15, 28) })
+                {
+                    foreach (var way in Ways)
+                    {
+                        foreach (var isDirect in new[] { false, true })
+                        {
+                            var from = target + way;
+                            Restart(state.WithUnits([sigurd with { Position = TileOf(from) }, foe with { Position = TileOf(target) }]));
+                            await keyboard.Choose(from);
+                            _map.Camera.CenterOn((target.X + 0.5) * MapFrame.TileSize, (target.Y + 0.5) * MapFrame.TileSize);
+                            await keyboard.Choose(isDirect ? target : from);
+                            await UntilReady();
+                            if (!isDirect)
+                            {
+                                await keyboard.ChooseOption("Attack");
+                                await keyboard.Accept();
+                            }
+
+                            await Frames(1);
+                            var where = $"{place}, {size}, {from} against {target}, {(isDirect ? "direct" : "from the menu")}";
+                            Check(_map.Battle.Step == BattleStep.Forecast && _map.Cursor.Tile == target, $"There is no forecast in {where}");
+                            var start = PlacesOfForecast;
+                            for (var i = 0; i < 3; i++)
+                            {
+                                CheckSeen(target, AttackerTile, $"{where}, {WeaponShown}");
+                                await keyboard.ChangeWeapon(true);
+                                await Frames(1);
+                                Check(PlacesOfForecast.SequenceEqual(start), $"The forecast moved in {where}");
+                            }
+                        }
+                    }
+                }
             }
         }
+
+        DeleteSettings();
+    }
+
+    /// <summary>The same wherever the map lets the camera be, with every zoom and in every size.</summary>
+    private async Task CheckForecastPlaces()
+    {
+        foreach (var size in StyleSizes.Append(new(1600, 900)).Append(new(640, 360)))
+        {
+            GetWindow().Size = size;
+            foreach (var (place, showsOutcome) in new[] { (ForecastPlace.Side, false), (ForecastPlace.Side, true), (ForecastPlace.Bottom, true) })
+            {
+                UseForecast(place, showsOutcome);
+                await OpenGame();
+                PlaceEnemies();
+                var keyboard = new Keyboard(this);
+                await keyboard.Choose(Sigurd);
+                await keyboard.Choose(Barbarian);
+                await Frames(1);
+                var frame = _map.Camera.Frame;
+                for (var zoom = frame.MinZoom; zoom <= frame.MaxZoom; zoom++)
+                {
+                    frame.ZoomBy(zoom - frame.Zoom, 0, 0);
+                    foreach (var (x, y) in new[] { (0, 0), (33, 17) })
+                    {
+                        _map.Camera.CenterOn(x * MapFrame.TileSize, y * MapFrame.TileSize);
+                        var (left, top) = frame.NearestVisible(0, 0);
+                        var (right, bottom) = frame.NearestVisible(63, 31);
+                        string? wrong = null;
+                        for (var tile = new Vector2I(left, top); tile.Y <= bottom; tile = tile.X < right ? tile + Vector2I.Right : new(left, tile.Y + 1))
+                        {
+                            wrong ??= WrongAround(tile);
+                        }
+
+                        Check(wrong is null, $"{wrong}, in {place}, {(showsOutcome ? "with the outcome, " : "")}{size}, zoom {zoom}");
+                    }
+                }
+            }
+        }
+
+        DeleteSettings();
+
+        string? WrongAround(Vector2I target)
+        {
+            foreach (var way in Ways)
+            {
+                var from = target + way;
+                if (from.X is < 0 or > 63 || from.Y is < 0 or > 31)
+                {
+                    continue;
+                }
+
+                Forecast.Place = null;
+                Forecast.PlaceAway(_map.BodyOf(target), _map.BodyOf(from), []);
+                if (WhatForecastHides(target, from) is { } wrong)
+                {
+                    return $"{wrong}, with {from} against {target}";
+                }
+            }
+
+            return null;
+        }
+    }
+
+    // From the four sides, near and from afar.
+    private static Vector2I[] Ways =>
+        [new(1, 0), new(-1, 0), new(0, 1), new(0, -1), new(2, 0), new(-2, 0), new(0, 2), new(0, -2), new(1, 1), new(-1, 1), new(1, -1), new(-1, -1)];
+
+    private Vector2I AttackerTile => _map.Units.GhostTile ?? _map.Units.Of(0).Tile;
+
+    private Rect2[] RectsOfForecast => [.. Forecast.GetChildren().Cast<Control>().Select(window => window.GetRect())];
+
+    private Vector2[] PlacesOfForecast => [.. Forecast.GetChildren().Cast<Control>().Select(window => window.Position)];
+
+    private void UseForecast(ForecastPlace place, bool showsOutcome)
+    {
+        DeleteSettings();
+        var settings = GameSettings.Load();
+        (settings.ForecastPlace, settings.ShowsOutcome) = (place, showsOutcome);
+        settings.Save();
+    }
+
+    private void CheckSeen(Vector2I target, Vector2I attacker, string where)
+    {
+        var wrong = WhatForecastHides(target, attacker);
+        Check(wrong is null, $"{wrong}, in {where}");
+    }
+
+    /// <summary>
+    /// Returns null if the windows of the forecast are on the screen, and cover neither the target with its cursor nor the attacker.
+    /// </summary>
+    /// <param name="places">Where the windows are, or null for where they are now.</param>
+    private string? WhatForecastHides(Vector2I target, Vector2I attacker, Rect2[]? places = null)
+    {
+        var screen = GetViewport().GetVisibleRect();
+        var windows = places ?? RectsOfForecast;
+        var (one, other) = (_map.PlaceOf(target), _map.PlaceOf(attacker));
+        // The corners of the cursor take 3 pixels around the tile, and the head of a rider 4 of the tile above.
+        var pixel = one.Size.X / MapFrame.TileSize;
+        Rect2[] bodies = [one.Grow(3 * pixel), one.GrowSide(Side.Top, 4 * pixel), other.GrowSide(Side.Top, 4 * pixel)];
+        return !windows.All(screen.Encloses) ? $"The forecast at {string.Join(" ", windows)} is out of the screen"
+            : windows.Any(window => bodies.Any(body => window.Intersects(body)))
+                ? $"The forecast at {string.Join(" ", windows)} covers {string.Join(" ", bodies)}"
+            : null;
     }
 
     private ForecastWindow Forecast => _map.Interface.GetChildren().OfType<ForecastWindow>().Single(window => window.Visible);

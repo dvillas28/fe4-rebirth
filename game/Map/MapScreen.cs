@@ -34,6 +34,16 @@ public partial class MapScreen : Node
         Units.GetGlobalTransformWithCanvas() * new Rect2(tile * MapFrame.TileSize, MapFrame.TileSize, MapFrame.TileSize);
 
     /// <summary>
+    /// Returns the place on the screen of a unit on a tile, with the head of a rider, which goes over the tile above, and the corners
+    /// of the cursor around it.
+    /// </summary>
+    public Rect2 BodyOf(Vector2I tile)
+    {
+        var place = PlaceOf(tile);
+        return place.Grow(place.Size.X / 4);
+    }
+
+    /// <summary>
     /// Reads what a battle needs, but only the pictures of its map and of the sheets of its units. Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if it
     /// is not usable.
     /// </summary>
