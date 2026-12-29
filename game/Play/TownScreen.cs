@@ -53,7 +53,6 @@ public partial class TownScreen : GameWindow
     /// <param name="send">Gives an order, which has to be done when it returns.</param>
     /// <param name="close">Leaves the town.</param>
     public TownScreen(BattleSession session, int unitId, Action<Order> send, Action close)
-        : base(null)
     {
         (_session, _unitId, _send, _close) = (session, unitId, send, close);
         _scroll = Scrolling(_list);

@@ -280,9 +280,6 @@ public partial class InputCheck
                 }
             }
         }
-
-        static float Contrast(Color one, Color other) =>
-            Math.Max(LightOf(one), LightOf(other)) / Math.Min(LightOf(one), LightOf(other));
     }
 
     /// <summary>With what Godot's own controls look at, unlike the actions of the game.</summary>
