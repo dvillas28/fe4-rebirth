@@ -2,7 +2,7 @@
 """Checks the game with Godot. Build it before with 'dotnet build'.
 
     tools/check_game.py                    # imports and opens the game, and runs every part of its checks
-    tools/check_game.py <part> [part ...]  # only those parts of game/Tests/CheckParts.cs
+    tools/check_game.py <part> [part ...]  # imports it, and runs only those parts of game/Tests/CheckParts.cs
     tools/check_game.py --list             # which parts there are
 
 Each part runs in a game of its own, with its own limit of time and its own folder of settings and saves.
@@ -82,6 +82,10 @@ def run_parts(names):
             print(f"== Game: {name}", flush=True)
             try:
                 output, checks, seconds = part.result()
+            except KeyboardInterrupt:
+                # Those that did not start would still run before the program ends.
+                pool.shutdown(wait=False, cancel_futures=True)
+                raise
             except CheckError as error:
                 print(error, flush=True)
                 failed.append(name)
@@ -103,9 +107,9 @@ def main():
         sys.exit(__doc__)
     try:
         with turn("tools/check_game.py"):
+            # It prepares the project, so it uses the folders of the editor. Without it, a new worktree has no pictures.
+            print(play("--import", limit=240, keeps_folder=True), end="", file=sys.stderr, flush=True)
             if not names:
-                # It prepares the project, so it uses the folders of the editor.
-                print(play("--import", limit=240, keeps_folder=True), end="", flush=True)
                 print(play("--quit-after", "5"), end="", flush=True)
             parts = part_names()
             if names == ["--list"]:

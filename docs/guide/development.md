@@ -21,7 +21,7 @@ tools/heavy.py <command>    # run something heavy when no other heavy task is ru
 
 The checks of the game play it without a screen. They are divided in parts, in [CheckParts.cs](../../game/Tests/CheckParts.cs), and `tools/check_game.py --list` names them. Each part runs in a game of its own, two at a time, with a limit of 120 seconds and temporary folders for its settings and saves. It fails if it reports an error, does not get to its end or checks nothing.
 
-A new check goes in the part it is about. If no part runs it, the build fails with IDE0051. If a part gets close to its limit, divide it in two instead of raising the limit.
+A new check is a private method, and goes in the part it is about. If no part runs it, the build fails with IDE0051, which only looks at private methods. If a part gets close to its limit, divide it in two instead of raising the limit.
 
 The game uses [Noto Sans JP Regular 2.004](https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf) as a fallback for Japanese. It is distributed with its [SIL Open Font License 1.1](../../game/Fonts/OFL.txt). The `--import` step prepares the font after cloning or updating the project.
 

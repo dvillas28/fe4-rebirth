@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -41,7 +42,7 @@ class CheckGameTests(unittest.TestCase):
             path = f"{folder}{os.pathsep}{os.environ['PATH']}"
             # Within a turn, because nothing here is heavy.
             with mock.patch.dict(os.environ, {"PATH": path, "FE4_HEAVY_TURN": "1"}), mock.patch.object(
-                    sys, "argv", ["check_game.py", *arguments]), contextlib.redirect_stdout(printed):
+                    sys, "argv", ["check_game.py", *arguments]), contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
                 try:
                     check_game.main()
                 except SystemExit as stop:
@@ -53,14 +54,14 @@ class CheckGameTests(unittest.TestCase):
         self.assertEqual(error, "FAILED: Failed: bad. To run only that: tools/check_game.py bad")
         self.assertIn(reason, printed)
         # One that fails does not keep the others from running.
-        self.assertEqual(sorted(name for name, _ in ran), ["bad", "good", "other"])
+        self.assertEqual(sorted(name for name, _ in ran), ["--import", "bad", "good", "other"])
 
     def test_every_part_runs_apart(self):
         error, printed, ran = self.check()
         self.assertIsNone(error)
         self.assertIn("21 input checks in 3 parts, 0 failures.", printed)
-        self.assertEqual(sorted(name for name, _ in ran), ["bad", "good", "other"])
-        self.assertEqual(len({folder for _, folder in ran}), 3)
+        self.assertEqual(sorted(name for name, _ in ran), ["--import", "bad", "good", "other"])
+        self.assertEqual(len({folder for _, folder in ran}), 4)
 
     def test_without_names_it_runs_all_those_of_the_game(self):
         error, _, ran = self.check(arguments=())
@@ -71,7 +72,7 @@ class CheckGameTests(unittest.TestCase):
         error, printed, ran = self.check(arguments=("good",))
         self.assertIsNone(error)
         self.assertIn("7 input checks in 1 parts", printed)
-        self.assertEqual([name for name, _ in ran], ["good"])
+        self.assertEqual([name for name, _ in ran], ["--import", "good"])
 
     def test_a_failure_says_which(self):
         self.assert_refused("print('FAILED: MapChecks.cs:3: x == y'); print('bad: 7 input checks, 1 failures.'); sys.exit(1)", "MapChecks.cs:3")
@@ -105,7 +106,20 @@ class CheckGameTests(unittest.TestCase):
     def test_unknown_part(self):
         error, _, ran = self.check(arguments=("good", "mpa"))
         self.assertIn("There is no part mpa. There are: good, bad, other.", error)
-        self.assertEqual(ran, [])
+        self.assertEqual([name for name, _ in ran], ["--import"])
+
+    def test_interrupting_it_starts_no_other_part(self):
+        started = []
+
+        def run_part(name):
+            started.append(name)
+            time.sleep(0.2)
+            raise KeyboardInterrupt
+
+        with mock.patch.object(check_game, "run_part", run_part), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(KeyboardInterrupt):
+                check_game.run_parts([str(number) for number in range(20)])
+        self.assertLess(len(started), 10)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ El juego no cambia, así que no hay nada que comparar con el original. Las esper
 
 | Qué puede pasar | Qué lo detecta |
 | --- | --- |
-| Una comprobación nueva sin parte, o una parte fuera de la lista | No compila: nadie usa el método (IDE0051). También falla en la CI. |
+| Una comprobación nueva sin parte, o una parte fuera de la lista | No compila: nadie usa el método (IDE0051). También falla en la CI. Solo vale para métodos privados, como son todos. |
 | Una parte no corre o se corta, aunque Godot termine con código 0 | Falta su línea final, que lleva su nombre. |
 | Una parte no comprueba nada | Su línea final dice 0. |
 | Una comprobación de la parte no comprueba nada | La parte falla y la nombra. No cuenta lo que se comprueba al abrir el juego. |

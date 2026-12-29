@@ -5,7 +5,8 @@ namespace Fe4.Game.Tests;
 /// <summary>What each part of the checks runs.</summary>
 /// <remarks>
 /// A part runs in a game of its own, so its checks may only depend on those before them in the same part. A new check goes in the one
-/// it is about, or in a new one of <see cref="Parts"/>. Forgetting it does not build, because nothing uses the method (IDE0051).
+/// it is about, or in a new one of <see cref="Parts"/>. Forgetting it does not build, because nothing uses the method (IDE0051). That
+/// only works for private methods, so all of them have to be.
 /// </remarks>
 public partial class InputCheck
 {
