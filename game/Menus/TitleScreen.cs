@@ -220,13 +220,15 @@ public partial class TitleScreen : Control
         _content.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_content);
         _menuPlace.SetAnchorsPreset(LayoutPreset.BottomWide);
-        (_menuPlace.OffsetTop, _menuPlace.OffsetBottom) = (-TitleStage.NoticeHeight - TitleStage.MenuHeight, -TitleStage.NoticeHeight);
+        _menuPlace.OffsetBottom = -TitleStage.NoticeHeight;
+        // Also when the window of the game changes, because the borders do too.
+        _menuPlace.MinimumSizeChanged += MakeRoom;
         _content.AddChild(_menuPlace);
         // Over the emblem, right above the menu.
         _message.SetAnchorsPreset(LayoutPreset.CenterBottom);
         (_message.GrowHorizontal, _message.GrowVertical) = (GrowDirection.Both, GrowDirection.Begin);
-        _message.OffsetTop = _message.OffsetBottom = -TitleStage.NoticeHeight - TitleStage.MenuHeight;
         _content.AddChild(_message);
+        MakeRoom();
         AddNotice(Notice, HorizontalAlignment.Center, 0);
         AddNotice(About.Version, HorizontalAlignment.Right, 16);
     }
@@ -317,6 +319,14 @@ public partial class TitleScreen : Control
         (_menu, _goBack) = (menu, goBack);
         menu.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         _menuPlace.AddChild(menu);
+        MakeRoom();
+    }
+
+    /// <summary>The options are taller than the main menu, and the emblem leaves them the place they need.</summary>
+    private void MakeRoom()
+    {
+        _stage.MenuRoom = Math.Max(TitleStage.MenuHeight, _menuPlace.GetCombinedMinimumSize().Y);
+        _menuPlace.OffsetTop = _message.OffsetTop = _message.OffsetBottom = -TitleStage.NoticeHeight - _stage.MenuRoom;
     }
 
     /// <param name="purpose">To load or to delete.</param>
