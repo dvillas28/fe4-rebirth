@@ -22,7 +22,7 @@ No hay adivino, porque el juego todavía no lo tiene (DAN-74).
 
 El patio es un dibujo de 256 × 224: no tiene partes que se repitan, así que no se puede ensanchar.
 
-1. **Agrandarlo parejo tanto como se pueda (elegido, variante A).** Cada píxel ocupa un número entero de los de la pantalla, 5 en 1280 × 720, y quedan a la vista al menos 130 líneas: el trono, la alfombra y el piso. Lo que no cabe se pierde por igual arriba y abajo. En 16:9 llena el ancho; en pantallas más anchas quedan franjas negras a los lados: 200 píxeles en 1680 × 720 y 38 en 844 × 390. Los 24 lugares caben a los lados de la alfombra.
+1. **Agrandarlo parejo tanto como se pueda (elegido, variante A).** Cada píxel ocupa un número entero de los de la pantalla, 5 en 1280 × 720, y quedan a la vista al menos 130 líneas: el trono, la alfombra y el piso. Lo que no cabe se pierde por igual arriba y abajo. En 1280 × 720 llena el ancho. En otros tamaños puede quedar negro a los lados, según la escala entera que cabe: 128 píxeles en total en 1920 × 1080, 400 en 1680 × 720 y 76 en 844 × 390. Los 24 lugares caben a los lados de la alfombra.
 2. **Dejarlo a escala 3, como los marcos (variante B).** Se ve entero, pero en 16:9 la mitad de los lugares queda sobre negro.
 3. **Dibujar solo a los personajes en su lugar y poner los datos aparte.** Es lo más parecido, pero los nombres y los HP dejan de verse de una vez.
 

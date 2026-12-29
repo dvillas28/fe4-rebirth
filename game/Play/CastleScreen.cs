@@ -23,7 +23,7 @@ public partial class CastleScreen : GameWindow
     private const int MaxSeatWidth = 290;
     private const int CommandWidth = 184;
 
-    // Of the original's drawing: the carpet, which stays free between the seats, and how many lines have to be seen.
+    // Of the original's drawing: the carpet at the first rows, which stays free between the seats, and how many lines have to be seen.
     private const int CarpetWidth = 48;
     private const int LeastLines = 130;
 

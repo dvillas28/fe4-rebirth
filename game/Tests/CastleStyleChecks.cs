@@ -87,8 +87,11 @@ public partial class InputCheck
         var screen = GetViewport().GetVisibleRect();
         Check(Castle.GetGlobalRect() == screen, $"The castle takes {Castle.GetGlobalRect()} of {screen}: {where}");
         Check(Castle.Aisles.Count == CastleSeatData.Rows);
+        // As wide as the carpet at the first rows. It gets a few pixels wider below, only under the edge of the plates.
+        var carpet = 48 * Castle.GetChildren().OfType<ScreenBackdrop>().Single().PixelUnit;
         foreach (var aisle in Castle.Aisles)
         {
+            Check(Math.Abs(aisle.Size.X - carpet) <= 1, $"The carpet takes {carpet}, and between the seats there are {aisle.Size.X}: {where}");
             Check(Math.Abs(aisle.GetCenter().X - screen.GetCenter().X) <= 1, $"The carpet is at {aisle}: {where}");
         }
 
