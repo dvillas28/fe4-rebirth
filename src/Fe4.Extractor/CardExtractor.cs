@@ -53,6 +53,8 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
     private const int SlideOffsets = 0x91FA04;
     private const int SlideTableEnd = 0x91FA0F;
     private const int BytesPerLine = 3;
+    // Those of the Japanese name. After them, the tables have something else.
+    private const int MovingLines = 3 * Tile;
     private const int OffsetsBank = 0x910000;
 
     private const int LoadSong = 0x91F7AD;
@@ -170,9 +172,15 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
     private CardLine[] ReadLines()
     {
         var (plain, still) = (japanese.SmallNumber(PlainLines, Instructions.LoadA), japanese.SmallNumber(StillLines, Instructions.LoadA));
-        var waves = Offsets(japanese.Number(WaveOffsets, Instructions.AddFromY), Lines(japanese.Number(WaveSize, Instructions.CompareY), TileSheet.BytesPerEntry));
-        var slides = Offsets(
-            japanese.Number(SlideOffsets, Instructions.LoadFromY), Lines(japanese.Number(SlideTableEnd, Instructions.CompareX), BytesPerLine) - 1);
+        // The table of the letters has the lines that are still before the others.
+        if (japanese.Number(WaveSize, Instructions.CompareY) != MovingLines * TileSheet.BytesPerEntry
+            || japanese.Number(SlideTableEnd, Instructions.CompareX) != (1 + MovingLines) * BytesPerLine)
+        {
+            throw new RomException("A table of the lines of the card has an unknown size. Check the ROM.");
+        }
+
+        var waves = Offsets(japanese.Number(WaveOffsets, Instructions.AddFromY));
+        var slides = Offsets(japanese.Number(SlideOffsets, Instructions.LoadFromY));
         return
         [
             .. Enumerable.Range(0, ScreenData.Height).Select(line => new CardLine(
@@ -181,14 +189,7 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
                 -At(slides, line - still))),
         ];
 
-        // The code goes on until it gets to this size exactly.
-        static int Lines(int size, int bytesPerLine) =>
-            size % bytesPerLine == 0 ? size / bytesPerLine : throw new RomException($"A table of the card has the unknown size {size}.");
-
-        int[] Offsets(int address, int count) =>
-            count is > 0 and < ScreenData.Height
-                ? [.. Enumerable.Range(0, count).Select(i => (int)(short)japanese.Word(OffsetsBank | address + i * 2))]
-                : throw new RomException($"The card has {count} lines that move, which is unknown.");
+        int[] Offsets(int address) => [.. Enumerable.Range(0, MovingLines).Select(i => (int)(short)japanese.Word(OffsetsBank | address + i * 2))];
 
         static int At(int[] offsets, int line) => line < 0 ? 0 : offsets[Math.Min(line, offsets.Length - 1)];
     }

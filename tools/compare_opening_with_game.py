@@ -38,10 +38,13 @@ SETUP, FIRST_ROW, SCROLL, HOLD, NEW_GAME, NARRATION = 0x1C, 0x1F, 0x20, 0x21, 0x
 CARD_IN, CARD_HOLD, CARD_OUT = 0x25, 0x26, 0x27
 # One of each so many frames of the history is captured.
 EACH = 7
-# How long the original takes from when it starts the new game, which depends on what it loads. One more or less, by the parity of the frame.
+# How long the original takes until the paper moves, and then from when it starts the new game, which depends on what it loads. The last ones can take one
+# more or less, by the parity of the frame.
+OPENS = 24
 LOADING = {"the narration": 11, "black": 29, "the map appears": 103}
-# The original adds the wave of the card to what its memory had. In these lines that leaves the texture this far to the left.
-LEFTOVERS = {93: 4, 94: 38, 96: 52, 99: 39, 103: 61, 110: 101, 112: 93, 115: 45}
+# The original adds the wave of the card to what its memory had. In these lines the ROM has the texture this far to the left, and the game, this
+# other.
+LEFTOVERS = {93: (0, 4), 94: (6, 38), 96: (19, 52), 99: (35, 39), 103: (57, 61), 110: (68, 101), 112: (61, 93), 115: (41, 45)}
 # Where the paper is in its layer when it starts.
 PAPER_TOP = 0x20
 Frame = namedtuple("Frame", "number step brightness clouds paper text song across")
@@ -101,10 +104,11 @@ class Comparison:
         self.equal("How long the paper waits", len(steps[FIRST_ROW]), data["startTicks"])
         self.equal("How long the end stays", len(hold), data["holdTicks"])
         self.equal("The song", next(frame.song for frame in frames if frame.step > SETUP and frame.song), data["song"])
+        self.equal("How long it takes until the paper moves", scroll[0].number - steps[SETUP][0].number, OPENS)
         # It looks at the parity of the frame, so the first pixel can take one less.
         first = next(i for i, frame in enumerate(scroll) if frame.paper > PAPER_TOP)
         ticks = data["scrollTicks"]
-        if first > ticks:
+        if not 1 <= first <= ticks:
             sys.exit(f"The paper starts to go up after {first} frames.")
 
         def offset(i):
@@ -232,9 +236,9 @@ class Comparison:
         actual = [offset % WIDTH for count, offset in told for _ in range(count)]
         actual += [actual[-1]] * (HEIGHT - len(actual))
         expected = [line["wave"] for line in self.data["card"]["lines"]]
-        changed = {y: one for y, (one, other) in enumerate(zip(actual, expected, strict=True)) if one != other}
+        changed = {y: (other, one) for y, (one, other) in enumerate(zip(actual, expected, strict=True)) if one != other}
         self.equal("The lines with something else in the memory", changed, LEFTOVERS)
-        print(f"  What the memory had moves the texture in {len(changed)} lines: {', '.join(f'{y} ({expected[y]} to {actual[y]})' for y in changed)}")
+        print(f"  What the memory had moves the texture in {len(changed)} lines: {', '.join(f'{y} ({one} to {other})' for y, (one, other) in changed.items())}")
         return actual
 
 

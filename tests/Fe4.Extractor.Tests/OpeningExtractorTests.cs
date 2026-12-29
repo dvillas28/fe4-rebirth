@@ -113,9 +113,14 @@ public sealed class OpeningExtractorTests(ExtractedDataFixture fixture) : IClass
     [InlineData(0x91F873, "unknown time")] // How long the card stays.
     [InlineData(0x91F7D3, "another instruction")]
     [InlineData(0x91F799, "before it appears", 0x10)] // How many steps the letters take.
-    [InlineData(0x91F995, "lines that move", 0)]
+    [InlineData(0x91F995, "unknown size", 0)]
     [InlineData(0x91F995, "unknown size", 0x31)]
     [InlineData(0x91FA10, "unknown size", 0x4C)]
+    [InlineData(0x91F995, "unknown size", 0x32)] // One more line than the table has.
+    [InlineData(0x91FA10, "unknown size", 0x4E)]
+    [InlineData(0x91B30C, "middle of a tile", 0x15)] // Where the texts start.
+    [InlineData(0x91B21B, "middle of a tile", 0x0B)] // The years.
+    [InlineData(0x91B27F, "middle of a tile", 0x09)] // The title.
     [InlineData(0x91E70A, "unknown song", 0)] // That of the history.
     [InlineData(0x91F7B8, "unknown song", 0xFF)] // That of the card.
     [InlineData(0x80F44D, "copied", 0)] // How the name is copied.

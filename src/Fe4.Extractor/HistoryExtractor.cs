@@ -221,7 +221,7 @@ public sealed class HistoryExtractor(Rom japanese, Rom? english = null)
             var bank = (rom.Number(TextBank, Instructions.LoadA) & 0xFF00) << 8;
             var (left, line, words) = isEnglish
                 ? ReadEnglishLine(rom, labels!, bank | text, i, startsSentence)
-                : (rom.Number(TextColumn, Instructions.Add) / TileSheet.BytesPerEntry * Tile, letters.Draw(bank | text), ReadWords(bank | text));
+                : (ColumnAt(rom, TextColumn) * Tile, letters.Draw(bank | text), ReadWords(bank | text));
             var x = Draw(image, line, left - rom.SmallNumber(TextLeft, Instructions.LoadA), top, ReadColors(rom));
             lines.Add(new HistoryLine(x, top, year == 0 ? null : year, words));
             startsSentence = words[^1] is '.' or ':';
@@ -310,7 +310,7 @@ public sealed class HistoryExtractor(Rom japanese, Rom? english = null)
             CopyMenuLetter(menuLetters, code, line, i * Tile);
         }
 
-        var column = (rom.Number(YearColumn, Instructions.Add) + rom.Number(TitleColumn, Instructions.Add)) / TileSheet.BytesPerEntry;
+        var column = ColumnAt(rom, YearColumn) + ColumnAt(rom, TitleColumn);
         var x = Draw(image, line, column * Tile - rom.SmallNumber(TextLeft, Instructions.LoadA), top, ReadColors(rom));
         return new HistoryLine(x, top, Year: null, words);
     }
@@ -328,8 +328,14 @@ public sealed class HistoryExtractor(Rom japanese, Rom? english = null)
             CopyMenuLetter(menuLetters, $"{year:000}"[i] - '0', line, i * Tile);
         }
 
-        Draw(image, line, rom.Number(YearColumn, Instructions.Add) / TileSheet.BytesPerEntry * Tile - rom.SmallNumber(TextLeft, Instructions.LoadA), top, ReadColors(rom));
+        Draw(image, line, ColumnAt(rom, YearColumn) * Tile - rom.SmallNumber(TextLeft, Instructions.LoadA), top, ReadColors(rom));
     }
+
+    /// <summary>What the code adds to the start of a row of the map, which has two bytes for each tile.</summary>
+    private static int ColumnAt(Rom rom, int address) =>
+        Math.DivRem(rom.Number(address, Instructions.Add), TileSheet.BytesPerEntry) is (var column, 0)
+            ? column
+            : throw new RomException($"A part of the history starts in the middle of a tile at ${address:X6}. Check the ROM.");
 
     private static void CopyMenuLetter(byte[][] tiles, int code, byte[,] line, int left)
     {
