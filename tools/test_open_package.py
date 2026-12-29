@@ -47,7 +47,7 @@ class ScreenTests(unittest.TestCase):
                 check_screen(png(self.width, self.height, color * (self.width * self.height)))
 
     def test_missing_parts(self):
-        for name, area in {"title": (280, 170, 520, 202), "Browse": (915, 385, 992, 408), "0%": (620, 490, 660, 512)}.items():
+        for name, area in {"title": (276, 130, 520, 162), "Browse": (893, 386, 994, 412), "0%": (620, 512, 660, 536)}.items():
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "not the screen"):
                 check_screen(self.erase(*area))
 

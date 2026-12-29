@@ -1,6 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Menus;
@@ -204,7 +205,7 @@ public partial class TitleScreen : Control
     private void Play(SaveSlot? saved) => _message.SetGameText(_play(saved) ?? "");
 
     private void OpenOptions(int selected) =>
-        Open(OptionsMenu.Create(_settings, selected, OpenOptions), () =>
+        Open(OptionsMenu.Create(_settings, this.Style(), selected, OpenOptions), () =>
         {
             this.Sound("cancel");
             OpenMainMenu(4);

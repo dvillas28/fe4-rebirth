@@ -44,7 +44,7 @@ Healing with a staff works in the same two ways.
 
 To fight back with another weapon in the enemy's turn, choose *Equip* in the menu of the unit. It appears when the unit can use two or more weapons, and it does not end its action. As in the original, the weapon stays even if you undo the move.
 
-*Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, the speed of the text, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
+*Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, the speed and the color of the text, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
 
 ## Saved games
 

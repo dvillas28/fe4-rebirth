@@ -2,6 +2,24 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-28: la pantalla de las ROMs y la letra negra (DAN-180)
+
+**Caso:** la pantalla que pide las ROMs tiene el estilo del juego, queda centrada y se lee con las dos letras. Los menús se leen con la letra negra.
+
+**Pasos**
+
+1. Mostrar la pantalla en 1280 × 720, 1680 × 720 y 844 × 390: al abrir, con el error de un archivo que no existe, y con la barra puesta a mano en 45 %. En 1280 × 720, también con la letra negra y con el selector de archivos abierto.
+2. Con la letra negra, capturar el título, el menú del mapa y las opciones.
+3. Exportar el juego para Linux y abrirlo con `tools/open_package.py`. Correr `tools/test_open_package.py` con ese paquete.
+
+**Esperado:** textos completos y legibles, la ventana al centro, y las herramientas reconocen la pantalla nueva y rechazan los paquetes rotos.
+
+**Obtenido:** como se esperaba. El paquete da 0 píxeles distintos de `tools/rom_screen.png`, y los tres paquetes rotos se rechazan. El autor aprobó las capturas de la pantalla.
+
+Tras la revisión se oscurecieron un poco los textos secundarios de la letra negra, y un mensaje que no cabe ahora se desplaza. La pantalla al abrir, con la letra blanca, quedó igual a `tools/rom_screen.png`.
+
+No se extrajo una ROM completa desde la pantalla nueva: el código que extrae no cambió.
+
 ## 2026-12-28: los menús tienen el estilo del original (DAN-138)
 
 **Caso:** los menús del mapa, de la unidad y del castillo, las opciones, los datos del arma y la información de la unidad usan los marcos del original, nítidos y legibles. Quien ya tenía datos recibe la petición de las ROMs.

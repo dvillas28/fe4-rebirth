@@ -1,5 +1,6 @@
 using Fe4.Extractor;
 using Fe4.Game.Menus;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game;
@@ -29,11 +30,16 @@ public partial class Main : Control
         }
     }
 
-    private void Setup(string message)
+    /// <summary>Asks for the ROMs, over the whole screen.</summary>
+    internal void Setup(string message)
     {
+        // The window that asks is inside, so it takes this away with it.
+        var backdrop = new PixelPanel { TextureFilter = TextureFilterEnum.Nearest };
+        backdrop.AddThemeStyleboxOverride("panel", SetupStyle.Backdrop());
+        AddChild(backdrop);
+        backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var center = new CenterContainer();
-        AddChild(center);
-        center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        backdrop.AddChild(center);
         var setup = new RomSetup();
         center.AddChild(setup);
         setup.Configure(_data, message, Open);
