@@ -312,6 +312,9 @@ public partial class InputCheck
             Check(Says("This file is not the Japanese 1.0 ROM. Expected SHA-1 " + SupportedRoms.JapaneseSha1));
             setup.Choose(optional: true, file);
             Check(Says("This file is not the supported Project Naga ROM. Expected SHA-1 " + SupportedRoms.ProjectNagaSha1));
+            await System.IO.File.WriteAllBytesAsync(file, "PK\x03\x04, and nothing else"u8.ToArray());
+            setup.Choose(optional: false, file);
+            Check(Says("The ZIP is damaged or incomplete. Copy it again"));
             await System.IO.File.WriteAllBytesAsync(file, []);
             setup.Choose(optional: false, file);
             Check(Says("The file could not be read whole."));

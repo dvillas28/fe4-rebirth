@@ -49,6 +49,18 @@ public sealed class Rom
 
     private static Rom OnlyRomOf(Stream file, string name)
     {
+        try
+        {
+            return OnlyRomIn(file, name);
+        }
+        catch (InvalidDataException)
+        {
+            throw new RomException($"{name} is damaged or incomplete. Copy it again, or choose the .smc or .sfc file.");
+        }
+    }
+
+    private static Rom OnlyRomIn(Stream file, string name)
+    {
         using var zip = new ZipArchive(file);
         var roms = zip.Entries
             .Where(entry => Extensions.Contains(Path.GetExtension(entry.Name).ToLowerInvariant()))

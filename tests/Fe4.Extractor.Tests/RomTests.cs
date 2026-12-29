@@ -70,7 +70,18 @@ public class RomTests
         Assert.Equal(new Rom(Image()).Sha1, Rom.Read(Image()).Sha1);
         WithZip(["readme.txt", "game.smc"], path => Assert.Equal(new Rom(Image()).Sha1, Rom.Read(File.ReadAllBytes(path)).Sha1));
         WithZip(["one.smc", "two.sfc"], path => Assert.Throws<RomException>(() => Rom.Read(File.ReadAllBytes(path))));
-        Assert.Throws<InvalidDataException>(() => Rom.Read("PK\x03\x04 that is not a ZIP"u8.ToArray()));
+    }
+
+    [Fact]
+    public void DamagedZipSaysWhatToDo()
+    {
+        WithZip(["game.smc"], path =>
+        {
+            var whole = File.ReadAllBytes(path);
+            Assert.Contains("copy it again", Assert.Throws<RomException>(() => Rom.Read(whole[..(whole.Length / 2)])).Message, StringComparison.OrdinalIgnoreCase);
+            File.WriteAllBytes(path, whole[..(whole.Length / 2)]);
+            Assert.Contains(path, Assert.Throws<RomException>(() => Rom.Open(path)).Message);
+        });
     }
 
     [Fact]

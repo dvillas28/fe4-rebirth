@@ -112,17 +112,26 @@ public partial class RomSetup : GameWindow
         var rom = new PhoneRom(field, AddRow(title, field), check);
         rom.Browse.Pressed += () =>
         {
+            // Godot only answers to the last one that opened, so the other has to wait.
+            SetBusy(true);
             // Without a filter, because Android does not know the type of a ROM and would not let choose it.
             var error = DisplayServer.FileDialogShow(title, "", "", false, DisplayServer.FileDialogMode.OpenFile, [],
                 Callable.From((bool chosen, string[] paths, int _) =>
                 {
-                    if (chosen && paths.Length == 1 && IsInstanceValid(this))
+                    if (!IsInstanceValid(this))
+                    {
+                        return;
+                    }
+
+                    SetBusy(false);
+                    if (chosen && paths.Length == 1)
                     {
                         Choose(rom, paths[0]);
                     }
                 }));
             if (error != Error.Ok)
             {
+                SetBusy(false);
                 _status.SetGameText($"The files of the phone could not be opened ({error}). Retry.");
             }
         };

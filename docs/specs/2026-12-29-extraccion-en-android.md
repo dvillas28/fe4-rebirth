@@ -30,7 +30,7 @@ La dirección no siempre trae el nombre del archivo. Por eso un ZIP se reconoce 
 
 **Qué significa que los datos sean iguales.** Los JSON y el audio salen idénticos byte por byte. En las imágenes, los píxeles son idénticos, pero más de la mitad de los PNG se comprimen de otra forma en el teléfono: el compresor de .NET no garantiza los mismos bytes en procesadores distintos. No se cambió, porque el juego solo usa los píxeles. Por eso, la comparación descomprime los PNG que difieren.
 
-**Si la app pasa a segundo plano.** Android pausa la extracción, y sigue donde estaba al volver. No hace falta un servicio en segundo plano para un trabajo de segundos.
+**Si la app pasa a segundo plano.** Android puede pausar la extracción o dejarla terminar, según el sistema. En el Galaxy S23 se pausó y siguió donde estaba al volver. En los dos casos los datos se publican solo si están completos. No hace falta un servicio en segundo plano para un trabajo de segundos.
 
 ## Límites
 
