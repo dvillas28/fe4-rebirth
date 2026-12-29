@@ -94,7 +94,7 @@ public partial class InputCheck
     /// <summary>The game opens with whatever the file of the options has.</summary>
     private async Task CheckDamagedSettings()
     {
-        // The engine says what is wrong with a file, but tools/check.sh would take it for an error of the game.
+        // The engine says what is wrong with a file, but tools/check_game.py would take it for an error of the game.
         Engine.PrintErrorMessages = false;
         try
         {

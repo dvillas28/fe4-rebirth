@@ -1,0 +1,196 @@
+using Godot;
+
+namespace Fe4.Game.Tests;
+
+/// <summary>What each part of the checks runs.</summary>
+/// <remarks>
+/// A part runs in a game of its own, so its checks may only depend on those before them in the same part. A new check goes in the one
+/// it is about, or in a new one of <see cref="Parts"/>. Forgetting it does not build, because nothing uses the method (IDE0051).
+/// </remarks>
+public partial class InputCheck
+{
+    /// <summary>What tools/check_game.py runs, in this order.</summary>
+    private (string Name, Func<Task> Check)[] Parts =>
+    [
+        ("notices", CheckNoticesPart),
+        ("castle", CheckCastlePart),
+        ("units", CheckUnitsPart),
+        ("events", CheckEventsPart),
+        ("fight-notices", CheckFightNoticesPart),
+        ("map", CheckMapPart),
+        ("ending", CheckEndingPart),
+        ("saves", CheckSavesPart),
+        ("settings", CheckSettingsPart),
+        ("sound", CheckSoundPart),
+    ];
+
+    private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
+
+    /// <summary>The cursor, the camera, and moving and fighting on the map.</summary>
+    private async Task CheckMapPart()
+    {
+        // The first ones measure how far it goes in some time, in the same game from one to the next.
+        Engine.TimeScale = 1;
+        await OpenGame();
+        await Run(CheckCursorLook);
+        await Run(CheckCursorKeys);
+        await Run(CheckCameraKeys);
+        await Run(CheckZoomKeys);
+        await Run(CheckMouse);
+        await Run(CheckGamepad);
+        await Run(CheckUnitPanel);
+        await Run(CheckPanelWithoutEnglishNames);
+        await Run(CheckMenuFonts);
+        Engine.TimeScale = 4;
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckTurn(device));
+        }
+
+        await Run(CheckJumps);
+        await Run(CheckRoute);
+        await Run(CheckClassicAttack);
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckClassicForecast(device));
+            await Run(() => CheckModernForecast(device));
+        }
+
+        await Run(CheckForecastAtCastle);
+        await Run(CheckCanceling);
+        await Run(CheckCanto);
+        await Run(CheckLooking);
+        await Run(CheckBars);
+    }
+
+    /// <summary>The conversations and the events of the prologue.</summary>
+    private async Task CheckEventsPart()
+    {
+        await Run(CheckConversationsFit);
+        foreach (var input in SceneInputs())
+        {
+            await Run(() => CheckSceneInput(input));
+        }
+
+        await Run(CheckSkippedEvents);
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckTalks(device));
+        }
+
+        foreach (var (device, input) in Devices.Zip(SceneInputs()))
+        {
+            await Run(() => CheckMeetingAtHome(device, input));
+        }
+
+        await Run(CheckEveryEvent);
+    }
+
+    /// <summary>The castles, the town and the villages.</summary>
+    private async Task CheckCastlePart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckPlaces(device));
+            await Run(() => CheckCastle(device));
+            await Run(() => CheckCastleWindow(device));
+            await Run(() => CheckTown(device));
+            await Run(() => CheckVisit(device));
+            await Run(() => CheckGifts(device));
+        }
+
+        await Run(CheckCastleKeys);
+        await Run(CheckTownKeys);
+        await Run(CheckManyGifts);
+        await Run(CheckHomeGate);
+    }
+
+    /// <summary>What a unit does with its items, its sheet and its experience.</summary>
+    private async Task CheckUnitsPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckHealing(device));
+            await Run(() => CheckEquipping(device));
+            await Run(() => CheckSheet(device));
+        }
+
+        await Run(CheckClicksOnTargets);
+        await Run(CheckSheetKeys);
+        await Run(CheckEquippingElsewhere);
+        await Run(CheckExperience);
+    }
+
+    /// <summary>The title, the saves and the data that does not open.</summary>
+    private async Task CheckSavesPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckSaving(device));
+        }
+
+        await Run(CheckUnusableSaves);
+        await Run(CheckFailedOpenings);
+        await Run(CheckChangedMap);
+    }
+
+    /// <summary>The options and the window of the controls.</summary>
+    private async Task CheckSettingsPart()
+    {
+        await Run(CheckOptions);
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckOptionsFromMap(device));
+        }
+
+        await Run(CheckControlNames);
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckControls(device));
+        }
+
+        await Run(CheckControlsFit);
+        await Run(CheckOptionsInAnotherSize);
+        await Run(CheckDamagedSettings);
+    }
+
+    /// <summary>How long the notices last, and what hurries them. They wait as long as the original.</summary>
+    private async Task CheckNoticesPart()
+    {
+        await Run(CheckNotices);
+        await Run(CheckHurriedNotices);
+        await Run(CheckCastleNotice);
+    }
+
+    /// <summary>The same for those of a fight.</summary>
+    private async Task CheckFightNoticesPart() => await Run(CheckFightNotices);
+
+    /// <summary>The music and the effects.</summary>
+    private async Task CheckSoundPart()
+    {
+        await Run(CheckMusic);
+        await Run(CheckCastleMusic);
+        await Run(CheckFightSounds);
+        await Run(CheckMenuSounds);
+        await Run(CheckStepsAfterAccepting);
+        // It has to be the last, because what it checks is how the game closes.
+        await SoundUntilTheEnd();
+    }
+
+    /// <summary>Losing and winning the prologue.</summary>
+    private async Task CheckEndingPart()
+    {
+        await Run(CheckDefeat);
+        await Run(CheckVictory);
+    }
+
+    private async Task CheckOptionsFromMap(Device device)
+    {
+        await OpenGame();
+        await device.OpenMapMenu();
+        await device.ChooseOption("Options");
+        await CheckGeneralOptions(device, device.ChooseOption, () => OpenedMenu);
+        await device.Back();
+        Check(MenuText == MapMenu);
+    }
+}
