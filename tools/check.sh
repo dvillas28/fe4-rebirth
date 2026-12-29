@@ -37,6 +37,7 @@ echo "== Game"
 [[ -f extracted/windows/windows.json && -f extracted/icons/icons.json ]] || fail "no extracted windows and icons. Run the extractor again, as the README says."
 [[ -f extracted/screens/screens.json ]] || fail "no extracted full screens. Run the extractor again, as the README says."
 [[ -f extracted/title/title.json ]] || fail "no extracted title screen. Run the extractor again, as the README says."
+[[ -f extracted/opening/opening.json ]] || fail "no extracted history and card of the chapter. Run the extractor again, as the README says."
 [[ -d extracted/unit-portraits ]] || fail "no extracted portraits of the units. Run the extractor again, as the README says."
 [[ -f extracted/castle-seats.json ]] || fail "no extracted seats of the castle. Run the extractor again, as the README says."
 

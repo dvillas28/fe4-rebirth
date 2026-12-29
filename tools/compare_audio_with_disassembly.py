@@ -156,7 +156,7 @@ def compare(root, output, reference=None):
         elif command == 11:
             if len(pcm) < 128000 * 2:
                 raise ValueError("Experience counter needs at least two seconds before its stop command")
-        elif command in (0x1E, 201, 0x10005, 0x10013) or name == "title-intro" or 0x91 <= command <= 0x95:
+        elif command in (0x1E, 201, 0x10005, 0x10013) or name in ("title-intro", "jugdral-history") or 0x91 <= command <= 0x95:
             if max(map(abs, memoryview(expected.raw)[len(pcm):].cast("h"))) > 1:
                 raise ValueError(f"{name}: signal above the echo floor after the WAV")
         elif any(expected.raw[len(pcm):]):
@@ -182,6 +182,15 @@ def compare(root, output, reference=None):
         if name == "prologue":
             for effect, command in effects.items():
                 check(effect, command, command == 0x1B or 0x1001 <= command <= 0x1005)
+
+    # Script 4, whose song ends. Its list omits what the others end with.
+    blocks = bytearray(startup)
+    upload(0xC500, "sequences", 0x8D)
+    upload(0xFE00, "instruments", 0x196)
+    upload(0xFD00, "directories", 0x197)
+    upload(0x7400, "samples", 0x108, 0xDC)
+    blocks.extend(bytes(4))
+    check("jugdral-history", 0xC8, False, 4)
 
     # Scripts 1 to 3, which have the sequences at $C500 and $BC00. The driver starts these songs by itself when chunk 337 or 33A reaches $FFF8:
     # that is the number of the song, and its address is at $FF7E and twice that number. The command $C5 starts the fifth one.

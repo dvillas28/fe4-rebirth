@@ -657,11 +657,14 @@ public sealed class ScreenExtractor(Rom rom)
     private void AddPicture(string name, Image image, bool canRepeat = true)
     {
         _images.Add(name, image);
-        _pictures.Add(new ScreenPicture(
-            name,
-            canRepeat ? RepeatsOf(image.Width, (one, other) => Enumerable.Range(0, image.Height).All(y => image[one, y] == image[other, y])) : [],
-            canRepeat ? RepeatsOf(image.Height, (one, other) => Enumerable.Range(0, image.Width).All(x => image[x, one] == image[x, other])) : []));
+        var (columns, rows) = canRepeat ? RepeatsOf(image) : ([], []);
+        _pictures.Add(new ScreenPicture(name, columns, rows));
     }
+
+    /// <summary>The parts of a picture that can be drawn twice in a row, in each direction.</summary>
+    internal static (RepeatedPart[] Columns, RepeatedPart[] Rows) RepeatsOf(Image image) => (
+        RepeatsOf(image.Width, (one, other) => Enumerable.Range(0, image.Height).All(y => image[one, y] == image[other, y])),
+        RepeatsOf(image.Height, (one, other) => Enumerable.Range(0, image.Width).All(x => image[x, one] == image[x, other])));
 
     /// <summary>Adds pictures of the same size in a row.</summary>
     private void AddStrip(string name, Image[] images)

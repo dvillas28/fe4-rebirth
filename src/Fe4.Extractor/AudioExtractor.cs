@@ -15,6 +15,9 @@ public sealed class AudioExtractor(Rom rom)
     private const int TitleSong = 5;
     private const int StartTitleSong = 0xC0 | TitleSong;
     private const int IntroSongSeconds = 85;
+    // The history of Jugdral. It ends when the history does.
+    internal const int HistorySong = 4;
+    private const int HistorySongSeconds = 40;
     // The weapons of the crusaders go away, and the name of the game turns white.
     private const int TitleWeapons = 0x10005;
     private const int TitleName = 0x10013;
@@ -99,6 +102,14 @@ public sealed class AudioExtractor(Rom rom)
         }
 
         SaveTitle(folder);
+        SaveHistory(folder);
+    }
+
+    public void SaveHistory(string folder)
+    {
+        _uploads.Clear();
+        var play = Prepare(HistorySong);
+        SaveClip(folder, "jugdral-history", play, _uploads.ToArray(), 0, 0, HistorySongSeconds);
     }
 
     /// <summary>Saves the two songs of the intro, the one of the title, which is the second from its third part on, and the sounds of the last scenes.</summary>
@@ -158,10 +169,12 @@ public sealed class AudioExtractor(Rom rom)
         }
     }
 
-    private void SaveClip(string folder, string name, int command, byte[] blocks, int period, int intro)
+    /// <param name="seconds">For a song that ends, more than what it lasts.</param>
+    private void SaveClip(string folder, string name, int command, byte[] blocks, int period, int intro, int seconds = 0)
     {
         int frames = command switch
         {
+            _ when seconds > 0 => seconds * 32000,
             0x1E or TitleWeapons or TitleName => 5 * 32000,
             0xC9 => 20 * 32000,
             StartTitleSong when period == 0 => IntroSongSeconds * 32000,
@@ -180,13 +193,13 @@ public sealed class AudioExtractor(Rom rom)
         }
 
         // A song that ends is no longer playing.
-        if (status < 0 || (command is 0xCB or 0xC8 || command == StartTitleSong && period > 0) && (status & 2) == 0 || !pcm.Any(value => value != 0))
+        if (status < 0 || (command is 0xCB or 0xC8 && seconds == 0 || command == StartTitleSong && period > 0) && (status & 2) == 0 || !pcm.Any(value => value != 0))
         {
             throw new RomException($"SPC command ${command:X2} failed ({status}). Check the ROM and fe4spc library.");
         }
 
-        // The echo on the title fade, the last sounds of the intro, jingles, game over and the song that ends settles at +/-1 indefinitely.
-        if (command is 0x1E or 0xC9 or TitleWeapons or TitleName or (>= 0x91 and <= 0x95) || command == StartTitleSong && period == 0)
+        // The echo on the title fade, the last sounds of the intro, jingles, game over and the songs that end settles at +/-1 indefinitely.
+        if (seconds > 0 || command is 0x1E or 0xC9 or TitleWeapons or TitleName or (>= 0x91 and <= 0x95) || command == StartTitleSong && period == 0)
         {
             int last = Array.FindLastIndex(pcm, sample => sample is < -1 or > 1);
             if (last < 0 || last >= pcm.Length - 32000)
@@ -235,11 +248,12 @@ public sealed class AudioExtractor(Rom rom)
         int script = Local(Local(Header + 4) + (id - 1) * 2);
         int play = id switch
         {
+            HistorySong => 0xC8,
             <= 0x21 or 0x6D or 0x88 => 0xCB,
             0x72 => 0xC9,
             _ => 0xC8
         };
-        if (rom.Word(script) != (id <= 0x21 ? 0x2C04 : 0x2C00) || rom.Word(script + 4) != 0x4400
+        if (rom.Word(script) != (id is <= 0x21 and not HistorySong ? 0x2C04 : 0x2C00) || rom.Word(script + 4) != 0x4400
             || rom.Word(script + 6) != play || rom.Word(script + 8) != 0)
         {
             throw Invalid(script);
