@@ -31,6 +31,7 @@ public partial class InputCheck
         ("full-screens", CheckFullScreensPart),
         ("title", CheckTitlePart),
         ("title-buttons", CheckTitleButtonsPart),
+        ("opening", CheckOpeningPart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -252,6 +253,17 @@ public partial class InputCheck
         await Run(CheckTitleFits);
         await Run(CheckTitleMusic);
         await Run(CheckTitleWithoutEnglish);
+    }
+
+    /// <summary>What comes before the map of a new game.</summary>
+    private async Task CheckOpeningPart()
+    {
+        await Run(CheckWholeOpening);
+        await Run(CheckSkippedOpening);
+        await Run(CheckSkippedEnd);
+        await Run(CheckOpeningFits);
+        await Run(CheckOpeningOfSavedGame);
+        await Run(CheckOpeningWithoutEnglish);
     }
 
     /// <summary>Losing and winning the prologue.</summary>

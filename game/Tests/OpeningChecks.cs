@@ -1,6 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
 using Fe4.Game.Menus;
+using Fe4.Game.Opening;
 using Godot;
 
 namespace Fe4.Game.Tests;
@@ -63,7 +64,7 @@ public partial class InputCheck
         }
 
         // As the ones above, all that the windows have is known before the title. A file of another version may lack some.
-        foreach (var missing in new[] { "audio/prologue.wav", "audio/title.wav", "title/title.json", "title/background.png", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png", "screens/screens.json", "screens/sheet-body.png" })
+        foreach (var missing in new[] { "audio/prologue.wav", "audio/title.wav", "title/title.json", "title/background.png", "audio/jugdral-history.wav", "opening/opening.json", "opening/history-paper.png", "opening/card-0.png", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png", "screens/screens.json", "screens/sheet-body.png" })
         {
             CheckThatItFails(new GameScreens(), screens => screens.Open(DataWithout(missing)));
         }
@@ -133,7 +134,7 @@ public partial class InputCheck
     /// If C# still had it, its collector would free it later in another thread, and Godot sometimes crashes when that happens at the end
     /// of the frame. That crash is too rare to look for it here.
     /// </remarks>
-    private void CheckNothingIsLeftToCollect()
+    private async Task CheckNothingIsLeftToCollect()
     {
         var folder = Path.Combine(DataFolder, "maps", "prologue");
         var view = new MapView();
@@ -150,6 +151,15 @@ public partial class InputCheck
         AddChild(stage);
         stage.Load(Path.Combine(DataFolder, "title"));
         CheckThatItGoesWith(stage, "_background", "_copyright", "_emblem._white");
+
+        var opening = OpeningData.Load(Path.Combine(DataFolder, "opening"));
+        foreach (var screen in new OpeningScreen[] { new HistoryScreen(opening.History), new CardScreen(opening.Card, opening.Card.Chapters[0]) })
+        {
+            screen.Load(Path.Combine(DataFolder, "opening"));
+            AddChild(screen);
+            await Frames(3);
+            CheckThatItGoesWith(screen, "_image", "_texture");
+        }
 
         void CheckThatItGoesWith(Node node, params string[] resources)
         {

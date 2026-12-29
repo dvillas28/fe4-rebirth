@@ -2626,6 +2626,8 @@ public partial class InputCheck : Node
         await OpenTitle();
         await new Keyboard(this).ChooseInTitle("New game");
         Check(Screens.Title is null);
+        // The checks of the opening watch it. For the rest it would only take time.
+        Screens.Opening!.End();
         _openings++;
         _map = Screens.Map!;
         await Frames(2);

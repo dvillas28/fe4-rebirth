@@ -25,6 +25,7 @@ Este documento dice **qué** es el producto. El avance vive en [Linear](https://
 | 2026-12-26 | La GPL-3.0 lleva un permiso adicional para distribuir el juego con el .NET de Windows, que no es del todo libre. El texto está en [NOTICE](NOTICE). |
 | 2026-12-28 | El pronóstico siempre permite cambiar de arma, también con el flujo clásico y sin una opción para apagarlo. Es una excepción a que las comodidades vengan apagadas: el original no lo permite, pero no cambia ninguna regla. |
 | 2026-12-28 | El aviso del oro robado en un combate muestra siempre el total correcto. El original se equivoca si pasa de 65 535, porque el número no cabe, y no se copia ese error. |
+| 2026-12-29 | La tarjeta con el nombre del capítulo se puede saltar, igual que la historia de Jugdral. El original obliga a verla completa. Si nadie la salta, se ve igual, y la partida no cambia. |
 
 ## Fidelidad
 
