@@ -2,6 +2,18 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: el guardado, los controles y el fin de la partida tienen el estilo del original (DAN-185)
+
+**Caso:** las pantallas se leen completas en cualquier forma de ventana, y los dibujos no se deforman.
+
+**Pasos:** con una escena temporal, capturar dentro del juego guardar, reemplazar, cargar una partida dañada (desde el título), las dos primeras páginas de los controles, el cierre del prólogo y el fin de la partida. En 1280 × 720, 1680 × 720 y 844 × 390. En 1280 × 720, también guardar, los controles y el cierre con letra negra.
+
+**Esperado:** textos completos y legibles, el dibujo a su tamaño con negro a los lados, y el guardado con letra blanca también al elegir la negra.
+
+**Obtenido:** lo esperado. El autor aprobó la muestra: eligió la espada y no la mano, y *Game Over* sobre negro y no sobre el mapa. En 844 × 390, las filas claras de los controles se leen menos que las oscuras, y prefirió dejarlas así.
+
+**Sin probar:** un teléfono real, ni estas pantallas junto al original en Mesen. Los dibujos ya se compararon con el juego en DAN-176. Los tiempos con que aparece *Game Over* salen del desensamblado.
+
 ## 2026-12-29: la ficha tiene el estilo del original (DAN-170 y DAN-157)
 
 **Caso:** la ficha se lee completa en cualquier forma de pantalla, y quien ya tenía datos recibe la petición de elegir las ROMs.

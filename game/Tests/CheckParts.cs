@@ -28,6 +28,7 @@ public partial class InputCheck
         ("forecast-style", CheckForecastStylePart),
         ("sheet-style", CheckSheetStylePart),
         ("castle-style", CheckCastleStylePart),
+        ("full-screens", CheckFullScreensPart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -227,6 +228,15 @@ public partial class InputCheck
         await Run(CheckTownFits);
         await Run(CheckTownInAnotherSize);
         await Run(CheckCastleLetters);
+    }
+
+    /// <summary>The same for the saved games and the end of the game.</summary>
+    private async Task CheckFullScreensPart()
+    {
+        await Run(CheckSavesFit);
+        await Run(CheckSaveLetters);
+        await Run(CheckSword);
+        await Run(CheckGameOver);
     }
 
     /// <summary>Losing and winning the prologue.</summary>

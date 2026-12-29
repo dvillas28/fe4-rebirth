@@ -103,6 +103,7 @@ public sealed class ScreenPictures
             }
         }
 
+        _ = this["save"];
         if (_data.Screens.SelectMany(screen => screen.Layers).FirstOrDefault(layer => layer.Lines > Find(layer.Picture).Height) is { } layer)
         {
             throw Missing($"a picture {layer.Picture} with {layer.Lines} lines");
@@ -116,6 +117,12 @@ public sealed class ScreenPictures
 
     /// <summary>Where the marks of the page of holy blood go.</summary>
     public IReadOnlyList<BloodMark> Bloodlines => _data.Bloodlines;
+
+    /// <summary>How long each picture of the sword of the saved games lasts, in frames of the original.</summary>
+    public IReadOnlyList<int> SwordTicks => _data.SwordTicks;
+
+    /// <summary>Where the shadow of the end of the game is in each frame, since it starts to move.</summary>
+    public IReadOnlyList<ScreenPoint> GameOverShadow => _data.GameOverShadow;
 
     public Screen this[string name] => _data.Screens.FirstOrDefault(screen => screen.Name == name) ?? throw Missing($"the screen {name}");
 
