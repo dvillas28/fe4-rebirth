@@ -133,6 +133,7 @@ public partial class InputCheck
 
         await Run(CheckUnusableSaves);
         await Run(CheckFailedOpenings);
+        await Run(CheckNothingIsLeftToCollect);
         await Run(CheckChangedMap);
     }
 

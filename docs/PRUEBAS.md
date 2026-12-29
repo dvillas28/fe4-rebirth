@@ -2,6 +2,30 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: el mapa se ve igual y no se rompe al cerrarse al instante (DAN-182)
+
+**Caso:** abrir y cerrar un mapa en el mismo cuadro no cierra Godot ni da errores, y el mapa se dibuja igual que antes.
+
+**Pasos**
+
+1. Con una escena temporal, abrir y cerrar mapas durante 8 segundos mientras otro hilo corre el recolector de C# sin parar. Dos corridas a la vez, con las mismas condiciones antes y después del arreglo.
+2. `python3 tools/check_map_view.py`. Repetirlo con seis capturas más por tamaño y acercamiento, en las que la cámara avanza de a fracciones de píxel.
+3. Capturar la luz del bastón antes y después, en cinco momentos.
+
+**Esperado:** ninguna falla después del arreglo, y ninguna diferencia en las imágenes.
+
+**Obtenido**
+
+| Corridas con fallas | Antes | Después |
+| --- | --- | --- |
+| Solo el dibujo del mapa | 6 de 6 | 0 de 6 |
+| La pantalla completa del mapa | 1 de 4 | 0 de 4 |
+| La luz del bastón | 4 de 4, con texturas sin liberar | 0 de 4 |
+
+Las 226 capturas del mapa son idénticas a los archivos extraídos, y también las 406 de la segunda corrida. Cubren 16:9 y 21:9, seis tamaños de ventana y todos los acercamientos. Las cinco de la luz también son idénticas.
+
+La fila de la pantalla completa no es concluyente: con tan pocas corridas, la diferencia puede ser azar. La revisión la repitió sin el arreglo y no falló en 3 corridas. La falla es rara en el juego y las corridas la provocan a propósito. No prueban que Godot no pueda fallar con otros recursos.
+
 ## 2026-12-28: la pantalla de las ROMs y la letra negra (DAN-180)
 
 **Caso:** la pantalla que pide las ROMs tiene el estilo del juego, queda centrada y se lee con las dos letras. Los menús se leen con la letra negra.
