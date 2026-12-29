@@ -40,7 +40,7 @@ public partial class RomSetup : GameWindow
         const string english = "Project Naga · optional English text";
         if (onPhone)
         {
-            _phoneRoms = [AddPhonePicker(japanese, SupportedRoms.Japanese), AddPhonePicker(english, SupportedRoms.English)];
+            _phoneRoms = [AddPhonePicker(japanese, _japanese, SupportedRoms.Japanese), AddPhonePicker(english, _english, SupportedRoms.English)];
         }
         else
         {
@@ -103,10 +103,13 @@ public partial class RomSetup : GameWindow
         return browse;
     }
 
-    private PhoneRom AddPhonePicker(string title, Func<Rom, string, Rom> check)
+    private PhoneRom AddPhonePicker(string title, LineEdit field, Func<Rom, string, Rom> check)
     {
-        var rom = new PhoneRom(check);
-        rom.Browse = AddRow(title, rom.Field);
+        // It only shows if there is one. To write in it would bring the keyboard.
+        field.Editable = false;
+        field.FocusMode = FocusModeEnum.None;
+        field.MouseFilter = MouseFilterEnum.Ignore;
+        var rom = new PhoneRom(field, AddRow(title, field), check);
         rom.Browse.Pressed += () =>
         {
             // Without a filter, because Android does not know the type of a ROM and would not let choose it.
@@ -248,23 +251,26 @@ public partial class RomSetup : GameWindow
     }
 
     /// <summary>A ROM that is chosen on a phone. It stays in memory, so nothing has to be copied or deleted.</summary>
-    private sealed class PhoneRom(Func<Rom, string, Rom> check)
+    private sealed class PhoneRom
     {
-        public Func<Rom, string, Rom> Check { get; } = check;
+        private readonly LineEdit _field;
 
-        /// <summary>Only shows if there is one. To write in it would bring the keyboard.</summary>
-        public LineEdit Field { get; } = new() { Text = NotChosen, Editable = false, FocusMode = FocusModeEnum.None, MouseFilter = MouseFilterEnum.Ignore };
+        public PhoneRom(LineEdit field, Button browse, Func<Rom, string, Rom> check)
+        {
+            (_field, Browse, Check) = (field, browse, check);
+            Set(null);
+        }
 
-        public Button Browse { get; set; } = null!;
+        public Button Browse { get; }
+
+        public Func<Rom, string, Rom> Check { get; }
 
         public Rom? Rom { get; private set; }
-
-        private const string NotChosen = "Not chosen";
 
         public void Set(Rom? rom)
         {
             Rom = rom;
-            Field.Text = rom is null ? NotChosen : "Ready";
+            _field.Text = rom is null ? "Not chosen" : "Ready";
         }
     }
 }
