@@ -23,6 +23,7 @@ public sealed class ScreenDataTests : IDisposable
     {
         { "picture", Example with { Pictures = [] } },
         { "picture", Example with { Pictures = [new ScreenPicture("", [], [])] } },
+        { "same name", Example with { Pictures = [.. Example.Pictures, Example.Pictures[0]] } },
         { "repeats", Example with { Pictures = [new ScreenPicture("town", [new RepeatedPart(8, 0, 24)], [])] } },
         { "repeats", Example with { Pictures = [new ScreenPicture("town", [], [new RepeatedPart(0, 0, 0)])] } },
         { "screen", Example with { Screens = [] } },

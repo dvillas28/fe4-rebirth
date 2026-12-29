@@ -63,9 +63,26 @@ public partial class InputCheck
         }
 
         // As the ones above, all that the windows have is known before the title. A file of another version may lack some.
-        foreach (var missing in new[] { "audio/prologue.wav", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png" })
+        foreach (var missing in new[] { "audio/prologue.wav", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png", "screens/screens.json", "screens/sheet-body.png" })
         {
             CheckThatItFails(new GameScreens(), screens => screens.Open(DataWithout(missing)));
+        }
+
+        // A picture with the size of another one, whose parts would only be missed when the sheet opens.
+        var mixed = DataWithout("screens/mark-star.png");
+        File.Copy(Path.Combine(mixed, "screens/mark-order.png"), Path.Combine(mixed, "screens/mark-star.png"));
+        CheckThatItFails(new GameScreens(), screens => screens.Open(mixed));
+        // The same with what is said of them: a screen without its layer, one with more lines than its picture, and two of the same name.
+        foreach (var change in new Func<ScreenData, ScreenData>[]
+            {
+                data => WithLayers(data, "sheet", layers => [.. layers.Where(layer => layer.Picture != "sheet-body")]),
+                data => WithLayers(data, "sheet", layers => [.. layers.Select(layer => layer.Picture == "sheet-header" ? layer with { Lines = 89 } : layer)]),
+                data => data with { Pictures = [.. data.Pictures, data.Pictures[0]] },
+            })
+        {
+            var changed = Path.Combine(CopyOfData(), "screens");
+            change(ScreenData.Load(changed)).Save(changed);
+            CheckThatItFails(new GameScreens(), screens => screens.Open(Path.GetDirectoryName(changed)!));
         }
 
         // The title does not need this one, so it stays.
@@ -80,6 +97,11 @@ public partial class InputCheck
         await CheckFailedReturn();
         DeleteBrokenData();
 
+        static ScreenData WithLayers(ScreenData data, string name, Func<ScreenLayer[], ScreenLayer[]> change) => data with
+        {
+            Screens = [.. data.Screens.Select(screen => screen.Name == name ? screen with { Layers = change(screen.Layers) } : screen)],
+        };
+
         static MapScreen NewMap() => GD.Load<PackedScene>("res://Map/Map.tscn").Instantiate<MapScreen>();
 
         void CheckThatItFails<T>(T screen, Action<T> open)
@@ -91,7 +113,7 @@ public partial class InputCheck
                 open(screen);
                 Check(false);
             }
-            catch (IOException)
+            catch (Exception error) when (error is IOException or InvalidDataException)
             {
                 Check(true);
             }

@@ -35,6 +35,19 @@ To compare the game with the original, see [Comparisons](comparisons.md). To exp
 
 Some looks, such as those of the experience or the phase, are always as high as in the original, because their shade goes line by line. `GameWindow` sets that height. A button is a `StyledButton`, and a name in the color of its army, an `ArmyName`.
 
+A full screen of the original goes behind the controls with a [ScreenBackdrop](../../game/Style/ScreenBackdrop.cs), which takes it from `this.Style().Screens`. [ScreenPictures](../../game/Style/ScreenPictures.cs) is the only place that opens the pictures of `extracted/screens`, darkens them and changes their size:
+
+```csharp
+SetLook(WindowLook.Screen); // in the constructor: the letters, rows and buttons of the menus, without a window
+
+var pictures = this.Style()!.Screens; // in _EnterTree
+var backdrop = new ScreenBackdrop(pictures, pictures["town"], _ => ScreenLayout.Drawing);
+AddChild(backdrop);
+MoveChild(backdrop, 0); // behind the lines that every GameWindow has
+```
+
+`ScreenLayout.Drawing` keeps a drawing at its size, in the middle. `ScreenLayout.Whole` makes a frame as large as the screen. With pins, a line or a column of the original goes where the controls need it, as in `UnitSheetScreen`. Dispose of what `TextureOf` gives in `_ExitTree`, so that C# does not free it in another thread.
+
 ## Folders
 
 | Folder | Contents |

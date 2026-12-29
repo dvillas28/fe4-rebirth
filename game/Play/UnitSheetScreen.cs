@@ -2,37 +2,79 @@ using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
 
-/// <summary>All that is known of a unit, in one window.</summary>
+/// <summary>All that is known of a unit, in one screen.</summary>
 /// <remarks>
 /// The original splits it in two halves and a page for the holy blood. An item or a skill is always marked, and its details are at
-/// the bottom.
+/// the bottom. A wide screen also has the wheel of that page.
 /// </remarks>
 public partial class UnitSheetScreen : GameWindow
 {
-    private const int NameSize = 28;
-    private const int RowHeight = 40;
-    private const int ColumnSeparation = 28;
+    private const string EquippedMark = "E";
 
-    // For three lines of text, also in Japanese, so that the window stays as it is with what has no description.
-    private const int DetailsHeight = 112;
+    // Of the original's screen: where its header ends, and the line between the halves of its body.
+    private const int HeaderEnd = 88;
+    private const int Divider = 124;
+
+    // The body is longer than the screen, which goes up and down over it. This is how it is at the end, with its bottom edge.
+    private const int BodyAtEnd = ScreenData.Height - 280;
+
+    // In pixels of the original.
+    private const int Edge = 8;
+    private const int HeaderShadow = 3;
+
+    // In units of the interface, as the rest.
+    private const int Padding = 8;
+
+    // For the portrait, with its 48 x 64 pixels.
+    private const int PortraitWidth = 48 * PixelGrid.PixelSize;
+    private const int PortraitHeight = 64 * PixelGrid.PixelSize;
+
+    private const int LineHeight = 34;
+    private const int BoxHeight = 37;
+    private const int CrestSize = 48;
+    private const int MostRowHeight = 40;
+    private const int ColumnSeparation = 20;
+
+    // Of each of the three lines of what it says of what is marked, also in Japanese. All of them are always there, so that nothing moves
+    // with what has no description.
+    private const int DetailHeight = 34;
 
     // Those of the inventory.
     private const int ItemRows = 8;
 
-    private static readonly Color BoxColor = new(0.22f, 0.24f, 0.34f);
-    private static readonly Color BonusColor = new(0.55f, 0.85f, 1);
+    // More than what the columns need at 16:9.
+    private const int StatWidth = 220;
+    private const int ItemWidth = 372;
+    private const int OtherWidth = 560;
+
+    // Of the description of an item: the widest that each value can be, so that they stay in their place from one item to the next.
+    private const string WidestWeight = "88";
+    private const string WidestUses = "88/88";
+    private const string WidestCount = "888";
+    private const string WidestRange = "8–88";
+    private const int FieldSeparation = 20;
+    private const int ValueSeparation = 8;
 
     private readonly BattleSession _session = null!;
     private readonly MapUnits _units = null!;
     private readonly Action _close = () => { };
 
-    // The rows of the items and, after them, the boxes of the skills. Each one with its color when it is not marked.
-    private readonly List<(StyleBoxFlat Style, Color Color)> _marks = [];
+    // The rows of the items and, after them, those of the skills.
+    private readonly List<PixelPanel> _marks = [];
+    private readonly List<Control> _stats = [];
     private readonly VBoxContainer _details = new();
+    private PixelPanel _detailsBox = null!;
+    private readonly MarginContainer _header = new();
+    private readonly MarginContainer _body = new();
+    private ScreenBackdrop? _backdrop;
+    private VBoxContainer _items = null!;
+    private Control _others = null!;
+    private BloodWheel? _wheel;
     private MapUnit _picture = null!;
     private UnitSheet _sheet = null!;
 
@@ -44,13 +86,15 @@ public partial class UnitSheetScreen : GameWindow
     /// <param name="units">Whoever draws them on the map.</param>
     /// <param name="close">Goes back to what was there before.</param>
     public UnitSheetScreen(BattleSession session, MapUnits units, int unitId, Action close)
-        : base(session.SideOf(session.State.Unit(unitId)))
     {
         (_session, _units, _close) = (session, units, close);
-        Lines.AddThemeConstantOverride("separation", 10);
-        Show(unitId);
-        SetAnchorsPreset(LayoutPreset.Center);
-        (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
+        _sheet = session.SheetOf(unitId);
+        SetLook(WindowLook.Screen);
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        Lines.AddThemeConstantOverride("separation", 0);
+        Lines.AddChild(_header);
+        Lines.AddChild(_body);
+        _body.SizeFlagsVertical = SizeFlags.ExpandFill;
     }
 
     public int UnitId => _sheet.Unit.Id;
@@ -60,6 +104,33 @@ public partial class UnitSheetScreen : GameWindow
 
     /// <summary>What it says of what is marked.</summary>
     public string Details => string.Join("|", _details.FindChildren("*", "Label", true, false).Select(label => ((Label)label).Text));
+
+    public override void _EnterTree()
+    {
+        base._EnterTree();
+        var pictures = this.Style()?.Screens ?? throw new InvalidOperationException("The sheet of a unit needs the pictures of GameScreens.");
+        var screen = pictures["sheet"];
+        screen = screen with
+        {
+            Layers = [.. screen.Layers.Select(layer => layer.Picture == "sheet-body" ? layer with { Y = BodyAtEnd } : layer)],
+        };
+        _backdrop = new ScreenBackdrop(pictures, screen, Arrange);
+        AddChild(_backdrop);
+        MoveChild(_backdrop, 0);
+    }
+
+    // Before this, what is inside does not have its look, and takes another size.
+    public override void _Ready()
+    {
+        GetViewport().SizeChanged += FitAgain;
+        Show(UnitId);
+    }
+
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= FitAgain;
+        base._ExitTree();
+    }
 
     public override void _Process(double delta) => _picture.ShowFrame(_units.Frame);
 
@@ -109,168 +180,193 @@ public partial class UnitSheetScreen : GameWindow
         _sheet = _session.SheetOf(unitId);
         // It is used again for every unit.
         _details.GetParent()?.RemoveChild(_details);
-        Clear();
+        Empty(_header);
+        Empty(_body);
         _marks.Clear();
-        AddHeader();
-        var columns = new HBoxContainer();
+        _stats.Clear();
+        _header.AddChild(Header());
+        var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", ColumnSeparation);
         columns.AddChild(StatColumn());
-        columns.AddChild(ItemColumn());
-        columns.AddChild(OtherColumn());
-        Lines.AddChild(columns);
-        var style = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.05f) };
-        style.SetCornerRadiusAll(4);
-        style.ContentMarginLeft = style.ContentMarginRight = 14;
-        style.ContentMarginTop = style.ContentMarginBottom = 6;
-        var box = new PanelContainer { CustomMinimumSize = new Vector2(0, DetailsHeight) };
-        box.AddThemeStyleboxOverride("panel", style);
+        _items = ItemColumn();
+        columns.AddChild(_items);
+        // In the middle of this space goes the line of the background.
+        _others = OtherColumn();
+        columns.AddChild(_others);
+        _others.ItemRectChanged += () => _backdrop?.QueueRedraw();
+        _wheel = new BloodWheel(_sheet.Unit.Character.HolyBlood);
+        columns.AddChild(_wheel);
+        _detailsBox = new PixelPanel
+        {
+            ThemeTypeVariation = WindowStyle.Inset,
+            TextureFilter = TextureFilterEnum.Nearest,
+            MouseFilter = MouseFilterEnum.Pass,
+        };
         _details.AddThemeConstantOverride("separation", 0);
-        box.AddChild(_details);
-        Lines.AddChild(box);
+        _details.TextureFilter = TextureFilterEnum.Linear;
+        _detailsBox.AddChild(_details);
+        var lines = new VBoxContainer();
+        lines.AddThemeConstantOverride("separation", 0);
+        lines.AddChild(columns);
+        lines.AddChild(_detailsBox);
+        _body.AddChild(lines);
+        Fit();
         Select(0);
     }
 
-    private void AddHeader()
+    private void FitAgain()
+    {
+        Fit();
+        // The place for a star has another size.
+        Select(Selected);
+    }
+
+    /// <summary>Leaves the texts inside the frames, whose pixels do not take the same with every size of the game's window.</summary>
+    private void Fit()
+    {
+        foreach (var ornament in FindChildren("*", "", true, false).OfType<PixelOrnament>())
+        {
+            ornament.Fit();
+        }
+
+        var pixel = PixelGrid.UnitOf(this);
+        var edge = Mathf.CeilToInt(Edge * pixel);
+        SetMargins(_header, edge + Padding, edge, edge);
+        SetMargins(_body, edge + Padding, Mathf.CeilToInt(HeaderShadow * pixel) + 2, edge);
+        var frame = _detailsBox.GetThemeStylebox("panel").GetMinimumSize().Y;
+        var details = frame + 2 * DetailHeight + LastDetailHeight;
+        _detailsBox.CustomMinimumSize = new Vector2(0, details);
+        var screen = GetViewportRect().Size;
+        var height = screen.Y - _header.GetCombinedMinimumSize().Y - _body.GetThemeConstant("margin_top") - _body.GetThemeConstant("margin_bottom")
+            - details;
+        // The rows can go a little over one another, because at their edges there is nothing.
+        var rows = _marks.Take(_sheet.Items.Length).ToArray();
+        foreach (var row in rows)
+        {
+            row.CustomMinimumSize = Vector2.Zero;
+        }
+
+        var least = rows.Select(row => row.GetCombinedMinimumSize().Y).DefaultIfEmpty(0).Max();
+        var distance = Math.Min(MostRowHeight, Mathf.FloorToInt(Math.Min(height / ItemRows, (height - least) / (ItemRows - 1))));
+        foreach (var row in rows)
+        {
+            row.CustomMinimumSize = new Vector2(0, Math.Max(distance, least));
+        }
+
+        _items.AddThemeConstantOverride("separation", distance - (int)Math.Max(distance, least));
+        foreach (var stat in _stats)
+        {
+            stat.CustomMinimumSize = new Vector2(0, distance);
+        }
+
+        var width = screen.X - 2 * (edge + Padding) - StatWidth - ItemWidth - OtherWidth - 3 * ColumnSeparation;
+        _wheel!.Visible = BloodWheel.Side * pixel <= Math.Min(width, height);
+        _backdrop!.QueueRedraw();
+
+        static void SetMargins(MarginContainer box, int sides, int top, int bottom)
+        {
+            box.AddThemeConstantOverride("margin_left", sides);
+            box.AddThemeConstantOverride("margin_right", sides);
+            box.AddThemeConstantOverride("margin_top", top);
+            box.AddThemeConstantOverride("margin_bottom", bottom);
+        }
+    }
+
+    // It can have a star, which is higher than the letters when each pixel takes more.
+    private float LastDetailHeight => Math.Max(DetailHeight, Mathf.Ceil(StarRow.Height * PixelGrid.UnitOf(this)));
+
+    /// <summary>The place of what it says of what is marked.</summary>
+    internal Control DetailsPlace => _details;
+
+    /// <summary>How the background is.</summary>
+    internal ScreenLayout LayoutNow => Arrange(PixelGrid.Of(_backdrop!, new Rect2(Vector2.Zero, _backdrop!.Size)));
+
+    private ScreenLayout Arrange(PixelGrid grid)
+    {
+        var toPixels = grid.ToItem.AffineInverse() * _backdrop!.GetGlobalTransform().AffineInverse();
+        var divider = toPixels * (_others.GlobalPosition - new Vector2(ColumnSeparation / 2f, 0));
+        var header = toPixels * _body.GlobalPosition;
+        // The first time, the controls may not be in their place yet.
+        return new(
+            [new(Divider, Math.Clamp(Mathf.RoundToInt(divider.X), 0, (int)grid.Size.X), "sheet-body")],
+            [new(HeaderEnd, Math.Clamp(Mathf.RoundToInt(header.Y), 0, (int)grid.Size.Y))],
+            // Black letters could not be read on the dark end of the shade.
+            this.Style()!.Letters == LetterColor.Black ? 0 : 1);
+    }
+
+    private HBoxContainer Header()
     {
         var unit = _sheet.Unit;
-        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, 80) };
+        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, PortraitHeight) };
         line.AddThemeConstantOverride("separation", 24);
         _picture = _units.PictureOf(unit, _session.SideOf(unit));
-        line.AddChild(PlaceFor(_picture));
-        var names = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        names.AddThemeConstantOverride("separation", 0);
-        names.AddChild(Text(Names.Of(unit), NameSize));
-        names.AddChild(Text(Names.Of(unit.Class), MediumText, Dim));
-        line.AddChild(names);
+        // Until there is a portrait.
+        var place = PlaceFor(_picture);
+        place.CustomMinimumSize = new Vector2(PortraitWidth, 0);
+        place.GetChild<Node2D>(0).Position = new Vector2((PortraitWidth - PictureSize) / 2f, (PortraitHeight - PictureSize) / 2f);
+        line.AddChild(place);
+
+        var main = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        main.AddThemeConstantOverride("separation", 6);
+        var names = new HBoxContainer();
+        names.AddThemeConstantOverride("separation", 16);
+        names.AddChild(ArmyName(Names.Of(unit), unit.Army));
+        names.AddChild(Styled(Names.Of(unit.Class), WindowStyle.LargeText, WindowStyle.Dim));
+        main.AddChild(names);
+        var numbers = _sheet.Numbers;
+        var table = new GridContainer { Columns = 4 };
+        table.AddThemeConstantOverride("h_separation", 30);
+        table.AddThemeConstantOverride("v_separation", 4);
         foreach (var (name, value) in new[]
             {
                 ("Level", $"{unit.Level}"),
                 ("Experience", _sheet.Experience?.ToString() ?? "—"),
                 ("HP", $"{unit.Hp}/{UnitStats.MaxHp(unit)}"),
                 ("Status", StatusOf(_sheet)),
-            })
-        {
-            line.AddChild(Stacked(name, value));
-        }
-
-        if (_sheet.IsOwn)
-        {
-            line.AddChild(HeaderButton("<", () => Jump(-1)));
-            line.AddChild(HeaderButton(">", () => Jump(1)));
-        }
-
-        line.AddChild(HeaderButton("Back", _close));
-        Lines.AddChild(line);
-
-        static Control HeaderButton(string text, Action pressed)
-        {
-            var button = TallButton(text, pressed, BoxColor, out _);
-            button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            button.CustomMinimumSize = new Vector2(48, 0);
-            return button;
-        }
-    }
-
-    private static string StatusOf(UnitSheet sheet) => sheet.StatusTurnsLeft switch
-    {
-        null => $"{sheet.Unit.Status}",
-        1 => $"{sheet.Unit.Status}, 1 turn",
-        var turns => $"{sheet.Unit.Status}, {turns} turns",
-    };
-
-    private VBoxContainer StatColumn()
-    {
-        var column = Column(220);
-        foreach (var (name, value) in _session.StatsOf(_sheet.Unit))
-        {
-            var line = Line(name, $"{value.Base}");
-            line.CustomMinimumSize = new Vector2(0, RowHeight);
-            var bonus = Text(value.Bonus == 0 ? "" : $"{value.Bonus:+0;-0}", MediumText, BonusColor);
-            bonus.CustomMinimumSize = new Vector2(44, 0);
-            line.AddChild(bonus);
-            column.AddChild(line);
-        }
-
-        return column;
-    }
-
-    private VBoxContainer ItemColumn()
-    {
-        var column = Column(380);
-        for (var i = 0; i < _sheet.Items.Length; i++)
-        {
-            column.AddChild(RowOf(_sheet.Items[i], i));
-        }
-
-        if (_sheet.Items.IsEmpty)
-        {
-            column.AddChild(Text("Carries nothing", MediumText, Dim));
-        }
-
-        // The window stays as it is for everyone.
-        column.CustomMinimumSize = column.CustomMinimumSize with { Y = ItemRows * RowHeight };
-        return column;
-    }
-
-    private PanelContainer RowOf(SheetItem item, int index)
-    {
-        var row = Markable(index, Colors.Transparent);
-        row.CustomMinimumSize = new Vector2(0, RowHeight);
-        var line = new HBoxContainer { Modulate = item.CanUse ? Colors.White : new Color(1, 1, 1, 0.45f) };
-        line.AddThemeConstantOverride("separation", 12);
-        var mark = Text(item.IsEquipped ? "E" : "", MediumText, Dim);
-        mark.CustomMinimumSize = new Vector2(16, 0);
-        line.AddChild(mark);
-        var name = Text(Names.Of(item.Carried.Item), MediumText);
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        line.AddChild(name);
-        line.AddChild(item.IsDrop ? Text("Drops it", MediumText, BonusColor) : Text(UsesOf(item) ?? "", MediumText, Dim));
-        row.AddChild(line);
-        return row;
-    }
-
-    private VBoxContainer OtherColumn()
-    {
-        var column = Column(540);
-        column.AddThemeConstantOverride("separation", 4);
-        var numbers = _sheet.Numbers;
-        var line = new HBoxContainer();
-        foreach (var (name, value) in new[]
-            {
                 ("Might", _sheet.Weapon is null ? "—" : $"{numbers.Might}"),
                 ("Hit", _sheet.Weapon is null ? "—" : $"{numbers.Hit}"),
                 ("Range", _sheet.Weapon?.Weapon is { } weapon ? RangeOf(weapon) : "—"),
                 ("Avoid", $"{numbers.Avoid}"),
             })
         {
-            var box = Stacked(name, value);
-            box.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            line.AddChild(box);
+            table.AddChild(Stacked(name, value));
         }
 
-        column.AddChild(line);
-        var items = _sheet.Items.Length;
-        AddBoxes(column, "Skills", _sheet.Skills.Select((skill, i) =>
+        main.AddChild(table);
+        line.AddChild(main);
+
+        var side = new VBoxContainer { CustomMinimumSize = new Vector2(330, 0) };
+        side.AddThemeConstantOverride("separation", 0);
+        var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+        buttons.AddThemeConstantOverride("separation", 8);
+        if (_sheet.IsOwn)
         {
-            var box = Markable(items + i, BoxColor);
-            box.AddChild(Text($"{skill.Skill}", MediumText));
-            return box;
-        }));
-        AddBoxes(column, "Weapons", _sheet.Ranks.Where(rank => rank.Value != WeaponRank.None)
-            .Select(rank =>
-            {
-                var line = new HBoxContainer();
-                line.AddThemeConstantOverride("separation", 6);
-                line.AddChild(Text($"{rank.Key}", MediumText));
-                line.AddChild(RankOf(rank.Value));
-                return Box(line);
-            }));
-        AddBoxes(column, "Holy blood", _sheet.Unit.Character.HolyBlood
-            .Select(blood => Box(Text($"{blood.Bloodline}, {(blood.IsMajor ? "major" : "minor")}", MediumText))));
+            buttons.AddChild(HeaderButton("<", () => Jump(-1)));
+            buttons.AddChild(HeaderButton(">", () => Jump(1)));
+        }
+
+        buttons.AddChild(HeaderButton("Back", _close));
+        side.AddChild(buttons);
+        side.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        AddRelations(side);
+        line.AddChild(side);
+        return line;
+
+        static Control HeaderButton(string text, Action pressed)
+        {
+            var button = StyledButton(text, pressed);
+            button.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+            button.CustomMinimumSize = new Vector2(56, 0);
+            return button;
+        }
+    }
+
+    private void AddRelations(VBoxContainer column)
+    {
         column.AddChild(Line("Gold", $"{_sheet.Unit.Gold}"));
         column.AddChild(_sheet.CommanderId is { } commander
             ? Line("Leader", NameOf(commander))
-            : Line("Leadership", _sheet.LeadershipStars == 0 ? Text("None", MediumText) : new StarRow(_sheet.LeadershipStars)));
+            : Line("Leadership", _sheet.LeadershipStars == 0 ? Text("None", WindowStyle.SmallText) : new StarRow(_sheet.LeadershipStars)));
         if (_sheet.IsOwn)
         {
             column.AddChild(Line("Lover", NameOf(_sheet.LoverId)));
@@ -283,69 +379,164 @@ public partial class UnitSheetScreen : GameWindow
             column.AddChild(Line("Army", name is null ? side : $"{name}, {side.ToLowerInvariant()}"));
         }
 
-        return column;
-
         string NameOf(int? character) => character is { } id ? Names.Of(_session.CharacterOf(id)) : "None";
     }
 
-    private static void AddBoxes(VBoxContainer column, string title, IEnumerable<Control> boxes)
+    private static string StatusOf(UnitSheet sheet) => sheet.StatusTurnsLeft switch
+    {
+        null => $"{sheet.Unit.Status}",
+        1 => $"{sheet.Unit.Status}, 1 turn",
+        var turns => $"{sheet.Unit.Status}, {turns} turns",
+    };
+
+    private VBoxContainer StatColumn()
+    {
+        var column = Column(StatWidth);
+        foreach (var (name, value) in _session.StatsOf(_sheet.Unit))
+        {
+            var line = Line(name, $"{value.Base}");
+            _stats.Add(line);
+            var bonus = Styled(value.Bonus == 0 ? "" : $"{value.Bonus:+0;-0}", WindowStyle.SmallText, value.Bonus < 0 ? WindowStyle.Problem : WindowStyle.Gain);
+            bonus.CustomMinimumSize = new Vector2(44, 0);
+            line.AddChild(bonus);
+            column.AddChild(line);
+        }
+
+        return column;
+    }
+
+    private VBoxContainer ItemColumn()
+    {
+        var column = Column(ItemWidth);
+        for (var i = 0; i < _sheet.Items.Length; i++)
+        {
+            column.AddChild(RowOf(_sheet.Items[i], i));
+        }
+
+        if (_sheet.Items.IsEmpty)
+        {
+            column.AddChild(Styled("Carries nothing", WindowStyle.SmallText, WindowStyle.Dim));
+        }
+
+        return column;
+    }
+
+    private PixelPanel RowOf(SheetItem item, int index)
+    {
+        var row = Markable(index);
+        var line = new HBoxContainer { Modulate = item.CanUse ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow) };
+        line.AddThemeConstantOverride("separation", 8);
+        var mark = Styled(item.IsEquipped ? EquippedMark : "", WindowStyle.SmallText, WindowStyle.Dim);
+        mark.CustomMinimumSize = new Vector2(16, 0);
+        line.AddChild(mark);
+        var name = Text(Names.Of(item.Carried.Item), WindowStyle.SmallText);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        line.AddChild(name);
+        line.AddChild(item.IsDrop
+            ? Styled("Drops it", WindowStyle.SmallText, WindowStyle.Gain)
+            : Styled(UsesOf(item) ?? "", WindowStyle.SmallText, WindowStyle.Dim));
+        Put(row, line);
+        return row;
+    }
+
+    private VBoxContainer OtherColumn()
+    {
+        var column = Column(OtherWidth);
+        column.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        column.AddThemeConstantOverride("separation", 8);
+        var items = _sheet.Items.Length;
+        AddBoxes(column, "Skills", _sheet.Skills.Select((skill, i) =>
+        {
+            var box = Markable(items + i);
+            Put(box, Text($"{skill.Skill}", WindowStyle.SmallText));
+            return box;
+        }), hasMarks: true);
+        AddBoxes(column, "Weapons", _sheet.Ranks.Where(rank => rank.Value != WeaponRank.None)
+            .Select(rank => Together(Text($"{rank.Key}", WindowStyle.SmallText), RankOf(rank.Value))), hasMarks: false);
+        AddBoxes(column, "Holy blood", _sheet.Unit.Character.HolyBlood.Select<HolyBlood, Control>(blood =>
+        {
+            var name = Text($"{blood.Bloodline}, {(blood.IsMajor ? "major" : "minor")}", WindowStyle.SmallText);
+            // As wide as what the hand takes, so that all the names start at the same place. A larger crest goes on to the left.
+            var place = new Control { CustomMinimumSize = new Vector2(CrestSize, 0), MouseFilter = MouseFilterEnum.Ignore };
+            if (blood.Bloodline != HolyBloodline.Loptous)
+            {
+                var crest = new BloodCrest(blood.Bloodline) { GrowHorizontal = GrowDirection.Begin, GrowVertical = GrowDirection.Both };
+                crest.SetAnchorsPreset(LayoutPreset.CenterRight);
+                place.AddChild(crest);
+            }
+
+            return Together(place, name);
+        }), hasMarks: true, _sheet.Unit.Character.HolyBlood.Count > 0 ? CrestSize : BoxHeight);
+        return column;
+
+        static HBoxContainer Together(Control left, Control right)
+        {
+            var line = new HBoxContainer();
+            line.AddThemeConstantOverride("separation", 6);
+            line.AddChild(left);
+            line.AddChild(right);
+            return line;
+        }
+    }
+
+    /// <param name="hasMarks">Whether each one has room at its left for the hand or a crest. Otherwise all of them leave it together.</param>
+    private static void AddBoxes(VBoxContainer column, string title, IEnumerable<Control> boxes, bool hasMarks, int height = BoxHeight)
     {
         var line = new HBoxContainer();
-        var name = Text(title, MediumText, Dim);
-        name.CustomMinimumSize = new Vector2(120, 0);
-        name.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        line.AddThemeConstantOverride("separation", 0);
+        var name = Styled(title, WindowStyle.SmallText, WindowStyle.Dim);
+        name.CustomMinimumSize = new Vector2(122, height);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        // A crest can be higher than the rest, and there are never many.
+        name.SizeFlagsVertical = height == CrestSize ? SizeFlags.Fill : SizeFlags.ShrinkBegin;
         line.AddChild(name);
-        var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        flow.AddThemeConstantOverride("h_separation", 6);
-        flow.AddThemeConstantOverride("v_separation", 4);
+        var flow = new HFlowContainer();
+        flow.AddThemeConstantOverride("h_separation", 14);
+        flow.AddThemeConstantOverride("v_separation", 0);
         foreach (var box in boxes)
         {
+            box.CustomMinimumSize = box.CustomMinimumSize with { Y = height };
             flow.AddChild(box);
         }
 
         if (flow.GetChildCount() == 0)
         {
-            flow.AddChild(Text("None", MediumText));
+            var none = Text("None", WindowStyle.SmallText);
+            none.CustomMinimumSize = new Vector2(0, height);
+            none.VerticalAlignment = VerticalAlignment.Center;
+            flow.AddChild(none);
+            hasMarks = false;
         }
 
-        line.AddChild(flow);
+        var place = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        place.AddThemeConstantOverride("margin_left", hasMarks ? 0 : WindowStyle.RowStart);
+        place.AddChild(flow);
+        line.AddChild(place);
         column.AddChild(line);
     }
 
     /// <summary>A star is what major holy blood gives, or what a holy weapon asks for.</summary>
-    private static Control RankOf(WeaponRank rank) => rank == WeaponRank.Holy ? new StarRow(1) : Text($"{rank}", MediumText);
-
-    private static PanelContainer Box(Control content)
-    {
-        var box = new PanelContainer();
-        box.AddThemeStyleboxOverride("panel", BoxStyle(BoxColor));
-        box.AddChild(content);
-        return box;
-    }
-
-    private static StyleBoxFlat BoxStyle(Color color)
-    {
-        var style = new StyleBoxFlat { BgColor = color };
-        style.SetCornerRadiusAll(4);
-        style.ContentMarginLeft = style.ContentMarginRight = 10;
-        return style;
-    }
+    private static Control RankOf(WeaponRank rank) => rank == WeaponRank.Holy ? new StarRow(1) : Text($"{rank}", WindowStyle.SmallText);
 
     /// <summary>Something that has details.</summary>
-    private PanelContainer Markable(int index, Color color)
+    private PixelPanel Markable(int index)
     {
-        var style = BoxStyle(color);
-        _marks.Add((style, color));
-        var box = new PanelContainer();
-        box.AddThemeStyleboxOverride("panel", style);
-        box.GuiInput += input =>
+        var row = new PixelPanel { ThemeTypeVariation = WindowStyle.Row, TextureFilter = TextureFilterEnum.Nearest };
+        _marks.Add(row);
+        row.GuiInput += input =>
         {
             if ((input is InputEventMouseMotion && index != Selected) || IsClick(input))
             {
                 Select(index);
             }
         };
-        return box;
+        return row;
+    }
+
+    private static void Put(PixelPanel row, Control content)
+    {
+        content.TextureFilter = TextureFilterEnum.Linear;
+        row.AddChild(content);
     }
 
     private void Select(int index)
@@ -358,7 +549,7 @@ public partial class UnitSheetScreen : GameWindow
         Selected = index;
         for (var i = 0; i < _marks.Count; i++)
         {
-            _marks[i].Style.BgColor = i == index ? Highlight : _marks[i].Color;
+            _marks[i].ThemeTypeVariation = i == index ? WindowStyle.MarkedRow : WindowStyle.Row;
         }
 
         Empty(_details);
@@ -369,68 +560,80 @@ public partial class UnitSheetScreen : GameWindow
         else if (index < _marks.Count)
         {
             var skill = _sheet.Skills[index - _sheet.Items.Length];
-            _details.AddChild(Text($"{skill.Skill}", MediumText));
-            AddDescription(_session.DescriptionOf(skill.Skill));
-            _details.AddChild(Text(skill.IsPersonal ? "Personal skill" : $"Skill of its class, {Names.Of(_sheet.Unit.Class)}", MediumText, Dim));
+            AddDetails(
+                $"{skill.Skill}",
+                _session.DescriptionOf(skill.Skill),
+                Styled(skill.IsPersonal ? "Personal skill" : $"Skill of its class, {Names.Of(_sheet.Unit.Class)}", WindowStyle.SmallText, WindowStyle.Dim));
         }
     }
 
-    private void AddDescription(string? text)
+    private void AddDetails(string name, string? description, Control last)
     {
-        if (text is not null)
+        Add(Text(name, WindowStyle.SmallText), DetailHeight);
+        Add(description is null ? new Control { MouseFilter = MouseFilterEnum.Ignore } : Text(description, WindowStyle.SmallText), DetailHeight);
+        Add(last, LastDetailHeight);
+
+        void Add(Control line, float height)
         {
-            _details.AddChild(Text(text, MediumText));
+            line.CustomMinimumSize = new Vector2(0, height);
+            if (line is Label label)
+            {
+                label.VerticalAlignment = VerticalAlignment.Center;
+            }
+
+            _details.AddChild(line);
         }
     }
 
     private void ShowDetails(SheetItem shown)
     {
         var item = shown.Carried.Item;
-        _details.AddChild(Text(Names.Of(item) + (shown.CanUse ? "" : " (cannot use it now)"), MediumText));
-        AddDescription(Names.DescriptionOf(item));
         var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 8);
-        if (item.Weapon is { } weapon)
-        {
-            Add($"{weapon.Type}", RankOf(item.Rank));
-            if (item.EquipmentType == EquipmentType.Weapon)
-            {
-                AddText("Might", $"{weapon.Might}");
-                AddText("Hit", $"{weapon.Accuracy}");
-                AddText("Range", RangeOf(weapon));
-                AddText("Weight", $"{weapon.Weight}");
-            }
-        }
-
-        if (UsesOf(shown) is { } uses)
-        {
-            AddText("Uses", uses);
-        }
-
-        if (shown.Kills is { } kills && item.EquipmentType == EquipmentType.Weapon)
-        {
-            AddText("Kills", $"{kills}");
-        }
-
+        line.AddThemeConstantOverride("separation", FieldSeparation);
+        var isWeapon = item.EquipmentType == EquipmentType.Weapon;
+        var (type, rank) = item.Weapon is { } used ? ($"{used.Type}", RankOf(item.Rank)) : ("", null);
+        Add(type, rank, StarRow.WidthOf(1) * PixelGrid.UnitOf(this), Enum.GetValues<WeaponType>().Max(name => WidthOf($"{name}")));
+        AddText("Might", isWeapon ? $"{item.Weapon!.Might}" : null, WidestCount);
+        AddText("Hit", isWeapon ? $"{item.Weapon!.Accuracy}" : null, WidestCount);
+        AddText("Range", isWeapon ? RangeOf(item.Weapon!) : null, WidestRange);
+        AddText("Weight", isWeapon ? $"{item.Weapon!.Weight}" : null, WidestWeight);
+        AddText("Uses", UsesOf(shown), WidestUses);
+        AddText("Kills", isWeapon && shown.Kills is { } kills ? $"{kills}" : null, WidestCount);
         if (item.Skills.Count > 0)
         {
-            AddText("Gives", string.Join(", ", item.Skills));
+            AddText("Gives", string.Join(", ", item.Skills), "");
         }
 
-        _details.AddChild(line);
+        AddDetails(Names.Of(item) + (shown.CanUse ? "" : " (cannot use it now)"), Names.DescriptionOf(item), line);
 
-        void AddText(string name, string value) => Add(name, Text(value, MediumText));
+        void AddText(string name, string? value, string widest) =>
+            Add(name, value is null ? null : Text(value, WindowStyle.SmallText), WidthOf(widest), WidthOf(name));
 
-        void Add(string name, Control value)
+        // What an item does not have leaves its place empty.
+        void Add(string name, Control? value, float width, float nameWidth)
         {
-            if (line.GetChildCount() > 0)
+            if (value is null)
             {
-                line.AddChild(new Control { CustomMinimumSize = new Vector2(16, 0), MouseFilter = MouseFilterEnum.Ignore });
+                line.AddChild(new Control
+                {
+                    CustomMinimumSize = new Vector2(nameWidth + ValueSeparation + width, 0),
+                    MouseFilter = MouseFilterEnum.Ignore,
+                });
+                return;
             }
 
-            line.AddChild(Text(name, MediumText, Dim));
-            line.AddChild(value);
+            var field = new HBoxContainer();
+            field.AddThemeConstantOverride("separation", ValueSeparation);
+            var title = Styled(name, WindowStyle.SmallText, WindowStyle.Dim);
+            title.CustomMinimumSize = new Vector2(nameWidth, 0);
+            field.AddChild(title);
+            value.CustomMinimumSize = value.CustomMinimumSize with { X = width };
+            field.AddChild(value);
+            line.AddChild(field);
         }
+
+        static float WidthOf(string text) =>
+            Mathf.Ceil(LabelText.FontFor(text).GetStringSize(text, fontSize: WindowStyle.SmallText).X);
     }
 
     private static VBoxContainer Column(int width)
@@ -440,12 +643,13 @@ public partial class UnitSheetScreen : GameWindow
         return column;
     }
 
-    private static HBoxContainer Line(string name, string value) => Line(name, Text(value, MediumText));
+    private static HBoxContainer Line(string name, string value) => Line(name, Text(value, WindowStyle.SmallText));
 
     private static HBoxContainer Line(string name, Control value)
     {
-        var line = new HBoxContainer();
-        var left = Text(name, MediumText, Dim);
+        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, LineHeight) };
+        line.AddThemeConstantOverride("separation", 10);
+        var left = Styled(name, WindowStyle.SmallText, WindowStyle.Dim);
         left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(left);
         line.AddChild(value);
@@ -456,8 +660,8 @@ public partial class UnitSheetScreen : GameWindow
     {
         var box = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         box.AddThemeConstantOverride("separation", 0);
-        box.AddChild(Text(name, SmallText, Dim));
-        box.AddChild(Text(value, LargeText));
+        box.AddChild(Styled(name, WindowStyle.SmallText, WindowStyle.Dim));
+        box.AddChild(Text(value, WindowStyle.LargeText));
         return box;
     }
 

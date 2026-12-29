@@ -50,6 +50,7 @@ public sealed record ScreenData(
             && Pictures.All(picture => picture is { Name.Length: > 0, Columns: not null, Rows: not null }
                 && picture.Columns.Concat(picture.Rows).All(part => part is { First: >= 0, Size: > 0 } && part.Last >= part.First)),
             "A picture has no name, or a part that repeats without a size.");
+        Require(Pictures.DistinctBy(picture => picture.Name).Count() == Pictures.Length, "Two pictures have the same name.");
         Require(
             Screens is { Length: > 0 }
             && Screens.All(screen => screen is { Name.Length: > 0, Layers.Length: > 0, Shade: not null }
@@ -112,7 +113,7 @@ public sealed record ScreenPoint([property: JsonRequired] int X, [property: Json
 /// <summary>Where the page of holy blood has each bloodline, and how fast the glints of a unit that has it go. The places are those of the screen.</summary>
 /// <param name="Crest">Null for Loptous, whose crest is only in the page of who has all of its blood.</param>
 /// <param name="GlintTicks">How long each of its pictures lasts, in frames of the original. The first one lasts <paramref name="GlintPause"/> after each round.</param>
-/// <param name="MajorGlint">Of the second one, for who has all of the blood.</param>
+/// <param name="MajorGlint">Of the second one, for who has all of the blood. It has no pause.</param>
 public sealed record BloodMark(
     [property: JsonRequired] HolyBloodline Bloodline,
     ScreenPoint? Crest,

@@ -15,8 +15,8 @@ public partial class GameWindow : PixelPanel
     protected const int MediumText = 22;
     protected const int LargeText = 24;
 
-    private const int EdgeWidth = 4;
     private const int PictureScale = 3;
+    protected const int PictureSize = MapFrame.TileSize * PictureScale;
     private const int Corner = 6;
 
     protected static readonly Color Dim = new(0.76f, 0.78f, 0.85f);
@@ -26,23 +26,11 @@ public partial class GameWindow : PixelPanel
     private Func<WindowStyle, Theme>? _look;
 
     protected GameWindow()
-        : this(null)
-    {
-    }
-
-    /// <param name="side">Paints the top edge with the color of a side. Only for a window without the look of the original.</param>
-    protected GameWindow(Allegiance? side)
     {
         var style = new StyleBoxFlat { BgColor = new Color(0.05f, 0.06f, 0.1f, 0.92f) };
         style.SetCornerRadiusAll(Corner);
         style.SetContentMarginAll(12);
         style.ContentMarginLeft = style.ContentMarginRight = 16;
-        if (side is { } color)
-        {
-            style.BorderWidthTop = EdgeWidth;
-            style.BorderColor = ColorOf(color);
-        }
-
         AddThemeStyleboxOverride("panel", style);
         AddChild(Lines);
     }
@@ -117,14 +105,6 @@ public partial class GameWindow : PixelPanel
     protected virtual void FitPixels(float pixel)
     {
     }
-
-    private static Color ColorOf(Allegiance side) => side switch
-    {
-        Allegiance.Own => new Color(0.29f, 0.42f, 1),
-        Allegiance.Enemy => new Color(0.82f, 0.29f, 0.18f),
-        Allegiance.Allied => new Color(0.22f, 0.61f, 0.29f),
-        _ => new Color(0.75f, 0.7f, 0.2f),
-    };
 
     /// <summary>
     /// Puts the window next to a tile and inside the screen. It goes to the side with more room, or to the other one if
@@ -295,8 +275,7 @@ public partial class GameWindow : PixelPanel
     /// <summary>The unit stands on a tile at the bottom, because the tall ones also take the tile above.</summary>
     protected static Control PlaceFor(MapUnit picture)
     {
-        const int size = MapFrame.TileSize * PictureScale;
-        var place = new Control { CustomMinimumSize = new Vector2(size + 16, 0), MouseFilter = MouseFilterEnum.Ignore };
+        var place = new Control { CustomMinimumSize = new Vector2(PictureSize + 16, 0), MouseFilter = MouseFilterEnum.Ignore };
         var tile = new Node2D
         {
             Position = new Vector2(8, 26),
