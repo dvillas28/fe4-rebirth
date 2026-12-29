@@ -34,6 +34,7 @@ echo "== Game"
 [[ -f extracted/chapters/prologue-events.json ]] || fail "no extracted events. Run the extractor again, as the README says."
 [[ -f extracted/chapters/prologue-dialogue.json ]] || fail "no extracted conversations. Run the extractor again, as the README says."
 [[ -f extracted/backdrops/backdrops.json ]] || fail "no extracted backdrops. Run the extractor again, as the README says."
+[[ -f extracted/windows/windows.json && -f extracted/icons/icons.json ]] || fail "no extracted windows and icons. Run the extractor again, as the README says."
 [[ -f extracted/castle-seats.json ]] || fail "no extracted seats of the castle. Run the extractor again, as the README says."
 
 tools/check_game.py || fail "the game."

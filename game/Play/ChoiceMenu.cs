@@ -1,3 +1,4 @@
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -22,12 +23,12 @@ public sealed record Choice(
 public partial class ChoiceMenu : GameWindow
 {
     // As many as fit in the lowest screen, with room for the reason.
-    private const int VisibleRows = 14;
+    private const int VisibleRows = 13;
 
     // Enough for what the options say, so that the arrows do not move when it changes.
-    private const int ChangeableWidth = 130;
+    private const int ChangeableWidth = 170;
 
-    private readonly List<(PanelContainer Row, StyleBoxFlat Style)> _rows = [];
+    private readonly List<PixelPanel> _rows = [];
     private readonly IReadOnlyList<Choice> _choices;
     private readonly Label? _problem;
     private readonly VBoxContainer _list = new();
@@ -43,13 +44,14 @@ public partial class ChoiceMenu : GameWindow
     public ChoiceMenu(IReadOnlyList<Choice> choices, int selected = 0, string? question = null, Control? above = null)
         : base(null)
     {
+        SetLook(WindowLook.Menu);
         _choices = choices;
         CustomMinimumSize = new Vector2(180, 0);
         Lines.AddThemeConstantOverride("separation", 0);
         _list.AddThemeConstantOverride("separation", 0);
         if (question is not null)
         {
-            Lines.AddChild(Text(question, color: ProblemColor));
+            Lines.AddChild(StyledText(question, WindowStyle.Problem));
         }
 
         if (above is not null)
@@ -65,7 +67,6 @@ public partial class ChoiceMenu : GameWindow
         if (choices.Count > VisibleRows)
         {
             _scroll = Scrolling(_list);
-            _scroll.CustomMinimumSize = new Vector2(0, VisibleRows * _rows[0].Row.GetCombinedMinimumSize().Y);
             Lines.AddChild(_scroll);
         }
         else
@@ -75,14 +76,14 @@ public partial class ChoiceMenu : GameWindow
 
         if (choices.Any(choice => choice.Reason is not null))
         {
-            _problem = Text(" ", color: ProblemColor);
+            _problem = StyledText(" ", WindowStyle.Problem);
             // A fallback font can change both dimensions. Reserve enough space for every reason.
             var size = Vector2.Zero;
             foreach (var choice in choices)
             {
                 if (choice.Reason is { } reason)
                 {
-                    size = size.Max(LabelText.FontFor(reason).GetStringSize(reason, fontSize: SmallText));
+                    size = size.Max(LabelText.FontFor(reason).GetStringSize(reason, fontSize: WindowStyle.SmallText));
                 }
             }
 
@@ -136,26 +137,39 @@ public partial class ChoiceMenu : GameWindow
     /// <summary>Marks the next choice, down with 1 and up with -1, and around at the ends.</summary>
     public void Move(int step) => Select(Mathf.PosMod(Selected + step, _choices.Count));
 
+    public override void _Ready()
+    {
+        // Only now do the rows have the height of the style.
+        if (_scroll is not null)
+        {
+            _scroll.CustomMinimumSize = new Vector2(0, VisibleRows * _rows.Max(row => row.GetCombinedMinimumSize().Y));
+        }
+    }
+
+    private static Label StyledText(string text, string style)
+    {
+        var label = Text(text, WindowStyle.SmallText);
+        label.ThemeTypeVariation = style;
+        return label;
+    }
+
     private void AddRow(int index)
     {
         var choice = _choices[index];
-        var style = new StyleBoxFlat { BgColor = Colors.Transparent };
-        style.SetCornerRadiusAll(4);
-        style.ContentMarginLeft = style.ContentMarginRight = 12;
-        style.ContentMarginTop = style.ContentMarginBottom = 4;
-        var row = new PanelContainer();
-        row.AddThemeStyleboxOverride("panel", style);
-        var line = Pair(choice.Text, choice.Detail ?? "", Dim);
+        var row = new PixelPanel { ThemeTypeVariation = WindowStyle.Row, TextureFilter = TextureFilterEnum.Nearest };
+        var line = Pair(choice.Text, choice.Detail ?? "", size: WindowStyle.LargeText);
+        line.TextureFilter = TextureFilterEnum.Linear;
+        line.GetChild<Label>(1).ThemeTypeVariation = WindowStyle.Dim;
         if (choice.Change is not null)
         {
             AddArrows(index, line);
         }
 
-        line.Modulate = choice.Reason is null ? Colors.White : new Color(1, 1, 1, 0.4f);
+        line.Modulate = choice.Reason is null ? Colors.White : new Color(1, 1, 1, 0.6f);
         row.AddChild(line);
         row.GuiInput += input => ReadMouse(index, row, input);
         _list.AddChild(row);
-        _rows.Add((row, style));
+        _rows.Add(row);
     }
 
     /// <summary>Puts the detail between two arrows for the mouse.</summary>
@@ -175,7 +189,7 @@ public partial class ChoiceMenu : GameWindow
         Label Arrow(string text, int step)
         {
             // The row still has to know that the mouse is over it.
-            var arrow = Text(text);
+            var arrow = Text(text, WindowStyle.LargeText);
             (arrow.MouseFilter, arrow.CustomMinimumSize) = (MouseFilterEnum.Pass, new Vector2(32, 0));
             arrow.HorizontalAlignment = HorizontalAlignment.Center;
             arrow.GuiInput += input =>
@@ -191,7 +205,7 @@ public partial class ChoiceMenu : GameWindow
         }
     }
 
-    private void ReadMouse(int index, PanelContainer row, InputEvent input)
+    private void ReadMouse(int index, PixelPanel row, InputEvent input)
     {
         if (input is InputEventMouseMotion && index != Selected && !IsBehind)
         {
@@ -216,7 +230,7 @@ public partial class ChoiceMenu : GameWindow
         Selected = index;
         for (var i = 0; i < _rows.Count; i++)
         {
-            _rows[i].Style.BgColor = i == index ? Highlight : Colors.Transparent;
+            _rows[i].ThemeTypeVariation = i == index ? WindowStyle.MarkedRow : WindowStyle.Row;
         }
 
         if (_scroll is not null)

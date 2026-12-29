@@ -1,29 +1,51 @@
 using Fe4.Core.Battle;
+using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Map;
 
-/// <summary>Tells who is under the cursor. It stays on the other side of the screen.</summary>
-public partial class UnitPanel : PanelContainer
+/// <summary>Tells who is under the cursor, in the color of its side. It stays on the other side of the screen.</summary>
+public partial class UnitPanel : GameWindow
 {
-    private const int DistanceToEdge = 16;
+    private const int NameSize = 26;
+    private const int MinWidth = 260;
+
+    private readonly Label _name = Text("", NameSize);
+    private readonly Label _class = Text("", WindowStyle.SmallText);
+    private readonly Label _level = Text("", WindowStyle.SmallText);
+    private readonly Label _hp = Text("", WindowStyle.SmallText);
 
     private MapUnits _units = null!;
     private MapCursor _cursor = null!;
     private MapCamera _camera = null!;
-    private BattleUnit? _shown;
+    private Func<BattleUnit, Allegiance> _sideOf = null!;
+    private (BattleUnit Unit, Allegiance Side)? _shown;
+
+    public UnitPanel()
+    {
+        CustomMinimumSize = new Vector2(MinWidth, 0);
+        var numbers = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        numbers.AddThemeConstantOverride("separation", 24);
+        numbers.AddChild(_level);
+        numbers.AddChild(_hp);
+        foreach (var line in new Control[] { _name, _class, numbers })
+        {
+            Lines.AddChild(line);
+        }
+
+        // The map goes on having the mouse.
+        MouseFilter = Lines.MouseFilter = MouseFilterEnum.Ignore;
+    }
 
     /// <summary>Hidden while something else needs the screen.</summary>
     public bool IsHeld { get; set; }
 
-    public void Start(MapUnits units, MapCursor cursor, MapCamera camera)
-    {
-        _units = units;
-        _cursor = cursor;
-        _camera = camera;
-    }
+    /// <param name="sideOf">Tells the side of a unit.</param>
+    public void Start(MapUnits units, MapCursor cursor, MapCamera camera, Func<BattleUnit, Allegiance> sideOf) =>
+        (_units, _cursor, _camera, _sideOf) = (units, cursor, camera, sideOf);
 
     public override void _Process(double delta)
     {
@@ -40,23 +62,23 @@ public partial class UnitPanel : PanelContainer
             return;
         }
 
-        if (unit != _shown)
+        var shown = (unit, _sideOf(unit));
+        if (shown != _shown)
         {
             Write(unit);
-            _shown = unit;
+            SetLook(WindowLook.Unit, shown.Item2);
+            _shown = shown;
         }
 
         var corner = _camera.Frame.IsOnLeft(_cursor.Tile.X) ? LayoutPreset.BottomRight : LayoutPreset.BottomLeft;
-        SetAnchorsAndOffsetsPreset(corner, LayoutPresetMode.Minsize, DistanceToEdge);
+        SetAnchorsAndOffsetsPreset(corner, LayoutPresetMode.Minsize, EdgeDistance);
     }
 
     private void Write(BattleUnit unit)
     {
-        SetLine("Name", Names.Of(unit));
-        SetLine("Class", Names.Of(unit.Class));
-        SetLine("Numbers/Level", $"Lv {unit.Level}");
-        SetLine("Numbers/Hp", $"HP {unit.Hp}/{UnitStats.MaxHp(unit)}");
+        _name.SetGameText(Names.Of(unit));
+        _class.SetGameText(Names.Of(unit.Class));
+        _level.SetGameText($"Lv {unit.Level}");
+        _hp.SetGameText($"HP {unit.Hp}/{UnitStats.MaxHp(unit)}");
     }
-
-    private void SetLine(string line, string text) => GetNode<Label>($"Margin/Lines/{line}").SetGameText(text);
 }

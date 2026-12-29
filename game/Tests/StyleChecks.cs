@@ -1,0 +1,184 @@
+using Fe4.Core.Battle;
+using Fe4.Core.Data;
+using Fe4.Game.Map;
+using Fe4.Game.Menus;
+using Fe4.Game.Play;
+using Fe4.Game.Style;
+using Godot;
+
+namespace Fe4.Game.Tests;
+
+/// <summary>The windows with the look of the original.</summary>
+public partial class InputCheck
+{
+    // 16:9, 21:9, a phone's, one with less room at the sides, and some that Godot must scale by a fraction.
+    private static readonly Vector2I[] StyleSizes =
+        [new(1280, 720), new(1680, 720), new(844, 390), new(1024, 768), new(1366, 768), new(1511, 647), new(2400, 1080)];
+
+    /// <summary>Each pixel of the pictures takes a whole number of the screen's, and starts on one, wherever the window is.</summary>
+    private async Task CheckPixels()
+    {
+        await OpenGame();
+        await new Keyboard(this).OpenMapMenu();
+        var menu = OpenedMenu;
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            Check(await DrawnAfter(menu, () => { }) == 0, "Nothing has changed");
+            foreach (var place in new Vector2[] { new(100, 100), new(33.3f, 71.7f) })
+            {
+                menu.Position = place;
+                var grid = PixelGrid.Of(menu, new Rect2(Vector2.Zero, menu.Size));
+                var toScreen = GetViewport().GetFinalTransform() * menu.GetGlobalTransformWithCanvas();
+                var pixels = toScreen * grid.ToItem;
+                Check(
+                    pixels.X.IsEqualApprox(new Vector2(grid.Scale, 0)) && pixels.Y.IsEqualApprox(new Vector2(0, grid.Scale)),
+                    $"A pixel takes {pixels.X} and {pixels.Y} in {size}");
+                Check((pixels.Origin - pixels.Origin.Round()).Length() < 0.01f, $"The window starts at {pixels.Origin} in {size}");
+                // As alike as a whole number lets it, and never less than one.
+                Check(Math.Abs(grid.Scale - PixelGrid.PixelSize * toScreen.Scale.X) <= 0.5f && grid.Scale >= 1);
+                Check(((grid.Size * grid.Scale) - toScreen.Scale * menu.Size).Abs() is { X: <= 1, Y: <= 1 });
+            }
+
+            // In the place where the original's pixels were, they would not be on the screen's any more.
+            Check(await DrawnAfter(menu, () => menu.Position += new Vector2(0.4f, 0)) > 0);
+        }
+
+        // Counts how many times it is drawn again.
+        async Task<int> DrawnAfter(CanvasItem item, Action change)
+        {
+            var times = 0;
+            void Count() => times++;
+            item.Draw += Count;
+            change();
+            await Frames(3);
+            item.Draw -= Count;
+            return times;
+        }
+    }
+
+    /// <summary>In every size, and with the names in both languages, the windows fit in the screen and the texts in the windows.</summary>
+    private async Task CheckStyledWindows()
+    {
+        foreach (var isJapanese in new[] { false, true })
+        {
+            foreach (var size in StyleSizes)
+            {
+                GetWindow().Size = size;
+                DeleteSettings();
+                await OpenGame();
+                var state = isJapanese ? InJapanese(_map.Battle.State) : _map.Battle.State;
+                Restart(state);
+                await CheckStyledMap(state, $"{size}, {(isJapanese ? "Japanese" : "English")}");
+            }
+        }
+
+        // The title has the same menus.
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await OpenTitle();
+            await Frames(2);
+            CheckStyled(Screens.Title!.Menu, $"title, {size}");
+            await new Keyboard(this).ChooseInTitle("Options");
+            await Frames(2);
+            CheckStyled(Screens.Title!.Menu, $"options in the title, {size}");
+        }
+    }
+
+    private async Task CheckStyledMap(BattleState state, string where)
+    {
+        var keyboard = new Keyboard(this);
+        _map.Cursor.PlaceAt(Sigurd);
+        await Frames(3);
+        CheckStyled(_map.Panel, $"unit, {where}");
+        Check(_map.Panel.Theme == ThemeOf(Allegiance.Own));
+        _map.Cursor.PlaceAt(Barbarian);
+        await Frames(3);
+        CheckStyled(_map.Panel, $"enemy, {where}");
+        Check(_map.Panel.Theme == ThemeOf(Allegiance.Enemy));
+
+        await keyboard.Choose(Sigurd);
+        await keyboard.Choose(Sigurd);
+        await UntilReady();
+        CheckAllStyled($"menu of the unit, {where}", 1);
+        // With what each weapon gives.
+        await keyboard.ChooseOption("Equip");
+        CheckAllStyled($"weapons, {where}", 2);
+        await keyboard.Back();
+        await keyboard.Back();
+        await keyboard.Back();
+
+        await keyboard.OpenMapMenu();
+        CheckAllStyled($"menu of the map, {where}", 1);
+        await keyboard.ChooseOption("Options");
+        CheckAllStyled($"options, {where}", 1);
+        await keyboard.ChooseOption("Castle");
+        await keyboard.Back();
+        await keyboard.Back();
+
+        // More than the list shows at once.
+        var alec = state.Unit(2);
+        Restart(state.WithUnits(
+        [
+            .. state.Units,
+            .. Enumerable.Range(0, 20).Select(i => Home(alec) with
+            {
+                Id = 1000 + i,
+                Character = alec.Character with { Id = 1000 + i, GenerationId = i + 1 },
+                HasActed = i % 2 == 1,
+            }),
+        ]));
+        await keyboard.Choose(HomeGate);
+        CheckAllStyled($"castle, {where}", 1);
+        await keyboard.Accept();
+        CheckAllStyled($"commands in the castle, {where}", 2);
+
+        Theme ThemeOf(Allegiance side) => Screens.Style!.ThemeOf(WindowLook.Unit, side);
+    }
+
+    private void CheckAllStyled(string where, int count)
+    {
+        var windows = _map.Interface.GetChildren().OfType<GameWindow>().Where(window => window.Visible && window != _map.Panel).ToArray();
+        Check(windows.Length == count, $"{windows.Length} windows in the {where}");
+        foreach (var window in windows)
+        {
+            CheckStyled(window, where);
+        }
+    }
+
+    private void CheckStyled(GameWindow window, string where)
+    {
+        var place = window.GetGlobalRect();
+        Check(GetViewport().GetVisibleRect().Encloses(place), $"The window takes {place} in {where}");
+        var frame = window.GetThemeStylebox("panel");
+        Check(frame is FrameBox, $"No look in {where}");
+        var inside = place.GrowIndividual(
+            -frame.GetMargin(Side.Left), -frame.GetMargin(Side.Top), -frame.GetMargin(Side.Right), -frame.GetMargin(Side.Bottom)).Grow(0.5f);
+        foreach (var label in LabelsIn(window))
+        {
+            var text = label.GetGlobalRect();
+            // Those of a list may be further down, but not to a side.
+            var isInList = window.FindChildren("*", "ScrollContainer", true, false).Any(list => list.IsAncestorOf(label));
+            Check(
+                text.Position.X >= inside.Position.X && text.End.X <= inside.End.X
+                    && (isInList || (text.Position.Y >= inside.Position.Y && text.End.Y <= inside.End.Y)),
+                $"\"{label.Text}\" takes {text}, out of {inside}, in {where}");
+            Check(
+                label.Size.X >= label.GetMinimumSize().X && label.Size.Y >= label.GetMinimumSize().Y && !label.ClipText,
+                $"\"{label.Text}\" is cut in {where}");
+        }
+    }
+
+    /// <summary>As the extractor leaves the names with only the Japanese ROM.</summary>
+    private static BattleState InJapanese(BattleState state) => state.WithUnits(
+    [
+        .. state.Units.Select(unit => unit with
+        {
+            Character = unit.Character with { EnglishName = null },
+            Class = unit.Class with { EnglishName = null },
+            Inventory = [.. unit.Inventory.Select(item => item with { Item = item.Item with { EnglishName = null } })],
+        }),
+    ]);
+}

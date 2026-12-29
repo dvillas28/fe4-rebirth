@@ -10,7 +10,7 @@ public partial class TitleScreen : Control
 {
     public const string Notice = "A fan project, not affiliated with Nintendo or Intelligent Systems.";
 
-    private const int EmblemSize = 310;
+    private const int EmblemSize = 250;
 
     // At the bottom, for the notice and the version.
     private const int NoticeHeight = 34;
@@ -19,7 +19,7 @@ public partial class TitleScreen : Control
     private readonly MapView _view = new();
     private readonly VBoxContainer _content = new() { Alignment = BoxContainer.AlignmentMode.Center };
     // As tall as the main menu with a reason below, so that the emblem stays where it is.
-    private readonly VBoxContainer _menuPlace = new() { CustomMinimumSize = new Vector2(0, 287) };
+    private readonly VBoxContainer _menuPlace = new() { CustomMinimumSize = new Vector2(0, 356) };
     private readonly Label _message = new();
     private readonly Func<SaveSlot?, string?> _play = _ => null;
     private GameSettings _settings = null!;
