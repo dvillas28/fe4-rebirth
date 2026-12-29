@@ -45,6 +45,9 @@ public enum BattleStep
     /// <summary>To confirm the attack.</summary>
     Forecast,
 
+    /// <summary>To cancel the end of the turn, which otherwise comes by itself in a moment.</summary>
+    EndingTurn,
+
     /// <summary>Nothing any more: the battle has ended.</summary>
     Over,
 }
@@ -87,7 +90,12 @@ public partial class BattleControl : Node
     private ControlsScreen? _controls;
     private WeaponWindow? _weaponWindow;
     private ForecastWindow? _forecast;
+    private EndTurnNotice? _endTurnNotice;
     private Action _goBack = () => { };
+
+    // Whether the player has given an order in this turn, and whether they canceled its end. See Release.
+    private bool _hasGivenOrder;
+    private bool _keepsTurn;
 
     // The last unit chosen in this turn, or the last place to which the cursor jumped. See ReadyStops.
     private int? _lastStop;
@@ -153,7 +161,7 @@ public partial class BattleControl : Node
     public void Restart(BattleState state)
     {
         _session.Restart(state);
-        _lastStop = null;
+        (_lastStop, _hasGivenOrder, _keepsTurn) = (null, false, false);
         Release();
     }
 
@@ -212,6 +220,11 @@ public partial class BattleControl : Node
         if (Step == BattleStep.Moving)
         {
             ShowRoute();
+        }
+        else if (Step == BattleStep.EndingTurn && _endTurnNotice!.IsOver(delta))
+        {
+            EndTurn();
+            return;
         }
 
         var x = Pressed("cursor_left", "cursor_right");
@@ -327,6 +340,9 @@ public partial class BattleControl : Node
             case BattleStep.Forecast:
                 Attack();
                 break;
+            case BattleStep.EndingTurn:
+                EndTurn();
+                break;
             case BattleStep.Over:
                 OpenEndMenu();
                 break;
@@ -346,7 +362,7 @@ public partial class BattleControl : Node
                 OpenEndMenu();
                 break;
             default:
-                var isCanceling = Step == BattleStep.Looking || (Step == BattleStep.Menu && _clickMenu is null)
+                var isCanceling = Step is BattleStep.Looking or BattleStep.EndingTurn || (Step == BattleStep.Menu && _clickMenu is null)
                     || (Step == BattleStep.Moving && !IsInCanto);
                 if (Step == BattleStep.Forecast)
                 {
@@ -388,6 +404,7 @@ public partial class BattleControl : Node
             case BattleStep.Sheet:
             case BattleStep.Saves:
             case BattleStep.Controls:
+            case BattleStep.EndingTurn:
                 Cancel();
                 break;
             case BattleStep.Forecast:
@@ -424,7 +441,27 @@ public partial class BattleControl : Node
             return;
         }
 
+        // Not before the first order, so that a turn in which nobody can act does not go by unseen.
+        if (_settings.EndsTurnAlone && _hasGivenOrder && !_keepsTurn
+            && State.Outcome == BattleOutcome.Undecided && !TurnEnd.IsAnyoneLeft(State))
+        {
+            OpenEndTurnNotice();
+            return;
+        }
+
         Enter(State.Outcome == BattleOutcome.Undecided ? BattleStep.Free : BattleStep.Over, () => { });
+    }
+
+    /// <summary>Tells that the turn is about to end. If the player cancels that, only the menu ends it.</summary>
+    private void OpenEndTurnNotice()
+    {
+        _endTurnNotice = new EndTurnNotice(Cancel);
+        _map.Interface.AddChild(_endTurnNotice);
+        Enter(BattleStep.EndingTurn, () =>
+        {
+            _keepsTurn = true;
+            Release();
+        });
     }
 
     private void Choose(Tile tile)
@@ -1403,7 +1440,7 @@ public partial class BattleControl : Node
             order = _session.NextOrder();
         }
 
-        _lastStop = null;
+        (_lastStop, _hasGivenOrder, _keepsTurn) = (null, false, false);
         Release();
     });
 
@@ -1412,6 +1449,7 @@ public partial class BattleControl : Node
     /// <param name="next">What to do after showing what happened.</param>
     private void Send(Order order, Action next) => Run(async () =>
     {
+        _hasGivenOrder = true;
         var before = State;
         await ShowEvents(_session.Execute(order), before, next);
     });
@@ -1511,14 +1549,14 @@ public partial class BattleControl : Node
 
     private void CloseWindows()
     {
-        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet, _saves, _controls })
+        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet, _saves, _controls, _endTurnNotice })
         {
             Close(window);
         }
 
         (_menu, _menuBehind, _weaponWindow, _forecast) = (null, null, null, null);
         (_castle, _town, _sheet, _saves, _controls) = (null, null, null, null, null);
-        _clickMenu = null;
+        (_clickMenu, _endTurnNotice) = (null, null);
         _map.Units.HideGhost();
     }
 
@@ -1539,7 +1577,7 @@ public partial class BattleControl : Node
         _map.Cursor.Visible = step != BattleStep.Busy;
         _map.Cursor.IsSelecting = step is BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast && _choices is not null;
         _map.Panel.IsHeld = !isOnMap;
-        if (isOnMap || step == BattleStep.Over)
+        if (isOnMap || step is BattleStep.EndingTurn or BattleStep.Over)
         {
             // Not while something is shown, because whoever acted inside the castle is still there.
             this.Audio()?.LeaveCastle();
