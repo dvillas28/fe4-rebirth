@@ -38,12 +38,11 @@ public partial class MapCamera : Node
     /// <summary>How many screen pixels Godot draws for each unit of the window. The axes may differ slightly.</summary>
     private Vector2 WindowScale => GetViewport().GetFinalTransform().Scale;
 
-    /// <param name="alwaysFills">See <see cref="MapFrame"/>.</param>
-    public void Start(Node2D map, int width, int height, bool alwaysFills = false)
+    public void Start(Node2D map, int width, int height)
     {
         _map = map;
         var screen = GetWindow().Size;
-        Frame = new MapFrame(width, height, screen.X, screen.Y, alwaysFills);
+        Frame = new MapFrame(width, height, screen.X, screen.Y);
         Apply();
     }
 

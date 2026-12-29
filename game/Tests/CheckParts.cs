@@ -29,6 +29,8 @@ public partial class InputCheck
         ("sheet-style", CheckSheetStylePart),
         ("castle-style", CheckCastleStylePart),
         ("full-screens", CheckFullScreensPart),
+        ("title", CheckTitlePart),
+        ("title-buttons", CheckTitleButtonsPart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -237,6 +239,18 @@ public partial class InputCheck
         await Run(CheckSaveLetters);
         await Run(CheckSword);
         await Run(CheckGameOver);
+    }
+
+    /// <summary>What gets to the menu of the title. It waits as long as the title takes.</summary>
+    private async Task CheckTitleButtonsPart() => await Run(CheckTitleButtons);
+
+    /// <summary>The title, until it has its menu, and what is seen and heard with it.</summary>
+    private async Task CheckTitlePart()
+    {
+        await Run(CheckTitleTimes);
+        await Run(CheckTitleFits);
+        await Run(CheckTitleMusic);
+        await Run(CheckTitleWithoutEnglish);
     }
 
     /// <summary>Losing and winning the prologue.</summary>

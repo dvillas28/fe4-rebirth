@@ -2633,6 +2633,14 @@ public partial class InputCheck : Node
 
     private async Task OpenTitle()
     {
+        await OpenTitleToWatch();
+        Screens.Title!.ShowMenu();
+        await Frames(2);
+    }
+
+    /// <summary>The same, but it is still being put together and has no menu.</summary>
+    private async Task OpenTitleToWatch()
+    {
         foreach (var old in GetChildren())
         {
             old.Free();

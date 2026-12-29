@@ -14,7 +14,7 @@ public partial class GameAudio : Node
         text map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
         exp-start exp-tick stat-gain level-up obtained loss village-gold castle-taken transaction sortie walk march ride gallop flight
         hit ranged fatal no-damage dodge critical skill raid destroyed fire-launch fire-impact valflame-orb valflame-impact
-        heal recover edain-event evans-event
+        heal recover edain-event evans-event title title-intro-end title-name title-fade
         """;
 
     // In seconds. Measured in the original's sound driver, whose volume changes in even steps, one in each of 60 frames.
@@ -186,8 +186,34 @@ public partial class GameAudio : Node
         }
     }
 
-    /// <summary>The title has no music.</summary>
+    /// <summary>The title opens, from the beginning of the game or after a battle. Its song starts again.</summary>
     internal void Title()
+    {
+        PrepareTitle();
+        Theme("title");
+    }
+
+    /// <summary>The title is put together, with the song that the original already has when it does.</summary>
+    /// <param name="start">Where the song starts, in seconds. It appears there little by little.</param>
+    internal void TitleIntro(double start)
+    {
+        PrepareTitle();
+        Theme("title-intro-end");
+        _music.Seek((float)start);
+        _music.VolumeLinear = 0;
+        Level(1);
+    }
+
+    /// <summary>The song of the title ends, if a battle has not put another one.</summary>
+    internal void LeaveTitle()
+    {
+        if (Song is "title" or "title-intro-end")
+        {
+            PrepareTitle();
+        }
+    }
+
+    private void PrepareTitle()
     {
         StopEffects();
         _fade?.Kill();

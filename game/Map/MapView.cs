@@ -23,8 +23,8 @@ public partial class MapView : TileMapLayer
     public void Show(MapData map, string folder)
     {
         var animation = map.Animation;
-        using var still = LoadPicture(folder, "tiles.png", TilesPerRow, MapData.TileCount / TilesPerRow);
-        using var animated = LoadPicture(folder, "animated-tiles.png", animation.FrameCount, animation.Tiles.Length);
+        using var still = LoadStill(folder);
+        using var animated = LoadAnimated(folder, animation);
 
         using var tiles = new TileSet { TileSize = new Vector2I(MapFrame.TileSize, MapFrame.TileSize) };
         using var stillSource = StillSource(still);
@@ -83,6 +83,18 @@ public partial class MapView : TileMapLayer
             SetCell(new Vector2I(x, y), StillTiles, new Vector2I(tile % TilesPerRow, tile / TilesPerRow));
         }
     }
+
+    /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the pictures of a map are not usable.</summary>
+    public static void CheckPictures(MapData map, string folder)
+    {
+        using var still = LoadStill(folder);
+        using var animated = LoadAnimated(folder, map.Animation);
+    }
+
+    private static ImageTexture? LoadStill(string folder) => LoadPicture(folder, "tiles.png", TilesPerRow, MapData.TileCount / TilesPerRow);
+
+    private static ImageTexture? LoadAnimated(string folder, TileAnimation animation) =>
+        LoadPicture(folder, "animated-tiles.png", animation.FrameCount, animation.Tiles.Length);
 
     /// <summary>A map may have no animated tiles, and then there is no picture.</summary>
     private static ImageTexture? LoadPicture(string folder, string file, int columns, int rows) =>

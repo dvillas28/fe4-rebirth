@@ -56,7 +56,7 @@ public partial class InputCheck
         DeleteSaves();
         await OpenTitle();
         var audio = Screens.Sound;
-        Check(audio.Song is null && !audio.Music.Playing);
+        Check(audio.Song == "title" && audio.Music.Playing);
         Check(AudioServer.GetBusIndex("Music") > 0 && AudioServer.GetBusIndex("Effects") > 0);
         Check(audio.Music.Bus == "Music" && audio.Menus.Bus == "Effects");
         Check(TitleText.StartsWith(TitleMenu));
@@ -87,7 +87,7 @@ public partial class InputCheck
         await device.OpenMapMenu();
         await device.ChooseOption("Return to title");
         await Frames(2);
-        Check(audio.Song is null && !audio.Music.Playing && !audio.IsWalking);
+        Check(audio.Song == "title" && audio.Music.Playing && !audio.IsWalking);
         Check(Screens is { Map: null, Title: not null } && Screens.GetChildCount() == 1);
         await device.ChooseInTitle("New game");
         await GoToBattle();
@@ -201,7 +201,7 @@ public partial class InputCheck
         Check(Saves is { IsAsking: true, IsYes: false });
         var sounds = Listen();
         await device.AnswerInSaves(true);
-        Check(sounds.Count(name => name == "save-write") == 1 && Screens.Sound.Song is null);
+        Check(sounds.Count(name => name == "save-write") == 1 && Screens.Sound.Song == "title");
         Check(!Saves.IsAsking && Saves.Selected == 2 && !File.Exists(FileOf(3)));
         Check(TextIn(Saves).EndsWith("Slot 3|Empty|Slot 4|Empty| ") && await File.ReadAllTextAsync(FileOf(2)) == game);
 
