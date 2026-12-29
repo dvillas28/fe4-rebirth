@@ -47,7 +47,7 @@ Aprobó una muestra dentro del juego, en 1280 × 720 y en 844 × 390, y eligió 
 
 ### Que nada se mueva
 
-El pronóstico tiene columnas de ancho fijo, donde cabe el nombre más largo del juego en inglés y en japonés. La línea del arma mide lo mismo con flechas o sin ellas. A los lados cada ventana mide 288 unidades: con más, taparían a un enemigo en el centro de la pantalla.
+El pronóstico tiene columnas de ancho fijo, donde cabe el nombre más largo del juego en inglés y en japonés. La línea del arma mide lo mismo con flechas o sin ellas. A los lados cada ventana mide 288 unidades: con más, taparían a un enemigo en el centro de la pantalla. Dónde van para no tapar a nadie está en [su propio spec](2026-12-29-pronostico-sin-tapar.md).
 
 ### Contraste
 

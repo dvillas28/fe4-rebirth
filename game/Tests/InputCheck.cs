@@ -2607,6 +2607,8 @@ public partial class InputCheck : Node
 
     private static Vector2I VectorOf(Tile tile) => new(tile.X, tile.Y);
 
+    private static Tile TileOf(Vector2I tile) => new(tile.X, tile.Y);
+
     private string MenuText => TextOf<ChoiceMenu>();
 
     private string ForecastText => TextOf<ForecastWindow>();
