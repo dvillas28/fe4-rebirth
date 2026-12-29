@@ -83,6 +83,8 @@ public partial class InputCheck
             await Run(() => CheckAutoEndTurn(device));
         }
 
+        await Run(CheckAutoEndTurnIsSeen);
+        await Run(CheckAutoEndTurnInNextTurns);
         await Run(CheckAutoEndTurnIsTheSame);
         await Run(CheckAutoEndTurnWaits);
         await Run(CheckAutoEndTurnInCastle);

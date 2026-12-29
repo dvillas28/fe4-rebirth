@@ -9,6 +9,9 @@ public partial class EndTurnNotice : GameWindow
     /// <summary>How long it waits, in seconds.</summary>
     public const double Time = 2;
 
+    // Long enough to see it, for whoever was hurrying what the last order did.
+    private const double SeenTime = 0.35;
+
     private const int TopDistance = 90;
 
     private double _passed;
@@ -30,6 +33,9 @@ public partial class EndTurnNotice : GameWindow
         line.AddChild(StyledButton("Cancel", cancel));
         Lines.AddChild(line);
     }
+
+    /// <summary>Whether the player has had time to see it, so that a button is an answer to it.</summary>
+    public bool IsSeen => _passed >= SeenTime;
 
     /// <summary>Whether it has waited enough, with the time that has just passed.</summary>
     public bool IsOver(double delta) => (_passed += delta) >= Time;

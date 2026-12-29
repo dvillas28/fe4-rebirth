@@ -100,12 +100,81 @@ public partial class InputCheck
         }
         else
         {
+            await Seconds(0.5);
             await device.Hurry();
             Check(_map.Battle.Step == BattleStep.Busy);
             await UntilReady();
             Check(_map.Battle.State.Turn == 2);
         }
 
+        DeleteSettings();
+    }
+
+    /// <summary>Whoever presses many times to hurry what the last order did still sees the notice.</summary>
+    private async Task CheckAutoEndTurnIsSeen()
+    {
+        UseAutoEndTurn(true);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        Restart(OnlyLeft(_map.Battle.State, 1));
+        await keyboard.Choose(NoishStart);
+        await keyboard.Choose(NoishEnd);
+        await UntilReady();
+        Check(_map.Battle.Step == BattleStep.Menu && OpenedMenu.SelectedText == "Wait");
+        await Send(PhysicalKey(Key.Enter), true);
+        await Send(PhysicalKey(Key.Enter), false);
+        for (var i = 0; !IsEndingTurn && i < 100; i++)
+        {
+            await Frames(1);
+        }
+
+        await keyboard.Accept();
+        Check(IsEndingTurn && _map.Battle.State.Turn == 1);
+        await Seconds(0.3);
+        await keyboard.Accept();
+        Check(_map.Battle.Step == BattleStep.Busy);
+        await UntilReady();
+        Check(_map.Battle.State.Turn == 2);
+        DeleteSettings();
+    }
+
+    /// <summary>Each turn starts anew: what the player did or canceled in the one before does not count.</summary>
+    private async Task CheckAutoEndTurnInNextTurns()
+    {
+        UseAutoEndTurn(true);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        Restart(OnlyLeft(_map.Battle.State, 1));
+        await ActWithNoish(keyboard);
+        await keyboard.Back();
+        Check(_map.Battle.Step == BattleStep.Free);
+        await EndTurn(keyboard);
+        // Everybody waits where they are. Whoever guards does nothing.
+        foreach (var unit in _map.Battle.State.Units.Where(unit => unit.Army == ChapterData.PlayerArmy && unit.Id != ArdenId).ToArray())
+        {
+            Check(_map.Battle.Step == BattleStep.Free);
+            await keyboard.Choose(VectorOf(unit.Position));
+            await keyboard.Choose(VectorOf(unit.Position));
+            await UntilReady();
+            await keyboard.ChooseOption("Wait");
+            await UntilReady();
+        }
+
+        Check(IsEndingTurn && _map.Battle.State.Turn == 2, "The notice comes in the turn after one that the player kept");
+
+        // Only Arden can act, and he guards. After he acts the turn ends, but the next one waits for an order.
+        await OpenGame();
+        var state = _map.Battle.State;
+        Restart(state.WithUnits(state.Units.Select(unit => unit.Army == ChapterData.PlayerArmy && unit.Id != ArdenId
+            ? unit with { Status = UnitStatus.Sleep, StatusTurnsLeft = 5 } : unit)));
+        await keyboard.Choose(Post);
+        await keyboard.ChooseOption("Wait");
+        await UntilReady();
+        Check(IsEndingTurn);
+        await Seconds(1.5 * EndTurnNotice.Time);
+        await UntilReady();
+        await Seconds(2 * EndTurnNotice.Time);
+        Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State.Turn == 2, "A turn without orders waits after one that had them");
         DeleteSettings();
     }
 
@@ -131,6 +200,7 @@ public partial class InputCheck
             Check(IsEndingTurn == isOn);
             if (isOn)
             {
+                await Seconds(0.5);
                 await keyboard.Accept();
                 await UntilReady();
             }
@@ -282,6 +352,16 @@ public partial class InputCheck
         await keyboard.ChooseInTitle("Continue");
         await GoToBattle();
         Check(_map.Battle.State.Units.Where(unit => unit.Army == ChapterData.PlayerArmy).All(unit => unit.Status == UnitStatus.Sleep));
+        await CheckNothingEnds();
+        // Nor if it is turned on then.
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("Options");
+        await keyboard.ChooseOption("Auto end turn");
+        Check(!GameSettings.Load().EndsTurnAlone);
+        await keyboard.ChooseOption("Auto end turn");
+        Check(GameSettings.Load().EndsTurnAlone);
+        await keyboard.Back();
+        await keyboard.Back();
         await CheckNothingEnds();
 
         // Nor does the turn after one that the player ends.

@@ -19,6 +19,8 @@ El autor decidió lo siguiente el 29 de diciembre de 2026:
 | Cancelar | Con el botón *Cancel*, un clic en el mapa o los botones de volver. Ese turno ya solo se termina desde el menú |
 | Adelantar | Con el botón de aceptar del teclado o del control |
 
+El botón de aceptar no hace nada en los primeros 0,35 segundos, lo mismo que espera el menú del título. Así, quien venía apurando el último combate alcanza a ver el aviso.
+
 Tampoco cuentan quienes no pueden recibir órdenes: los que duermen y los prisioneros. Un guardia que atacó y tiene pendiente su segundo movimiento sí cuenta.
 
 **La ciudad.** Solo la usa quien todavía puede actuar, igual que en el original ([menús del castillo](2026-12-25-menus-del-castillo.md)). Terminar el turno no quita ninguna compra.
@@ -28,7 +30,7 @@ Tampoco cuentan quienes no pueden recibir órdenes: los que duermen y los prisio
 Cada vez que el jugador recuperaría el cursor sin nadie elegido. A ese punto se llega después de mostrar todo lo que causó una orden y de cerrar los menús y las ventanas. Por eso el aviso no aparece durante un `Canto`, un evento, un combate ni con algo abierto.
 
 - **Hace falta haber dado una orden en el turno.** Si todos duermen al empezar, o al cargar una partida, el turno no pasa sin que el jugador lo vea. El original solo deja guardar antes de que alguien actúe, así que una partida cargada siempre está en ese caso.
-- **Al activar la opción cuando ya nadie puede actuar,** el aviso sale al cerrar los menús.
+- **Al activar la opción cuando ya nadie puede actuar,** el aviso sale al cerrar los menús, si ya se dio una orden en el turno. En una partida recién cargada no sale.
 
 ## Enfoques
 

@@ -341,7 +341,11 @@ public partial class BattleControl : Node
                 Attack();
                 break;
             case BattleStep.EndingTurn:
-                EndTurn();
+                if (_endTurnNotice!.IsSeen)
+                {
+                    EndTurn();
+                }
+
                 break;
             case BattleStep.Over:
                 OpenEndMenu();
