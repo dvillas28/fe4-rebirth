@@ -1,5 +1,6 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
+using Fe4.Game.Opening;
 using Fe4.Game.Play;
 using Fe4.Game.Style;
 using Godot;
@@ -11,11 +12,16 @@ public partial class GameScreens : Node
 {
     private const string FirstChapter = "prologue";
 
+    // What the original calls it, which is how its card is chosen.
+    private const int FirstChapterNumber = 0;
+
     internal GameAudio Sound { get; } = new();
 
     public GameScreens() => AddChild(Sound, false, InternalMode.Back);
 
     private string _dataFolder = "";
+
+    private string OpeningFolder => Path.Combine(_dataFolder, "opening");
 
     /// <summary>The title could not open after a battle, because its files are no longer usable. Nothing is left to play on.</summary>
     public event Action<Exception>? TitleFailed;
@@ -26,7 +32,10 @@ public partial class GameScreens : Node
     /// <summary>The title, or null during a battle.</summary>
     public TitleScreen? Title { get; private set; }
 
-    /// <summary>The battle, or null in the title.</summary>
+    /// <summary>What comes before the map of a new game, or null if it is over.</summary>
+    public ChapterOpening? Opening { get; private set; }
+
+    /// <summary>The battle, or null in the title. During <see cref="Opening"/>, it waits behind.</summary>
     public MapScreen? Map { get; private set; }
 
     /// <summary>
@@ -41,6 +50,7 @@ public partial class GameScreens : Node
         settings.Apply();
         // The title does not need most of the files, but whoever opens the game has to know now that they are damaged.
         MapScreen.CheckFiles(dataFolder, FirstChapter);
+        ChapterOpening.CheckFiles(OpeningFolder, FirstChapterNumber);
         Sound.Open(dataFolder);
         Style = new WindowStyle(dataFolder);
         Style.UseLetters(settings.Letters);
@@ -79,11 +89,20 @@ public partial class GameScreens : Node
         AddChild(map);
         try
         {
-            map.Open(_dataFolder, saved?.Chapter ?? FirstChapter, saved);
+            map.Open(_dataFolder, saved?.Chapter ?? FirstChapter, saved, isWaiting: saved is null);
             map.Battle.SlotInUse = slot?.Number ?? 1;
+            // As in the original, a saved game goes on from the map.
+            if (saved is null)
+            {
+                Opening = new ChapterOpening();
+                AddChild(Opening);
+                Opening.Open(OpeningFolder, FirstChapterNumber, hasHistory: true);
+            }
         }
         catch (Exception error)
         {
+            Opening?.Free();
+            Opening = null;
             map.Free();
             if (error is not (IOException or InvalidDataException or UnauthorizedAccessException))
             {
@@ -108,6 +127,15 @@ public partial class GameScreens : Node
                 TitleFailed?.Invoke(error);
             }
         };
+        if (Opening is not null)
+        {
+            Opening.Ended += () =>
+            {
+                Opening = null;
+                map.Begin();
+            };
+        }
+
         Sound.LeaveTitle();
         Map = map;
         Title!.QueueFree();

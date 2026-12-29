@@ -10,6 +10,11 @@
     <Compile Include="../../game/Map/MapFrame.cs" />
     <Compile Include="../../game/Map/CursorMotion.cs" />
     <Compile Include="../../game/Menus/SaveSlots.cs" />
+    <Compile Include="../../game/Opening/CardPainter.cs" />
+    <Compile Include="../../game/Opening/CardTimeline.cs" />
+    <Compile Include="../../game/Opening/ConsolePicture.cs" />
+    <Compile Include="../../game/Opening/HistoryPainter.cs" />
+    <Compile Include="../../game/Opening/HistoryTimeline.cs" />
     <Compile Include="../../game/Play/DialogueScript.cs" />
     <Compile Include="../../game/Play/SceneWalk.cs" />
   </ItemGroup>

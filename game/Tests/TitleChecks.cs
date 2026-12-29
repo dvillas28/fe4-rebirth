@@ -271,7 +271,7 @@ public partial class InputCheck
         await keyboard.Back();
 
         await keyboard.ChooseInTitle("New game");
-        Check(audio.Song == "chapter-intro" && audio.Music.Playing && IsVolume(1), $"A new game starts with {audio.Song}");
+        Check(audio.Song == "jugdral-history" && audio.Music.Playing && IsVolume(1), $"A new game starts with {audio.Song}");
         await GoToBattle();
         await keyboard.OpenMapMenu();
         await keyboard.ChooseOption("Return to title");

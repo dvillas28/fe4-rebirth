@@ -14,7 +14,7 @@ public partial class GameAudio : Node
         text map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
         exp-start exp-tick stat-gain level-up obtained loss village-gold castle-taken transaction sortie walk march ride gallop flight
         hit ranged fatal no-damage dodge critical skill raid destroyed fire-launch fire-impact valflame-orb valflame-impact
-        heal recover edain-event evans-event title title-intro-end title-name title-fade
+        heal recover edain-event evans-event title title-intro-end title-name title-fade jugdral-history
         """;
 
     // In seconds. Measured in the original's sound driver, whose volume changes in even steps, one in each of 60 frames.
@@ -212,6 +212,26 @@ public partial class GameAudio : Node
             PrepareTitle();
         }
     }
+
+    /// <summary>
+    /// Gets a song ready, so that a file that is not usable any more is known before it has to play. Throws an <see cref="IOException"/>
+    /// or <see cref="InvalidDataException"/> then.
+    /// </summary>
+    internal void Prepare(string name)
+    {
+        // Also if it is already there from another time, so that the same is said each time.
+        CheckWave(FileOf(name));
+        Clip(name);
+    }
+
+    /// <summary>What the song of the card of a chapter is called, or null if the music does not change. Throws an <see cref="InvalidDataException"/> if it is not known.</summary>
+    /// <param name="song">Its number in the original.</param>
+    internal static string? SongOfCard(int? song) => song switch
+    {
+        null => null,
+        0x6B => "chapter-intro",
+        _ => throw new InvalidDataException($"Unknown song {song} for the card of a chapter. Check the extracted opening."),
+    };
 
     private void PrepareTitle()
     {

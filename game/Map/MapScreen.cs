@@ -60,7 +60,8 @@ public partial class MapScreen : Node
     /// <param name="dataFolder">Where the extractor left its files.</param>
     /// <param name="name">What the files of the map and the chapter are called.</param>
     /// <param name="saved">What to go on with, or null to start the chapter.</param>
-    public void Open(string dataFolder, string name, SavedGame? saved = null)
+    /// <param name="isWaiting">Whether something covers it for now, so nothing happens until <see cref="Begin"/>.</param>
+    public void Open(string dataFolder, string name, SavedGame? saved = null, bool isWaiting = false)
     {
         var (session, map, sprites) = Load(dataFolder, name, saved);
         var folder = Path.Combine(dataFolder, "maps", name);
@@ -80,6 +81,21 @@ public partial class MapScreen : Node
         Panel.Start(Units, Cursor, Camera, session.SideOf);
         GD.Print($"Map {name}: {map.Width}x{map.Height} tiles, {session.State.AllUnits.Count()} units, turn {session.State.Turn}.");
         Battle.Start(this, session, GameSettings.Load(), dataFolder);
+        if (isWaiting)
+        {
+            ProcessMode = ProcessModeEnum.Disabled;
+        }
+        else
+        {
+            Battle.Begin();
+        }
+    }
+
+    /// <summary>The map is seen now, if it was waiting.</summary>
+    public void Begin()
+    {
+        ProcessMode = ProcessModeEnum.Inherit;
+        Battle.Begin();
     }
 
     private static string SpriteFolderOf(string dataFolder) => Path.Combine(dataFolder, "map-sprites");
