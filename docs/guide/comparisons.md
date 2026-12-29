@@ -9,17 +9,18 @@ python3 tools/check_map_view.py
 # Play the whole prologue in the original and in Core, and compare them after each order (needs Mesen, takes about 15 minutes)
 python3 tools/compare_battle_with_game.py --check-diagnostic [Japanese ROM]
 
-# Compare the map, the portraits, the backdrops of the conversations, the narration and the windows with the original game (they need Mesen and Pillow)
+# Compare the map, the portraits, the backdrops of the conversations, the narration, the windows and the full screens with the original game (they need Mesen and Pillow)
 python3 tools/compare_map_with_game.py [Japanese ROM]
 python3 tools/compare_portraits_with_game.py
 python3 tools/compare_backdrops_with_game.py
 python3 tools/compare_narration_with_game.py
 python3 tools/compare_windows_with_game.py [--english]
+python3 tools/compare_screens_with_game.py [--english]
 
 # Compare the English names and descriptions with the labels and texts of the English ROM
 python3 tools/compare_english_names.py <English ROM>
 
-# Compare the extracted data with the disassembly (maps, sprites, backdrops and windows need Pillow)
+# Compare the extracted data with the disassembly (maps, sprites, backdrops, windows and screens need Pillow)
 python3 tools/compare_audio_with_disassembly.py <disassembly folder>
 python3 tools/compare_with_disassembly.py <disassembly folder>
 python3 tools/compare_maps_with_disassembly.py <disassembly folder>
@@ -32,6 +33,7 @@ python3 tools/compare_dialogue_with_disassembly.py <disassembly folder>
 python3 tools/compare_narration_with_disassembly.py <disassembly folder>
 python3 tools/compare_backdrops_with_disassembly.py <disassembly folder>
 python3 tools/compare_windows_with_disassembly.py <disassembly folder>
+python3 tools/compare_screens_with_disassembly.py <disassembly folder>
 python3 tools/compare_terrain_with_disassembly.py <disassembly folder>
 python3 tools/compare_holy_blood_with_disassembly.py <disassembly folder>
 python3 tools/compare_combat_with_disassembly.py <disassembly folder>
@@ -62,5 +64,7 @@ With `--equip` it plays a short route instead, `EQUIP_ORDERS`, which changes wea
 To add another kind of order, check it in `tools/mesen/orders.py`, translate it to buttons and recognize when it ends in `tools/mesen/capture_battle.lua`, and build the matching order in `tools/BattleReplay/Program.cs`.
 
 The comparison of the windows opens them without letters or sprites, builds the same ones with the extracted pictures, colors and shades, and compares every pixel. It changes three values in the memory of the game: the experience of the unit, so that it goes up a level, the uses of its weapon, so that it breaks, and the option that shows a fight on the map. With `--part` it opens only some of them, and with `--keep` it leaves the captures in a folder, which must be outside the repository.
+
+The comparison of the full screens works the same way, with the same two options. It opens the sheet, the lists of the map menu, the castle, the town with its four shops, saving and the end of the game, puts together their layers and shades, and compares the whole screen. In the parts that end in `-marks` it shows the sprites and compares the ornaments. It writes twice in the memory of the game: so that Sigurd can still act after he goes into the castle, and to open the end of the game. With `--english` it leaves out what the translation draws again, and the parts with ornaments, because the translation moves some of them.
 
 For another comparison, add a Lua script in `tools/mesen/` and run it with `run`, from `tools/mesen/emulator.py`. `start_game.lua` already starts a game and reaches the first turn of the prologue; it also explains what the script can use.

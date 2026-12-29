@@ -194,6 +194,8 @@ public sealed class ExtractedDataFixture
 
     public ExtractedWindows Windows => new WindowExtractor(Original).Extract();
 
+    public ExtractedScreens Screens => new ScreenExtractor(Original).Extract();
+
     public ExtractedIcons Icons => new IconExtractor(Original).Extract();
 
     /// <summary>The original with another value in one byte.</summary>
