@@ -58,9 +58,14 @@ public sealed class Rom
     /// <summary>Reads an address of three bytes.</summary>
     public int Pointer(int address) => Word(address) | Byte(address + 2) << 16;
 
-    /// <summary>Reads by address in banks $C0-$FF, or their upper-half mirrors in $80-$BF.</summary>
+    /// <summary>Reads by address in banks $C0-$FF, or their upper-half mirrors in $80-$BF. The English ROM also has $40-$7D.</summary>
     public ReadOnlySpan<byte> Bytes(int address, int length)
     {
+        if (address is >= 0x400000 and < 0x7E0000)
+        {
+            return FileBytes(address, length);
+        }
+
         var isMapped = address is >= 0xC00000 and <= 0xFFFFFF
             || (address is >= 0x800000 and < 0xC00000 && (address & 0x8000) != 0);
         if (!isMapped)
