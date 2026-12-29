@@ -47,7 +47,6 @@ public partial class SaveScreen : GameWindow
     /// <param name="choose">Does it with the slot. Returns what went wrong, or null if nothing did.</param>
     /// <param name="close">Leaves without choosing.</param>
     public SaveScreen(IReadOnlyList<SaveSlot> slots, SavePurpose purpose, int? current, Func<SaveSlot, string?> choose, Action close)
-        : base(null)
     {
         (_slots, _purpose, _choose, _close) = (slots, purpose, choose, close);
         CustomMinimumSize = new Vector2(760, 0);

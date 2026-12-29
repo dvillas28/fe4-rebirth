@@ -1,4 +1,5 @@
 using Fe4.Game.Map;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -10,6 +11,9 @@ public partial class DialogueSide : Control
 
     /// <summary>How much room a line has.</summary>
     public const float TextWidth = 836;
+
+    // So that the edge of the letters at the ends of a line is not cut.
+    private const float EdgeRoom = 4;
 
     private const float LineHeight = 40;
     private const int TicksToOpen = 8;
@@ -25,21 +29,20 @@ public partial class DialogueSide : Control
     private static readonly Rect2 Face = new(0, 0, 48, 64);
     private static readonly Rect2 MouthPlace = new(0, 32, 32, 16);
 
-    /// <summary>What is behind the text.</summary>
-    public static readonly Color Paper = new(0.05f, 0.06f, 0.1f, 0.94f);
-
     private readonly DialogueScript _script = null!;
     private readonly DialogueBox _box = null!;
     private readonly string _folder = "";
     private readonly bool _isLeft;
     private readonly bool _isOverMap;
     private readonly TextLines _text = null!;
-    private readonly StyleBoxFlat _paper = new() { BgColor = Paper };
     private readonly Dictionary<int, Texture2D> _faces = [];
     private int? _face;
     private float _faceSeen;
     private int _opened;
     private int _waited;
+
+    // Null outside of the screens of the game, where there is only the text.
+    private WindowStyle? _style;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private DialogueSide()
@@ -53,12 +56,12 @@ public partial class DialogueSide : Control
         // One that is there from the start does not have to open.
         _opened = box.IsOpen ? TicksToOpen : 0;
         MouseFilter = MouseFilterEnum.Ignore;
-        _paper.SetCornerRadiusAll(isOverMap ? 6 : 0);
         _text = new TextLines(box, font)
         {
             ClipContents = true,
             MouseFilter = MouseFilterEnum.Ignore,
-            Size = new Vector2(TextWidth, LineHeight * DialogueBox.LineCount),
+            TextureFilter = TextureFilterEnum.Linear,
+            Size = new Vector2(TextWidth + 2 * EdgeRoom, LineHeight * DialogueBox.LineCount),
             Position = (isOverMap, isLeft) switch
             {
                 (true, true) => new Vector2(248, 68),
@@ -67,11 +70,18 @@ public partial class DialogueSide : Control
                 (false, false) => new Vector2(60, 590),
             },
         };
+        _text.Position -= new Vector2(EdgeRoom, 0);
         AddChild(_text);
     }
 
+    public override void _EnterTree()
+    {
+        _style = this.Style();
+        Theme = _style?.ThemeOf(WindowLook.Dialogue, side: null);
+    }
+
     // On a screen of 1280 x 720.
-    private Rect2 Paperwork => (_isOverMap, _isLeft) switch
+    internal Rect2 Paperwork => (_isOverMap, _isLeft) switch
     {
         (true, true) => new Rect2(60, 24, 1040, 208),
         (true, false) => new Rect2(180, 488, 1040, 208),
@@ -79,7 +89,7 @@ public partial class DialogueSide : Control
         (false, false) => new Rect2(0, 580, 1280, 140),
     };
 
-    private Rect2 FacePlace => (_isOverMap, _isLeft) switch
+    internal Rect2 FacePlace => (_isOverMap, _isLeft) switch
     {
         (true, true) => new Rect2(76, 32, 144, 192),
         (true, false) => new Rect2(1060, 496, 144, 192),
@@ -118,15 +128,15 @@ public partial class DialogueSide : Control
     {
         var paper = Paperwork;
         var open = (float)_opened / TicksToOpen;
-        if (_opened > 0)
+        if (_opened > 0 && _style is not null)
         {
             var height = paper.Size.Y * open;
-            DrawStyleBox(_paper, new Rect2(paper.Position.X, paper.GetCenter().Y - height / 2, paper.Size.X, height));
+            DrawStyleBox(GetThemeStylebox("panel", WindowStyle.Window), new Rect2(paper.Position.X, paper.GetCenter().Y - height / 2, paper.Size.X, height));
         }
 
-        if (!_isOverMap && _opened == TicksToOpen)
+        if (!_isOverMap && _opened == TicksToOpen && _style is not null)
         {
-            DrawTail();
+            DrawTail(_style);
         }
 
         if (_face is { } face)
@@ -134,10 +144,13 @@ public partial class DialogueSide : Control
             DrawFace(face);
         }
 
-        if (_script.IsWaiting && _script.Active == _box && _waited % (CaretOn + CaretOff) < CaretOn)
+        if (_script.IsWaiting && _script.Active == _box && _style is not null)
         {
-            var corner = _text.Position + new Vector2(_text.Size.X - 4, _text.Size.Y - 14);
-            DrawColoredPolygon([corner, corner + new Vector2(22, 0), corner + new Vector2(11, 13)], Colors.White);
+            var picture = _isOverMap ? _style.Next : _style.NextInConversation;
+            var size = new Vector2(picture.GetHeight(), picture.GetHeight());
+            var isSecond = _waited % (CaretOn + CaretOff) >= CaretOn;
+            var place = new Rect2(_text.Position + _text.Size + (_isOverMap ? new Vector2(-48, -14) : new Vector2(4, -42)), size * PixelGrid.PixelSize);
+            PixelGrid.Of(this, place).Draw(this, picture, new Rect2(isSecond ? size.X : 0, 0, size));
         }
     }
 
@@ -151,11 +164,13 @@ public partial class DialogueSide : Control
     }
 
     /// <summary>Points from the text to who says it.</summary>
-    private void DrawTail()
+    private void DrawTail(WindowStyle style)
     {
-        var (from, tip) = _isLeft ? (new Vector2(420, 140), new Vector2(380, 172)) : (new Vector2(780, 580), new Vector2(820, 548));
-        var side = new Vector2(_isLeft ? 36 : -36, 0);
-        DrawColoredPolygon([from, from + side, tip], Paper with { A = 1 });
+        var picture = _isLeft ? style.TailDown : style.TailUp;
+        var size = picture.GetSize();
+        // The edge of the text goes on through it.
+        var place = new Rect2(_isLeft ? new Vector2(380, 119) : new Vector2(770, 555), size * PixelGrid.PixelSize);
+        PixelGrid.Of(this, place).Draw(this, picture, new Rect2(Vector2.Zero, size));
     }
 
     private void DrawFace(int id)
@@ -207,7 +222,10 @@ public partial class DialogueSide : Control
             {
                 if (line.Length > 0)
                 {
-                    DrawString(_font, new Vector2(0, y + baseline), line, fontSize: FontSize);
+                    var place = new Vector2(EdgeRoom, y + baseline);
+                    var edge = GetThemeConstant("outline_size", nameof(Label));
+                    DrawStringOutline(_font, place, line, fontSize: FontSize, size: edge, modulate: GetThemeColor("font_outline_color", nameof(Label)));
+                    DrawString(_font, place, line, fontSize: FontSize, modulate: GetThemeColor("font_color", nameof(Label)));
                 }
 
                 y += LineHeight;

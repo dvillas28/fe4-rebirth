@@ -1,0 +1,315 @@
+using Fe4.Core.Battle;
+using Fe4.Core.Data;
+using Fe4.Core.Rules;
+using Fe4.Game.Map;
+using Fe4.Game.Play;
+using Fe4.Game.Style;
+using Godot;
+
+namespace Fe4.Game.Tests;
+
+/// <summary>The look of the conversations and of what a fight shows.</summary>
+public partial class InputCheck
+{
+    /// <summary>In every size, what a fight shows fits in the screen, and the longest names of the game in their windows.</summary>
+    private async Task CheckFightWindows()
+    {
+        var data = GameData.Load(DataFolder);
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await OpenGame();
+            foreach (var isJapanese in new[] { false, true })
+            {
+                var where = $"{size}, {(isJapanese ? "Japanese" : "English")}";
+                var name = WidestIn(data.Characters.Select(character => isJapanese ? character.JapaneseName : character.EnglishName));
+                var item = WidestIn(data.Items.Select(item => isJapanese ? item.JapaneseName : item.EnglishName));
+                (string, int, int, int)[] stats = [("Resistance", 79, 80, 1), ("HP", 80, 80, 0)];
+                var level = new LevelWindow(name, 30, stats);
+                level.ShowGain(0);
+                List<GameWindow> windows =
+                [
+                    new HpWindow(name, 80, 80, 0),
+                    new ExperienceWindow(name, 100, 99),
+                    level,
+                    new MessageWindow($"{name} raided a village and took 10000 gold"),
+                    new MessageWindow($"{item} broke", WindowLook.FightNotice),
+                    .. Enum.GetValues<Allegiance>().Select(side => new MessageWindow("Verdane Castle", WindowLook.CastleName, side)),
+                    .. Enum.GetValues<Allegiance>().Select(side => new MessageWindow($"{name} took a castle", WindowLook.Menu, side)),
+                    .. Enumerable.Range(0, 4).Select(army => new PhaseWindow("Neutral phase", 99, army, (Allegiance)army)),
+                ];
+                foreach (var window in windows)
+                {
+                    _map.Interface.AddChild(window);
+                    await Frames(2);
+                    var what = $"{window.GetType().Name} with \"{LabelsIn(window).First().Text}\", {where}";
+                    CheckStyled(window, what);
+                    CheckHeight(window, what);
+                    if (window is PhaseWindow)
+                    {
+                        Check(window.Size.X == GetViewport().GetVisibleRect().Size.X, $"The band is {window.Size.X} wide in {what}");
+                    }
+
+                    window.Free();
+                }
+            }
+        }
+
+        void CheckHeight(GameWindow window, string where)
+        {
+            if (((FrameBox)window.GetThemeStylebox("panel")).Height is { } height)
+            {
+                var pixel = PixelGrid.UnitOf(window);
+                Check(Math.Abs(window.Size.Y - height * pixel) <= pixel, $"It is {window.Size.Y / pixel} pixels high, not {height}, in {where}");
+            }
+        }
+    }
+
+    private static string WidestIn(IEnumerable<string?> names) =>
+        names.OfType<string>().MaxBy(name => LabelText.FontFor(name).GetStringSize(name, fontSize: WindowStyle.SmallText).X)!;
+
+    /// <summary>
+    /// The forecast fits with the longest names, and each value stays where it was with another weapon or another enemy, in its two
+    /// places. It also fits if the screen changes its size.
+    /// </summary>
+    private async Task CheckForecastInPlace()
+    {
+        var data = GameData.Load(DataFolder);
+        var keyboard = new Keyboard(this);
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            foreach (var (place, isJapanese) in new[]
+                { (ForecastPlace.Side, false), (ForecastPlace.Side, true), (ForecastPlace.Bottom, false), (ForecastPlace.Bottom, true) })
+            {
+                foreach (var showsOutcome in new[] { false, true })
+                {
+                    DeleteSettings();
+                    var settings = GameSettings.Load();
+                    (settings.ForecastPlace, settings.ShowsOutcome) = (place, showsOutcome);
+                    settings.Save();
+                    await OpenGame();
+                    PlaceEnemies();
+                    WithLongestNames(isJapanese);
+                    var where = $"{place}, {(showsOutcome ? "with the outcome" : "without it")}, {size}, {(isJapanese ? "Japanese" : "English")}";
+                    await keyboard.Choose(Sigurd);
+                    await keyboard.Choose(Woods);
+                    await UntilReady();
+                    await keyboard.ChooseOption("Attack");
+                    await keyboard.Accept();
+                    await Frames(2);
+                    var before = Values();
+                    Check(before.Length == (showsOutcome ? 10 : 8), $"There are {before.Length} values in {where}");
+                    CheckForecast(where);
+                    var start = Forecast.GetChild<Control>(0).Position;
+                    for (var i = 0; i < 4; i++)
+                    {
+                        // The third weapon is the javelin, which reaches an enemy that no other weapon reaches.
+                        var isWeapon = i < 2;
+                        await (isWeapon ? keyboard.ChangeWeapon(true) : keyboard.ChangeTarget(true, _map.Cursor.Tile));
+                        await Frames(2);
+                        var now = Values();
+                        // Another enemy may be on the other half of the screen, and then all of it goes away from there.
+                        Check(!isWeapon || Forecast.GetChild<Control>(0).Position == start, $"The forecast moved in {where}");
+                        Check(
+                            now.Zip(before).All(pair => (pair.First - pair.Second).Length() < 0.1f) && now.Length == before.Length,
+                            $"The values moved from {string.Join(" ", before)} to {string.Join(" ", now)} in {where}");
+                        CheckForecast(where);
+                    }
+
+                    GetWindow().Size = new Vector2I(1680, 720);
+                    await Frames(3);
+                    CheckForecast($"{where}, then wider", isResized: true);
+                    GetWindow().Size = size;
+                    await Frames(3);
+                    CheckForecast($"{where}, and back", isResized: true);
+                }
+            }
+        }
+
+        DeleteSettings();
+
+        Vector2[] Values() => [.. ValuesIn(Forecast).Select(place => place - Forecast.GetChild<Control>(0).GlobalPosition)];
+
+        void WithLongestNames(bool isJapanese)
+        {
+            var names = data.Characters.Select(character => isJapanese ? character.JapaneseName : character.EnglishName);
+            var classes = data.Classes.Select(unitClass => isJapanese ? unitClass.JapaneseName : unitClass.EnglishName);
+            var items = data.Items.Where(item => item.Weapon is not null).Select(item => isJapanese ? item.JapaneseName : item.EnglishName);
+            var (name, className, item) = (WidestIn(names), WidestIn(classes), WidestIn(items));
+            var state = _map.Battle.State;
+            Restart(state.WithUnits(
+            [
+                .. state.Units.Select(unit => unit with
+                {
+                    Level = unit.Army == 1 ? 30 : unit.Level,
+                    Character = unit.Character with { EnglishName = name },
+                    Class = unit.Class with { EnglishName = className },
+                    // The second one is short, to see that nothing moves.
+                    Inventory = [.. unit.Inventory.Select((held, i) => held with { Item = held.Item with { EnglishName = i == 1 ? "Bow" : item } })],
+                }),
+            ]));
+        }
+
+        void CheckForecast(string where, bool isResized = false)
+        {
+            var windows = Forecast.FindChildren("*", "PanelContainer", true, false).OfType<GameWindow>().ToArray();
+            Check(windows.Length == (Forecast.GetChild(0) is GameWindow ? 1 : 2));
+            foreach (var window in windows)
+            {
+                CheckStyled(window, where);
+            }
+
+            // The windows at the side leave the target in sight. The map moves with the size of the screen, and they do not.
+            if (windows.Length == 2 && !isResized)
+            {
+                var target = _map.PlaceOf(_map.Cursor.Tile);
+                Check(!windows.Any(window => window.GetGlobalRect().Intersects(target)), $"They cover the target in {where}");
+            }
+        }
+    }
+
+    private ForecastWindow Forecast => _map.Interface.GetChildren().OfType<ForecastWindow>().Single(window => window.Visible);
+
+    /// <summary>Where each number ends.</summary>
+    private static Vector2[] ValuesIn(Control window) =>
+    [
+        .. LabelsIn(window).Where(label => label.Text.Length > 0 && (char.IsAsciiDigit(label.Text[0]) || label.Text == "--"))
+            .Select(label => label.GetGlobalRect()).Select(place => new Vector2(place.End.X, place.GetCenter().Y)),
+    ];
+
+    /// <summary>What a weapon gives stays in the same place, whether it is more, less or the same as with the other.</summary>
+    private async Task CheckWeaponInPlace()
+    {
+        await OpenGame();
+        var window = new WeaponWindow { CustomMinimumSize = new Vector2(200, 0) };
+        _map.Interface.AddChild(window);
+        var equipped = new WeaponNumbers(20, 90, 30);
+        var places = new List<Vector2[]>();
+        foreach (var weapon in new[] { equipped, new WeaponNumbers(25, 80, 30), new WeaponNumbers(8, 100, 31) })
+        {
+            window.Show(weapon, equipped);
+            await Frames(2);
+            places.Add(ValuesIn(window));
+        }
+
+        Check(places[0].Length == 3 && places.All(place => place.SequenceEqual(places[0])), string.Join(" | ", places.Select(place => string.Join(" ", place))));
+        window.Free();
+    }
+
+    /// <summary>In every size, the text of a conversation is inside its box, and neither the faces nor the buttons cover it.</summary>
+    private async Task CheckDialogueBoxes()
+    {
+        var backdrops = BackdropData.Load(Path.Combine(DataFolder, "backdrops"));
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await OpenGame();
+            foreach (int? backdrop in new int?[] { null, 0 })
+            {
+                var where = $"{size}, {(backdrop is null ? "over the map" : "in front of a picture")}";
+                var script = new DialogueScript([], 1);
+                var view = new DialogueView(script, LabelText.FontFor("a"), DataFolder, backdrops, backdrop);
+                var buttons = new SkipButtons(() => { }, () => { });
+                _map.Interface.AddChild(view);
+                _map.Interface.AddChild(buttons);
+                view.Refresh();
+                buttons.Refresh(true);
+                await Frames(2);
+                var screen = GetViewport().GetVisibleRect();
+                foreach (var side in view.GetChildren().OfType<DialogueSide>())
+                {
+                    var text = side.GetChild<Control>(0).GetGlobalRect();
+                    var (paper, face) = (side.GetGlobalTransform() * side.Paperwork, side.GetGlobalTransform() * side.FacePlace);
+                    Check(paper.Encloses(text) && screen.Encloses(paper), $"The text is at {text}, and its box at {paper}, in {where}");
+                    Check(!face.Intersects(text), $"The face is at {face}, and the text at {text}, in {where}");
+                    foreach (var button in buttons.FindChildren("*", "PanelContainer", true, false).Cast<Control>())
+                    {
+                        Check(!button.GetGlobalRect().Intersects(text), $"\"{LabelsIn(button).Single().Text}\" covers the text in {where}");
+                        Check(screen.Encloses(button.GetGlobalRect()), $"\"{LabelsIn(button).Single().Text}\" is not on the screen in {where}");
+                    }
+                }
+
+                view.Free();
+                buttons.Free();
+            }
+        }
+    }
+
+    /// <summary>The letters of the windows whose color never changes stand out as much as those of the menus.</summary>
+    private async Task CheckLettersOfFight()
+    {
+        await OpenTitle();
+        var style = Screens.Style!;
+        using var picture = PictureFile.Load(Path.Combine(DataFolder, "windows", "experience-plain.png"), new Vector2I(80, 56));
+        using var pixels = picture.GetImage();
+        var parchment = Enumerable.Range(16, 80 - 32).SelectMany(x => Enumerable.Range(16, 56 - 32).Select(y => pixels.GetPixel(x, y))).ToArray();
+        var shades = WindowData.Load(Path.Combine(DataFolder, "windows")).Shades.ToDictionary(shade => shade.Name, shade => shade.Levels);
+        var themes = new List<(string Name, Theme Theme)>
+        {
+            ("dialogue", style.ThemeOf(WindowLook.Dialogue, null)),
+            ("experience", style.ThemeOf(WindowLook.Experience, null)),
+            ("notice", style.ThemeOf(WindowLook.FightNotice, null)),
+            ("level", style.ThemeOf(WindowLook.Level, null)),
+        };
+        themes.AddRange(Enumerable.Range(0, 4).Select(army => ($"fight of {army}", style.FightThemeOf(army))));
+        foreach (var side in Enum.GetValues<Allegiance>())
+        {
+            themes.Add(($"phase of {side}", style.ThemeOf(WindowLook.Phase, side)));
+            themes.Add(($"castle of {side}", style.ThemeOf(WindowLook.CastleName, side)));
+            themes.Add(($"message of {side}", style.ThemeOf(WindowLook.Menu, side)));
+        }
+
+        var before = themes.Select(theme => theme.Theme.GetColor("font_color", nameof(Label))).ToArray();
+        foreach (var (name, theme) in themes)
+        {
+            foreach (var label in new[] { nameof(Label), WindowStyle.Gain })
+            {
+                CheckLabel(name, theme, label);
+            }
+        }
+
+        // The armies of a forecast in the prologue: the player's and the enemy's. The others are not enemies.
+        foreach (var label in new[] { WindowStyle.ButtonText, WindowStyle.MainButtonText, WindowStyle.NameTextOf(0), WindowStyle.NameTextOf(1) })
+        {
+            CheckLabel("menu", style.ThemeOf(WindowLook.Menu, null), label, label);
+        }
+
+        style.UseLetters(LetterColor.Black);
+        Check(themes.Select(theme => theme.Theme.GetColor("font_color", nameof(Label))).SequenceEqual(before));
+        style.UseLetters(LetterColor.White);
+
+        void CheckLabel(string name, Theme theme, string label, string edgeOf = nameof(Label))
+        {
+            var letters = theme.GetColor("font_color", label);
+            if (theme.GetConstant("outline_size", edgeOf) > 0)
+            {
+                var edge = Contrast(letters, theme.GetColor("font_outline_color", edgeOf));
+                Check(edge >= 4.5f, $"The contrast of {label} is {edge:F2} in {name}");
+                return;
+            }
+
+            // In the middle line, where the text is. The shade makes some specks of the parchment darker than that, but not most of it.
+            var level = name switch { "experience" => shades["experience"][12], "notice" => shades["fight-notice"][16], "level" => 0, _ => throw new InvalidOperationException(name) };
+            var less = (float)level / WindowShade.Darkest;
+            var contrasts = parchment.Select(color => Contrast(letters, new Color(color.R - less, color.G - less, color.B - less))).Order().ToArray();
+            var usual = level == 0 ? contrasts[0] : contrasts[contrasts.Length / 2];
+            // The WCAG asks for less of a text as large as that of a notice. The gains are only in the window of the new level.
+            Check(usual >= (name == "notice" ? 3 : 4.5f) || (label == WindowStyle.Gain && name != "level"), $"The contrast of {label} is {usual:F2} in {name}");
+        }
+    }
+
+    /// <summary>A gauge is only empty with nothing, and only full with all.</summary>
+    private void CheckGauge()
+    {
+        foreach (var (max, length) in new[] { (80, 60), (20, 60), (100, 100), (35, 64) })
+        {
+            var filled = Enumerable.Range(0, max + 1).Select(value => Gauge.FilledOf(value, max, length)).ToArray();
+            Check(filled[0] == 0 && filled[1] > 0 && filled[^2] < length && filled[^1] == length);
+            Check(filled.Zip(filled.Skip(1)).All(pair => pair.First <= pair.Second));
+        }
+    }
+
+    private static float Contrast(Color one, Color other) =>
+        Math.Max(LightOf(one), LightOf(other)) / Math.Min(LightOf(one), LightOf(other));
+}

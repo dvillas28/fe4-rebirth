@@ -3,6 +3,7 @@ using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -533,12 +534,15 @@ public partial class BattlePlayback : Node
         var side = SideOf(after, phase.Army);
         var text = side switch
         {
-            Allegiance.Own => $"Turn {_turn}\nPlayer phase",
+            Allegiance.Own => "Player phase",
             Allegiance.Enemy => "Enemy phase",
             Allegiance.Allied => "Ally phase",
             _ => "Neutral phase",
         };
-        await ShowMessage(text, side);
+        var window = new PhaseWindow(text, side == Allegiance.Own ? _turn : null, phase.Army, side);
+        _map.Interface.AddChild(window);
+        await Wait(MessageTime);
+        window.QueueFree();
     }
 
     private Task StartFight(BattleForecast forecast, Dictionary<int, BattleUnit> units) =>
@@ -580,8 +584,7 @@ public partial class BattlePlayback : Node
 
     private void AddHpWindow(BattleUnit unit, bool isAbove)
     {
-        var side = SideOf(_session.State, unit.Army);
-        var window = new HpWindow(Names.Of(unit), unit.Hp, UnitStats.MaxHp(unit), side);
+        var window = new HpWindow(Names.Of(unit), unit.Hp, UnitStats.MaxHp(unit), unit.Army);
         _map.Interface.AddChild(window);
         var size = window.GetCombinedMinimumSize();
         var place = PlaceOf(unit.Id);
@@ -804,7 +807,6 @@ public partial class BattlePlayback : Node
         _isMusicLowered = true;
         var window = new LevelWindow(Names.Of(unit), level.Level, _session.StatsOf(unit, level.Gains));
         _map.Interface.AddChild(window);
-        window.PlaceAt((window.GetViewportRect().Size - window.GetCombinedMinimumSize()) / 2);
         _isHurried = false;
         for (var i = 0; i < window.Gains; i++)
         {
@@ -863,7 +865,7 @@ public partial class BattlePlayback : Node
     /// </summary>
     private async Task ShowFightNotice(string text, bool isGain)
     {
-        var window = AddMessage(text, side: null);
+        var window = AddMessage(text, WindowLook.FightNotice);
         _isInNotice = true;
         if (!_isMusicLowered)
         {
@@ -887,12 +889,12 @@ public partial class BattlePlayback : Node
         }
     }
 
-    private MessageWindow AddMessage(string text, Allegiance? side)
+    private MessageWindow AddMessage(string text, Allegiance? side) => AddMessage(text, WindowLook.Menu, side);
+
+    private MessageWindow AddMessage(string text, WindowLook look, Allegiance? side = null)
     {
-        var window = new MessageWindow(text, side);
+        var window = new MessageWindow(text, look, side);
         _map.Interface.AddChild(window);
-        var size = window.GetCombinedMinimumSize();
-        window.PlaceAt(new Vector2((window.GetViewportRect().Size.X - size.X) / 2, 90));
         return window;
     }
 

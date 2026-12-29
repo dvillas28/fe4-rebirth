@@ -24,6 +24,8 @@ public partial class InputCheck
         ("settings", CheckSettingsPart),
         ("sound", CheckSoundPart),
         ("style", CheckStylePart),
+        ("fight-style", CheckFightStylePart),
+        ("forecast-style", CheckForecastStylePart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -189,6 +191,19 @@ public partial class InputCheck
         await Run(CheckLetters);
         await Run(CheckRomScreen);
     }
+
+    /// <summary>The same for the conversations and what a fight shows.</summary>
+    private async Task CheckFightStylePart()
+    {
+        await Run(CheckFightWindows);
+        await Run(CheckWeaponInPlace);
+        await Run(CheckDialogueBoxes);
+        await Run(CheckLettersOfFight);
+        await Run(CheckGauge);
+    }
+
+    /// <summary>The same for the forecast, in its two places.</summary>
+    private async Task CheckForecastStylePart() => await Run(CheckForecastInPlace);
 
     /// <summary>Losing and winning the prologue.</summary>
     private async Task CheckEndingPart()

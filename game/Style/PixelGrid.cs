@@ -17,15 +17,38 @@ public readonly record struct PixelGrid(int Scale, Vector2 Size, Transform2D ToI
     /// </summary>
     public const int PixelSize = 3;
 
+    /// <summary>How many units of the interface each pixel really takes, which depends on the size of the game's window.</summary>
+    /// <param name="item">It has to be in the tree.</param>
+    public static float UnitOf(CanvasItem item)
+    {
+        var toScreen = ToScreen(item).Scale.X;
+        return ScaleOf(toScreen) / toScreen;
+    }
+
     /// <param name="item">What is being drawn. It can be moved and scaled, but not turned.</param>
     /// <param name="place">In the units of the item.</param>
     public static PixelGrid Of(CanvasItem item, Rect2 place)
     {
-        var toScreen = item.GetViewport().GetFinalTransform() * item.GetGlobalTransformWithCanvas();
-        var scale = Math.Max(1, Mathf.RoundToInt(PixelSize * toScreen.Scale.X));
+        var toScreen = ToScreen(item);
+        var scale = ScaleOf(toScreen.Scale.X);
         var start = (toScreen * place.Position).Round();
         var end = (toScreen * place.End).Round();
         var toPixels = new Transform2D(new Vector2(scale, 0), new Vector2(0, scale), start);
         return new(scale, (end - start) / scale, toScreen.AffineInverse() * toPixels);
     }
+
+    /// <summary>Draws a picture at the top left of the place.</summary>
+    /// <param name="item">What is being drawn.</param>
+    /// <param name="region">What to draw of the picture.</param>
+    /// <param name="offset">From the top left of the place, in pixels of the picture.</param>
+    public void Draw(CanvasItem item, Texture2D picture, Rect2 region, Vector2 offset = default)
+    {
+        item.DrawSetTransformMatrix(ToItem);
+        item.DrawTextureRectRegion(picture, new Rect2(offset, region.Size), region);
+        item.DrawSetTransformMatrix(Transform2D.Identity);
+    }
+
+    private static Transform2D ToScreen(CanvasItem item) => item.GetViewport().GetFinalTransform() * item.GetGlobalTransformWithCanvas();
+
+    private static int ScaleOf(float toScreen) => Math.Max(1, Mathf.RoundToInt(PixelSize * toScreen));
 }

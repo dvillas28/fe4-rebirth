@@ -87,7 +87,6 @@ public partial class ControlsScreen : GameWindow
 
     /// <param name="close">Goes back to what was there before.</param>
     public ControlsScreen(Action close)
-        : base(null)
     {
         Lines.AddThemeConstantOverride("separation", 10);
         var top = new HBoxContainer();

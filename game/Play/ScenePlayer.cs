@@ -1,6 +1,7 @@
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Game.Map;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -516,9 +517,8 @@ public partial class ScenePlayer : Node
     private IEnumerable<bool> NameCastle(ShowCastleName name)
     {
         var text = string.Concat(_session.ConversationOf(name.Text).OfType<DialogueText>().Select(text => text.Text));
-        var window = new MessageWindow(text, SideOfCastle(name.Color));
+        var window = new MessageWindow(text, WindowLook.CastleName, SideOfCastle(name.Color));
         _layer.AddChild(window);
-        window.PlaceAt(new Vector2((window.GetViewportRect().Size.X - window.GetCombinedMinimumSize().X) / 2, 90));
         for (var i = 0; i < name.Frames && !IsSkipping; i++)
         {
             yield return true;
