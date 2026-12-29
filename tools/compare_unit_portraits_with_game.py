@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from compare_unit_portraits_with_disassembly import units_of_prologue
 from mesen import emulator
 
 PORTRAITS = emulator.ROOT / "extracted/unit-portraits"
@@ -18,7 +19,7 @@ ON_MAP = {1: (60, 13), 2: (59, 12), 3: (61, 12), 4: (60, 10), 69: (51, 14), 70: 
 
 
 def main():
-    others = sorted({int(path.stem) for path in PORTRAITS.glob("*.png")} - set(ON_MAP))
+    others = sorted(units_of_prologue() - set(ON_MAP))
     # The others first, while the cursor is still on Sigurd.
     sheets = [(*ON_MAP[1], number) for number in others] + [(*tile, 0) for tile in ON_MAP.values()]
     numbers = others + list(ON_MAP)

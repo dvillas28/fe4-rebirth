@@ -78,6 +78,7 @@ public partial class UnitSheetScreen : GameWindow
     private readonly MarginContainer _header = new();
     private readonly MarginContainer _body = new();
     private Control _underRelations = null!;
+    private HBoxContainer _names = null!;
     private ScreenBackdrop? _backdrop;
     private VBoxContainer _items = null!;
     private Control _others = null!;
@@ -259,6 +260,8 @@ public partial class UnitSheetScreen : GameWindow
         SetMargins(_header, edge + Padding, end, end);
         // Only the portrait goes that close to the frame.
         _underRelations.CustomMinimumSize = new Vector2(0, edge - end);
+        // The room of the unit next to its class, also when it is not there.
+        _names.CustomMinimumSize = new Vector2(0, MapFrame.TileSize * pixel);
         SetMargins(_body, edge + Padding, Mathf.CeilToInt(HeaderShadow * pixel) + 2, end);
         var frame = _detailsBox.GetThemeStylebox("panel").GetMinimumSize().Y;
         var details = frame + 2 * DetailHeightNow + LastDetailHeight;
@@ -330,24 +333,20 @@ public partial class UnitSheetScreen : GameWindow
         line.AddThemeConstantOverride("separation", 24);
         _picture = _units.PictureOf(unit, _session.SideOf(unit));
         var figure = new UnitFigure(_picture) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-        var portrait = UnitPortrait.Of(unit.Character.Id, _portraits);
-        // The one of the map goes there only if it has no other.
+        var portrait = new UnitPortrait(unit.Character.Id, _portraits);
         var place = new CenterContainer { CustomMinimumSize = new Vector2(PortraitWidth, PortraitHeight), MouseFilter = MouseFilterEnum.Ignore };
-        place.AddChild((Control?)portrait ?? figure);
+        place.AddChild(portrait);
         line.AddChild(place);
 
         var main = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         main.AddThemeConstantOverride("separation", 6);
-        var names = new HBoxContainer();
-        names.AddThemeConstantOverride("separation", 16);
-        names.AddChild(ArmyName(Names.Of(unit), unit.Army));
-        if (portrait is not null)
-        {
-            names.AddChild(figure);
-        }
-
-        names.AddChild(Styled(Names.Of(unit.Class), WindowStyle.LargeText, WindowStyle.Dim));
-        main.AddChild(names);
+        _names = new HBoxContainer();
+        _names.AddThemeConstantOverride("separation", 16);
+        _names.AddChild(ArmyName(Names.Of(unit), unit.Army));
+        // Without a portrait, the unit goes in its place.
+        (portrait.HasPicture ? (Control)_names : place).AddChild(figure);
+        _names.AddChild(Styled(Names.Of(unit.Class), WindowStyle.LargeText, WindowStyle.Dim));
+        main.AddChild(_names);
         var numbers = _sheet.Numbers;
         var table = new GridContainer { Columns = 4 };
         table.AddThemeConstantOverride("h_separation", 30);

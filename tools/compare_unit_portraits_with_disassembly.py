@@ -33,10 +33,14 @@ def arrivals(steps):
     return own.union(*map(arrivals, steps.values()))
 
 
-def main(folder):
+def units_of_prologue():
     chapter = read("chapters/prologue.json")
     ids = {unit["characterId"] for unit in chapter["startingUnits"] + chapter["arrivingUnits"]}
-    ids |= arrivals(read("chapters/prologue-events.json"))
+    return ids | arrivals(read("chapters/prologue-events.json"))
+
+
+def main(folder):
+    ids = units_of_prologue()
     found = {int(path.stem) for path in (EXTRACTED / "unit-portraits").glob("*.png")}
     if found != ids:
         sys.exit(f"The units of the prologue are {sorted(ids)}, and there are portraits of {sorted(found)}.")

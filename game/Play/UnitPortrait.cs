@@ -4,7 +4,7 @@ using Godot;
 
 namespace Fe4.Game.Play;
 
-/// <summary>The face of a unit, or the card of its class.</summary>
+/// <summary>The face of a unit, or the card of its class. Without one it is empty, but takes the same room.</summary>
 public partial class UnitPortrait : PixelOrnament
 {
     private static readonly Vector2I PortraitSize = new(48, 64);
@@ -12,15 +12,22 @@ public partial class UnitPortrait : PixelOrnament
     // In units of the interface.
     private const float MostHeight = 240;
 
-    private readonly string _path = "";
+    private readonly string? _path;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private UnitPortrait()
     {
     }
 
-    private UnitPortrait(string path)
-        : base(PortraitSize) => _path = path;
+    /// <param name="folder">With one picture for each character.</param>
+    public UnitPortrait(int characterId, string folder)
+        : base(PortraitSize)
+    {
+        var path = Path.Combine(folder, $"{characterId}.png");
+        _path = File.Exists(path) ? path : null;
+    }
+
+    public bool HasPicture => _path is not null;
 
     public static string FolderOf(string dataFolder) => Path.Combine(dataFolder, "unit-portraits");
 
@@ -33,15 +40,7 @@ public partial class UnitPortrait : PixelOrnament
         }
     }
 
-    /// <param name="folder">With one picture for each character.</param>
-    /// <returns>Null if it has none.</returns>
-    public static UnitPortrait? Of(int characterId, string folder)
-    {
-        var path = Path.Combine(folder, $"{characterId}.png");
-        return File.Exists(path) ? new UnitPortrait(path) : null;
-    }
-
-    protected override IEnumerable<ImageTexture> Load(ScreenPictures pictures) => [PictureFile.Load(_path, PortraitSize)];
+    protected override IEnumerable<ImageTexture> Load(ScreenPictures pictures) => _path is null ? [] : [PictureFile.Load(_path, PortraitSize)];
 
     // In a small window its pixels take more of the interface. The header grows with it, but only while all the rest of the sheet fits.
     protected override int? PixelScale =>

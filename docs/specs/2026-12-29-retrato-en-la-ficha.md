@@ -22,7 +22,7 @@ Se comparó dentro del juego, con capturas de cada variante. Son cuestión de gu
 | Los genéricos | La carta de su clase, como el original | Solo el sprite, como antes |
 | La ventana de 844 × 390 | Cabecera más alta y retrato entero | Retrato a la mitad, o recortado |
 
-Si faltara un retrato, el sprite del mapa ocupa su lugar.
+Si faltara un retrato, el sprite del mapa ocupa su lugar, que mide lo mismo: nada se mueve al pasar de una unidad a otra.
 
 ## Enfoques para los datos
 

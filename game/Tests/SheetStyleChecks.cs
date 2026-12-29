@@ -219,6 +219,11 @@ public partial class InputCheck
             Check(picture.GetSize() == new Vector2I(48, 64), $"The portrait of character {id} measures {picture.GetSize()}");
         }
 
+        const int WithoutPortrait = 9;
+        Check(!File.Exists(Path.Combine(folder, $"{WithoutPortrait}.png")));
+        var arden = state.Unit(ArdenId);
+        var without = state.With(arden with { Character = arden.Character with { Id = WithoutPortrait } });
+        var ardensTile = new Vector2I(60, 10);
         foreach (var (size, scale) in new (Vector2I, int)[]
             {
                 (new(1280, 720), 3), (new(1680, 720), 3), (new(1600, 900), 4), (new(1024, 768), 2), (new(2400, 1080), 4), (new(844, 390), 2),
@@ -229,25 +234,35 @@ public partial class InputCheck
             GetWindow().Size = size;
             await Frames(3);
             string? places = null;
-            foreach (var tile in new[] { Sigurd, new Vector2I(60, 10), new Vector2I(33, 23), new Vector2I(33, 25), new Vector2I(51, 14) })
+            foreach (var (tile, hasPortrait) in new[]
+                {
+                    (Sigurd, true), (ardensTile, true), (new Vector2I(33, 23), true), (new Vector2I(33, 25), true), (new Vector2I(51, 14), true), (ardensTile, false),
+                })
             {
+                Restart(hasPortrait ? state : without);
                 await keyboard.OpenSheet(tile);
                 await Frames(3);
-                var where = $"{tile} in {size}";
+                var where = $"{tile} in {size}{(hasPortrait ? "" : ", without a portrait")}";
                 var portrait = PartOf<UnitPortrait>();
+                Check(portrait.HasPicture == hasPortrait, $"The portrait is not the one expected: {where}");
                 var toScreen = GetViewport().GetFinalTransform() * portrait.GetGlobalTransformWithCanvas();
                 var taken = portrait.Size * toScreen.Scale;
                 Check((taken - new Vector2(48, 64) * scale).Length() < 0.1f, $"The portrait takes {taken}: {where}");
-                // The pixels of the frame that are not of its edge start here, and its shadow is after the end of the header.
+                // Inside the frame, whose first pixels without anything start here.
                 var edge = 7 * PixelGrid.UnitOf(Sheet);
                 var body = Sheet.GetChildren().OfType<VBoxContainer>().Single().GetChild<Control>(1).GetGlobalRect();
                 var inside = new Rect2(edge, edge, body.Size.X - 2 * edge, body.Position.Y - 2 * edge);
                 Check(inside.Encloses(portrait.GetGlobalRect()), $"The portrait takes {portrait.GetGlobalRect()}, out of {inside}: {where}");
-                Check(PartOf<UnitFigure>().GetGlobalRect().Position.X > portrait.GetGlobalRect().End.X, $"The unit is not next to its class: {where}");
+                var (figure, face) = (PartOf<UnitFigure>().GetGlobalRect(), portrait.GetGlobalRect());
+                Check(hasPortrait ? figure.Position.X > face.End.X : face.Grow(1).Encloses(figure), $"The unit is at {figure}: {where}");
+                if (!hasPortrait)
+                {
+                    await CheckSheetPlaces(where);
+                }
 
-                // The numbers of the unit and its stats, but not its name, whose width changes.
-                string[] fixedNames = ["Level", "HP", "Avoid", "Strength", "Movement"];
-                var now = string.Join(" ", LabelsIn(Sheet).Where(label => fixedNames.Contains(label.Text)).Select(label => label.GetGlobalRect().Position.Y));
+                // Its name is before the class, so that one does move.
+                string[] fixedNames = ["Level", "Experience", "HP", "Status", "Might", "Hit", "Range", "Avoid", "Strength", "Movement", "Skills"];
+                var now = string.Join(" ", LabelsIn(Sheet).Where(label => fixedNames.Contains(label.Text)).Select(label => $"{label.Text} {label.GetGlobalRect().Position}"));
                 Check((places ??= now) == now, $"The values move from {places} to {now}: {where}");
                 var movement = LabelsIn(Sheet).Single(label => label.Text == "Movement").GetGlobalRect();
                 var details = Sheet.DetailsPlace.GetParent<Control>().GetGlobalRect();
@@ -256,19 +271,6 @@ public partial class InputCheck
             }
         }
 
-        // Without a portrait, the unit goes in its place.
-        GetWindow().Size = new Vector2I(1280, 720);
-        await Frames(3);
-        const int WithoutPortrait = 9;
-        Check(!File.Exists(Path.Combine(folder, $"{WithoutPortrait}.png")));
-        var arden = state.Unit(ArdenId);
-        Restart(state.With(arden with { Character = arden.Character with { Id = WithoutPortrait } }));
-        await keyboard.OpenSheet(new Vector2I(60, 10));
-        await CheckSheetPlaces("a unit without a portrait");
-        Check(!Sheet.FindChildren("*", "", true, false).OfType<UnitPortrait>().Any());
-        var figure = PartOf<UnitFigure>().GetGlobalRect();
-        Check(new Rect2(32, 24, 144, 192).Encloses(figure), $"The unit is at {figure}, and not in the place of its portrait");
-        await keyboard.CloseSheet();
         Restart(state);
         GetWindow().Size = before;
         await Frames(3);
