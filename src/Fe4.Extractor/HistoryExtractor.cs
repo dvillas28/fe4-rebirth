@@ -50,6 +50,13 @@ public sealed class HistoryExtractor(Rom japanese, Rom? english = null)
     private const int TitleLength = 0x91B2CD;
     private const int TextBank = 0x91B2E7;
     private const int TextColumn = 0x91B30B;
+    // Each ROM has its own title and its own letters.
+    private const int Title = 0x91B2D3;
+    private const int TitleSize = 18;
+    private const int EnglishTitle = 0x91FAE0;
+    private const int EnglishTitleSize = 22;
+    private const int MenuLetters = 0x7E9D88;
+    private const int EnglishMenuLetters = 0x44F000;
     private const int FirstTitleLetter = 0x0A;
     private const int TitleBlank = 0x3F;
 
@@ -274,7 +281,7 @@ public sealed class HistoryExtractor(Rom japanese, Rom? english = null)
     {
         // A copy to the memory of the graphics: its kind, from where, how much, how and to where.
         rom.Expect(CopyMenuLetters, Instructions.Call, 0xBD, 0xA4, 0x80, 0x02);
-        var from = rom.Pointer(CopyMenuLetters + 5);
+        var from = rom.Pointer(CopyMenuLetters + 5).In(isEnglish ? EnglishMenuLetters : MenuLetters);
         rom.Expect(CopyMenuLetters + 8, 0x00, 0x06, 0x80, 0x00, 0x50);
         if (isEnglish)
         {
@@ -282,14 +289,18 @@ public sealed class HistoryExtractor(Rom japanese, Rom? english = null)
         }
 
         var all = Decompressor.Decompress(rom, rom.LoadedAddress(UnpackMenuLetters), UnpackedSize);
-        return from >= Unpacked && from + MenuLettersSize <= Unpacked + UnpackedSize
-            ? TileGraphics.ReadTiles(WindowExtractor.Deepen(all.AsSpan(from - Unpacked, MenuLettersSize)))
-            : throw new RomException($"The letters of the title of the history are at the unknown address ${from:X6}.");
+        return TileGraphics.ReadTiles(WindowExtractor.Deepen(all.AsSpan(from - Unpacked, MenuLettersSize)));
     }
 
     private HistoryLine DrawTitle(Rom rom, Image image, byte[][] menuLetters, int top)
     {
-        var codes = rom.Bytes(rom.Target(TitleLetters, Instructions.LoadFrom), rom.Number(TitleLength, Instructions.CompareX));
+        var (address, size) = rom == english ? (EnglishTitle, EnglishTitleSize) : (Title, TitleSize);
+        if (rom.Number(TitleLength, Instructions.CompareX) != size)
+        {
+            throw new RomException("The title of the history has an unknown size. Check the ROM.");
+        }
+
+        var codes = rom.Bytes(rom.Target(TitleLetters, Instructions.LoadFrom).In(address), size);
         var line = new byte[RowHeight, codes.Length * Tile];
         var words = "";
         for (var i = 0; i < codes.Length; i++)

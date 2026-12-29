@@ -118,6 +118,16 @@ public sealed class OpeningExtractorTests(ExtractedDataFixture fixture) : IClass
     [InlineData(0x91FA10, "unknown size", 0x4C)]
     [InlineData(0x91F995, "unknown size", 0x32)] // One more line than the table has.
     [InlineData(0x91FA10, "unknown size", 0x4E)]
+    [InlineData(0x91F989, "unknown address", 0xAF)] // Where each table is: one more entry than it should.
+    [InlineData(0x91FA05, "unknown address", 0x29)]
+    [InlineData(0x91F7AE, "unknown address", 0xB9)] // The songs of the cards.
+    [InlineData(0x91F843, "unknown address", 0x74)] // How long they stay.
+    [InlineData(0x80F430, "unknown address", 0xA7)] // The letters of the names.
+    [InlineData(0x80F3E3, "unknown address", 0x9F)] // The maps of the names.
+    [InlineData(0x91B29D, "unknown address", 0xD4)] // The letters of the title.
+    [InlineData(0x91B2CE, "unknown size", 0x11)] // How many it has.
+    [InlineData(0x91E71A, "unknown address", 0x98)] // What draws them.
+    [InlineData(0x91F965, "unknown lines", 0xFF)] // Which line starts to move.
     [InlineData(0x91B30C, "middle of a tile", 0x15)] // Where the texts start.
     [InlineData(0x91B21B, "middle of a tile", 0x0B)] // The years.
     [InlineData(0x91B27F, "middle of a tile", 0x09)] // The title.
@@ -139,6 +149,8 @@ public sealed class OpeningExtractorTests(ExtractedDataFixture fixture) : IClass
     [InlineData(0x91FB07, "record", 0x9B)] // A place in the middle of a tile.
     [InlineData(0x460030, "not a known letter")]
     [InlineData(0x80F449, "copied")]
+    [InlineData(0x91B29D, "unknown address", 0xE1)]
+    [InlineData(0x91B2CE, "unknown size", 0x15)]
     public void AnotherTranslationStopsTheExtraction(int address, string problem, byte value = 0x7D)
     {
         var error = Assert.Throws<RomException>(() => new OpeningExtractor(fixture.Original, fixture.DamagedTranslation(address, value)).Extract());

@@ -107,7 +107,7 @@ La fuente inglesa dibuja igual la «I» y la «l». En la historia solo importa 
 | `history-paper` | no se repite, pero sus bordes son casi negros (hasta 2 de 31), así que basta con seguir en negro | desde la línea 224 hasta la 983 se repite cada 64 (`rows`). Los jinetes y el borde de abajo, no |
 | `history-clouds` | se repite cada 256 | igual |
 | Tarjeta | el color liso llena cualquier tamaño. Las letras van centradas en 256 × 224 | igual |
-| `card-texture` | se repite cada 256, aunque solo hace falta donde hay letras. Las que entran por los lados no salen de los 256 píxeles | se repite cada 256 |
+| `card-texture` | se repite cada 256, aunque solo hace falta donde hay letras. En la tarjeta inglesa, las líneas que entran por la derecha se pasan hasta 7 píxeles del borde en los primeros cuadros, casi negros: el original las corta en 256 | se repite cada 256 |
 
 En una pantalla más alta que 224 se vería más papel a la vez: el recorrido de 863 está calculado para 224.
 

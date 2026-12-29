@@ -31,6 +31,10 @@ internal static class Instructions
         return (rom.Number(address, LoadA) & 0xFF00) << 8 | rom.Number(address + next, LoadA);
     }
 
+    /// <summary>Checks that something is where it is known to be. Read from another place, it would be something else that looks right.</summary>
+    public static int In(this int address, int known) =>
+        address == known ? address : throw new RomException($"The original reads from the unknown address ${address:X6}. Check the ROM.");
+
     /// <summary>A time, which cannot be nothing.</summary>
     public static int Ticks(this Rom rom, int address, byte instruction) =>
         rom.Number(address, instruction) is var ticks and > 0 and < 256

@@ -24,6 +24,10 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
     private const int LettersCopy = 0x80F42B;
     private const int TextureCopy = 0x80F433;
     private const int TextureMapCopy = 0x80F43B;
+    private const int Letters = 0xDD3FA6;
+    private const int EnglishLetters = 0x4314F0;
+    private const int Texture = 0xDD20A0;
+    private const int TextureMap = 0xDD2D90;
     private const int CopyKind = 1;
     private const int LettersInMemory = 0;
     private const int TextureInMemory = 0x4000;
@@ -34,6 +38,8 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
     // The maps of all the names go together, and a routine for each chapter copies its own.
     private const int UnpackMaps = 0x80F3DD;
     private const int UnpackedMaps = 0x80F3E7;
+    private const int Maps = 0xDD629E;
+    private const int EnglishMaps = 0x425A10;
     private const int ChapterRoutines = 0x80F413;
     private const int LettersMap = 0x5000;
     private const int MostRows = 8;
@@ -41,6 +47,8 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
 
     private const int LoadColors = 0x80F3B1;
     private const int LoadLastColors = 0x80F3BE;
+    // Two bytes before them, because the code counts down from the end.
+    private const int BeforeColors = 0xDD7EAE;
     private const int LettersPalette = 4;
     private const int TexturePalette = 6;
     private const int TextureCopyPalette = 7;
@@ -56,9 +64,13 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
     // Those of the Japanese name. After them, the tables have something else.
     private const int MovingLines = 3 * Tile;
     private const int OffsetsBank = 0x910000;
+    private const int Waves = 0x91F9AD;
+    private const int Slides = 0x91FA27;
 
     private const int LoadSong = 0x91F7AD;
     private const int LoadHold = 0x91F842;
+    private const int ChapterSongs = 0x91F7B7;
+    private const int ChapterHolds = 0x91F872;
     private const int BrightenTicks = 0x91F7D3;
     private const int DarkenTicks = 0x91F8A3;
     private const int LettersTicksIn = 0x91F791;
@@ -106,8 +118,8 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
             throw new RomException($"The chapter {chapter} has no card. There are {ChapterCount}, from 0.");
         }
 
-        var song = japanese.Word(japanese.Target(LoadSong, Instructions.LoadFrom) + chapter * 2);
-        var hold = japanese.Word(japanese.Target(LoadHold, Instructions.CompareWith) + chapter * 2);
+        var song = japanese.Word(japanese.Target(LoadSong, Instructions.LoadFrom).In(ChapterSongs) + chapter * 2);
+        var hold = japanese.Word(japanese.Target(LoadHold, Instructions.CompareWith).In(ChapterHolds) + chapter * 2);
         if (!Songs.Contains(song))
         {
             throw new RomException($"The card of the chapter {chapter} has the unknown song {song}.");
@@ -121,7 +133,7 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
 
     private TitlePart ReadName(Rom rom, int chapter, string suffix)
     {
-        var sheet = new TileSheet().Add(0, ReadCopy(rom, LettersCopy, LettersInMemory))
+        var sheet = new TileSheet().Add(0, ReadCopy(rom, LettersCopy, rom == english ? EnglishLetters : Letters, LettersInMemory))
             .Color(LettersPalette, 0, Colors(LettersPalette, TileGraphics.ColorsPerPalette))
             // The empty tiles use this one.
             .Color(0, 0, []);
@@ -137,7 +149,7 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
             throw new RomException($"The name of the chapter {chapter} is copied in an unknown way at ${routine:X6}.");
         }
 
-        var maps = Decompressor.Decompress(rom, rom.LoadedAddress(UnpackMaps), ChapterCount * size);
+        var maps = Decompressor.Decompress(rom, rom.LoadedAddress(UnpackMaps).In(rom == english ? EnglishMaps : Maps), ChapterCount * size);
         var image = sheet.Draw(Columns, TileSheet.Entries(maps.AsSpan(first, size), Columns, 0, 0, Columns, size / BytesPerRow));
         var (cut, x, y) = image.Cut() ?? throw new RomException($"The name of the chapter {chapter} is empty.");
         var name = $"card-{chapter}{suffix}";
@@ -147,7 +159,7 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
 
     private Image ReadTexture()
     {
-        var sheet = new TileSheet().Add(0, ReadCopy(japanese, TextureCopy, TextureInMemory));
+        var sheet = new TileSheet().Add(0, ReadCopy(japanese, TextureCopy, Texture, TextureInMemory));
         foreach (var palette in new[] { TexturePalette, TextureCopyPalette })
         {
             sheet.Color(palette, 0, Colors(TexturePalette, TileGraphics.ColorsPerPalette));
@@ -159,7 +171,7 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
             throw new RomException("The texture of the card has unknown colors. Check the ROM.");
         }
 
-        var map = ReadCopy(japanese, TextureMapCopy, TextureMapInMemory);
+        var map = ReadCopy(japanese, TextureMapCopy, TextureMap, TextureMapInMemory);
         return map.Length == WholeMap
             ? sheet.Draw(Columns, TileSheet.Entries(map, Columns, 0, 0, Columns, Columns))
             : throw new RomException("The texture of the card has an unknown size. Check the ROM.");
@@ -179,8 +191,13 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
             throw new RomException("A table of the lines of the card has an unknown size. Check the ROM.");
         }
 
-        var waves = Offsets(japanese.Number(WaveOffsets, Instructions.AddFromY));
-        var slides = Offsets(japanese.Number(SlideOffsets, Instructions.LoadFromY));
+        if (Math.Max(plain, still) + MovingLines > ScreenData.Height)
+        {
+            throw new RomException($"The lines of the card move from the unknown lines {plain} and {still}. Check the ROM.");
+        }
+
+        var waves = Offsets((OffsetsBank | japanese.Number(WaveOffsets, Instructions.AddFromY)).In(Waves));
+        var slides = Offsets((OffsetsBank | japanese.Number(SlideOffsets, Instructions.LoadFromY)).In(Slides));
         return
         [
             .. Enumerable.Range(0, ScreenData.Height).Select(line => new CardLine(
@@ -189,7 +206,7 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
                 -At(slides, line - still))),
         ];
 
-        int[] Offsets(int address) => [.. Enumerable.Range(0, MovingLines).Select(i => (int)(short)japanese.Word(OffsetsBank | address + i * 2))];
+        int[] Offsets(int address) => [.. Enumerable.Range(0, MovingLines).Select(i => (int)(short)japanese.Word(address + i * 2))];
 
         static int At(int[] offsets, int line) => line < 0 ? 0 : offsets[Math.Min(line, offsets.Length - 1)];
     }
@@ -227,15 +244,14 @@ public sealed class CardExtractor(Rom japanese, Rom? english = null)
     /// <summary>The step that the colors have reached, from 0. The first one comes after its time.</summary>
     private static int StepAt(int frame, int ticks) => Math.Max(0, frame / ticks - 1);
 
-    private static byte[] ReadCopy(Rom rom, int address, int expected)
+    private static byte[] ReadCopy(Rom rom, int address, int source, int destination)
     {
         var (size, to, kind, from) = (rom.Word(address), rom.Word(address + 2), rom.Byte(address + 4), rom.Pointer(address + 5));
-        return size is > 0 and <= MostGraphics && to == expected && kind == CopyKind
-            ? Decompressor.Decompress(rom, from, size)
+        return size is > 0 and <= MostGraphics && to == destination && kind == CopyKind
+            ? Decompressor.Decompress(rom, from.In(source), size)
             : throw new RomException($"The graphics of the card are copied in an unknown way at ${address:X6}. Check the ROM.");
     }
 
-    // The code counts down from the end, so its address is two bytes before.
     private ReadOnlySpan<byte> Colors(int palette, int count) => japanese.Bytes(
-        japanese.Target(LoadColors, Instructions.LoadFrom) + BytesPerColor + palette * TileGraphics.BytesPerPalette, count * BytesPerColor);
+        japanese.Target(LoadColors, Instructions.LoadFrom).In(BeforeColors) + BytesPerColor + palette * TileGraphics.BytesPerPalette, count * BytesPerColor);
 }
