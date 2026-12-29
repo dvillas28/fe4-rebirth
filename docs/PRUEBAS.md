@@ -10,8 +10,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 1. Exportar con el preset `Android arm64`, como explica [la guía](guide/releases.md#try-it-on-android), e instalar con `adb install`.
 2. Abrir la app, tocar *Extract data* sin elegir una ROM y apretar *Atrás*. Cerrarla y abrirla cinco veces más.
-3. Con `adb` y `run-as`, copiar el contenido de `extracted/` a `files/data/<id>/`, dentro de la carpeta privada de la app. `<id>` es un GUID de 32 dígitos hexadecimales, sin guiones. Escribir ese mismo `<id>` en `files/data/current-v10` y comparar la suma MD5 de cada archivo copiado.
-4. Empezar una partida con toques simulados por `adb`: saltar la escena, abrir un castillo, mover una unidad, arrastrar el mapa, cambiar *Display*, guardar, terminar el turno y seguir la escena hasta el combate de Midir. Pasar la app a segundo plano y volver. Cerrarla y elegir *Continue*.
+3. Con `adb` y `run-as`, copiar el contenido de `extracted/` a `files/data/<id>/`, dentro de la carpeta privada de la app. Se hace con la app cerrada. `<id>` es un GUID de 32 dígitos hexadecimales, en minúsculas y sin guiones. Escribir ese mismo `<id>` en `files/data/current-v10` y comparar la suma MD5 de cada archivo copiado.
+4. Abrir la app, que ahora muestra el título, y empezar una partida con toques simulados por `adb`: saltar la escena, abrir un castillo, mover una unidad, arrastrar el mapa, cambiar *Display*, guardar, terminar el turno y seguir la escena hasta el combate de Midir. Pasar la app a segundo plano y volver. Cerrarla y elegir *Continue*.
 5. El autor escucha el sonido, juzga el tamaño de los textos, aprieta *Atrás* en el mapa y abre *Browse…*.
 
 **Esperado:** la app abre y pide las ROMs. Lo demás se prueba para saber qué falta.
