@@ -14,7 +14,7 @@ Según el desensamblado, y comprobado en Mesen:
 
 ## Qué se eligió
 
-Se comparó dentro del juego, con capturas de cada variante. Son cuestión de gusto, así que el autor las confirma antes de integrar.
+Se comparó dentro del juego, con capturas de cada variante. El autor vio la muestra y confirmó lo elegido.
 
 | Pregunta | Elegido | Descartado |
 | --- | --- | --- |
