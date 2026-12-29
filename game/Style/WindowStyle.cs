@@ -37,6 +37,9 @@ public sealed class WindowStyle
     /// <summary>The same for the row that is chosen.</summary>
     public const string MarkedRow = "MarkedListRow";
 
+    /// <summary>How much is seen of a row with something that cannot be done, or not as with the others.</summary>
+    public const float DimmedRow = 0.75f;
+
     public const int SmallText = 22;
     public const int LargeText = 24;
     public const int TitleText = 26;

@@ -10,9 +10,13 @@ public partial class RomSetup : GameWindow
 {
     private const int Width = 780;
 
+    // What is left of the lowest screen, with some room around the window. A path can be very long.
+    private const int MessageHeight = 160;
+
     private readonly LineEdit _japanese = new();
     private readonly LineEdit _english = new();
     private readonly ProgressBar _progress = new();
+    private readonly ScrollContainer _message;
     private readonly Label _status = Styled("", WindowStyle.SmallText, WindowStyle.Problem);
     private readonly Button _start = new() { Text = "Extract data" };
 
@@ -33,8 +37,16 @@ public partial class RomSetup : GameWindow
         Lines.AddChild(_start);
         Lines.AddChild(_progress);
         _status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        Lines.AddChild(_status);
+        _message = Scrolling(_status);
+        Lines.AddChild(_message);
+        // As tall as what it says, while it fits.
+        _status.MinimumSizeChanged += FitMessage;
+        _status.Resized += FitMessage;
+        FitMessage();
     }
+
+    private void FitMessage() =>
+        _message.CustomMinimumSize = new Vector2(0, Math.Min(MessageHeight, _status.GetCombinedMinimumSize().Y));
 
     private void AddPicker(string title, LineEdit field)
     {

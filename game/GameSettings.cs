@@ -101,31 +101,23 @@ public sealed class GameSettings
             return settings;
         }
 
-        if (Enum.TryParse<ForecastPlace>(file.GetValue(Section, PlaceKey, "").AsString(), out var place) && Enum.IsDefined(place))
-        {
-            settings.ForecastPlace = place;
-        }
-
-        if (Enum.TryParse<CastleView>(file.GetValue(CastleSection, ViewKey, "").AsString(), out var view) && Enum.IsDefined(view))
-        {
-            settings.CastleView = view;
-        }
-
-        if (Enum.TryParse<TextSpeed>(file.GetValue(TextSection, SpeedKey, "").AsString(), out var speed) && Enum.IsDefined(speed))
-        {
-            settings.TextSpeed = speed;
-        }
-
-        if (Enum.TryParse<LetterColor>(file.GetValue(TextSection, LettersKey, "").AsString(), out var letters) && Enum.IsDefined(letters))
-        {
-            settings.Letters = letters;
-        }
-
+        settings.ForecastPlace = ChoiceIn(file, Section, PlaceKey, settings.ForecastPlace);
+        settings.CastleView = ChoiceIn(file, CastleSection, ViewKey, settings.CastleView);
+        settings.TextSpeed = ChoiceIn(file, TextSection, SpeedKey, settings.TextSpeed);
+        settings.Letters = ChoiceIn(file, TextSection, LettersKey, settings.Letters);
         settings.ShowsOutcome = IsOn(file, Section, OutcomeKey);
         settings.MusicVolume = VolumeIn(file, MusicKey);
         settings.EffectsVolume = VolumeIn(file, EffectsKey);
         settings.IsFullScreen = IsOn(file, DisplaySection, FullScreenKey);
         return settings;
+    }
+
+    private static T ChoiceIn<T>(ConfigFile file, string section, string key, T byDefault)
+        where T : struct, Enum
+    {
+        // Enum.Parse would also take numbers and lists of names.
+        var name = file.GetValue(section, key, "").AsString();
+        return Enum.GetNames<T>().Contains(name) ? Enum.Parse<T>(name) : byDefault;
     }
 
     private static bool IsOn(ConfigFile file, string section, string key)

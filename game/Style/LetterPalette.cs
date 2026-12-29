@@ -13,7 +13,7 @@ public sealed record LetterPalette(Color Letters, Color? Edge, Color Dim, Color 
         new(letters, edge, new Color("#d6f7f7"), new Color("#ffe4a8"), new Color("#21212959"));
 
     public static LetterPalette Dark(Color letters) =>
-        new(letters, null, new Color("#4a4238"), new Color("#7a120b"), new Color("#ffffff66"));
+        new(letters, null, new Color("#342c23"), new Color("#640a05"), new Color("#ffffff66"));
 
     /// <summary>Puts them in a theme. What is on the screen with it changes at once.</summary>
     public void PutIn(Theme theme)

@@ -23,7 +23,7 @@ public static class SetupStyle
     private static readonly Color Gold = new("#dca92c");
     private static readonly Color Shine = new("#f7de86");
     internal static readonly Color Paper = new("#b7b29f");
-    private static readonly Color Grain = new("#aca58e");
+    internal static readonly Color Grain = new("#aca58e");
     private static readonly Color Field = new("#e2dcc6");
     private static readonly Color Night = new("#16242b");
     private static readonly Color Weave = new("#1c3037");

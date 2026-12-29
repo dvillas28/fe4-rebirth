@@ -160,7 +160,7 @@ public partial class ChoiceMenu : GameWindow
             AddArrows(index, line);
         }
 
-        line.Modulate = choice.Reason is null ? Colors.White : new Color(1, 1, 1, 0.6f);
+        line.Modulate = choice.Reason is null ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow);
         row.AddChild(line);
         row.GuiInput += input => ReadMouse(index, row, input);
         _list.AddChild(row);

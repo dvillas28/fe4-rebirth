@@ -14,7 +14,7 @@ El cambio se ve al momento, también en lo que ya está abierto: se modifica el 
 - los diálogos (DAN-169) tienen fondo oscuro, y su letra queda blanca;
 - las de un color de bando o de ejército, como el terreno (DAN-179) o el combate (DAN-169), usan la del original para ese color.
 
-Con cualquiera de las dos, el contraste es de 4,5 o más, lo que pide la WCAG para un texto normal. La letra blanca se mide contra su borde, y la negra, contra el fondo.
+Con cualquiera de las dos, el contraste es de 4,5 o más, lo que pide la WCAG para un texto normal. La letra blanca se mide contra su borde, y la negra, contra cada tono del fondo, también el más oscuro del patrón. Las filas atenuadas, con algo que no se puede hacer o que sirve para menos, quedan en 3 o más: se leen, y se siguen distinguiendo de las demás.
 
 `LetterPalette` junta la letra con su borde, los textos secundarios, los motivos y la franja de la fila elegida, porque tienen que cambiar juntos.
 
@@ -28,7 +28,7 @@ Aparece antes de extraer, y ni el repositorio ni los ZIP pueden llevar gráficos
 
 No usa baldosas ni colores del original, aunque sigue la misma idea.
 
-La ventana queda al centro de la pantalla, con cualquier forma. Los campos, los botones, la barra y los mensajes toman sus colores de `SetupStyle`.
+La ventana queda al centro de la pantalla, con cualquier forma. Los campos, los botones, la barra y los mensajes toman sus colores de `SetupStyle`. Un mensaje largo, como el de una ruta que no existe, se desplaza dentro de su espacio para que la ventana siempre quepa.
 
 **Selector de archivos.** El que abre *Browse…* es el de Godot, y sigue con sus colores oscuros. Se podría cambiar de dos formas: usar el del sistema, que cada jugador ya conoce pero que en Linux depende del escritorio, o darle los colores del juego, que obliga a definir unos quince controles más. Por ahora solo se evita que herede los de esta ventana, que lo dejarían ilegible.
 

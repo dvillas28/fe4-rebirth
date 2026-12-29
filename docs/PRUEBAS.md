@@ -16,6 +16,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Obtenido:** como se esperaba. El paquete da 0 píxeles distintos de `tools/rom_screen.png`, y los tres paquetes rotos se rechazan. El autor aprobó las capturas de la pantalla.
 
+Tras la revisión se oscurecieron un poco los textos secundarios de la letra negra, y un mensaje que no cabe ahora se desplaza. La pantalla al abrir, con la letra blanca, quedó igual a `tools/rom_screen.png`.
+
 No se extrajo una ROM completa desde la pantalla nueva: el código que extrae no cambió.
 
 ## 2026-12-28: los menús tienen el estilo del original (DAN-138)

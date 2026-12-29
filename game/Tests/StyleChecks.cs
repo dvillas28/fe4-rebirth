@@ -248,12 +248,14 @@ public partial class InputCheck
         var menu = Screens.Title!.Menu;
         using var picture = PictureFile.Load(Path.Combine(DataFolder, "windows", "menu-plain.png"), new Vector2I(88, 56));
         using var pixels = picture.GetImage();
-        var background = pixels.GetPixel(30, 28);
+        // All the tones of the pattern, inside the border.
+        var backgrounds = Enumerable.Range(16, 88 - 32).SelectMany(x => Enumerable.Range(16, 56 - 32).Select(y => pixels.GetPixel(x, y))).Distinct().ToArray();
+        Check(backgrounds.Length > 1);
         foreach (var letters in Enum.GetValues<LetterColor>())
         {
             Screens.Style!.UseLetters(letters);
-            CheckContrast(menu.Theme, background, letters.ToString());
-            CheckContrast(SetupStyle.Create(letters), SetupStyle.Paper, $"{letters}, when it asks for the ROMs");
+            CheckContrast(menu.Theme, backgrounds, letters.ToString());
+            CheckContrast(SetupStyle.Create(letters), [SetupStyle.Paper, SetupStyle.Grain], $"{letters}, when it asks for the ROMs");
         }
 
         // The windows with the color of a side do not change.
@@ -262,18 +264,25 @@ public partial class InputCheck
         Screens.Style.UseLetters(LetterColor.White);
         Check(unit.GetColor("font_color", nameof(Label)) == before);
 
-        void CheckContrast(Theme theme, Color behind, string where)
+        void CheckContrast(Theme theme, Color[] behind, string where)
         {
             var hasEdge = theme.GetConstant("outline_size", nameof(Label)) > 0;
-            var around = hasEdge ? theme.GetColor("font_outline_color", nameof(Label)) : behind;
-            foreach (var style in new[] { nameof(Label), WindowStyle.Dim, WindowStyle.Problem })
+            foreach (var background in behind)
             {
-                var (one, other) = (LightOf(theme.GetColor("font_color", style)), LightOf(around));
-                var contrast = Math.Max(one, other) / Math.Min(one, other);
-                // What the WCAG asks for a normal text.
-                Check(contrast >= 4.5f, $"The contrast of {style} is {contrast:F1} in {where}");
+                var around = hasEdge ? theme.GetColor("font_outline_color", nameof(Label)) : background;
+                foreach (var style in new[] { nameof(Label), WindowStyle.Dim, WindowStyle.Problem })
+                {
+                    var color = theme.GetColor("font_color", style);
+                    // What the WCAG asks for a normal text.
+                    Check(Contrast(color, around) >= 4.5f, $"The contrast of {style} is {Contrast(color, around):F2} in {where}");
+                    var dimmed = Contrast(background.Lerp(color, WindowStyle.DimmedRow), background.Lerp(around, WindowStyle.DimmedRow));
+                    Check(dimmed >= 3, $"The contrast of {style} is {dimmed:F2} in a dimmed row, in {where}");
+                }
             }
         }
+
+        static float Contrast(Color one, Color other) =>
+            Math.Max(LightOf(one), LightOf(other)) / Math.Min(LightOf(one), LightOf(other));
     }
 
     private static float LightOf(Color color) => color.SrgbToLinear().Luminance + 0.05f;
@@ -294,6 +303,17 @@ public partial class InputCheck
             Check((setup.GetGlobalRect().GetCenter() - screen.GetCenter()).Length() <= 1, $"It is at {setup.GetGlobalRect()} in {screen}");
             Check(main.GetChildren().OfType<PixelPanel>().Single().GetGlobalRect() == screen);
             CheckStyled(setup, $"what asks for the ROMs, {size}");
+
+            // Longer than the screen.
+            var message = LabelsIn(setup).Single(label => label.Text.EndsWith("It could not be read."));
+            message.SetGameText($"Could not find a part of the path '/{string.Concat(Enumerable.Repeat("a-folder/", 200))}game.zip'.");
+            await Frames(3);
+            Check(screen.Encloses(setup.GetGlobalRect()) && (setup.GetGlobalRect().GetCenter() - screen.GetCenter()).Length() <= 1,
+                $"With a long message it is at {setup.GetGlobalRect()} in {screen}");
+            var scroll = (ScrollContainer)message.GetParent();
+            scroll.ScrollVertical = int.MaxValue;
+            await Frames(3);
+            Check(message.GetGlobalRect().End.Y <= scroll.GetGlobalRect().End.Y + 1 && message.Size.Y > scroll.Size.Y, "The end of the message is out of reach");
         }
     }
 

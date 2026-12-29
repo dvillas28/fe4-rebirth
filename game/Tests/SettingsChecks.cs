@@ -114,7 +114,7 @@ public partial class InputCheck
                     "", "[sound", "music=", "\0\u0001\uffff", "[sound]\nmusic=\"loud\"\neffects=[]\n[display]\nfull_screen=\"?\"\n",
                     "[display]\nfull_screen=\"false\"\n[forecast]\noutcome=\"false\"\n", "[display]\nfull_screen=7\n[forecast]\noutcome=[1]\n",
                     "[sound]\nmusic=-1\neffects=101\n[forecast]\nplace=7\noutcome={}\n[text]\nspeed=null\n",
-                    "[sound]\nmusic=nan\neffects=1e99\n", "[text]\ncolor=\"Green\"\n",
+                    "[sound]\nmusic=nan\neffects=1e99\n", "[text]\ncolor=\"Green\"\n", "[text]\ncolor=\"White, Black\"\nspeed=\"1, 2\"\n", "[text]\ncolor=1\nspeed=\"0\"\n[castle]\nview=1\n",
                 })
             {
                 await File.WriteAllTextAsync(ProjectSettings.GlobalizePath(SettingsFile), text);
