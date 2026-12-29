@@ -1150,12 +1150,26 @@ public partial class BattleControl : Node
     /// </param>
     private void OpenForecast(IReadOnlyList<AttackChoice> attacks, AttackChoice attack, bool isDirect, Action goBack)
     {
+        // If it was open, the player has changed the enemy.
+        var place = _forecast?.Place;
         CloseWindows();
         (_attacks, _isDirect) = (attacks, isDirect);
-        _forecast = new ForecastWindow(Attack, () => _goBack(), ChangeWeapon);
+        _forecast = new ForecastWindow(Attack, () => _goBack(), ChangeWeapon) { Place = place };
         _map.Interface.AddChild(_forecast);
         Enter(BattleStep.Forecast, goBack);
         ShowAttack(attack);
+        Place(_forecast, PlaceForecast);
+    }
+
+    private void PlaceForecast(ForecastWindow forecast)
+    {
+        var target = VectorOf(State.Unit(_attack.TargetId).Position);
+        // It also brings the camera, because a smaller screen may have left them out.
+        _map.Cursor.PlaceAt(target);
+        forecast.PlaceAway(
+            _map.BodyOf(target),
+            _map.BodyOf(VectorOf(_attack.Destination)),
+            [.. AttacksOnTarget.Select(attack => _map.BodyOf(VectorOf(attack.Destination)))]);
     }
 
     /// <summary>The attacks on the target shown, one for each weapon that reaches it.</summary>
@@ -1182,22 +1196,19 @@ public partial class BattleControl : Node
     private void ShowAttack(AttackChoice attack)
     {
         _attack = attack;
-        var target = VectorOf(State.Unit(attack.TargetId).Position);
-        _map.Cursor.PlaceAt(target);
         if (_isDirect)
         {
             ShowGoing(attack.Destination);
         }
 
         var there = _session.With(_unitId, attack.Destination);
-        var screen = _forecast!.GetViewportRect().Size;
-        _forecast.Show(
+        _forecast!.Show(
             _session.ForecastOf(_unitId, attack),
             there.Unit(_unitId),
             there.Unit(attack.TargetId),
             _settings,
-            canChangeWeapon: AttacksOnTarget.Length > 1,
-            isTargetOnLeft: _map.PlaceOf(target).GetCenter().X < screen.X / 2);
+            canChangeWeapon: AttacksOnTarget.Length > 1);
+        PlaceForecast(_forecast);
     }
 
     /// <summary>A second click on the target attacks. One on another target changes to it, and one elsewhere goes back.</summary>
@@ -1467,7 +1478,7 @@ public partial class BattleControl : Node
     /// <summary>Puts a window in its place, and there again whenever the screen changes. The window has to be on it.</summary>
     /// <param name="place">Those that depend on another window have to be placed after it.</param>
     private void Place<T>(T window, Action<T> place)
-        where T : GameWindow
+        where T : Control
     {
         place(window);
         var viewport = GetViewport();
@@ -1490,7 +1501,8 @@ public partial class BattleControl : Node
         void PlaceAgain()
         {
             isWaiting = false;
-            if (IsInstanceValid(window) && window.IsInsideTree())
+            // One that has just been closed is still there until the end of the frame.
+            if (IsInstanceValid(window) && window.IsInsideTree() && !window.IsQueuedForDeletion())
             {
                 place(window);
             }
