@@ -1,6 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Menus;
@@ -18,6 +19,9 @@ public partial class GameScreens : Node
 
     /// <summary>The title could not open after a battle, because its files are no longer usable. Nothing is left to play on.</summary>
     public event Action<Exception>? TitleFailed;
+
+    /// <summary>How the windows look, or null before <see cref="Open"/>.</summary>
+    internal WindowStyle? Style { get; private set; }
 
     /// <summary>The title, or null during a battle.</summary>
     public TitleScreen? Title { get; private set; }
@@ -38,6 +42,7 @@ public partial class GameScreens : Node
         var folder = MapFolderOf(FirstChapter);
         MapScreen.CheckFiles(dataFolder, FirstChapter);
         Sound.Open(dataFolder);
+        Style = new WindowStyle(dataFolder);
         ShowTitle(folder);
     }
 

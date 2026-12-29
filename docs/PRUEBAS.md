@@ -2,6 +2,27 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-28: los menús tienen el estilo del original (DAN-138)
+
+**Caso:** los menús del mapa, de la unidad y del castillo, las opciones, los datos del arma y la información de la unidad usan los marcos del original, nítidos y legibles. Quien ya tenía datos recibe la petición de las ROMs.
+
+**Pasos**
+
+1. Abrir el juego en ventanas de 1280 × 720, con los nombres en inglés, y de 844 × 390 y 1366 × 768, en japonés. Capturar el título, la unidad propia y una enemiga, el menú del mapa con *Save* elegido, las opciones, la lista de armas, el castillo en ventana y el cierre del prólogo.
+2. En las capturas, comparar el borde de las ventanas, píxel a píxel, con los PNG de `extracted/windows` ampliados por un número entero.
+3. Exportar el juego y abrirlo con un perfil que tiene datos de la versión 6, un archivo de ajustes y uno en la carpeta de partidas. Comparar la pantalla con `tools/rom_screen.png` y los archivos con los de antes.
+4. Agregar datos de la versión 7 a ese perfil, como los deja el extractor, y volver a abrir.
+
+**Esperado:** textos completos y legibles, bordes sin píxeles deformados, y la pantalla de las ROMs sin cambios. Los ajustes y las partidas siguen ahí.
+
+**Obtenido**
+
+- Todo se lee y nada se corta. En 844 × 390 la letra de los menús mide unos 13 píxeles y la de los motivos, 12. Es la ventana más pequeña que se probó.
+- El borde coincide en las tres ventanas de menú que se pudieron medir: opciones a 1280 × 720 y a 1366 × 768, y el castillo a 1366 × 768. Lo único distinto es la punta de la mano, que lo tapa. En 844 × 390 la mano cubre la esquina que usa la comparación, así que ahí solo se miró a ojo.
+- Con datos de la versión 6 aparece la pantalla de las ROMs, con 0 píxeles distintos, y ningún archivo cambió. Con los de la versión 7 abre el título.
+
+No se eligieron las ROMs a mano en esa pantalla: los datos nuevos se copiaron. Tampoco se probó en un teléfono real.
+
 ## 2026-12-28: los avisos de combate y del castillo siguen al original (DAN-175)
 
 **Caso:** los avisos de lo que deja un combate salen al terminar, después de la experiencia, duran lo mismo que en el original y no se pueden apurar. El del castillo tomado se apura una sola vez, sin cortar su sonido, y en el mando también sirven X, Y y Start.

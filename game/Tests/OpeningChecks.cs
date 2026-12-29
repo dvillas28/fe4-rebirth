@@ -61,7 +61,11 @@ public partial class InputCheck
             CheckThatItFails(NewMap(), map => map.Open(folder, "prologue"));
         }
 
-        CheckThatItFails(new GameScreens(), screens => screens.Open(DataWithout("audio/prologue.wav")));
+        // As the ones above, all that the windows have is known before the title. A file of another version may lack some.
+        foreach (var missing in new[] { "audio/prologue.wav", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png" })
+        {
+            CheckThatItFails(new GameScreens(), screens => screens.Open(DataWithout(missing)));
+        }
 
         // The title does not need this one, so it stays.
         var screens = new GameScreens();

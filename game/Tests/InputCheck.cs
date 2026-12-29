@@ -313,9 +313,9 @@ public partial class InputCheck : Node
     {
         // Checking Label.Text alone would pass even if the player saw boxes.
         var japanese = GD.Load<FontFile>("res://Fonts/NotoSansJP-Regular.otf");
-        foreach (var line in new[] { "Name", "Class" })
+        // The name and the class.
+        foreach (var label in LabelsIn(_map.Panel).Take(2))
         {
-            var label = _map.Panel.GetNode<Label>($"Margin/Lines/{line}");
             var fonts = label.GetThemeFont("font").GetRids();
             Check(fonts[0] == ThemeDB.FallbackFont.GetRids()[0]);
             Check(fonts.Contains(japanese.GetRids()[0]));
@@ -1291,7 +1291,7 @@ public partial class InputCheck : Node
         await mouse.Confirm(Sigurd);
         Check(_map.Battle.Step == BattleStep.Menu && _map.Cursor.Tile == Sigurd);
         // Outside of the list, it goes back.
-        await mouse.Confirm(new Vector2I(56, 15));
+        await mouse.Confirm(new Vector2I(46, 15));
         Check(MenuText == "Heal|50" && _map.Cursor.Tile == stop);
         await mouse.ChooseOption("Heal");
         await mouse.Confirm(Sigurd);

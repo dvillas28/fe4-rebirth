@@ -1,11 +1,14 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
 
-/// <summary>A dark box over the map with lines of text. It keeps the mouse from the map.</summary>
-public partial class GameWindow : PanelContainer
+/// <summary>
+/// A box over the map with lines of text. It keeps the mouse from the map. It is dark, unless it has one of the looks of the original.
+/// </summary>
+public partial class GameWindow : PixelPanel
 {
     public const int EdgeDistance = 16;
     protected const int SmallText = 18;
@@ -19,6 +22,8 @@ public partial class GameWindow : PanelContainer
     protected static readonly Color Dim = new(0.76f, 0.78f, 0.85f);
     protected static readonly Color Highlight = new(0.21f, 0.35f, 0.77f);
     protected static readonly Color ProblemColor = new(1, 0.72f, 0.45f);
+
+    private (WindowLook Look, Allegiance? Side)? _look;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     protected GameWindow()
@@ -44,6 +49,41 @@ public partial class GameWindow : PanelContainer
     }
 
     protected VBoxContainer Lines { get; } = new();
+
+    public override void _EnterTree()
+    {
+        base._EnterTree();
+        ApplyLook();
+    }
+
+    /// <summary>
+    /// Gives it a look of the original. It has it while it is in the screens of the game, which have the pictures, so its size may
+    /// change when it enters.
+    /// </summary>
+    /// <param name="side">See <see cref="WindowStyle.ThemeOf"/>.</param>
+    protected void SetLook(WindowLook look, Allegiance? side = null)
+    {
+        _look = (look, side);
+        if (IsInsideTree())
+        {
+            ApplyLook();
+        }
+    }
+
+    private void ApplyLook()
+    {
+        if (_look is not { } look || this.Style() is not { } style)
+        {
+            return;
+        }
+
+        RemoveThemeStyleboxOverride("panel");
+        ThemeTypeVariation = WindowStyle.Window;
+        Theme = style.ThemeOf(look.Look, look.Side);
+        // Only for the pictures. The letters are not made of the original's pixels.
+        TextureFilter = TextureFilterEnum.Nearest;
+        Lines.TextureFilter = TextureFilterEnum.Linear;
+    }
 
     public static Color ColorOf(Allegiance side) => side switch
     {
@@ -101,14 +141,14 @@ public partial class GameWindow : PanelContainer
     }
 
     /// <summary>Two texts, one at each end of the line.</summary>
-    protected static HBoxContainer Pair(string name, string value, Color? valueColor = null)
+    protected static HBoxContainer Pair(string name, string value, Color? valueColor = null, int size = SmallText)
     {
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 28);
-        var left = Text(name);
+        var left = Text(name, size);
         left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(left);
-        line.AddChild(Text(value, color: valueColor));
+        line.AddChild(Text(value, size, valueColor));
         return line;
     }
 

@@ -29,6 +29,10 @@ The extractor writes to `extracted/audio` the map music of the prologue and the 
 
 To compare the game with the original, see [Comparisons](comparisons.md). To export it or prepare a release, see [Exports and releases](releases.md).
 
+## The look of the windows
+
+[WindowStyle](../../game/Style/WindowStyle.cs) has the borders, colors, margins and text sizes of every window with the look of the original. A new one calls `SetLook(WindowLook.Menu)` in its constructor, and its texts take their colors from there. For another weight, set `ThemeTypeVariation` to one of the names in that class. Do not repeat colors or margins in a window.
+
 ## Folders
 
 | Folder | Contents |
