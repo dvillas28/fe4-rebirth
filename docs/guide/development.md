@@ -41,7 +41,9 @@ A full screen of the original goes behind the controls with a [ScreenBackdrop](.
 SetLook(WindowLook.Screen); // in the constructor: the letters, rows and buttons of the menus, without a window
 
 var pictures = this.Style()!.Screens; // in _EnterTree
-AddChild(new ScreenBackdrop(pictures, pictures["town"], _ => ScreenLayout.Drawing));
+var backdrop = new ScreenBackdrop(pictures, pictures["town"], _ => ScreenLayout.Drawing);
+AddChild(backdrop);
+MoveChild(backdrop, 0); // behind the lines that every GameWindow has
 ```
 
 `ScreenLayout.Drawing` keeps a drawing at its size, in the middle. `ScreenLayout.Whole` makes a frame as large as the screen. With pins, a line or a column of the original goes where the controls need it, as in `UnitSheetScreen`. Dispose of what `TextureOf` gives in `_ExitTree`, so that C# does not free it in another thread.

@@ -34,9 +34,10 @@ public partial class BloodWheel : PixelOrnament
     /// <summary>In pixels of the original, as the rest.</summary>
     public const int Side = 98;
 
-    // Where the disc is in the original's screen.
+    // Where the disc is in the original's screen, and in its picture, which only starts at another line.
     private const int Left = 79;
-    private const int Top = 115;
+    internal const int Top = 115;
+    internal const int PictureTop = 31;
     private const float Radius = 48.5f;
 
     private const int GlintPictures = 4;
@@ -114,8 +115,7 @@ public partial class BloodWheel : PixelOrnament
 
     private static ImageTexture Disc(ScreenPictures pictures)
     {
-        var top = pictures["blood"].Layers.Single(layer => layer.Picture == "blood-wheel").Y;
-        using var disc = pictures.ImageOf("blood-wheel", new Rect2I(Left, Top - top, Side, Side));
+        using var disc = pictures.ImageOf("blood-wheel", new Rect2I(Left, PictureTop, Side, Side));
         for (var y = 0; y < Side; y++)
         {
             for (var x = 0; x < Side; x++)

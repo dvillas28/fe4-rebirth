@@ -75,6 +75,8 @@ public partial class InputCheck
         var glints = BloodWheel.GlintsOf(baldr, isMajor: true);
         Check(glints.Select(glint => (glint.Name, glint.Ticks, glint.Pause)).SequenceEqual([("blood-glint-major", 7, 7), ("blood-glint", 11, 25)]));
         Check(BloodWheel.GlintsOf(baldr, isMajor: false).Single().Name == "blood-glint");
+        // What the sheet cuts out of the picture of the wheel is where the glints go.
+        Check(data.Screens.Single(screen => screen.Name == "blood").Layers.Single(layer => layer.Picture == "blood-wheel").Y == BloodWheel.Top - BloodWheel.PictureTop);
         // The first picture of a glint is the longest, and the last to be seen.
         Check(Enumerable.Range(0, 60).Select(time => BloodWheel.PictureAt(time, 10, 20)).SequenceEqual(
             Enumerable.Range(0, 60).Select(time => (time % 50) switch { < 10 => 1, < 20 => 2, < 30 => 3, _ => 0 })));

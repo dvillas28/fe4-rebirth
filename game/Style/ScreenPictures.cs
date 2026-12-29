@@ -95,11 +95,11 @@ public sealed class ScreenPictures
         }
 
         // The rest of what whoever plays would only find later.
-        foreach (var (name, picture) in new[] { ("sheet", "sheet-header"), ("sheet", "sheet-body"), ("blood", "blood-wheel") })
+        foreach (var picture in new[] { "sheet-header", "sheet-body" })
         {
-            if (this[name].Layers.Count(layer => layer.Picture == picture) != 1)
+            if (this["sheet"].Layers.Count(layer => layer.Picture == picture) != 1)
             {
-                throw Missing($"the screen {name} with one {picture}");
+                throw Missing($"the screen sheet with one {picture}");
             }
         }
 

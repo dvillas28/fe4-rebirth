@@ -75,7 +75,7 @@ public partial class InputCheck
         // The same with what is said of them: a screen without its layer, one with more lines than its picture, and two of the same name.
         foreach (var change in new Func<ScreenData, ScreenData>[]
             {
-                data => WithLayers(data, "blood", layers => [.. layers.Where(layer => layer.Picture != "blood-wheel")]),
+                data => WithLayers(data, "sheet", layers => [.. layers.Where(layer => layer.Picture != "sheet-body")]),
                 data => WithLayers(data, "sheet", layers => [.. layers.Select(layer => layer.Picture == "sheet-header" ? layer with { Lines = 89 } : layer)]),
                 data => data with { Pictures = [.. data.Pictures, data.Pictures[0]] },
             })

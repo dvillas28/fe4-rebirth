@@ -55,7 +55,7 @@ En la descripción de un objeto, cada dato tiene un ancho fijo: el del valor má
 
 ### Espacio
 
-La cabecera deja libres los 64 píxeles de alto del retrato. Las ocho filas de objetos miden lo que queda, 40 unidades como máximo. La rueda se muestra solo si no le quita lugar a nada; en 16:9 no cabe.
+La cabecera deja libre un lugar de 144 × 192 unidades para el retrato: sus 48 × 64 píxeles a escala 3, como en 1280 × 720. En otras ventanas cada píxel ocupa un poco más o un poco menos, así que en una de 844 × 390 ahí caben unos 39 × 52. DAN-134 tiene que decidir si lo achica o agranda la cabecera. Las ocho filas de objetos miden lo que queda, 40 unidades como máximo. La rueda se muestra solo si no le quita lugar a nada; en 16:9 no cabe.
 
 La rueda se recorta como un disco. Alrededor, el original tiene nombres en otra ortografía.
 
@@ -66,6 +66,6 @@ La rueda se recorta como un disco. Alrededor, el original tiene nombres en otra 
 ## Para usarlo en otra pantalla
 
 1. `SetLook(WindowLook.Screen)` y ocupar toda la pantalla.
-2. Al entrar en el árbol, agregar como primer hijo un `ScreenBackdrop` con `this.Style().Screens["town"]`.
+2. Al entrar en el árbol, agregar un `ScreenBackdrop` y moverlo al primer lugar, con `this.Style().Screens["town"]`.
 3. Elegir cómo llenarla: `ScreenLayout.Drawing` para un dibujo, que va al centro a su tamaño y con negro alrededor; `ScreenLayout.Whole` para un solo marco; o uno propio, con pines.
 4. Para mover una capa u omitirla, cambiar `Layers` con `with`. Para un adorno, `Screens.TextureOf`, y soltarlo en `_ExitTree`.
