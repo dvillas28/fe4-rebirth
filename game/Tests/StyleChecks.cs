@@ -135,7 +135,72 @@ public partial class InputCheck
         await keyboard.Accept();
         CheckAllStyled($"commands in the castle, {where}", 2);
 
+        // From the last one and back, the list still shows which it is.
+        await keyboard.Back();
+        do
+        {
+            await Tap(PhysicalKey(Key.Up));
+        }
+        while (OpenedMenu.Selected < 10);
+
+        await Frames(3);
+        CheckMarkedRow($"the end of the list, {where}");
+        await keyboard.Accept();
+        await keyboard.Back();
+        await Frames(3);
+        CheckMarkedRow($"back in the list, {where}");
+        await keyboard.Back();
+
         Theme ThemeOf(Allegiance side) => Screens.Style!.ThemeOf(WindowLook.Unit, side);
+    }
+
+    private void CheckMarkedRow(string where)
+    {
+        var list = OpenedMenu.FindChildren("*", "ScrollContainer", true, false).Cast<ScrollContainer>().Single();
+        var row = list.GetChild(0).GetChild<Control>(OpenedMenu.Selected).GetGlobalRect();
+        Check(OpenedMenu.Selected == list.GetChild(0).GetChildCount() - 1, $"The row {OpenedMenu.Selected} is not the last one in {where}");
+        Check(list.GetGlobalRect().Grow(0.5f).Encloses(row), $"The marked row is at {row}, out of {list.GetGlobalRect()}, in {where}");
+    }
+
+    /// <summary>With any window open, the screen can change its shape.</summary>
+    private async Task CheckWindowsInAnotherSize()
+    {
+        var keyboard = new Keyboard(this);
+        foreach (var (name, count, open) in new (string, int, Func<Task>)[]
+            {
+                ("the menu of the map", 1, keyboard.OpenMapMenu),
+                ("the weapons", 2, async () =>
+                {
+                    await keyboard.Choose(Sigurd);
+                    await keyboard.Choose(Sigurd);
+                    await UntilReady();
+                    await keyboard.ChooseOption("Equip");
+                }),
+                ("the castle", 2, async () =>
+                {
+                    await keyboard.OpenMapMenu();
+                    await keyboard.ChooseOption("Options");
+                    await keyboard.ChooseOption("Castle");
+                    await keyboard.Back();
+                    await keyboard.Back();
+                    await keyboard.Choose(HomeGate);
+                    await keyboard.Accept();
+                }),
+            })
+        {
+            GetWindow().Size = new Vector2I(1680, 720);
+            DeleteSettings();
+            await OpenGame();
+            Restart(_map.Battle.State.With(Home(_map.Battle.State.Unit(1))));
+            await open();
+            CheckAllStyled($"{name}, at first", count);
+            foreach (var size in StyleSizes)
+            {
+                GetWindow().Size = size;
+                await Frames(4);
+                CheckAllStyled($"{name}, now in {size}", count);
+            }
+        }
     }
 
     private void CheckAllStyled(string where, int count)

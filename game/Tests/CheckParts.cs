@@ -184,6 +184,7 @@ public partial class InputCheck
     {
         await Run(CheckPixels);
         await Run(CheckStyledWindows);
+        await Run(CheckWindowsInAnotherSize);
     }
 
     /// <summary>Losing and winning the prologue.</summary>

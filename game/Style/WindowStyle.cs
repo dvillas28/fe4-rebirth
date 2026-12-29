@@ -39,6 +39,7 @@ public sealed class WindowStyle
 
     public const int SmallText = 22;
     public const int LargeText = 24;
+    public const int TitleText = 26;
 
     // In pixels of the original. The shadow of the menus is at the right and below.
     private const int Padding = 7;

@@ -67,6 +67,8 @@ public partial class ChoiceMenu : GameWindow
         if (choices.Count > VisibleRows)
         {
             _scroll = Scrolling(_list);
+            // Until it has its size, it does not know what is out of sight.
+            _scroll.Resized += () => ShowRow(_scroll, () => Selected);
             Lines.AddChild(_scroll);
         }
         else

@@ -12,7 +12,7 @@ public static class EndingMenu
     {
         var lines = new VBoxContainer();
         lines.AddThemeConstantOverride("separation", 10);
-        Add("Thank you for playing!", 26);
+        Add("Thank you for playing!", WindowStyle.TitleText);
         Add("The prologue is as far as this version goes. The rest of the story is on its way.", WindowStyle.SmallText);
         Add("What did you like? What felt wrong? Did anything break?\nTell us here, and say which version you played:", WindowStyle.SmallText);
         Add(About.FeedbackPage["https://".Length..], WindowStyle.SmallText, WindowStyle.Problem);

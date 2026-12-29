@@ -49,6 +49,7 @@ Las letras no siguen esa cuadrícula: se dibujan a la resolución de la pantalla
 
 - La letra de los menús sube de 18 a 24, y la de los motivos y datos a 22, para que se lean en una ventana del tamaño de un teléfono.
 - Una lista larga muestra 13 filas en vez de 14, que es lo que cabe con la fila más alta.
+- Si la pantalla cambia de tamaño con una ventana abierta sobre el mapa, la ventana se vuelve a ubicar. Antes solo lo hacían las opciones.
 - En el título, el emblema baja de 310 a 250 para que el menú quepa. DAN-167 rehace esa pantalla.
 
 ### Datos que faltan

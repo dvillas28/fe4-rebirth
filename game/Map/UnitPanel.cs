@@ -10,10 +10,9 @@ namespace Fe4.Game.Map;
 /// <summary>Tells who is under the cursor, in the color of its side. It stays on the other side of the screen.</summary>
 public partial class UnitPanel : GameWindow
 {
-    private const int NameSize = 26;
     private const int MinWidth = 260;
 
-    private readonly Label _name = Text("", NameSize);
+    private readonly Label _name = Text("", WindowStyle.TitleText);
     private readonly Label _class = Text("", WindowStyle.SmallText);
     private readonly Label _level = Text("", WindowStyle.SmallText);
     private readonly Label _hp = Text("", WindowStyle.SmallText);
