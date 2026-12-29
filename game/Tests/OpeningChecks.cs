@@ -63,10 +63,15 @@ public partial class InputCheck
         }
 
         // As the ones above, all that the windows have is known before the title. A file of another version may lack some.
-        foreach (var missing in new[] { "audio/prologue.wav", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png" })
+        foreach (var missing in new[] { "audio/prologue.wav", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png", "screens/screens.json", "screens/sheet-body.png" })
         {
             CheckThatItFails(new GameScreens(), screens => screens.Open(DataWithout(missing)));
         }
+
+        // A picture with the size of another one, whose parts would only be missed when the sheet opens.
+        var mixed = DataWithout("screens/mark-star.png");
+        File.Copy(Path.Combine(mixed, "screens/mark-order.png"), Path.Combine(mixed, "screens/mark-star.png"));
+        CheckThatItFails(new GameScreens(), screens => screens.Open(mixed));
 
         // The title does not need this one, so it stays.
         var screens = new GameScreens();
@@ -91,7 +96,7 @@ public partial class InputCheck
                 open(screen);
                 Check(false);
             }
-            catch (IOException)
+            catch (Exception error) when (error is IOException or InvalidDataException)
             {
                 Check(true);
             }

@@ -40,8 +40,9 @@ public partial class UnitSheetScreen : GameWindow
     private const int MostRowHeight = 40;
     private const int ColumnSeparation = 20;
 
-    // For three lines of text, also in Japanese, so that the screen stays as it is with what has no description.
-    private const int DetailsHeight = 132;
+    // Of each of the three lines of what it says of what is marked, also in Japanese. All of them are always there, so that nothing moves
+    // with what has no description.
+    private const int DetailHeight = 34;
 
     // Those of the inventory.
     private const int ItemRows = 8;
@@ -67,6 +68,7 @@ public partial class UnitSheetScreen : GameWindow
     private readonly List<PixelPanel> _marks = [];
     private readonly List<Control> _stats = [];
     private readonly VBoxContainer _details = new();
+    private PixelPanel _detailsBox = null!;
     private readonly MarginContainer _header = new();
     private readonly MarginContainer _body = new();
     private ScreenBackdrop? _backdrop;
@@ -194,20 +196,19 @@ public partial class UnitSheetScreen : GameWindow
         _others.ItemRectChanged += () => _backdrop?.QueueRedraw();
         _wheel = new BloodWheel(_sheet.Unit.Character.HolyBlood);
         columns.AddChild(_wheel);
-        var box = new PixelPanel
+        _detailsBox = new PixelPanel
         {
             ThemeTypeVariation = WindowStyle.Inset,
             TextureFilter = TextureFilterEnum.Nearest,
-            CustomMinimumSize = new Vector2(0, DetailsHeight),
             MouseFilter = MouseFilterEnum.Pass,
         };
         _details.AddThemeConstantOverride("separation", 0);
         _details.TextureFilter = TextureFilterEnum.Linear;
-        box.AddChild(_details);
+        _detailsBox.AddChild(_details);
         var lines = new VBoxContainer();
         lines.AddThemeConstantOverride("separation", 0);
         lines.AddChild(columns);
-        lines.AddChild(box);
+        lines.AddChild(_detailsBox);
         _body.AddChild(lines);
         Fit();
         Select(0);
@@ -227,9 +228,12 @@ public partial class UnitSheetScreen : GameWindow
         var edge = Mathf.CeilToInt(Edge * pixel);
         SetMargins(_header, edge + Padding, edge, edge);
         SetMargins(_body, edge + Padding, Mathf.CeilToInt(HeaderShadow * pixel) + 2, edge);
+        var frame = _detailsBox.GetThemeStylebox("panel").GetMinimumSize().Y;
+        var details = frame + 2 * DetailHeight + LastDetailHeight;
+        _detailsBox.CustomMinimumSize = new Vector2(0, details);
         var screen = GetViewportRect().Size;
         var height = screen.Y - _header.GetCombinedMinimumSize().Y - _body.GetThemeConstant("margin_top") - _body.GetThemeConstant("margin_bottom")
-            - DetailsHeight;
+            - details;
         // The rows can go a little over one another, because at their edges there is nothing.
         var rows = _marks.Take(_sheet.Items.Length).ToArray();
         foreach (var row in rows)
@@ -238,7 +242,7 @@ public partial class UnitSheetScreen : GameWindow
         }
 
         var least = rows.Select(row => row.GetCombinedMinimumSize().Y).DefaultIfEmpty(0).Max();
-        var distance = Math.Min(MostRowHeight, Mathf.FloorToInt(height / ItemRows));
+        var distance = Math.Min(MostRowHeight, Mathf.FloorToInt(Math.Min(height / ItemRows, (height - least) / (ItemRows - 1))));
         foreach (var row in rows)
         {
             row.CustomMinimumSize = new Vector2(0, Math.Max(distance, least));
@@ -262,6 +266,9 @@ public partial class UnitSheetScreen : GameWindow
             box.AddThemeConstantOverride("margin_bottom", bottom);
         }
     }
+
+    // It can have a star, which is higher than the letters when each pixel takes more.
+    private float LastDetailHeight => Math.Max(DetailHeight, Mathf.Ceil(StarRow.Height * PixelGrid.UnitOf(this)));
 
     /// <summary>The place of what it says of what is marked.</summary>
     internal Control DetailsPlace => _details;
@@ -548,25 +555,34 @@ public partial class UnitSheetScreen : GameWindow
         else if (index < _marks.Count)
         {
             var skill = _sheet.Skills[index - _sheet.Items.Length];
-            _details.AddChild(Text($"{skill.Skill}", WindowStyle.SmallText));
-            AddDescription(_session.DescriptionOf(skill.Skill));
-            _details.AddChild(Styled(skill.IsPersonal ? "Personal skill" : $"Skill of its class, {Names.Of(_sheet.Unit.Class)}", WindowStyle.SmallText, WindowStyle.Dim));
+            AddDetails(
+                $"{skill.Skill}",
+                _session.DescriptionOf(skill.Skill),
+                Styled(skill.IsPersonal ? "Personal skill" : $"Skill of its class, {Names.Of(_sheet.Unit.Class)}", WindowStyle.SmallText, WindowStyle.Dim));
         }
     }
 
-    private void AddDescription(string? text)
+    private void AddDetails(string name, string? description, Control last)
     {
-        if (text is not null)
+        Add(Text(name, WindowStyle.SmallText), DetailHeight);
+        Add(description is null ? new Control { MouseFilter = MouseFilterEnum.Ignore } : Text(description, WindowStyle.SmallText), DetailHeight);
+        Add(last, LastDetailHeight);
+
+        void Add(Control line, float height)
         {
-            _details.AddChild(Text(text, WindowStyle.SmallText));
+            line.CustomMinimumSize = new Vector2(0, height);
+            if (line is Label label)
+            {
+                label.VerticalAlignment = VerticalAlignment.Center;
+            }
+
+            _details.AddChild(line);
         }
     }
 
     private void ShowDetails(SheetItem shown)
     {
         var item = shown.Carried.Item;
-        _details.AddChild(Text(Names.Of(item) + (shown.CanUse ? "" : " (cannot use it now)"), WindowStyle.SmallText));
-        AddDescription(Names.DescriptionOf(item));
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", FieldSeparation);
         var isWeapon = item.EquipmentType == EquipmentType.Weapon;
@@ -583,7 +599,7 @@ public partial class UnitSheetScreen : GameWindow
             AddText("Gives", string.Join(", ", item.Skills), "");
         }
 
-        _details.AddChild(line);
+        AddDetails(Names.Of(item) + (shown.CanUse ? "" : " (cannot use it now)"), Names.DescriptionOf(item), line);
 
         void AddText(string name, string? value, string widest) =>
             Add(name, value is null ? null : Text(value, WindowStyle.SmallText), WidthOf(widest), WidthOf(name));

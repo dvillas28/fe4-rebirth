@@ -72,22 +72,27 @@ public partial class BloodWheel : PixelOrnament
         foreach (var blood in _blood)
         {
             var mark = pictures.Bloodlines.First(mark => mark.Bloodline == blood.Bloodline);
-            if (blood.IsMajor && mark is { MajorGlint: { } place, MajorGlintTicks: { } ticks })
+            foreach (var glint in GlintsOf(mark, blood.IsMajor))
             {
-                // It goes around the other one, whose place in it is black.
-                Add("blood-glint-major", place, MajorGlintSize, ticks, mark.GlintPause);
+                textures.Add(pictures.TextureOf(glint.Name));
+                _glints.Add((new Vector2(glint.Place.X - Left, glint.Place.Y - Top), glint.Size, glint.Ticks, glint.Pause));
             }
-
-            Add(blood.Bloodline == HolyBloodline.Loptous ? "blood-glint-loptous" : "blood-glint", mark.Glint, GlintSize, mark.GlintTicks, mark.GlintPause);
         }
 
         return textures;
+    }
 
-        void Add(string name, ScreenPoint place, int size, int ticks, int pause)
+    /// <summary>What shines on a bloodline, from back to front.</summary>
+    internal static IEnumerable<(string Name, ScreenPoint Place, int Size, int Ticks, int Pause)> GlintsOf(BloodMark mark, bool isMajor)
+    {
+        if (isMajor && mark is { MajorGlint: { } place, MajorGlintTicks: { } ticks })
         {
-            textures.Add(pictures.TextureOf(name));
-            _glints.Add((new Vector2(place.X - Left, place.Y - Top), size, ticks, pause));
+            // It goes around the other one, whose place in it is black, and never pauses.
+            yield return ("blood-glint-major", place, MajorGlintSize, ticks, ticks);
         }
+
+        yield return (
+            mark.Bloodline == HolyBloodline.Loptous ? "blood-glint-loptous" : "blood-glint", mark.Glint, GlintSize, mark.GlintTicks, mark.GlintPause);
     }
 
     protected override void DrawOn(PixelGrid grid)

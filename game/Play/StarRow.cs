@@ -10,6 +10,8 @@ public partial class StarRow : PixelOrnament
     private const int Star = 11;
     private const int Gap = 1;
 
+    public const int Height = Star;
+
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private StarRow()
     {

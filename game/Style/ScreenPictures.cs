@@ -40,6 +40,37 @@ public sealed class ScreenPictures
 {
     private const int Channels = 4;
 
+    // Of the pictures, so that one of another size is known before playing too.
+    private static readonly Dictionary<Vector2I, string[]> Sizes = new()
+    {
+        [new(256, 224)] =
+        [
+            "units", "menu-paper", "items", "skills", "armies", "courtyard", "town", "secondhand-back", "secondhand-front", "repair-back",
+            "repair-front", "depot-back", "depot-front", "augury-back", "augury-front", "class-change-back", "class-change-front", "save",
+            "game-over-letters", "game-over-shadow",
+        ],
+        [new(256, 88)] = ["sheet-header", "items-order"],
+        [new(256, 280)] = ["sheet-body"],
+        [new(256, 136)] = ["blood-frame", "blood-wheel"],
+        [new(256, 152)] = ["army"],
+        [new(256, 64)] = ["courtyard-commands", "courtyard-commands-off"],
+        [new(128, 256)] = ["items-in-sheet"],
+        [new(224, 16)] = ["banners"],
+        [new(192, 16)] = ["blood-crests"],
+        [new(32, 8)] = ["blood-glint", "blood-glint-loptous"],
+        [new(64, 16)] = ["blood-glint-major"],
+        [new(112, 32)] = ["save-title"],
+        [new(208, 32)] = ["save-row", "save-row-auto"],
+        [new(48, 48)] = ["save-confirm"],
+        [new(128, 16)] = ["save-sword"],
+        [new(8, 16)] = ["mark-order"],
+        [new(32, 16)] = ["mark-next-shop"],
+        [new(16, 16)] =
+        [
+            "mark-advantage", "mark-more-left", "mark-more-down", "mark-star", "mark-drop", "mark-hand", "mark-hand-shop", "mark-target",
+        ],
+    };
+
     private readonly string _folder;
     private readonly ScreenData _data;
     private readonly Dictionary<string, Picture> _pictures;
@@ -52,6 +83,27 @@ public sealed class ScreenPictures
         _data = ScreenData.Load(folder);
         // All of them now, so that a damaged file is known before playing.
         _pictures = _data.Pictures.ToDictionary(picture => picture.Name, Load);
+        foreach (var (size, names) in Sizes)
+        {
+            foreach (var name in names)
+            {
+                if (Find(name) is var picture && size != new Vector2I(picture.Width, picture.Height))
+                {
+                    throw Missing($"a picture {name} of {size}");
+                }
+            }
+        }
+
+        // The rest of what whoever plays would only find later.
+        foreach (var name in new[] { "sheet", "blood" })
+        {
+            _ = this[name];
+        }
+
+        if (Enum.GetValues<HolyBloodline>().Except(_data.Bloodlines.Select(mark => mark.Bloodline)).ToArray() is [var bloodline, ..])
+        {
+            throw Missing($"the marks of {bloodline}");
+        }
     }
 
     /// <summary>Where the marks of the page of holy blood go.</summary>
@@ -137,8 +189,10 @@ public sealed class ScreenPictures
     {
         if (pins is null)
         {
-            var margin = (place - screen) / 2 + start;
-            return [.. Enumerable.Range(0, place).Select(i => i - margin).Select(i => i >= 0 && i < length ? i : -1)];
+            // What a picture has outside of the original's screen is not seen here either.
+            var margin = (place - screen) / 2;
+            return [.. Enumerable.Range(0, place).Select(i => i - margin)
+                .Select(i => i >= 0 && i < screen && i >= start && i < start + length ? i - start : -1)];
         }
 
         var map = new int[place];

@@ -112,7 +112,7 @@ public sealed record ScreenPoint([property: JsonRequired] int X, [property: Json
 /// <summary>Where the page of holy blood has each bloodline, and how fast the glints of a unit that has it go. The places are those of the screen.</summary>
 /// <param name="Crest">Null for Loptous, whose crest is only in the page of who has all of its blood.</param>
 /// <param name="GlintTicks">How long each of its pictures lasts, in frames of the original. The first one lasts <paramref name="GlintPause"/> after each round.</param>
-/// <param name="MajorGlint">Of the second one, for who has all of the blood.</param>
+/// <param name="MajorGlint">Of the second one, for who has all of the blood. It has no pause.</param>
 public sealed record BloodMark(
     [property: JsonRequired] HolyBloodline Bloodline,
     ScreenPoint? Crest,

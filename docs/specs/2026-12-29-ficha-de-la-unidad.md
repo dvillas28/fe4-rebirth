@@ -20,6 +20,7 @@ El orquestador aprobó una muestra dentro del juego, por delegación del autor:
 | Los sprites de la unidad llevan el color de su ejército | También su nombre, en la etiqueta que ya usa el pronóstico |
 | Una página aparte para la sangre sagrada, con la rueda, los emblemas y un brillo por linaje | El emblema va junto al nombre. La rueda y sus brillos se ven si la pantalla es ancha |
 | Estrellas de mando dibujadas | Las mismas |
+| La mano lleva colores propios en la ficha y las listas (`mark-hand`) | La de los menús, que es una sola en todo el juego |
 
 No se quitó ningún dato, y teclado y control la recorren igual. Con el mouse cambia una cosa: como ocupa toda la pantalla, ya no hay un «afuera» donde hacer clic para cerrarla. Se cierra con el botón derecho o con *Back*, como antes.
 
@@ -50,7 +51,7 @@ Sobre el final del degradado no se lee: el fondo es casi tan oscuro como la letr
 
 ### Que nada se mueva (DAN-157)
 
-En la descripción de un objeto, cada dato tiene un ancho fijo: el del valor más ancho posible. Si un objeto no tiene un dato, su lugar queda vacío, así que los usos de un bastón están donde los de una espada. El pronóstico y la comparación de armas ya quedaron fijos en DAN-169.
+En la descripción de un objeto, cada dato tiene un ancho fijo: el del valor más ancho posible. La línea de la descripción también se guarda siempre. Si un objeto no tiene un dato, su lugar queda vacío, así que los usos de un bastón están donde los de una espada. El pronóstico y la comparación de armas ya quedaron fijos en DAN-169.
 
 ### Espacio
 

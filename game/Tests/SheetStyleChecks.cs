@@ -31,7 +31,10 @@ public partial class InputCheck
             using var drawing = pictures.Compose(screen, new Vector2I(400, 300), ScreenLayout.Drawing);
             using var middle = drawing.GetRegion(new Rect2I((400 - size.X) / 2, (300 - size.Y) / 2, size.X, size.Y));
             Check(middle.GetData().AsSpan().SequenceEqual(expected.GetData()), $"{screen.Name} is not in the middle");
-            Check(drawing.GetPixel(10, 150) == Colors.Black && drawing.GetPixel(390, 150) == Colors.Black);
+            Check(
+                Enumerable.Range(0, 400 * 300).All(i => new Rect2I((400 - size.X) / 2, (300 - size.Y) / 2, size.X, size.Y).HasPoint(new(i % 400, i / 400))
+                    || drawing.GetPixel(i % 400, i / 400) == Colors.Black),
+                $"{screen.Name} goes out of the middle");
         }
 
         // Its corners stay as they are, and the line of the middle goes where it is asked. Each line only has colors of its own.
@@ -67,6 +70,11 @@ public partial class InputCheck
         Check(levels[80..83].SequenceEqual([8, 6, 4]) && levels[83] == 2 && levels[319] == 9 && levels[0] == 0, $"The shade is {string.Join(",", levels)}");
         Check(Enumerable.Range(84, 235).All(y => levels[y] - levels[y - 1] is 0 or 1) && Enumerable.Range(1, 79).All(y => levels[y] - levels[y - 1] is 0 or 1));
 
+        // Those of Baldr, whose major one never pauses, and its small one does.
+        var baldr = data.Bloodlines.Single(mark => mark.Bloodline == HolyBloodline.Baldr);
+        var glints = BloodWheel.GlintsOf(baldr, isMajor: true);
+        Check(glints.Select(glint => (glint.Name, glint.Ticks, glint.Pause)).SequenceEqual([("blood-glint-major", 7, 7), ("blood-glint", 11, 25)]));
+        Check(BloodWheel.GlintsOf(baldr, isMajor: false).Single().Name == "blood-glint");
         // The first picture of a glint is the longest.
         Check(Enumerable.Range(0, 60).Select(time => BloodWheel.PictureAt(time, 10, 20)).SequenceEqual(
             Enumerable.Range(0, 60).Select(time => (time % 50) switch { < 20 => 0, < 30 => 1, < 40 => 2, _ => 3 })));
@@ -122,6 +130,32 @@ public partial class InputCheck
             }
         }
 
+        // With every item of the game, also in a window smaller than a phone's. Those of Japanese are higher.
+        var items = GameData.Load(DataFolder).Items;
+        foreach (var size in new Vector2I[] { new(640, 360), new(844, 390), new(1280, 720) })
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            foreach (var isJapanese in new[] { false, true })
+            {
+                foreach (var group in items.Chunk(8))
+                {
+                    var state = english.With(english.Unit(0) with { Inventory = [.. group.Select(item => new InventoryItem(isJapanese ? item with { EnglishDescription = null } : item, item.Durability))] });
+                    Restart(isJapanese ? InJapanese(state) : state);
+                    await keyboard.OpenSheet(Sigurd);
+                    foreach (var item in group)
+                    {
+                        await CheckSheetPlaces($"{item.EnglishName} in {size}, {(isJapanese ? "Japanese" : "English")}");
+                        Sheet.Move(0, 1);
+                    }
+
+                    await keyboard.CloseSheet();
+                }
+            }
+        }
+
+        Restart(WithEverything(english));
+
         // With it open, the screen can change its shape.
         await keyboard.OpenSheet(Sigurd);
         foreach (var size in StyleSizes)
@@ -165,6 +199,7 @@ public partial class InputCheck
         var sigurd = state.Unit(0);
         var items = GameData.Load(DataFolder).Items.Where(item => item.Weapon is not null).ToArray();
         Dictionary<string, float> places = [];
+        HashSet<float> heights = [];
         HashSet<string> texts = [];
         foreach (var group in items.Chunk(8))
         {
@@ -180,6 +215,7 @@ public partial class InputCheck
                     // The first one is the type of the weapon.
                     var key = Enum.TryParse<WeaponType>(name, out _) ? "type" : name;
                     var place = value.GetGlobalRect().Position.X;
+                    heights.Add(field.GetGlobalRect().GetCenter().Y);
                     texts.Add($"{key} {(value as Label)?.Text}");
                     Check(places.TryAdd(key, place) || places[key] == place, $"The value of {key} moves to {place} with {group[i].EnglishName}");
                 }
@@ -190,6 +226,9 @@ public partial class InputCheck
             await keyboard.CloseSheet();
         }
 
+        // With and without a description.
+        Check(items.Any(item => Names.DescriptionOf(item) is null) && items.Any(item => Names.DescriptionOf(item) is not null));
+        Check(heights.Count == 1, $"The values are at the heights {string.Join(", ", heights)}");
         // Those that change their width.
         Check(new[] { "type", "Might", "Hit", "Range", "Weight", "Uses", "Kills" }.All(places.ContainsKey), $"Only {string.Join(", ", places.Keys)}");
         Check(texts.Contains("Weight 3") && texts.Contains("Weight 12") && texts.Contains("Kills 0") && texts.Contains("Kills 140"));
