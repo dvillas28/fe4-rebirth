@@ -1,7 +1,7 @@
 import unittest
 
 from mesen.orders import validate_orders
-from mesen.state import first_difference, read_state, verify_answer, verify_checkpoints, verify_victory
+from mesen.state import first_difference, is_same_route, read_state, verify_answer, verify_checkpoints, verify_victory
 
 
 class StateTests(unittest.TestCase):
@@ -64,6 +64,14 @@ class StateTests(unittest.TestCase):
         for lines in ([], ["0 game turn"], ["0 game turn 1"] * 2):
             with self.assertRaises(ValueError):
                 read_state(lines)
+
+    def test_a_route_can_stay_less_in_a_place_but_not_skip_it_or_go_back(self):
+        expected = [(0, 0), (1, 1), (1, 1), (1, 2), (1, 2), (4, 8)]
+        self.assertTrue(is_same_route([(0, 0), (0, 0), (1, 1), (1, 2), (1, 2), (4, 8), (4, 8)], expected))
+        for seen in ([(0, 0), (1, 1), (0, 0), (1, 2), (4, 8)], [(0, 0), (1, 1), (4, 8), (1, 2), (4, 8)],
+                     [(0, 0), (1, 2), (1, 1), (4, 8)], [(0, 0), (1, 1), (4, 8)], [(1, 1), (1, 2), (4, 8)],
+                     [(0, 0), (1, 1), (1, 2)], []):
+            self.assertFalse(is_same_route(seen, expected), seen)
 
 
 if __name__ == "__main__":
