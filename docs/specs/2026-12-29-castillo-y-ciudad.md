@@ -2,6 +2,8 @@
 
 Lleva el [estilo del original](2026-12-28-estilo-de-ventanas.md) al patio del castillo y a la ciudad, sobre la base que dejó la [ficha](2026-12-29-ficha-de-la-unidad.md). No agrega servicios ni órdenes, ni cambia cómo se controla.
 
+**El aspecto es provisional.** El 29 de diciembre de 2026 el autor vio la muestra y decidió: «Vamos con la variante A, pero de todo modos ninguna me convence, asi que dejalas como provisionales». El rediseño va en un ticket aparte.
+
 ## Qué hace el original y qué se hizo
 
 | Original | Aquí |
@@ -20,8 +22,8 @@ No hay adivino, porque el juego todavía no lo tiene (DAN-74).
 
 El patio es un dibujo de 256 × 224: no tiene partes que se repitan, así que no se puede ensanchar.
 
-1. **Agrandarlo parejo hasta llenar la pantalla (elegido).** Cada píxel ocupa un número entero de los de la pantalla, 5 en 1280 × 720. Se pierde lo mismo arriba y abajo, y quedan a la vista al menos 130 líneas: el trono, la alfombra y el piso. Los 24 lugares caben a los lados de la alfombra.
-2. **Dejarlo a escala 3, como los marcos.** Se ve entero, pero en 16:9 la mitad de los lugares queda sobre negro.
+1. **Agrandarlo parejo hasta llenar la pantalla (elegido, variante A).** Cada píxel ocupa un número entero de los de la pantalla, 5 en 1280 × 720. Se pierde lo mismo arriba y abajo, y quedan a la vista al menos 130 líneas: el trono, la alfombra y el piso. Los 24 lugares caben a los lados de la alfombra.
+2. **Dejarlo a escala 3, como los marcos (variante B).** Se ve entero, pero en 16:9 la mitad de los lugares queda sobre negro.
 3. **Dibujar solo a los personajes en su lugar y poner los datos aparte.** Es lo más parecido, pero los nombres y los HP dejan de verse de una vez.
 
 La calle de la ciudad se agranda igual.
@@ -40,3 +42,15 @@ Sobre el fondo de los tres servicios, el patio y el cuadro donde se habla, la le
 ### Mouse
 
 Como en la ficha, la ciudad ocupa toda la pantalla y ya no hay un «afuera» donde hacer clic para salir. Se sale con *Leave* o con el botón derecho, como antes. En el castillo no cambia nada.
+
+### Aspecto anterior
+
+Eran las últimas pantallas que lo usaban, así que `GameWindow` ya no tiene el marco oscuro, sus colores ni sus botones. Cada ventana pide su aspecto con `SetLook`.
+
+## Qué limita un rediseño
+
+- **El dibujo.** El patio y la calle miden 256 × 224 y no tienen partes que se repitan. A escala 3 ocupan 768 de las 1280 unidades de ancho; para llenarlas hay que agrandarlos a 5, y se dejan de ver unas 80 líneas.
+- **La cantidad.** Son 24 lugares fijos, en 6 filas de 4, y cada personaje tiene siempre el mismo. A los lados de la alfombra quedan 256 unidades por lugar en 16:9.
+- **Los textos.** Cada lugar lleva la mano, la unidad, el nombre y los HP: unas 250 unidades con un nombre japonés de cinco letras. En el piso del dibujo a escala 3 hay unas 120 por lugar.
+- **La letra.** Sobre estos fondos solo se lee la blanca con borde.
+- **La ciudad.** Reúne en una pantalla lo que el original reparte en varias: cinco pestañas, la lista, los datos del objeto, el oro, los avisos y la pregunta.
