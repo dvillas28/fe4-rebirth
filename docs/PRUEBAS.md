@@ -2,6 +2,24 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: la versión v0.3.1 y las imágenes del README (DAN-190)
+
+**Caso:** quien viene de `v0.3.0` tiene que extraer los datos una vez y conserva sus partidas y sus ajustes. Las imágenes del README muestran el juego tal como es.
+
+**Pasos**
+
+1. Con el código del tag `v0.3.0` y una carpeta de usuario propia: instalar los datos de esa versión, cambiar tres ajustes y guardar en el espacio 2.
+2. Armar los paquetes con `tools/release.py` y abrir el de Linux con esa carpeta. Comparar su pantalla con `tools/rom_screen.png`, y los ajustes y la partida, antes y después.
+3. Con los datos nuevos y esa misma carpeta, abrir el juego en el editor, elegir *Continue* y mirar las opciones.
+4. Buscar en los dos ZIP la carpeta personal y el nombre de usuario del equipo, y archivos de ROMs, partidas o datos extraídos.
+5. Con una escena temporal que envía teclas al juego, jugar desde el título y capturar las 10 escenas del README. Antes, con otra partida, guardar en los turnos 1, 2 y 3.
+
+**Esperado:** el paquete pide las ROMs. La partida abre, los ajustes son los elegidos y los dos archivos no cambian. Los ZIP no tienen nada de la máquina ni de la ROM. Las imágenes dicen `v0.3.1`.
+
+**Obtenido:** lo esperado. La pantalla de las ROMs tiene 0 píxeles distintos y los dos archivos quedan idénticos. La versión solo se ve en la imagen del título.
+
+**Sin probar:** elegir las ROMs a mano en el paquete después de actualizar, ni el paquete de Windows en un equipo real. Ese lo abre *Release* en GitHub.
+
 ## 2026-12-29: la ficha muestra el retrato de la unidad (DAN-134)
 
 **Caso:** cada unidad del prólogo muestra el retrato del original, la ficha se lee completa en cualquier forma de ventana, y quien ya tenía datos recibe la petición de elegir las ROMs.
