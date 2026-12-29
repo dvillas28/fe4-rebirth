@@ -6,7 +6,7 @@ For now the game has the prologue. Besides moving and attacking, you can visit v
 
 ## Controls
 
-The game shows them in *Controls*, on the title screen and in the map menu.
+The game shows them in *Controls*, on the title screen and in the map menu. To open the menu of the title screen, press any button. While the title is still appearing, the first press shows it whole.
 
 | Action | Mouse | Keyboard | Controller |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ The game shows them in *Controls*, on the title screen and in the map menu.
 | Continue a conversation, or show the rest of the text at once | Left click | Enter, Space or Z | A |
 | Skip the conversation | *Skip* | M | Start |
 | Skip the whole event | *Skip event* | F | Back |
-| Go back one step | Right click, or click outside of the menu if it is over the map | Esc, Backspace or X | B |
+| Go back one step | Right click, *Back* or *Leave* if the window has it, or click outside of the menu if it is over the map | Esc, Backspace or X | B |
 | Open the map menu | Click on an empty tile | M, or accept on an empty tile | Start, or accept on an empty tile |
 | Open your own castle | Click on its walls | Accept on its walls | Accept on its walls |
 | Change the weapon in the forecast | Click on ‹ or › | Left and right | D-pad or left stick, left and right |

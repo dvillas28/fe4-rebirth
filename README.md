@@ -4,7 +4,7 @@
 
 # FE4 Rebirth
 
-A remake of *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) in Godot with C#, for Windows and Linux. It keeps the rules of the original and adds widescreen, mouse, keyboard and controller support, and a faster way to attack.
+A remake of *Fire Emblem: Genealogy of the Holy War* (SNES, 1996) in Godot with C#, for Windows and Linux. It keeps the rules and the look of the original, and adds widescreen, mouse, keyboard and controller support, and a faster way to attack.
 
 **The prologue can be played from start to finish.** [Download the latest version](https://github.com/dvillas28/fe4-rebirth/releases/latest).
 
@@ -12,20 +12,23 @@ You need your own ROM: the game takes its graphics, music and data from it, on y
 
 <table>
   <tr>
+    <td align="center" colspan="2"><img src="docs/images/title.png" alt="The title screen of the original, with its knights in the background and the emblem of FE4 Rebirth"><br><sub>The title screen</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/images/map-far.png" alt="The map of the prologue from afar, with both armies"><br><sub>The map, zoomed out</sub></td>
     <td align="center"><img src="docs/images/map-near.png" alt="Sigurd in front of Chalphy castle, seen up close"><br><sub>The same map, zoomed in</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/movement.png" alt="The tiles that Sigurd can reach, in blue, and attack, in red"><br><sub>Movement and attack range</sub></td>
-    <td align="center"><img src="docs/images/forecast.png" alt="The forecast of a fight between Sigurd and a barbarian"><br><sub>Forecast of a fight</sub></td>
+    <td align="center"><img src="docs/images/forecast.png" alt="The forecast of a fight between Sigurd and a barbarian, with arrows to change the weapon"><br><sub>Forecast of a fight</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/fight.png" alt="Sigurd loses 10 HP in a fight on the map"><br><sub>A fight on the map</sub></td>
     <td align="center"><img src="docs/images/conversation.png" alt="Sigurd and Noish talk in the castle"><br><sub>A conversation, with the text of Project Naga</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/unit-sheet.png" alt="The sheet of Sigurd, with his stats, weapons and skills"><br><sub>The sheet of a unit</sub></td>
-    <td align="center"><img src="docs/images/title.png" alt="The title screen, with its menu over the map"><br><sub>Title screen</sub></td>
+    <td align="center"><img src="docs/images/unit-sheet.png" alt="The sheet of Sigurd, with his portrait, stats, weapons and skills"><br><sub>The sheet of a unit</sub></td>
+    <td align="center"><img src="docs/images/save.png" alt="The screen to save, with three saved games and an empty slot"><br><sub>Saved games</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="docs/images/map-ultrawide.png" alt="The map of the prologue in a 21:9 window"><br><sub>On an ultrawide screen (21:9)</sub></td>
@@ -38,9 +41,9 @@ You need your own ROM: the game takes its graphics, music and data from it, on y
 
 - **Battle:** move, attack, heal with staves, change weapons, and see the forecast before each fight. Enemies act and reinforcements arrive as in the original.
 - **Explore:** visit villages, talk, and seize and defend castles.
-- **Manage your army:** use the services of the town, give gold, and see the sheet of each unit.
+- **Manage your army:** use the services of the town, give gold, and see the sheet of each unit, with its portrait.
 - **Follow the story:** conversations and events in English or Japanese. You can skip them.
-- **Play your way:** mouse, keyboard or controller, two ways to attack, and four slots for saved games.
+- **Play your way:** mouse, keyboard or controller, two ways to attack, white or black letters, and four slots for saved games.
 
 ## Play
 
