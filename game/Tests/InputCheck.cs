@@ -5,6 +5,7 @@ using Fe4.Core.Rules;
 using Fe4.Game.Map;
 using Fe4.Game.Menus;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Tests;
@@ -2275,7 +2276,23 @@ public partial class InputCheck : Node
         }
 
         Check(_map.Battle.State.Units.All(unit => unit.Character.Id != 1));
-        Check(_map.Battle.Step == BattleStep.Over && TextOf<MessageWindow>() == "Game over");
+        var end = _map.Interface.GetChildren().OfType<GameOverScreen>().Single();
+        Check(_map.Battle.Step == BattleStep.Over && end.GetGlobalRect() == GetViewport().GetVisibleRect());
+        // Whoever was hurrying the last phase still sees it.
+        Check(!end.IsSeen);
+        await keyboard.Accept();
+        await Tap(PhysicalKey(Key.M));
+        Check(!end.IsSeen && _map.Battle.Step == BattleStep.Over && MenuText == "");
+        while (!end.IsSeen)
+        {
+            await Frames(1);
+        }
+
+        // The map is behind, and nothing moves it.
+        var (tile, left) = (_map.Cursor.Tile, Frame.Left);
+        await Tap(PhysicalKey(Key.Left));
+        await Hold(PhysicalKey(Key.A), 0.5);
+        Check(_map.Cursor.Tile == tile && Frame.Left == left);
         await Seconds(1);
         Check(Screens.Sound.Song == "game-over" && !Screens.Sound.IsWalking && !Screens.Sound.IsQuiet);
         await CheckEndMenu(keyboard);

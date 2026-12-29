@@ -792,8 +792,14 @@ public partial class BattlePlayback : Node
     private void ShowEnd(BattleOutcome outcome)
     {
         EndFight();
-        var (text, side) = outcome == BattleOutcome.Won ? ("Chapter complete", Allegiance.Own) : ("Game over", Allegiance.Enemy);
-        AddMessage(text, side);
+        if (outcome == BattleOutcome.Won)
+        {
+            AddMessage("Chapter complete", Allegiance.Own);
+        }
+        else
+        {
+            _map.Interface.AddChild(new GameOverScreen());
+        }
     }
 
     /// <summary>Hurrying it shows the result at once, and hurrying it again closes it.</summary>

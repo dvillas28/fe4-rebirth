@@ -1274,16 +1274,27 @@ public partial class BattleControl : Node
     {
         if (State.Outcome != BattleOutcome.Won)
         {
-            OpenMenu(new ChoiceMenu([new Choice("Return to title", _map.Leave)]), _map.Cursor.Tile, Release);
+            // As in the original, only once it is seen. Whoever is hurrying the last phase would leave without seeing it.
+            if (_map.Interface.GetChildren().OfType<GameOverScreen>().Any(end => !end.IsSeen))
+            {
+                return;
+            }
+
+            // Below its letters.
+            Open(new ChoiceMenu([new Choice("Return to title", _map.Leave)]), 0.75f);
             return;
         }
 
-        var menu = EndingMenu.Create(_map.Leave);
-        CloseWindows();
-        _menu = menu;
-        _map.Interface.AddChild(menu);
-        Place(menu, menu => menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) / 2));
-        Enter(BattleStep.Menu, Release);
+        Open(EndingMenu.Create(_map.Leave), 0.5f);
+
+        void Open(ChoiceMenu menu, float height)
+        {
+            CloseWindows();
+            _menu = menu;
+            _map.Interface.AddChild(menu);
+            Place(menu, menu => menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) * new Vector2(0.5f, height)));
+            Enter(BattleStep.Menu, Release);
+        }
     }
 
     /// <summary>Goes back to the title, and asks first if something would be lost.</summary>
@@ -1499,13 +1510,15 @@ public partial class BattleControl : Node
     private void Enter(BattleStep step, Action goBack)
     {
         (Step, _goBack) = (step, goBack);
-        var isOnMap = step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving or BattleStep.Over;
+        // After losing, the end of the game covers it.
+        var isOnMap = step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving
+            || (step == BattleStep.Over && State.Outcome == BattleOutcome.Won);
         _map.Cursor.IsHeld = !isOnMap;
         _map.Camera.IsHeld = !isOnMap;
         _map.Cursor.Visible = step != BattleStep.Busy;
         _map.Cursor.IsSelecting = step is BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast && _choices is not null;
         _map.Panel.IsHeld = !isOnMap;
-        if (isOnMap)
+        if (isOnMap || step == BattleStep.Over)
         {
             // Not while something is shown, because whoever acted inside the castle is still there.
             this.Audio()?.LeaveCastle();

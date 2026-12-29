@@ -1,5 +1,6 @@
 using System.Globalization;
 using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Menus;
@@ -13,24 +14,33 @@ public enum SavePurpose
 }
 
 /// <summary>The saved games, to load one, to choose where to save or to delete one.</summary>
-/// <remarks>As in the original, there are four. Only what loses one is asked again.</remarks>
+/// <remarks>
+/// As in the original, there are four, each one in its frame, over a drawing that takes the whole screen. Only what loses one is
+/// asked again.
+/// </remarks>
 public partial class SaveScreen : GameWindow
 {
-    private const int TitleSize = 28;
-    private const int RowHeight = 64;
+    private const int Width = 760;
+    private const int TitleWidth = 336;
+    private const int AnswerWidth = 180;
+    private const int Edge = 8;
+
+    // Between the frames, in pixels of the original. In the lowest screens they go a little over one another, because they end in black.
+    private const int MostSeparation = 4;
+    private const int LeastSeparation = -2;
 
     // Enough for the longest reason why one cannot be loaded.
     private const int MessageLines = 3;
 
-    private static readonly Color ButtonColor = new(0.22f, 0.24f, 0.34f);
-
     private readonly SavePurpose _purpose;
     private readonly Func<SaveSlot, string?> _choose = _ => null;
     private readonly Action _close = () => { };
-    private readonly List<StyleBoxFlat> _rows = [];
+    private readonly PixelPanel _title = null!;
+    private readonly List<PixelPanel> _rows = [];
     private readonly VBoxContainer _list = new();
-    private readonly Label _message = Text(" ", MediumText);
-    private readonly HBoxContainer _answers = new();
+    private readonly SaveSword _sword = null!;
+    private readonly Label _message = Text(" ", WindowStyle.SmallText);
+    private readonly HBoxContainer _answers = new() { Alignment = BoxContainer.AlignmentMode.Center };
     private IReadOnlyList<SaveSlot> _slots = [];
     private ulong _askedInFrame;
 
@@ -49,15 +59,17 @@ public partial class SaveScreen : GameWindow
     public SaveScreen(IReadOnlyList<SaveSlot> slots, SavePurpose purpose, int? current, Func<SaveSlot, string?> choose, Action close)
     {
         (_slots, _purpose, _choose, _close) = (slots, purpose, choose, close);
-        CustomMinimumSize = new Vector2(760, 0);
-        Lines.AddThemeConstantOverride("separation", 10);
-        AddTitle();
-        _list.AddThemeConstantOverride("separation", 6);
+        SetLook(WindowLook.Saves);
+        SetAnchorsPreset(LayoutPreset.FullRect);
+        Lines.CustomMinimumSize = new Vector2(Width, 0);
+        Lines.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        Lines.Alignment = BoxContainer.AlignmentMode.Center;
+        _title = AddTitle();
         Lines.AddChild(_list);
         AddRows();
         AddMessage();
-        SetAnchorsPreset(LayoutPreset.Center);
-        (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
+        _sword = new SaveSword(() => IsAsking ? null : _rows.ElementAtOrDefault(Selected));
+        AddChild(_sword);
         Select((current ?? SaveSlots.LatestOf(slots)?.Number ?? slots.FirstOrDefault(slot => !slot.IsEmpty)?.Number ?? 1) - 1);
     }
 
@@ -82,6 +94,26 @@ public partial class SaveScreen : GameWindow
 
     /// <summary>Returns what tells a saved game apart from another of the same slot.</summary>
     public static string SummaryOf(SaveSlot slot) => $"{Names.OfChapter(slot.Game!.Chapter)} · Turn {slot.Game.Turn}";
+
+    public override void _EnterTree()
+    {
+        base._EnterTree();
+        GetViewport().SizeChanged += Fit;
+        if (this.Style()?.Screens is { } pictures)
+        {
+            var backdrop = new ScreenBackdrop(pictures, pictures["save"], _ => ScreenLayout.Drawing);
+            AddChild(backdrop);
+            MoveChild(backdrop, 0);
+        }
+
+        Fit();
+    }
+
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= Fit;
+        base._ExitTree();
+    }
 
     /// <summary>Goes to another slot with y. If it is asking, to the other answer with either.</summary>
     public void Move(int x, int y)
@@ -125,7 +157,7 @@ public partial class SaveScreen : GameWindow
             if (problem is not null)
             {
                 Select(Selected);
-                Say(problem, ProblemColor);
+                Say(problem, WindowStyle.Problem);
             }
             else if (_purpose != SavePurpose.Load)
             {
@@ -160,6 +192,7 @@ public partial class SaveScreen : GameWindow
         _rows.Clear();
         Empty(_list);
         AddRows();
+        Fit();
         Select(Selected);
     }
 
@@ -170,15 +203,44 @@ public partial class SaveScreen : GameWindow
         _ => true,
     };
 
-    private void AddTitle()
+    /// <summary>Gives the frames their height, whose pixels do not take the same with every size of the game's window.</summary>
+    private void Fit()
+    {
+        var pixel = PixelGrid.UnitOf(this);
+        var height = Mathf.Ceil(WindowStyle.SaveRowLines * pixel);
+        _title.CustomMinimumSize = new Vector2(TitleWidth, height);
+        foreach (var row in _rows)
+        {
+            row.CustomMinimumSize = new Vector2(0, height);
+        }
+
+        var room = GetViewportRect().Size.Y - 2 * Edge - MessageHeight - (_rows.Count + 1) * height;
+        var separation = Mathf.FloorToInt(Math.Clamp(room / (_rows.Count + 1), LeastSeparation * pixel, MostSeparation * pixel));
+        Lines.AddThemeConstantOverride("separation", separation);
+        _list.AddThemeConstantOverride("separation", separation);
+        _sword.QueueRedraw();
+    }
+
+    private PixelPanel AddTitle()
     {
         var line = new HBoxContainer();
-        var title = Text($"{_purpose} game", TitleSize);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        line.AddChild(title);
-        line.AddChild(TallButton("Back", Leave, ButtonColor, out _));
+        line.AddThemeConstantOverride("separation", 0);
+        // As wide as the place of the button, so that the title is in the middle.
+        line.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        var frame = Frame(WindowStyle.SaveTitle);
+        var title = Text($"{_purpose} game", WindowStyle.TitleText);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        title.TextureFilter = TextureFilterEnum.Linear;
+        frame.AddChild(title);
+        line.AddChild(frame);
+        var back = StyledButton("Back", Leave);
+        back.SizeFlagsHorizontal = SizeFlags.ShrinkEnd | SizeFlags.Expand;
+        line.AddChild(back);
         Lines.AddChild(line);
+        return frame;
     }
+
+    private static PixelPanel Frame(string style) => new() { ThemeTypeVariation = style, TextureFilter = TextureFilterEnum.Nearest };
 
     private void AddRows()
     {
@@ -186,45 +248,49 @@ public partial class SaveScreen : GameWindow
         foreach (var slot in _slots)
         {
             var index = _rows.Count;
-            var style = new StyleBoxFlat { BgColor = ButtonColor };
-            style.SetCornerRadiusAll(4);
-            style.ContentMarginLeft = style.ContentMarginRight = 16;
-            var row = new PanelContainer { CustomMinimumSize = new Vector2(0, RowHeight) };
-            row.AddThemeStyleboxOverride("panel", style);
+            var row = Frame(WindowStyle.SaveRow);
             row.AddChild(LineOf(slot, slot == latest));
             row.GuiInput += input => ReadMouse(index, row, input);
             _list.AddChild(row);
-            _rows.Add(style);
+            _rows.Add(row);
         }
     }
 
     private HBoxContainer LineOf(SaveSlot slot, bool isLatest)
     {
-        var line = new HBoxContainer { Modulate = CanChoose(slot) ? Colors.White : new Color(1, 1, 1, 0.5f) };
+        var line = new HBoxContainer
+        {
+            Modulate = CanChoose(slot) ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow),
+            TextureFilter = TextureFilterEnum.Linear,
+        };
         line.AddThemeConstantOverride("separation", 20);
-        var number = Text($"Slot {slot.Number}", MediumText, Dim);
+        var number = Styled($"Slot {slot.Number}", WindowStyle.SmallText, WindowStyle.Dim);
         number.CustomMinimumSize = new Vector2(70, 0);
         line.AddChild(number);
-        var game = Text(slot.Game is not null ? SummaryOf(slot) : slot.IsEmpty ? "Empty" : "Cannot be loaded", LargeText);
+        var game = Text(slot.Game is not null ? SummaryOf(slot) : slot.IsEmpty ? "Empty" : "Cannot be loaded", WindowStyle.LargeText);
         game.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(game);
         if (isLatest)
         {
-            line.AddChild(Text("Latest", SmallText, new Color(0.98f, 0.8f, 0.4f)));
+            line.AddChild(Styled("Latest", WindowStyle.SmallText, WindowStyle.Problem));
         }
 
-        line.AddChild(Text(slot.SavedAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) ?? "", SmallText, Dim));
+        line.AddChild(Styled(
+            slot.SavedAt?.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) ?? "", WindowStyle.SmallText, WindowStyle.Dim));
         return line;
     }
+
+    private static float MessageHeight => MessageLines * LabelText.FontFor("").GetHeight(WindowStyle.SmallText) + 8;
 
     private void AddMessage()
     {
         // The question takes the same room as the reasons, so that the slots do not move.
         var box = new VBoxContainer
         {
-            CustomMinimumSize = new Vector2(0, MessageLines * LabelText.FontFor("").GetHeight(MediumText) + 8),
+            CustomMinimumSize = new Vector2(0, MessageHeight),
         };
         _message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _message.HorizontalAlignment = HorizontalAlignment.Center;
         box.AddChild(_message);
         _answers.AddThemeConstantOverride("separation", 8);
         box.AddChild(_answers);
@@ -255,38 +321,45 @@ public partial class SaveScreen : GameWindow
         (Selected, IsAsking) = (index, false);
         for (var i = 0; i < _rows.Count; i++)
         {
-            _rows[i].BgColor = i == index ? Highlight : ButtonColor;
+            _rows[i].ThemeTypeVariation = i == index ? WindowStyle.MarkedSaveRow : WindowStyle.SaveRow;
         }
 
+        _sword.QueueRedraw();
         Empty(_answers);
-        Say(Slot.Problem ?? " ", ProblemColor);
+        Say(Slot.Problem ?? " ", WindowStyle.Problem);
     }
 
     private void Ask(bool isYes)
     {
         (IsAsking, IsYes) = (true, isYes);
+        _sword.QueueRedraw();
         var isDeleting = _purpose == SavePurpose.Delete;
-        Say($"{(isDeleting ? "Delete" : "Replace")} the game in slot {Slot.Number}? It cannot be undone.", Colors.White);
+        Say($"{(isDeleting ? "Delete" : "Replace")} the game in slot {Slot.Number}? It cannot be undone.");
         Empty(_answers);
         foreach (var (text, answer) in new[] { (isDeleting ? "Delete" : "Replace", true), ("Cancel", false) })
         {
-            var button = TallButton(
-                text,
-                () =>
+            var button = Frame(answer == isYes ? WindowStyle.MarkedRow : WindowStyle.Row);
+            button.CustomMinimumSize = new Vector2(AnswerWidth, 0);
+            var label = Text(text, WindowStyle.LargeText);
+            label.TextureFilter = TextureFilterEnum.Linear;
+            button.AddChild(label);
+            button.GuiInput += input =>
+            {
+                if (IsClick(input))
                 {
+                    button.AcceptEvent();
                     IsYes = answer;
                     Accept();
-                },
-                answer == isYes ? Highlight : ButtonColor,
-                out _);
-            button.CustomMinimumSize = new Vector2(160, 0);
+                }
+            };
             _answers.AddChild(button);
         }
     }
 
-    private void Say(string text, Color color)
+    /// <param name="style">One of those of <see cref="WindowStyle"/>, or null for the one of the rest.</param>
+    private void Say(string text, string? style = null)
     {
         _message.SetGameText(text);
-        _message.AddThemeColorOverride("font_color", color);
+        _message.ThemeTypeVariation = style ?? "";
     }
 }
