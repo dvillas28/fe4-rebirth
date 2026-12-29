@@ -19,7 +19,7 @@ La regla del original sigue siendo el lugar habitual. Las ventanas solo se corre
 
 - **Qué cuenta como tapar:** la casilla de cada unidad y un cuarto de casilla alrededor. Ahí caben la cabeza de un jinete y las esquinas del cursor.
 - **Cambiar de arma:** en el flujo directo, cada arma puede atacar desde otra casilla. El lugar se elige contando todas, para que nada se mueva mientras haya espacio.
-- **Cambiar de enemigo:** las ventanas se quedan donde están, salvo que tapen al nuevo o a quien ataca.
+- **Cambiar de enemigo:** las ventanas se quedan donde están, salvo que tapen al nuevo, a quien ataca o, en el flujo directo, una casilla desde la que atacaría con otra arma.
 - **Cambiar el tamaño de la ventana del juego:** el lugar se vuelve a comprobar. Si el enemigo quedó cerca del borde o fuera, la cámara lo sigue, igual que al elegirlo.
 
 Los tamaños, los textos y los controles no cambian. Abrir el pronóstico no mueve la cámara más que antes.
