@@ -86,19 +86,26 @@ public partial class InputCheck
         await Frames(4);
         var screen = GetViewport().GetVisibleRect();
         Check(Castle.GetGlobalRect() == screen, $"The castle takes {Castle.GetGlobalRect()} of {screen}: {where}");
-        Check(Math.Abs(Castle.Aisle.GetCenter().X - screen.GetCenter().X) <= 1, $"The carpet is at {Castle.Aisle}: {where}");
+        Check(Castle.Aisles.Count == CastleSeatData.Rows);
+        foreach (var aisle in Castle.Aisles)
+        {
+            Check(Math.Abs(aisle.GetCenter().X - screen.GetCenter().X) <= 1, $"The carpet is at {aisle}: {where}");
+        }
+
         var bars = Castle.BarPlaces;
         Check(bars.Count == 2 && bars.All(screen.Encloses));
         foreach (var seat in Castle.SeatPlaces)
         {
             Check(screen.Encloses(seat) && !bars.Any(bar => bar.Intersects(seat)), $"A seat is at {seat}: {where}");
-            Check(!Castle.Aisle.Grow(-1).Intersects(seat), $"A seat at {seat} is on the carpet: {where}");
+            Check(
+                Castle.Aisles.All(aisle => seat.End.X <= aisle.Position.X + 1 || seat.Position.X >= aisle.End.X - 1),
+                $"A seat at {seat} is on the carpet: {where}");
         }
 
         CheckTexts(Castle, label => bars.Concat(Castle.SeatPlaces).FirstOrDefault(place => place.HasPoint(label.GetGlobalRect().GetCenter())), where);
     }
 
-    /// <summary>In each service, with a full inventory and while it asks, nothing is cut or goes out of its frame.</summary>
+    /// <summary>In each service, while it asks and with a full inventory, nothing is cut or goes out of its frame.</summary>
     private async Task CheckTownFits()
     {
         await OpenGame();
@@ -131,6 +138,19 @@ public partial class InputCheck
                 await keyboard.Accept();
                 Check(Town.Done != "" && Town.Message != " ");
                 await CheckTownPlaces($"after repairing in {size}");
+                await keyboard.LeaveTown();
+                await keyboard.Back();
+                await keyboard.Back();
+
+                // With the seven that he can carry, there is no room for another one, and it says so.
+                await OpenFullTown(keyboard, isJapanese ? InJapanese(english) : english, items: 7);
+                foreach (var tab in new[] { TownTab.Buy, TownTab.TakeOut })
+                {
+                    await keyboard.ChooseTab(tab);
+                    Check(Town.Message.EndsWith(" cannot carry anything else"), $"It says \"{Town.Message}\"");
+                    await CheckTownPlaces($"{tab} without room in {size}, {(isJapanese ? "Japanese" : "English")}");
+                }
+
                 await keyboard.LeaveTown();
                 await keyboard.Back();
                 await keyboard.Back();
@@ -265,7 +285,8 @@ public partial class InputCheck
         }
     }
 
-    private async Task OpenFullTown(Keyboard keyboard, BattleState state)
+    /// <param name="items">How many he carries. By default, there is still room to buy one.</param>
+    private async Task OpenFullTown(Keyboard keyboard, BattleState state, int items = 6)
     {
         var noish = state.Unit(1);
         var item = noish.Inventory[0] with { UsesLeft = 1, Kills = 100 };
@@ -273,7 +294,7 @@ public partial class InputCheck
             .WithSecondhandStock([.. Enumerable.Range(1, 20).Select(number => item with { Number = number })])
             .With(Home(noish) with
             {
-                Inventory = [.. Enumerable.Range(21, 6).Select(number => item with { Number = number })],
+                Inventory = [.. Enumerable.Range(21, items).Select(number => item with { Number = number })],
                 StoredItems = [.. Enumerable.Range(31, 8).Select(number => item with { Number = number })],
                 EquippedSlot = 0,
                 // For all that one lacks, and then for a part of the next.

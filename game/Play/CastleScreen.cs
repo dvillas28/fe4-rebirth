@@ -83,8 +83,8 @@ public partial class CastleScreen : GameWindow
     /// <summary>Where each seat is on the screen.</summary>
     internal IReadOnlyList<Rect2> SeatPlaces => [.. _seats.Select(seat => seat.GetGlobalRect())];
 
-    /// <summary>Where the carpet of the drawing goes, between the seats.</summary>
-    internal Rect2 Aisle => _aisles[0].GetGlobalRect();
+    /// <summary>Where the carpet of the drawing goes, between the seats, in each row.</summary>
+    internal IReadOnlyList<Rect2> Aisles => [.. _aisles.Select(aisle => aisle.GetGlobalRect())];
 
     /// <summary>The frames at the top and at the bottom.</summary>
     internal IReadOnlyList<Rect2> BarPlaces => [.. _bars.Select(bar => bar.GetGlobalRect())];

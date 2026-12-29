@@ -1,6 +1,6 @@
 # Estilo del castillo y la ciudad (DAN-184)
 
-Lleva el [estilo del original](2026-12-28-estilo-de-ventanas.md) al patio del castillo y a la ciudad, sobre la base que dejó la [ficha](2026-12-29-ficha-de-la-unidad.md). No agrega servicios ni órdenes, ni cambia cómo se controla.
+Lleva el [estilo del original](2026-12-28-estilo-de-ventanas.md) al patio del castillo y a la ciudad, sobre la base que dejó la [ficha](2026-12-29-ficha-de-la-unidad.md). No agrega servicios ni órdenes. De los controles solo cambia una cosa, que está en [Mouse](#mouse).
 
 **El aspecto es provisional.** El 29 de diciembre de 2026 el autor vio la muestra y decidió: «Vamos con la variante A, pero de todo modos ninguna me convence, asi que dejalas como provisionales». El rediseño va en un ticket aparte.
 
@@ -22,7 +22,7 @@ No hay adivino, porque el juego todavía no lo tiene (DAN-74).
 
 El patio es un dibujo de 256 × 224: no tiene partes que se repitan, así que no se puede ensanchar.
 
-1. **Agrandarlo parejo hasta llenar la pantalla (elegido, variante A).** Cada píxel ocupa un número entero de los de la pantalla, 5 en 1280 × 720. Se pierde lo mismo arriba y abajo, y quedan a la vista al menos 130 líneas: el trono, la alfombra y el piso. Los 24 lugares caben a los lados de la alfombra.
+1. **Agrandarlo parejo tanto como se pueda (elegido, variante A).** Cada píxel ocupa un número entero de los de la pantalla, 5 en 1280 × 720, y quedan a la vista al menos 130 líneas: el trono, la alfombra y el piso. Lo que no cabe se pierde por igual arriba y abajo. En 16:9 llena el ancho; en pantallas más anchas quedan franjas negras a los lados: 200 píxeles en 1680 × 720 y 38 en 844 × 390. Los 24 lugares caben a los lados de la alfombra.
 2. **Dejarlo a escala 3, como los marcos (variante B).** Se ve entero, pero en 16:9 la mitad de los lugares queda sobre negro.
 3. **Dibujar solo a los personajes en su lugar y poner los datos aparte.** Es lo más parecido, pero los nombres y los HP dejan de verse de una vez.
 
@@ -41,7 +41,7 @@ Sobre el fondo de los tres servicios, el patio y el cuadro donde se habla, la le
 
 ### Mouse
 
-Como en la ficha, la ciudad ocupa toda la pantalla y ya no hay un «afuera» donde hacer clic para salir. Se sale con *Leave* o con el botón derecho, como antes. En el castillo no cambia nada.
+La ciudad ocupa toda la pantalla, así que un clic izquierdo afuera ya no la cierra. Se cierra con *Leave*, con el clic derecho o con los botones de siempre del teclado y el control. El autor aceptó este cambio el 29 de diciembre de 2026. En el castillo no cambia nada.
 
 ### Aspecto anterior
 

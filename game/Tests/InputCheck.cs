@@ -1879,6 +1879,12 @@ public partial class InputCheck : Node
         Check(Town.GetGlobalRect() == GetViewport().GetVisibleRect());
         await mouse.LeaveTown();
         Check(_map.Battle.Step == BattleStep.Castle);
+        // The right button leaves from anywhere.
+        await mouse.ChooseSeat(5);
+        await mouse.ChooseCommand("Town");
+        Check(_map.Battle.Step == BattleStep.Town);
+        await mouse.Click(Town.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Right);
+        Check(_map.Battle.Step == BattleStep.Castle);
 
         // A warning can include the Japanese name even when the rest of the sentence is in English.
         await OpenGame();
