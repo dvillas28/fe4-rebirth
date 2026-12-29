@@ -1869,13 +1869,14 @@ public partial class InputCheck : Node
             await keyboard.Back();
         }
 
-        // A click out of the window leaves, but not one inside.
+        // It takes the whole screen, so a click where there is nothing does not leave.
         await mouse.Choose(HomeGate);
         await mouse.ChooseSeat(5);
         await mouse.ChooseCommand("Town");
         await Click(Town.GetGlobalRect().Position + new Vector2(6, 6));
         Check(_map.Battle.Step == BattleStep.Town);
-        await Click(Town.GetGlobalRect().Position - new Vector2(6, 6));
+        Check(Town.GetGlobalRect() == GetViewport().GetVisibleRect());
+        await mouse.LeaveTown();
         Check(_map.Battle.Step == BattleStep.Castle);
 
         // A warning can include the Japanese name even when the rest of the sentence is in English.
@@ -2749,10 +2750,7 @@ public partial class InputCheck : Node
 
         public override Task ChooseSeat(int seat)
         {
-            // Those of the seats come before those of the commands, and all of them have a border when marked.
-            var seats = Game.Castle.FindChildren("*", "PanelContainer", true, false).Cast<PanelContainer>()
-                .Where(panel => panel.Size.Y >= 80).ToArray();
-            return Click(seats[seat].GetGlobalRect().GetCenter(), MouseButton.Left);
+            return Click(Game.Castle.SeatPlaces[seat].GetCenter(), MouseButton.Left);
         }
 
         public override Task ChooseCommand(string text) => ClickText(text);

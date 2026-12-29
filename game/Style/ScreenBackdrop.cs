@@ -32,6 +32,30 @@ public partial class ScreenBackdrop : Control
         SetNotifyTransform(true);
     }
 
+    /// <summary>
+    /// For a drawing, how many of its lines have to be seen at least. It is then as large as the place lets it, and not of the size of
+    /// the rest of the interface. Null for that size.
+    /// </summary>
+    public int? LeastLines { get; init; }
+
+    /// <summary>How many units of the interface each of its pixels takes. It has to be in the tree.</summary>
+    public float PixelUnit => PixelGrid.Of(this, default, ScaleNow).ToItem.Scale.X;
+
+    private int? ScaleNow
+    {
+        get
+        {
+            if (LeastLines is not { } lines)
+            {
+                return null;
+            }
+
+            // The place is the whole screen. The hundredth is for the rounding of its size.
+            var screen = GetViewport().GetFinalTransform().Scale * GetViewportRect().Size + new Vector2(0.01f, 0.01f);
+            return Math.Max(1, (int)Math.Min(screen.X / ScreenData.Width, screen.Y / lines));
+        }
+    }
+
     public override void _EnterTree() => GetViewport().SizeChanged += QueueRedraw;
 
     public override void _ExitTree()
@@ -54,7 +78,7 @@ public partial class ScreenBackdrop : Control
     {
         // What is left of a pixel at the edges stays black, as the edge of the original's frames.
         DrawRect(new Rect2(Vector2.Zero, Size), Colors.Black);
-        var grid = PixelGrid.Of(this, new Rect2(Vector2.Zero, Size));
+        var grid = PixelGrid.Of(this, new Rect2(Vector2.Zero, Size), ScaleNow);
         var size = (Vector2I)(grid.Size + new Vector2(0.001f, 0.001f)).Floor();
         if (size.X <= 0 || size.Y <= 0)
         {

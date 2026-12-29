@@ -1019,7 +1019,8 @@ public partial class BattleControl : Node
         CloseWindows();
         var unit = State.Unit(unitId);
         this.Audio()?.Town(State.Locations.Single(place => place.Id == (unit.InsideCastle ?? unit.VisitedCastle)).TownSong!.Value);
-        _town = new TownScreen(_session, unitId, Trade, leave);
+        _town = new TownScreen(
+            _session, unitId, _map.Units.PictureOf(unit, _session.SideOf(unit)), () => _map.Units.Frame, Trade, leave);
         _map.Interface.AddChild(_town);
         Enter(BattleStep.Town, _town.GoBack);
 

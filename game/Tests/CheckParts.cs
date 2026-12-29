@@ -27,6 +27,7 @@ public partial class InputCheck
         ("fight-style", CheckFightStylePart),
         ("forecast-style", CheckForecastStylePart),
         ("sheet-style", CheckSheetStylePart),
+        ("castle-style", CheckCastleStylePart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -216,6 +217,16 @@ public partial class InputCheck
         await Run(CheckSheetFits);
         await Run(CheckItemValuesInPlace);
         await Run(CheckSheetLetters);
+    }
+
+    /// <summary>The same for the castle and the town.</summary>
+    private async Task CheckCastleStylePart()
+    {
+        await Run(CheckLargeDrawings);
+        await Run(CheckCastleFits);
+        await Run(CheckTownFits);
+        await Run(CheckTownInAnotherSize);
+        await Run(CheckCastleLetters);
     }
 
     /// <summary>Losing and winning the prologue.</summary>

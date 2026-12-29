@@ -1,6 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -17,27 +18,25 @@ public sealed record CastleGuest(
 /// <remarks>As in the original, the player first chooses the seat and then the command. The mouse can do both at once.</remarks>
 public partial class CastleScreen : GameWindow
 {
-    private const int NameSize = 24;
-    private const int RowSeparation = 6;
+    private const int EdgeSeparation = 8;
+    private const int SeatHeight = 80;
+    private const int MaxSeatWidth = 290;
+    private const int CommandWidth = 184;
 
-    // The aisle in the middle, where the original has the carpet.
-    private const int AisleWidth = 36;
+    // Of the original's drawing: the carpet, which stays free between the seats, and how many lines have to be seen.
+    private const int CarpetWidth = 48;
+    private const int LeastLines = 130;
 
-    // Wider screens leave the rest at the sides.
-    private const int MaxWidth = 1240;
-
-    private static readonly Color Floor = new(0.11f, 0.12f, 0.17f);
-    private static readonly Color Taken = new(0.19f, 0.21f, 0.3f);
-    private static readonly Color EmptySeat = new(0.14f, 0.15f, 0.21f);
-    private static readonly Color CommandColor = new(0.22f, 0.24f, 0.34f);
-
-    private readonly List<StyleBoxFlat> _seats = [];
+    private readonly List<PixelPanel> _seats = [];
+    private readonly List<Control> _aisles = [];
+    private readonly List<PixelPanel> _bars = [];
     private readonly Dictionary<int, CastleGuest> _guests = [];
     private readonly HBoxContainer _commands = new();
-    private readonly Label _message = Text(" ", MediumText);
+    private readonly Label _message = Styled(" ", WindowStyle.SmallText, WindowStyle.Problem);
     private readonly Func<int> _frame = () => 0;
     private readonly Action _close = () => { };
-    private readonly List<StyleBoxFlat> _buttons = [];
+    private readonly List<PixelPanel> _buttons = [];
+    private ScreenBackdrop _backdrop = null!;
     private int _command;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
@@ -56,17 +55,13 @@ public partial class CastleScreen : GameWindow
             _guests.Add(guest.Seat, guest);
         }
 
-        AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Floor });
+        SetLook(WindowLook.DarkScreen);
         SetAnchorsPreset(LayoutPreset.FullRect);
-        Lines.CustomMinimumSize = new Vector2(MaxWidth, 0);
-        Lines.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        Lines.Alignment = BoxContainer.AlignmentMode.Center;
-        Lines.AddThemeConstantOverride("separation", 8);
+        Lines.AddThemeConstantOverride("separation", 0);
         AddTitle();
         AddSeats();
-        _commands.AddThemeConstantOverride("separation", 10);
-        _commands.CustomMinimumSize = new Vector2(0, 48);
-        Lines.AddChild(_commands);
+        _commands.AddThemeConstantOverride("separation", 4);
+        Lines.AddChild(Bar(_commands));
         SelectSeat(selected);
     }
 
@@ -85,7 +80,40 @@ public partial class CastleScreen : GameWindow
     /// <summary>What it says of whoever is marked, or of why something cannot be done.</summary>
     public string Message => _message.Text;
 
+    /// <summary>Where each seat is on the screen.</summary>
+    internal IReadOnlyList<Rect2> SeatPlaces => [.. _seats.Select(seat => seat.GetGlobalRect())];
+
+    /// <summary>Where the carpet of the drawing goes, between the seats.</summary>
+    internal Rect2 Aisle => _aisles[0].GetGlobalRect();
+
+    /// <summary>The frames at the top and at the bottom.</summary>
+    internal IReadOnlyList<Rect2> BarPlaces => [.. _bars.Select(bar => bar.GetGlobalRect())];
+
     private CastleGuest? Guest => _guests.GetValueOrDefault(Seat);
+
+    public override void _EnterTree()
+    {
+        base._EnterTree();
+        var style = this.Style() ?? throw new InvalidOperationException("The castle needs the pictures of GameScreens.");
+        // These are light, so they can have the black letters.
+        _bars.ForEach(bar => bar.Theme = style.ThemeOf(WindowLook.Screen, null));
+        var pictures = style.Screens;
+        _backdrop = new ScreenBackdrop(pictures, pictures["courtyard"], _ => ScreenLayout.Drawing) { LeastLines = LeastLines };
+        AddChild(_backdrop);
+        MoveChild(_backdrop, 0);
+    }
+
+    public override void _Ready()
+    {
+        GetViewport().SizeChanged += Fit;
+        Fit();
+    }
+
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= Fit;
+        base._ExitTree();
+    }
 
     public override void _Process(double delta)
     {
@@ -174,36 +202,78 @@ public partial class CastleScreen : GameWindow
         }
     }
 
+    /// <summary>Leaves the carpet of the drawing between the seats, and all of them on the screen.</summary>
+    private void Fit()
+    {
+        foreach (var aisle in _aisles)
+        {
+            aisle.CustomMinimumSize = new Vector2(CarpetWidth * _backdrop.PixelUnit, 0);
+        }
+
+        var side = (GetViewportRect().Size.X - _aisles[0].CustomMinimumSize.X) / 2 - EdgeSeparation;
+        var width = Math.Min(MaxSeatWidth, side / (CastleSeatData.Columns / 2));
+        foreach (var seat in _seats)
+        {
+            seat.CustomMinimumSize = new Vector2(width, SeatHeight);
+        }
+    }
+
+    /// <summary>A frame from one side of the screen to the other.</summary>
+    private MarginContainer Bar(Control content)
+    {
+        var frame = new PixelPanel { ThemeTypeVariation = WindowStyle.Inset, TextureFilter = TextureFilterEnum.Nearest, MouseFilter = MouseFilterEnum.Pass };
+        content.TextureFilter = TextureFilterEnum.Linear;
+        content.CustomMinimumSize = new Vector2(0, 40);
+        frame.AddChild(content);
+        _bars.Add(frame);
+        var place = new MarginContainer { MouseFilter = MouseFilterEnum.Pass };
+        foreach (var side in new[] { "left", "right", "top", "bottom" })
+        {
+            place.AddThemeConstantOverride($"margin_{side}", EdgeSeparation);
+        }
+
+        place.AddChild(frame);
+        return place;
+    }
+
     private void AddTitle()
     {
         var line = new HBoxContainer();
-        var title = Text("Home castle", 30);
+        var title = Text("Home castle", WindowStyle.TitleText);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         line.AddChild(title);
         _message.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _message.HorizontalAlignment = HorizontalAlignment.Center;
-        _message.VerticalAlignment = VerticalAlignment.Center;
         _message.SizeFlagsStretchRatio = 3;
         line.AddChild(_message);
-        var back = TallButton("Back", _close, CommandColor, out _);
-        back.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        line.AddChild(back);
-        Lines.AddChild(line);
+        var end = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
+        var back = StyledButton("Back", _close);
+        back.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        end.AddChild(back);
+        line.AddChild(end);
+        Lines.AddChild(Bar(line));
     }
 
     private void AddSeats()
     {
-        var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        rows.AddThemeConstantOverride("separation", RowSeparation);
+        var rows = new VBoxContainer
+        {
+            Alignment = BoxContainer.AlignmentMode.Center,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        rows.AddThemeConstantOverride("separation", 0);
         for (var row = 0; row < CastleSeatData.Rows; row++)
         {
-            var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            line.AddThemeConstantOverride("separation", 8);
+            var line = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+            line.AddThemeConstantOverride("separation", 0);
             for (var column = 0; column < CastleSeatData.Columns; column++)
             {
                 if (column == CastleSeatData.Columns / 2)
                 {
-                    line.AddChild(new Control { CustomMinimumSize = new Vector2(AisleWidth, 0), MouseFilter = MouseFilterEnum.Ignore });
+                    var aisle = new Control { MouseFilter = MouseFilterEnum.Ignore };
+                    _aisles.Add(aisle);
+                    line.AddChild(aisle);
                 }
 
                 line.AddChild(SeatAt(row * CastleSeatData.Columns + column));
@@ -215,15 +285,11 @@ public partial class CastleScreen : GameWindow
         Lines.AddChild(rows);
     }
 
-    private PanelContainer SeatAt(int index)
+    private Control SeatAt(int index)
     {
         var guest = _guests.GetValueOrDefault(index);
-        var style = new StyleBoxFlat { BgColor = guest is null ? EmptySeat : Taken, BorderColor = Colors.White };
-        style.SetCornerRadiusAll(6);
-        style.ContentMarginLeft = style.ContentMarginRight = 10;
-        _seats.Add(style);
-        var seat = new PanelContainer { CustomMinimumSize = new Vector2(0, 80), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        seat.AddThemeStyleboxOverride("panel", style);
+        var seat = new PixelPanel { ThemeTypeVariation = WindowStyle.Row, TextureFilter = TextureFilterEnum.Nearest };
+        _seats.Add(seat);
         seat.GuiInput += input =>
         {
             if (IsClick(input))
@@ -238,16 +304,23 @@ public partial class CastleScreen : GameWindow
             return seat;
         }
 
-        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        line.AddThemeConstantOverride("separation", 12);
+        var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Linear };
+        line.AddThemeConstantOverride("separation", 4);
         line.AddChild(PlaceFor(guest.Picture));
-        var texts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+        var texts = new VBoxContainer
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            Alignment = BoxContainer.AlignmentMode.Center,
+            Modulate = guest.Problem is null ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow),
+        };
         texts.AddThemeConstantOverride("separation", 0);
-        texts.AddChild(Text(guest.Name, NameSize, guest.Problem is null ? null : Dim));
-        texts.AddChild(Text(guest.Hp, MediumText, Dim));
+        texts.AddChild(Text(guest.Name, WindowStyle.LargeText));
+        texts.AddChild(Styled(guest.Hp, WindowStyle.SmallText, WindowStyle.Dim));
         line.AddChild(texts);
         seat.AddChild(line);
-        return seat;
+        var plate = new PanelContainer { ThemeTypeVariation = WindowStyle.Plate, MouseFilter = MouseFilterEnum.Ignore };
+        plate.AddChild(seat);
+        return plate;
     }
 
     private void SelectSeat(int seat)
@@ -260,8 +333,7 @@ public partial class CastleScreen : GameWindow
         (Seat, IsChoosingCommand) = (seat, false);
         for (var i = 0; i < _seats.Count; i++)
         {
-            _seats[i].SetBorderWidthAll(i == seat ? 3 : 0);
-            _seats[i].BgColor = !_guests.ContainsKey(i) ? EmptySeat : i == seat ? Highlight : Taken;
+            _seats[i].ThemeTypeVariation = i == seat ? WindowStyle.MarkedRow : WindowStyle.Row;
         }
 
         ShowCommands();
@@ -281,20 +353,28 @@ public partial class CastleScreen : GameWindow
         for (var i = 0; i < commands.Count; i++)
         {
             var index = i;
-            var button = TallButton(
-                commands[i].Text,
-                () =>
+            var button = new PixelPanel
+            {
+                CustomMinimumSize = new Vector2(CommandWidth, 0),
+                ThemeTypeVariation = WindowStyle.Row,
+                TextureFilter = TextureFilterEnum.Nearest,
+            };
+            var text = Text(commands[i].Text, WindowStyle.LargeText);
+            text.TextureFilter = TextureFilterEnum.Linear;
+            text.Modulate = commands[i].IsEnabled ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow);
+            button.AddChild(text);
+            button.GuiInput += input =>
+            {
+                if (IsClick(input))
                 {
+                    button.AcceptEvent();
                     IsChoosingCommand = true;
                     SelectCommand(index);
                     Accept();
-                },
-                CommandColor,
-                out var style);
-            button.CustomMinimumSize = new Vector2(200, 0);
-            button.Modulate = commands[i].IsEnabled ? Colors.White : new Color(1, 1, 1, 0.5f);
+                }
+            };
             _commands.AddChild(button);
-            _buttons.Add(style);
+            _buttons.Add(button);
         }
     }
 
@@ -303,15 +383,11 @@ public partial class CastleScreen : GameWindow
         _command = command;
         for (var i = 0; i < _buttons.Count; i++)
         {
-            _buttons[i].BgColor = i == command ? Highlight : CommandColor;
+            _buttons[i].ThemeTypeVariation = i == command ? WindowStyle.MarkedRow : WindowStyle.Row;
         }
 
         Say(Guest!.Commands[command].Problem ?? Guest.Problem);
     }
 
-    private void Say(string? problem)
-    {
-        _message.SetGameText(problem ?? " ");
-        _message.AddThemeColorOverride("font_color", ProblemColor);
-    }
+    private void Say(string? problem) => _message.SetGameText(problem ?? " ");
 }

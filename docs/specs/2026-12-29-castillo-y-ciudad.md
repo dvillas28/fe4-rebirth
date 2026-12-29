@@ -1,0 +1,42 @@
+# Estilo del castillo y la ciudad (DAN-184)
+
+Lleva el [estilo del original](2026-12-28-estilo-de-ventanas.md) al patio del castillo y a la ciudad, sobre la base que dejó la [ficha](2026-12-29-ficha-de-la-unidad.md). No agrega servicios ni órdenes, ni cambia cómo se controla.
+
+## Qué hace el original y qué se hizo
+
+| Original | Aquí |
+| --- | --- |
+| El patio es un dibujo. Cada personaje está en su lugar del piso, a los lados de la alfombra | El mismo dibujo, con los lugares a los lados de la alfombra. Junto a cada uno siguen su nombre y sus HP |
+| Las órdenes van en una franja con iconos, abajo | En un marco de los menús, abajo, con su nombre. El icono solo no dice qué hace la orden |
+| La ciudad es un dibujo con seis botones, y cada servicio abre otra pantalla | Una sola pantalla con pestañas, como decidió el autor en [DAN-108](2026-12-25-menus-de-la-ciudad.md). El fondo es el del servicio de la pestaña |
+| En el servicio, el tendero habla en el cuadro de arriba | Ahí va lo que la ciudad avisa y pregunta. A la izquierda, en el lugar del tendero, quien está en la ciudad |
+| Una columna para elegir qué hacer, la lista a la derecha y un cuadro chico abajo | Los datos del objeto a la izquierda, la lista a la derecha y el oro en el cuadro chico |
+| Un servicio que no existe tiene el botón vacío | Su pestaña se puede abrir y dice que no existe. El fondo es el dibujo de la ciudad |
+| Las tiendas tienen una mano de otros colores | La de los menús, como en la ficha |
+
+No hay adivino, porque el juego todavía no lo tiene (DAN-74).
+
+## Enfoques para el patio
+
+El patio es un dibujo de 256 × 224: no tiene partes que se repitan, así que no se puede ensanchar.
+
+1. **Agrandarlo parejo hasta llenar la pantalla (elegido).** Cada píxel ocupa un número entero de los de la pantalla, 5 en 1280 × 720. Se pierde lo mismo arriba y abajo, y quedan a la vista al menos 130 líneas: el trono, la alfombra y el piso. Los 24 lugares caben a los lados de la alfombra.
+2. **Dejarlo a escala 3, como los marcos.** Se ve entero, pero en 16:9 la mitad de los lugares queda sobre negro.
+3. **Dibujar solo a los personajes en su lugar y poner los datos aparte.** Es lo más parecido, pero los nombres y los HP dejan de verse de una vez.
+
+La calle de la ciudad se agranda igual.
+
+## Diseño
+
+- `ScreenBackdrop.LeastLines`: cuántas líneas de un dibujo se tienen que ver. Con eso el dibujo ocupa todo el lugar que puede; sin eso sigue a la escala del resto.
+- `WindowLook.DarkScreen`: lo mismo que `Screen`, para fondos oscuros. Siempre lleva letra blanca, y la franja de lo elegido es clara. Los marcos claros que van encima siguen la opción de letra negra.
+- `WindowStyle.Plate`: una placa oscura detrás de cada lugar del patio, para que los nombres se lean también sobre las columnas.
+- En los servicios, los pines ponen los marcos del fondo donde están la cabecera, la columna de la izquierda y el oro.
+
+### Letra negra
+
+Sobre el fondo de los tres servicios, el patio y el cuadro donde se habla, la letra negra tiene un contraste de entre 1,2 y 1,7 en la mitad de los píxeles; para leerse hacen falta 4,5. Ahí queda la blanca. En el patio, la franja de arriba y la de las órdenes sí cambian.
+
+### Mouse
+
+Como en la ficha, la ciudad ocupa toda la pantalla y ya no hay un «afuera» donde hacer clic para salir. Se sale con *Leave* o con el botón derecho, como antes. En el castillo no cambia nada.

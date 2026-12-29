@@ -37,6 +37,9 @@ public enum WindowLook
 
     /// <summary>Of what fills the screen, on one of the original's. See <see cref="ScreenBackdrop"/>.</summary>
     Screen,
+
+    /// <summary>The same on one that is too dark for the black letters, which are not for it.</summary>
+    DarkScreen,
 }
 
 /// <summary>
@@ -79,6 +82,9 @@ public sealed class WindowStyle
     /// <summary>The style of a <see cref="PixelPanel"/> inside a full screen, with the frame of the menus.</summary>
     public const string Inset = "InsetPanel";
 
+    /// <summary>The style of a panel behind what is over a drawing, which has light places too. Only for a dark screen.</summary>
+    public const string Plate = "DarkPlate";
+
     /// <summary>How much is seen of a row with something that cannot be done, or not as with the others.</summary>
     public const float DimmedRow = 0.75f;
 
@@ -92,6 +98,9 @@ public sealed class WindowStyle
     private const int Padding = 7;
     private const int InsetSide = 8;
     private const int InsetPadding = 4;
+
+    // All that its corners need, so that one with a single line of text keeps them whole.
+    private const int InsetCorner = 12;
     private const int Shadow = 2;
 
     // Of the windows that are always as high as in the original, where the text is only in the middle.
@@ -110,6 +119,10 @@ public sealed class WindowStyle
 
     private const int LabelCorner = 4;
     private static readonly Rect2I LabelInFight = new(12, 1, 64, 14);
+
+    // The band of the menus could not be seen on a dark screen.
+    private static readonly Color LightBand = new("#ffffff40");
+    private static readonly Color PlateColor = new("#00000090");
 
     private const int RowPadding = 3;
     private const int RowSide = 10;
@@ -149,12 +162,20 @@ public sealed class WindowStyle
         Add(WindowLook.Menu, null, MenuFrame(null), _white);
         Add(WindowLook.Buttons, null, new StyleBoxEmpty(), _white);
         Screens = new ScreenPictures(Path.Combine(dataFolder, "screens"));
-        Add(WindowLook.Screen, null, new StyleBoxEmpty(), _white);
-        var screen = _themes[(WindowLook.Screen, null)];
-        screen.SetTypeVariation(Inset, nameof(PanelContainer));
-        var inset = WithPadding(new FrameBox(Load("menu", new(88, 56)), Corner), InsetPadding, Shadow);
+        var inset = WithPadding(new FrameBox(Load("menu", new(88, 56)), InsetCorner), InsetPadding, Shadow);
         inset.ContentMarginLeft = inset.ContentMarginRight = InsetSide * PixelGrid.PixelSize;
-        screen.SetStylebox("panel", Inset, inset);
+        foreach (var look in new[] { WindowLook.Screen, WindowLook.DarkScreen })
+        {
+            Add(look, null, new StyleBoxEmpty(), _white);
+            var screen = _themes[(look, null)];
+            screen.SetTypeVariation(Inset, nameof(PanelContainer));
+            screen.SetStylebox("panel", Inset, inset);
+        }
+
+        var dark = _themes[(WindowLook.DarkScreen, null)];
+        AddRows(dark, _white with { Band = LightBand });
+        dark.SetTypeVariation(Plate, nameof(PanelContainer));
+        dark.SetStylebox("panel", Plate, new StyleBoxFlat { BgColor = PlateColor });
         Add(WindowLook.Dialogue, null, new FrameBox(Load("dialogue", new(64, 64)), Corner), LetterPalette.Original(TextOf("dialogue")));
         using var parchment = LoadImage("experience", new(80, 56));
         Add(WindowLook.Level, null, WithPadding(new FrameBox(ImageTexture.CreateFromImage(parchment), Corner), Padding, 0), _black);
@@ -171,7 +192,7 @@ public sealed class WindowStyle
             Add(WindowLook.Phase, side, band, LetterPalette.Original(TextOf($"phase-{ColorOf(side)}")));
         }
 
-        foreach (var look in new[] { WindowLook.Menu, WindowLook.Buttons, WindowLook.Screen })
+        foreach (var look in new[] { WindowLook.Menu, WindowLook.Buttons, WindowLook.Screen, WindowLook.DarkScreen })
         {
             var theme = _themes[(look, null)];
             AddLabel(theme, Button, ButtonText, ButtonColor, new(ButtonSide, ButtonPadding));
@@ -250,9 +271,14 @@ public sealed class WindowStyle
         {
             var theme = _themes[(look, null)];
             palette.PutIn(theme);
-            AddRow(theme, Row, new StyleBoxEmpty());
-            AddRow(theme, MarkedRow, new MarkBox(_hand, palette.Band));
+            AddRows(theme, palette);
         }
+    }
+
+    private void AddRows(Theme theme, LetterPalette palette)
+    {
+        AddRow(theme, Row, new StyleBoxEmpty());
+        AddRow(theme, MarkedRow, new MarkBox(_hand, palette.Band));
 
         static void AddRow(Theme theme, string name, StyleBox box)
         {
