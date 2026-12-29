@@ -378,6 +378,11 @@ public partial class InputCheck
         foreach (var window in windows)
         {
             _map.Interface.AddChild(window);
+            // As in the game. It leaves them with the size that they have now.
+            if (window is HpWindow or ExperienceWindow)
+            {
+                window.PlaceAt(new Vector2(100, 100));
+            }
         }
 
         await Frames(2);

@@ -24,6 +24,9 @@ public partial class DialogueSide : Control
     private const int CaretOn = 20;
     private const int CaretOff = 12;
 
+    // How far the edge of the text is from the top of the pictures of the tails, in their pixels.
+    private const int TailEdge = 8;
+
     // In the picture of a face, to the right of it.
     private static readonly Vector2I PortraitSheet = new(80, 64);
     private static readonly Rect2 Face = new(0, 0, 48, 64);
@@ -168,9 +171,9 @@ public partial class DialogueSide : Control
     {
         var picture = _isLeft ? style.TailDown : style.TailUp;
         var size = picture.GetSize();
-        // The edge of the text goes on through it.
-        var place = new Rect2(_isLeft ? new Vector2(380, 116) : new Vector2(770, 556), size * PixelGrid.PixelSize);
-        PixelGrid.Of(this, place).Draw(this, picture, new Rect2(Vector2.Zero, size));
+        // From the edge of the text, which goes on through it, in pixels of the picture. Their size depends on the game's window.
+        var edge = _isLeft ? new Vector2(380, Paperwork.End.Y) : new Vector2(770, Paperwork.Position.Y);
+        PixelGrid.Of(this, new Rect2(edge, size * PixelGrid.PixelSize)).Draw(this, picture, new Rect2(Vector2.Zero, size), new Vector2(0, -TailEdge));
     }
 
     private void DrawFace(int id)
