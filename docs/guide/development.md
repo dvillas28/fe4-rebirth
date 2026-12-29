@@ -33,6 +33,8 @@ To compare the game with the original, see [Comparisons](comparisons.md). To exp
 
 [WindowStyle](../../game/Style/WindowStyle.cs) has the borders, colors, margins and text sizes of every window with the look of the original. A new one calls `SetLook(WindowLook.Menu)` in its constructor, and its texts take their colors from there. For another weight, set `ThemeTypeVariation` to one of the names in that class. Do not repeat colors or margins in a window.
 
+Some looks, such as those of the experience or the phase, are always as high as in the original, because their shade goes line by line. `GameWindow` sets that height. A button is a `StyledButton`, and a name in the color of its army, an `ArmyName`.
+
 ## Folders
 
 | Folder | Contents |

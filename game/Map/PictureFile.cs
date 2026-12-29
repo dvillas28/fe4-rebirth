@@ -8,6 +8,13 @@ public static class PictureFile
     /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the file is not usable.</summary>
     public static ImageTexture Load(string path, Vector2I size)
     {
+        using var picture = LoadImage(path, size);
+        return ImageTexture.CreateFromImage(picture);
+    }
+
+    /// <summary>The same, to change it before showing it.</summary>
+    public static Image LoadImage(string path, Vector2I size)
+    {
         var picture = new Image();
         if (picture.LoadPngFromBuffer(File.ReadAllBytes(path)) != Error.Ok)
         {
@@ -19,6 +26,6 @@ public static class PictureFile
             throw new InvalidDataException($"{path} measures {picture.GetSize()} instead of {size}.");
         }
 
-        return ImageTexture.CreateFromImage(picture);
+        return picture;
     }
 }

@@ -2,6 +2,24 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: los diálogos y las ventanas de combate tienen el estilo del original (DAN-169)
+
+**Caso:** las ventanas se ven como los gráficos extraídos, se leen y no se cortan en ninguna forma de pantalla.
+
+**Pasos**
+
+1. Con una escena temporal, abrir el juego en 1280 × 720, 1680 × 720 (con letra negra) y 844 × 390, y capturar sobre el mapa del prólogo: conversación con fondo, diálogo sobre el mapa, pronóstico en sus dos lugares, comparación de armas, combate, experiencia, subida de nivel, avisos y cambio de fase.
+2. Repetir el diálogo, el pronóstico y el combate con los nombres en japonés, en 1280 × 720.
+3. En las capturas de 1280 × 720, comparar los bordes con los PNG de `extracted/windows`, con la sombra de cada línea. En la fase, comparar una zona de la franja con la mitad de su color más la mitad del mapa.
+
+**Esperado:** textos completos y legibles, y ninguna diferencia.
+
+**Obtenido:** los textos se leen completos. Los bordes de las ventanas de HP de Sigurd y de Verdane, la experiencia, el aviso, el nivel, el pronóstico, el diálogo y el nombre de castillo son iguales a los extraídos. En la fase propia y en la enemiga solo difiere el sprite de una unidad, que se anima. El autor aprobó la muestra.
+
+Después de las revisiones se repitieron dos capturas. En la conversación con fondo, la línea clara del cuadro sigue a la misma altura a través de cada cola, en 1280 × 720, 844 × 390, 1024 × 768, 1366 × 768 y 1680 × 720. En un combate en 1280 × 720 en la primera fila del mapa, las ventanas de HP no tapan a los combatientes.
+
+**Sin probar:** un teléfono real.
+
 ## 2026-12-29: el mapa se ve igual y no se rompe al cerrarse al instante (DAN-182)
 
 **Caso:** abrir y cerrar un mapa en el mismo cuadro no cierra Godot ni da errores, y el mapa se dibuja igual que antes.

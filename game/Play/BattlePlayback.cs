@@ -3,6 +3,7 @@ using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Play;
@@ -31,6 +32,9 @@ public partial class BattlePlayback : Node
     private const double StrikeTime = 0.55;
     private const double HealedTime = 0.35;
     private const double FadeTime = 0.35;
+
+    // From a fighter to the window with its HP.
+    private const int HpDistance = 12;
 
     // How long the original takes, in 60 frames per second: until the experience begins to go up, for each of its points and
     // until its window closes, between ticks of the HP, from the jingle of a new level to its first stat, and for each stat.
@@ -533,12 +537,15 @@ public partial class BattlePlayback : Node
         var side = SideOf(after, phase.Army);
         var text = side switch
         {
-            Allegiance.Own => $"Turn {_turn}\nPlayer phase",
+            Allegiance.Own => "Player phase",
             Allegiance.Enemy => "Enemy phase",
             Allegiance.Allied => "Ally phase",
             _ => "Neutral phase",
         };
-        await ShowMessage(text, side);
+        var window = new PhaseWindow(text, side == Allegiance.Own ? _turn : null, phase.Army, side);
+        _map.Interface.AddChild(window);
+        await Wait(MessageTime);
+        window.QueueFree();
     }
 
     private Task StartFight(BattleForecast forecast, Dictionary<int, BattleUnit> units) =>
@@ -580,15 +587,36 @@ public partial class BattlePlayback : Node
 
     private void AddHpWindow(BattleUnit unit, bool isAbove)
     {
-        var side = SideOf(_session.State, unit.Army);
-        var window = new HpWindow(Names.Of(unit), unit.Hp, UnitStats.MaxHp(unit), side);
+        var window = new HpWindow(Names.Of(unit), unit.Hp, UnitStats.MaxHp(unit), unit.Army);
         _map.Interface.AddChild(window);
         var size = window.GetCombinedMinimumSize();
-        var place = PlaceOf(unit.Id);
-        // The upper half of a rider goes over the tile above.
-        var y = isAbove ? place.Position.Y - place.Size.Y - size.Y : place.End.Y + 12;
-        window.PlaceAt(new Vector2(place.GetCenter().X - size.X / 2, y));
+        Rect2[] bodies = [.. _involved.Select(BodyOf)];
+        Rect2[] others = [.. _hpWindows.Values.Select(other => other.GetRect())];
+        var body = BodyOf(unit.Id);
+        var fighters = bodies.Aggregate((one, other) => one.Merge(other));
+        // Near an edge of the map there may be no room there, so it goes to a side, or around both, or around the other window too.
+        window.PlaceAtFirstFree(
+            [.. Around(body), .. Around(fighters), .. Around(others.Aggregate(fighters, (one, other) => one.Merge(other)))],
+            [.. bodies, .. others]);
         _hpWindows.Add(unit.Id, window);
+
+        IEnumerable<Vector2> Around(Rect2 place)
+        {
+            var center = body.GetCenter().X - size.X / 2;
+            Vector2 above = new(center, place.Position.Y - size.Y - 1), below = new(center, place.End.Y + HpDistance);
+            var (left, right) = (place.Position.X - HpDistance - size.X, place.End.X + HpDistance);
+            var middle = PlaceOf(unit.Id).GetCenter().Y - size.Y / 2;
+            return isAbove
+                ? [above, new(left, middle), new(right, middle), below]
+                : [below, new(right, middle), new(left, middle), above];
+        }
+
+        // The upper half of a rider goes over the tile above.
+        Rect2 BodyOf(int id)
+        {
+            var tile = PlaceOf(id);
+            return tile.GrowSide(Side.Top, tile.Size.Y);
+        }
     }
 
     private void EndFight()
@@ -804,7 +832,6 @@ public partial class BattlePlayback : Node
         _isMusicLowered = true;
         var window = new LevelWindow(Names.Of(unit), level.Level, _session.StatsOf(unit, level.Gains));
         _map.Interface.AddChild(window);
-        window.PlaceAt((window.GetViewportRect().Size - window.GetCombinedMinimumSize()) / 2);
         _isHurried = false;
         for (var i = 0; i < window.Gains; i++)
         {
@@ -863,7 +890,7 @@ public partial class BattlePlayback : Node
     /// </summary>
     private async Task ShowFightNotice(string text, bool isGain)
     {
-        var window = AddMessage(text, side: null);
+        var window = AddMessage(text, WindowLook.FightNotice);
         _isInNotice = true;
         if (!_isMusicLowered)
         {
@@ -887,12 +914,12 @@ public partial class BattlePlayback : Node
         }
     }
 
-    private MessageWindow AddMessage(string text, Allegiance? side)
+    private MessageWindow AddMessage(string text, Allegiance? side) => AddMessage(text, WindowLook.Menu, side);
+
+    private MessageWindow AddMessage(string text, WindowLook look, Allegiance? side = null)
     {
-        var window = new MessageWindow(text, side);
+        var window = new MessageWindow(text, look, side);
         _map.Interface.AddChild(window);
-        var size = window.GetCombinedMinimumSize();
-        window.PlaceAt(new Vector2((window.GetViewportRect().Size.X - size.X) / 2, 90));
         return window;
     }
 

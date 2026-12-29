@@ -42,7 +42,6 @@ public partial class ChoiceMenu : GameWindow
     /// <param name="question">What to say above them, or null for nothing.</param>
     /// <param name="above">More to show above them, or null for nothing.</param>
     public ChoiceMenu(IReadOnlyList<Choice> choices, int selected = 0, string? question = null, Control? above = null)
-        : base(null)
     {
         SetLook(WindowLook.Menu);
         _choices = choices;

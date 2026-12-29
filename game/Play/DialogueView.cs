@@ -98,7 +98,7 @@ public partial class DialogueView : Control
         var scale = Width / BackdropData.Width;
         var size = new Vector2(BackdropData.Width, BackdropData.Height);
         var frame = _ticks / _picture.TicksPerFrame % _picture.Frames;
-        DrawRect(new Rect2(Vector2.Zero, screen), DialogueSide.Paper with { A = 1 });
+        DrawRect(new Rect2(Vector2.Zero, screen), Colors.Black);
         DrawTextureRectRegion(
             _backdrop,
             new Rect2(new Vector2((screen.X - Width) / 2, (screen.Y - size.Y * scale) / 2), size * scale),

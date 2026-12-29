@@ -469,7 +469,7 @@ public partial class InputCheck : Node
         await keyboard.ChooseOption("Attack");
         Check(MenuText == "Steel sword|50|Iron lance|50");
         await Tap(PhysicalKey(Key.Down));
-        Check(TextOf<WeaponWindow>() == "Might|26 ▲|Hit|102|Avoid|27 ▼");
+        Check(TextOf<WeaponWindow>() == "Might|26|▲|Hit|102|Avoid|27|▼");
         // Back from the list, the unit stays where it went.
         await keyboard.Back();
         Check(MenuText == "Attack|Wait|Equip" && _map.Units.Of(0).Tile == new Vector2I(52, 14));

@@ -12,7 +12,7 @@ El cambio se ve al momento, también en lo que ya está abierto: se modifica el 
 
 - la de la unidad ya es oscura, y no cambia;
 - los diálogos (DAN-169) tienen fondo oscuro, y su letra queda blanca;
-- las de un color de bando o de ejército, como el terreno (DAN-179) o el combate (DAN-169), usan la del original para ese color.
+- las de un color de bando o de ejército, como el terreno (DAN-179), usan la del original para ese color. En las de HP del combate, el autor prefirió después la blanca (DAN-169).
 
 Con cualquiera de las dos, el contraste es de 4,5 o más, lo que pide la WCAG para un texto normal. La letra blanca se mide contra su borde, y la negra, contra cada tono del fondo, también el más oscuro del patrón. Las filas atenuadas, con algo que no se puede hacer o que sirve para menos, quedan en 3 o más: se leen, y se siguen distinguiendo de las demás.
 

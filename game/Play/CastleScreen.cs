@@ -49,7 +49,6 @@ public partial class CastleScreen : GameWindow
     /// <param name="frame">Tells which standing frame the units show.</param>
     /// <param name="close">Goes back to the map.</param>
     public CastleScreen(IEnumerable<CastleGuest> guests, int selected, Func<int> frame, Action close)
-        : base(null)
     {
         (_frame, _close) = (frame, close);
         foreach (var guest in guests)
