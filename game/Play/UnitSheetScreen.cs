@@ -23,14 +23,15 @@ public partial class UnitSheetScreen : GameWindow
     // The body is longer than the screen, which goes up and down over it. This is how it is at the end, with its bottom edge.
     private const int BodyAtEnd = ScreenData.Height - 280;
 
-    // In pixels of the original.
+    // In pixels of the original. The second one is what the frame takes, without any room after it.
     private const int Edge = 8;
+    private const int TightEdge = 7;
     private const int HeaderShadow = 3;
 
     // In units of the interface, as the rest.
     private const int Padding = 8;
 
-    // For the portrait, with its 48 x 64 pixels.
+    // For the portrait, with its 48 x 64 pixels. In a small window it can take more. See UnitPortrait.
     private const int PortraitWidth = 48 * PixelGrid.PixelSize;
     private const int PortraitHeight = 64 * PixelGrid.PixelSize;
 
@@ -43,6 +44,10 @@ public partial class UnitSheetScreen : GameWindow
     // Of each of the three lines of what it says of what is marked, also in Japanese. All of them are always there, so that nothing moves
     // with what has no description.
     private const int DetailHeight = 34;
+    private const int TightDetailHeight = 32;
+
+    // With less for the rows of the items and of the stats, their letters would touch.
+    private const int LeastRowsHeight = 264;
 
     // Those of the inventory.
     private const int ItemRows = 8;
@@ -62,6 +67,7 @@ public partial class UnitSheetScreen : GameWindow
 
     private readonly BattleSession _session = null!;
     private readonly MapUnits _units = null!;
+    private readonly string _portraits = "";
     private readonly Action _close = () => { };
 
     // The rows of the items and, after them, those of the skills.
@@ -71,11 +77,16 @@ public partial class UnitSheetScreen : GameWindow
     private PixelPanel _detailsBox = null!;
     private readonly MarginContainer _header = new();
     private readonly MarginContainer _body = new();
+    private Control _underRelations = null!;
+    private HBoxContainer _names = null!;
     private ScreenBackdrop? _backdrop;
     private VBoxContainer _items = null!;
     private Control _others = null!;
     private BloodWheel? _wheel;
     private MapUnit _picture = null!;
+
+    // Whether the portrait takes so much of a small window that the rest has to go closer together.
+    private bool _isTight;
     private UnitSheet _sheet = null!;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
@@ -84,10 +95,11 @@ public partial class UnitSheetScreen : GameWindow
     }
 
     /// <param name="units">Whoever draws them on the map.</param>
+    /// <param name="portraits">The folder with those of the units.</param>
     /// <param name="close">Goes back to what was there before.</param>
-    public UnitSheetScreen(BattleSession session, MapUnits units, int unitId, Action close)
+    public UnitSheetScreen(BattleSession session, MapUnits units, string portraits, int unitId, Action close)
     {
-        (_session, _units, _close) = (session, units, close);
+        (_session, _units, _portraits, _close) = (session, units, portraits, close);
         _sheet = session.SheetOf(unitId);
         SetLook(WindowLook.Screen);
         SetAnchorsPreset(LayoutPreset.FullRect);
@@ -229,12 +241,30 @@ public partial class UnitSheetScreen : GameWindow
             ornament.Fit();
         }
 
+        _isTight = false;
+        if (FitRows() < LeastRowsHeight)
+        {
+            _isTight = true;
+            FitRows();
+        }
+
+        _backdrop!.QueueRedraw();
+    }
+
+    /// <summary>Gives the rows the room that the rest leaves, and says how much it is. It does not depend on the unit.</summary>
+    private float FitRows()
+    {
         var pixel = PixelGrid.UnitOf(this);
         var edge = Mathf.CeilToInt(Edge * pixel);
-        SetMargins(_header, edge + Padding, edge, edge);
-        SetMargins(_body, edge + Padding, Mathf.CeilToInt(HeaderShadow * pixel) + 2, edge);
+        var end = _isTight ? Mathf.CeilToInt(TightEdge * pixel) : edge;
+        SetMargins(_header, edge + Padding, end, end);
+        // Only the portrait goes that close to the frame.
+        _underRelations.CustomMinimumSize = new Vector2(0, edge - end);
+        // The room of the unit next to its class, also when it is not there.
+        _names.CustomMinimumSize = new Vector2(0, MapFrame.TileSize * pixel);
+        SetMargins(_body, edge + Padding, Mathf.CeilToInt(HeaderShadow * pixel) + 2, end);
         var frame = _detailsBox.GetThemeStylebox("panel").GetMinimumSize().Y;
-        var details = frame + 2 * DetailHeight + LastDetailHeight;
+        var details = frame + 2 * DetailHeightNow + LastDetailHeight;
         _detailsBox.CustomMinimumSize = new Vector2(0, details);
         var screen = GetViewportRect().Size;
         var height = screen.Y - _header.GetCombinedMinimumSize().Y - _body.GetThemeConstant("margin_top") - _body.GetThemeConstant("margin_bottom")
@@ -261,7 +291,7 @@ public partial class UnitSheetScreen : GameWindow
 
         var width = screen.X - 2 * (edge + Padding) - StatWidth - ItemWidth - OtherWidth - 3 * ColumnSeparation;
         _wheel!.Visible = BloodWheel.Side * pixel <= Math.Min(width, height);
-        _backdrop!.QueueRedraw();
+        return height;
 
         static void SetMargins(MarginContainer box, int sides, int top, int bottom)
         {
@@ -272,8 +302,10 @@ public partial class UnitSheetScreen : GameWindow
         }
     }
 
+    private int DetailHeightNow => _isTight ? TightDetailHeight : DetailHeight;
+
     // It can have a star, which is higher than the letters when each pixel takes more.
-    private float LastDetailHeight => Math.Max(DetailHeight, Mathf.Ceil(StarRow.Height * PixelGrid.UnitOf(this)));
+    private float LastDetailHeight => _isTight ? TightDetailHeight : Math.Max(DetailHeight, Mathf.Ceil(StarRow.Height * PixelGrid.UnitOf(this)));
 
     /// <summary>The place of what it says of what is marked.</summary>
     internal Control DetailsPlace => _details;
@@ -300,19 +332,21 @@ public partial class UnitSheetScreen : GameWindow
         var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, PortraitHeight) };
         line.AddThemeConstantOverride("separation", 24);
         _picture = _units.PictureOf(unit, _session.SideOf(unit));
-        // Until there is a portrait.
-        var place = PlaceFor(_picture);
-        place.CustomMinimumSize = new Vector2(PortraitWidth, 0);
-        place.GetChild<Node2D>(0).Position = new Vector2((PortraitWidth - PictureSize) / 2f, (PortraitHeight - PictureSize) / 2f);
+        var figure = new UnitFigure(_picture) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        var portrait = new UnitPortrait(unit.Character.Id, _portraits);
+        var place = new CenterContainer { CustomMinimumSize = new Vector2(PortraitWidth, PortraitHeight), MouseFilter = MouseFilterEnum.Ignore };
+        place.AddChild(portrait);
         line.AddChild(place);
 
         var main = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         main.AddThemeConstantOverride("separation", 6);
-        var names = new HBoxContainer();
-        names.AddThemeConstantOverride("separation", 16);
-        names.AddChild(ArmyName(Names.Of(unit), unit.Army));
-        names.AddChild(Styled(Names.Of(unit.Class), WindowStyle.LargeText, WindowStyle.Dim));
-        main.AddChild(names);
+        _names = new HBoxContainer();
+        _names.AddThemeConstantOverride("separation", 16);
+        _names.AddChild(ArmyName(Names.Of(unit), unit.Army));
+        // Without a portrait, the unit goes in its place.
+        (portrait.HasPicture ? (Control)_names : place).AddChild(figure);
+        _names.AddChild(Styled(Names.Of(unit.Class), WindowStyle.LargeText, WindowStyle.Dim));
+        main.AddChild(_names);
         var numbers = _sheet.Numbers;
         var table = new GridContainer { Columns = 4 };
         table.AddThemeConstantOverride("h_separation", 30);
@@ -349,6 +383,8 @@ public partial class UnitSheetScreen : GameWindow
         side.AddChild(buttons);
         side.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         AddRelations(side);
+        _underRelations = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        side.AddChild(_underRelations);
         line.AddChild(side);
         return line;
 
@@ -518,6 +554,22 @@ public partial class UnitSheetScreen : GameWindow
     /// <summary>A star is what major holy blood gives, or what a holy weapon asks for.</summary>
     private static Control RankOf(WeaponRank rank) => rank == WeaponRank.Holy ? new StarRow(1) : Text($"{rank}", WindowStyle.SmallText);
 
+    /// <summary>The same, but a star can be higher than its line.</summary>
+    private static Control RankInLine(WeaponRank rank)
+    {
+        var mark = RankOf(rank);
+        if (mark is not StarRow)
+        {
+            return mark;
+        }
+
+        var place = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        mark.GrowVertical = GrowDirection.Both;
+        mark.SetAnchorsPreset(LayoutPreset.CenterLeft);
+        place.AddChild(mark);
+        return place;
+    }
+
     /// <summary>Something that has details.</summary>
     private PixelPanel Markable(int index)
     {
@@ -569,8 +621,8 @@ public partial class UnitSheetScreen : GameWindow
 
     private void AddDetails(string name, string? description, Control last)
     {
-        Add(Text(name, WindowStyle.SmallText), DetailHeight);
-        Add(description is null ? new Control { MouseFilter = MouseFilterEnum.Ignore } : Text(description, WindowStyle.SmallText), DetailHeight);
+        Add(Text(name, WindowStyle.SmallText), DetailHeightNow);
+        Add(description is null ? new Control { MouseFilter = MouseFilterEnum.Ignore } : Text(description, WindowStyle.SmallText), DetailHeightNow);
         Add(last, LastDetailHeight);
 
         void Add(Control line, float height)
@@ -591,7 +643,7 @@ public partial class UnitSheetScreen : GameWindow
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", FieldSeparation);
         var isWeapon = item.EquipmentType == EquipmentType.Weapon;
-        var (type, rank) = item.Weapon is { } used ? ($"{used.Type}", RankOf(item.Rank)) : ("", null);
+        var (type, rank) = item.Weapon is { } used ? ($"{used.Type}", RankInLine(item.Rank)) : ("", null);
         Add(type, rank, StarRow.WidthOf(1) * PixelGrid.UnitOf(this), Enum.GetValues<WeaponType>().Max(name => WidthOf($"{name}")));
         AddText("Might", isWeapon ? $"{item.Weapon!.Might}" : null, WidestCount);
         AddText("Hit", isWeapon ? $"{item.Weapon!.Accuracy}" : null, WidestCount);

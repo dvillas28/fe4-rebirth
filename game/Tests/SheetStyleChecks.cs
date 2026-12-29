@@ -203,6 +203,89 @@ public partial class InputCheck
         }
     }
 
+    /// <summary>Each unit has its portrait, whole and without deforming it, and from one to another nothing else moves.</summary>
+    private async Task CheckSheetPortraits()
+    {
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        var state = _map.Battle.State;
+        var folder = UnitPortrait.FolderOf(DataFolder);
+        var before = GetWindow().Size;
+        var chapter = ChapterData.Load(Path.Combine(DataFolder, "chapters", "prologue.json"));
+        // Those of the last list come in the events.
+        foreach (var id in chapter.StartingUnits.Concat(chapter.ArrivingUnits).Select(unit => unit.CharacterId).Concat([5, 6, 10, 14, 17, 260]).Distinct())
+        {
+            using var picture = Image.LoadFromFile(Path.Combine(folder, $"{id}.png"));
+            Check(picture.GetSize() == new Vector2I(48, 64), $"The portrait of character {id} measures {picture.GetSize()}");
+        }
+
+        const int WithoutPortrait = 9;
+        Check(!File.Exists(Path.Combine(folder, $"{WithoutPortrait}.png")));
+        var arden = state.Unit(ArdenId);
+        var without = state.With(arden with { Character = arden.Character with { Id = WithoutPortrait } });
+        var ardensTile = new Vector2I(60, 10);
+        foreach (var (size, scale) in new (Vector2I, int)[]
+            {
+                (new(1280, 720), 3), (new(1680, 720), 3), (new(1600, 900), 4), (new(1024, 768), 2), (new(2400, 1080), 4), (new(844, 390), 2),
+                // Taller than this, the rest would not fit.
+                (new(640, 360), 1), (new(800, 360), 1),
+            })
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            string? places = null;
+            foreach (var (tile, character) in new[]
+                {
+                    (Sigurd, 1), (ardensTile, 4), (new Vector2I(33, 23), 7), (new Vector2I(33, 25), 77), (new Vector2I(51, 14), 69), (ardensTile, WithoutPortrait),
+                })
+            {
+                var hasPortrait = character != WithoutPortrait;
+                Restart(hasPortrait ? state : without);
+                await keyboard.OpenSheet(tile);
+                await Frames(3);
+                var where = $"{tile} in {size}{(hasPortrait ? "" : ", without a portrait")}";
+                var portrait = PartOf<UnitPortrait>();
+                Check(portrait.HasPicture == hasPortrait && portrait.Picture is not null == hasPortrait, $"There is {(hasPortrait ? "no" : "a")} portrait: {where}");
+                if (portrait.Picture is { } shown)
+                {
+                    using var seen = shown.GetImage();
+                    using var own = Image.LoadFromFile(Path.Combine(folder, $"{character}.png"));
+                    Check(seen.GetFormat() == own.GetFormat() && seen.GetData().AsSpan().SequenceEqual(own.GetData()), $"The portrait is not the one of character {character}: {where}");
+                }
+
+                var toScreen = GetViewport().GetFinalTransform() * portrait.GetGlobalTransformWithCanvas();
+                var taken = portrait.Size * toScreen.Scale;
+                Check((taken - new Vector2(48, 64) * scale).Length() < 0.1f, $"The portrait takes {taken}: {where}");
+                // Inside the frame, whose first pixels without anything start here.
+                var edge = 7 * PixelGrid.UnitOf(Sheet);
+                var body = Sheet.GetChildren().OfType<VBoxContainer>().Single().GetChild<Control>(1).GetGlobalRect();
+                var inside = new Rect2(edge, edge, body.Size.X - 2 * edge, body.Position.Y - 2 * edge);
+                Check(inside.Encloses(portrait.GetGlobalRect()), $"The portrait takes {portrait.GetGlobalRect()}, out of {inside}: {where}");
+                var (figure, face) = (PartOf<UnitFigure>().GetGlobalRect(), portrait.GetGlobalRect());
+                Check(hasPortrait ? figure.Position.X > face.End.X : face.Grow(1).Encloses(figure), $"The unit is at {figure}: {where}");
+                if (!hasPortrait)
+                {
+                    await CheckSheetPlaces(where);
+                }
+
+                // Its name is before the class, so that one does move.
+                string[] fixedNames = ["Level", "Experience", "HP", "Status", "Might", "Hit", "Range", "Avoid", "Strength", "Movement", "Skills"];
+                var now = string.Join(" ", LabelsIn(Sheet).Where(label => fixedNames.Contains(label.Text)).Select(label => $"{label.Text} {label.GetGlobalRect().Position}"));
+                Check((places ??= now) == now, $"The values move from {places} to {now}: {where}");
+                var movement = LabelsIn(Sheet).Single(label => label.Text == "Movement").GetGlobalRect();
+                var details = Sheet.DetailsPlace.GetParent<Control>().GetGlobalRect();
+                Check(movement.End.Y <= details.Position.Y - 4, $"The last value ends at {movement.End.Y}, and what is under it starts at {details.Position.Y}: {where}");
+                await keyboard.CloseSheet();
+            }
+        }
+
+        Restart(state);
+        GetWindow().Size = before;
+        await Frames(3);
+
+        T PartOf<T>() => Sheet.FindChildren("*", "", true, false).OfType<T>().Single();
+    }
+
     /// <summary>From one item to another, each value stays in its place.</summary>
     private async Task CheckItemValuesInPlace()
     {

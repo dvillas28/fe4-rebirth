@@ -2,6 +2,22 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: la ficha muestra el retrato de la unidad (DAN-134)
+
+**Caso:** cada unidad del prólogo muestra el retrato del original, la ficha se lee completa en cualquier forma de ventana, y quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. Con `tools/compare_unit_portraits_with_game.py`, abrir en Mesen la ficha de diez unidades del primer turno. Para las otras diez, que están lejos o llegan después, cambiar en la memoria qué retrato carga la ficha de Sigurd. Comparar cada píxel que no es transparente.
+2. Con una escena temporal, capturar dentro del juego la ficha de Sigurd, Arden, Midir (aliado), Gandolf (jefe) y un Barbarian (genérico), en 1280 × 720, 1680 × 720 y 844 × 390. También una unidad con más datos de los que tiene cualquiera del juego, en 1280 × 720, 1600 × 900, 1024 × 768, 844 × 390 y 640 × 360.
+3. Exportar el juego y abrirlo con una carpeta de datos propia que tiene la instalación de la versión 9, unos ajustes y un archivo en `saves`. Comparar los dos archivos antes y después. Repetirlo con la versión 10.
+
+**Esperado:** ninguna diferencia con el original. Textos completos y legibles, y el retrato entero y sin deformar. Con la versión 9, la pantalla de las ROMs. Con la 10, el título. Los ajustes y la partida, intactos en las dos.
+
+**Obtenido:** 20 retratos y 49 981 píxeles sin diferencias. La pantalla de las ROMs es idéntica a `tools/rom_screen.png`, y lo demás es lo esperado, con una excepción: en 640 × 360, la unidad con más datos que cualquiera no deja ver el borde de abajo del marco. Con Midir, sí se ve. En 844 × 390, la primera versión se pasaba 8 unidades de alto y *Movement* quedaba pegado a la descripción: se corrigió y se capturó otra vez.
+
+**Sin probar:** un teléfono real. Diez de los retratos no se vieron en la ficha de su propia unidad.
+
 ## 2026-12-29: el juego abre con el título del original y nuestro emblema (DAN-167)
 
 **Caso:** el título se arma con los tiempos y la música del original, se ve bien en cualquier ventana, y quien ya tenía datos recibe la petición de elegir las ROMs.

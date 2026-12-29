@@ -19,10 +19,11 @@ public readonly record struct PixelGrid(int Scale, Vector2 Size, Transform2D ToI
 
     /// <summary>How many units of the interface each pixel really takes, which depends on the size of the game's window.</summary>
     /// <param name="item">It has to be in the tree.</param>
-    public static float UnitOf(CanvasItem item)
+    /// <param name="scale">How many of the screen's pixels each one takes, or null for the same as in the rest of the interface.</param>
+    public static float UnitOf(CanvasItem item, int? scale = null)
     {
         var toScreen = ToScreen(item).Scale.X;
-        return ScaleOf(toScreen) / toScreen;
+        return (scale ?? ScaleOf(toScreen)) / toScreen;
     }
 
     /// <param name="item">What is being drawn. It can be moved and scaled, but not turned.</param>
