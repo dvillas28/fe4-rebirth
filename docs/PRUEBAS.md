@@ -24,7 +24,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 Las 226 capturas del mapa son idénticas a los archivos extraídos, y también las 406 de la segunda corrida. Cubren 16:9 y 21:9, seis tamaños de ventana y todos los acercamientos. Las cinco de la luz también son idénticas.
 
-La falla es rara en el juego y las corridas la provocan a propósito. No prueban que Godot no pueda fallar con otros recursos.
+La fila de la pantalla completa no es concluyente: con tan pocas corridas, la diferencia puede ser azar. La revisión la repitió sin el arreglo y no falló en 3 corridas. La falla es rara en el juego y las corridas la provocan a propósito. No prueban que Godot no pueda fallar con otros recursos.
 
 ## 2026-12-28: la pantalla de las ROMs y la letra negra (DAN-180)
 
