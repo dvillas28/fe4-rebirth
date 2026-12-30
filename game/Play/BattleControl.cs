@@ -1462,7 +1462,7 @@ public partial class BattleControl : Node
     private void EndTurn() => Run(async () =>
     {
         this.Audio()?.EndTurn();
-        _danger = null;
+        HideDanger();
         Order order = new EndPhaseOrder();
         while (true)
         {
@@ -1486,7 +1486,7 @@ public partial class BattleControl : Node
     private void Send(Order order, Action next) => Run(async () =>
     {
         _hasGivenOrder = true;
-        _danger = null;
+        HideDanger();
         var before = State;
         await ShowEvents(_session.Execute(order), before, next);
     });
@@ -1634,6 +1634,13 @@ public partial class BattleControl : Node
             this.Sound("menu-switch");
             ShowDanger();
         }
+    }
+
+    /// <summary>Until the player is given something to do on the map again.</summary>
+    private void HideDanger()
+    {
+        _danger = null;
+        ShowDanger();
     }
 
     private void ShowDanger()

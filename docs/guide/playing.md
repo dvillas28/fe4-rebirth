@@ -30,6 +30,7 @@ The game shows them in *Controls*, on the title screen and in the map menu. To o
 | Move the cursor | Point | Arrows (Shift: faster) | D-pad or left stick (X: faster) |
 | Move the camera | Drag, or take the mouse to the edge | WASD | Right stick |
 | Zoom in and out | Wheel | + and - | RT and LT |
+| Hide or show the danger zone, if it is on | Click the wheel | F | Back |
 
 The buttons are those of an Xbox controller.
 
@@ -46,9 +47,11 @@ Healing with a staff works in the same two ways.
 
 To fight back with another weapon in the enemy's turn, choose *Equip* in the menu of the unit. It appears when the unit can use two or more weapons, and it does not end its action. As in the original, the weapon stays even if you undo the move.
 
-*Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, whether the turn ends by itself, the speed and the color of the text, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
+*Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, whether the turn ends by itself, whether the map shows where the enemies can attack, the speed and the color of the text, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
 
 *Auto end turn* is not in the original, so it starts off. With it on, the turn ends once nobody is left to act, on the map or inside your castle. Those who guard a castle do not count. *Ending turn…* appears first for two seconds: *Cancel*, a click on the map or the buttons to go back keep the turn, which then only ends from the map menu, and the accept button of the keyboard or the controller ends it at once. If you were pressing buttons or clicking to speed up what came before, they do nothing until you pause for a moment, except *Cancel*. It does not appear before your first order of the turn.
+
+*Danger zone* is not in the original either, so it starts off. With it on, purple stripes mark every tile that some enemy can attack in its next turn, from where everybody is now. Some of those enemies may stay where they are: the game does not tell. Enemies that are asleep or have no weapon that they can use do not count. While you choose where a unit goes, the zone is what the enemies could reach once it leaves, and with its menu open, what they can reach with it there.
 
 ## Saved games
 

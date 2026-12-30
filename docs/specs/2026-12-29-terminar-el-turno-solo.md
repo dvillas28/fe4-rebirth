@@ -46,4 +46,4 @@ Cada vez que el jugador recuperaría el cursor sin nadie elegido. A ese punto se
 
 *Options* queda en este orden: primero lo que cambia la batalla, y después los textos, el sonido y la pantalla. La zona de peligro (DAN-158) y quién puede hablar con quién (DAN-161) van justo debajo de *Auto end turn*. Con ellas son 11 filas, y caben 13 sin desplazar la lista.
 
-En la pantalla de título, la novena fila tapaba el aviso del proyecto. Ahora el emblema le deja lugar: mientras *Options* está abierta se achica lo necesario, y vuelve a su tamaño al cerrarla. El menú principal no cambia. En 1280 × 720, el emblema pasa de 291 a 258 píxeles, y con 11 filas quedaría en unos 180.
+En la pantalla de título, la novena fila tapaba el aviso del proyecto. Ahora el emblema le deja lugar: mientras *Options* está abierta se achica lo necesario, y vuelve a su tamaño al cerrarla. El menú principal no cambia. En 1280 × 720, el emblema pasa de 291 a 258 píxeles, y con 11 filas quedaría en unos 180. **Reemplazado en DAN-158:** la lista [se desplaza](2026-12-29-zona-de-peligro.md#options-en-el-título) y el emblema no se achica.

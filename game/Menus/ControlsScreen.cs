@@ -71,7 +71,7 @@ public partial class ControlsScreen : GameWindow
     private const int RowHeight = 36;
 
     // Enough for the page with the most, so that the window stays as it is.
-    private const int PageHeight = 440;
+    private const int PageHeight = 468;
 
     // Those of the action, the mouse, the keyboard and the gamepad. With them the window fits in the narrowest screen.
     private static readonly ImmutableArray<int> ColumnWidths = [340, 292, 288, 254];

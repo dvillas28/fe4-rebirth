@@ -4,7 +4,7 @@ shader_type canvas_item;
 // Distances are in pixels of the map.
 const float STRIPE_DISTANCE = 8.0;
 const float STRIPE_WIDTH = 2.2;
-const float STRIPE_OPACITY = 0.6;
+const float STRIPE_OPACITY = 0.68;
 
 varying vec2 place;
 
