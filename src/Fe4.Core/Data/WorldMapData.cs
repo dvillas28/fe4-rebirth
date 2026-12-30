@@ -89,6 +89,7 @@ public sealed record WorldMapData(
             Box is { HiddenRows: >= 0, LineHeight: > 0, LetterTicks: > 0, Text: not null, Next: not null } && IsPicture(Box.Picture)
             && IsPicture(Box.Next.Bright) && IsPicture(Box.Next.Dark) && Box.Next.DarkTicks > 0 && Box.Next.DarkTicks < Box.Next.Ticks,
             "The box of the text lacks something.");
+        Require(Box.Text!.HasColors, "The letters of the box have an unknown color.");
     }
 
     private bool IsPicture(string? name) => name is not null && Pictures.Contains(name);

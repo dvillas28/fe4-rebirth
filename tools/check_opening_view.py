@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Checks that the game draws the history of Jugdral and the card of the prologue as the original does.
+"""Checks that the game draws the history of Jugdral, the narration and the card of the prologue as the original does.
 
 Usage: check_opening_view.py [folder for the pictures]
 
-Opens the game's window for a minute. The game saves pictures of itself, in English and in Japanese, and each is compared, pixel by pixel, with
+Opens the game's window for a few minutes. The game saves pictures of itself, in English and in Japanese, and each is compared, pixel by pixel, with
 that frame put together from the extracted pictures and times. Exits with 1 if any differs.
 
 It does not compare the game with the original. That a frame is put together like this is what tools/compare_opening_with_game.py proves
@@ -11,10 +11,15 @@ with Mesen, but the one here has two differences, as in the game: the clouds and
 pictures, because in the original that depends on how long it has been on, and the texture has the wave that the ROM says, without what
 the memory of the console adds to it in eight lines.
 
+The narration depends on when the player goes on, so with each picture the game says what there is in it: where the map is, how far everything
+has appeared, and the text. That is put together here again with the extracted pictures, with the map on both sides of the original's screen.
+When each thing happens is not checked here, but in tests/Fe4.Game.Tests.
+
 Needs Pillow, the data of both ROMs, and the game built with 'dotnet build'.
 """
 
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -25,6 +30,7 @@ try:
 except ImportError:
     sys.exit("Pillow is missing. Install it, for example with 'apt install python3-pil'.")
 
+import compare_world_map_with_game as world_map
 from compare_opening_with_game import BRIGHTEST, HEIGHT, MOST, MOVED, OPENING, WIDTH, Comparison, load, plain
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,9 +39,12 @@ STILL = 13
 
 # What the game has to capture. If it leaves something out, nothing would be proved about it.
 LANGUAGES = ("english", "japanese")
-WINDOW, OTHER_WINDOWS = (1280, 720), ((1680, 720), (640, 360), (1511, 647), (1024, 768))
+WINDOW, OTHER_WINDOWS = (1280, 720), ((1680, 720), (640, 360), (1511, 647), (1024, 768), (1366, 768), (1280, 350))
 HISTORY, CARD = range(0, 1901, 13), range(448)
 OTHER_HISTORY, OTHER_CARD = (16, 500, 1800), (20, 60, 250)
+# How many pictures of the narration there have to be, at least, in each language and size, and what has to be seen in them.
+NARRATION_PICTURES = {WINDOW: 60, **dict.fromkeys(OTHER_WINDOWS, 4)}
+SEEN = ("region", "shadow", "markers", "portraits", "scrolled", "arrow")
 
 
 def with_light(picture, brightness):
@@ -97,6 +106,104 @@ class Expected:
         return with_light(screen, brightness), with_light(color, brightness).getpixel((0, 0))
 
 
+def leveled(picture, change):
+    return picture.point([change(value) for value in range(256)] * 3)
+
+
+class NarrationView:
+    """Puts together the narration, from what the game says that there is in it."""
+
+    SPACES = {"\u200a": 1, "\u2005": 4}
+
+    def __init__(self):
+        self.narrations = {language: world_map.Narration(language == "english") for language in LANGUAGES}
+        text = self.narrations["english"].data["box"]["text"]
+        colors = [world_map.color(text[name]) for name in ("soft", "stroke", "outline")]
+        self.letters = {language: world_map.Letters(language, colors) for language in LANGUAGES}
+        self.colors = [None, *colors]
+
+    def draw(self, shot, width):
+        """As many columns as are asked for, with the original's screen in the middle."""
+        narration = self.narrations[shot["language"]]
+        data, margin, brightness = narration.data, (width - WIDTH) // 2, shot["brightness"]
+        view, box = data["view"], data["box"]
+        rows = self.map(shot, narration, width, margin)
+        for picture, mask, left, top in self.sprites(shot, narration):
+            rows.paste(picture, (margin + left, top), mask)
+        screen, end = plain((0, 0, 0), (width, HEIGHT)), view["top"] + view["height"]
+        edges = dict(enumerate(view["topEdge"], view["top"])) | dict(enumerate(view["bottomEdge"], end - len(view["bottomEdge"])))
+        for line in range(view["top"], end):
+            level = min(brightness, edges.get(line, BRIGHTEST))
+            screen.paste(leveled(rows.crop((0, line, width, line + 1)), lambda value: value * level // BRIGHTEST), (0, line))
+        screen.paste(leveled(self.panel(shot, narration), lambda value: value * brightness // BRIGHTEST), (margin + box["x"], box["y"]))
+        return leveled(screen, lambda value: (min(value, MOST) << 3 | min(value, MOST) >> 2))
+
+    @staticmethod
+    def map(shot, narration, width, margin):
+        data, (x, y) = narration.data, shot["camera"]
+        light = plain((0, 0, 0), (width, HEIGHT))
+        if shot["region"]:
+            name = shot["region"][0].lower() + shot["region"][1:]
+            light.paste((shot["level"], 0, 0), (margin, 0), narration.regions[name][1])
+        elif shot["shadow"]:
+            picture, mask = narration.pictures[shot["shadow"]["Picture"]]
+            light.paste(leveled(picture, lambda value: shot["levels"][min(value, MOST)]), (margin + shot["shadow"]["X"], shot["shadow"]["Y"]), mask)
+        taken = light.copy()
+        lines, lines_mask = narration.pictures[data["lines"]]
+        for left in range(-((x - margin) % lines.width), width, lines.width):
+            for top in range(-(y % lines.height), HEIGHT, lines.height):
+                taken.paste(lines, (left, top), lines_mask)
+        # Beyond the map there is only its plain paper, which its corner has.
+        whole, there = plain(narration.map.getpixel((0, 0)), (width, HEIGHT)), Image.new("L", (width, HEIGHT), 255)
+        whole.paste(narration.map, (margin - x, -y))
+        there.paste(narration.map_mask, (margin - x, -y))
+        light.paste(ImageChops.subtract(whole, taken), (0, 0), there)
+        return light
+
+    @staticmethod
+    def sprites(shot, narration):
+        for marker in shot["markers"]:
+            for piece in reversed(narration.markers[marker["Marker"]]["pieces"][:marker["Seen"]]):
+                picture, mask = narration.pictures[piece["picture"]]
+                size = picture.height
+                left = shot["color"] * size if picture.width > size else 0
+                picture, mask = (layer.crop((left, 0, left + size, size)).rotate(180 if piece["flipped"] else 0) for layer in (picture, mask))
+                yield picture, mask, marker["X"] + piece["x"], marker["Y"] + piece["y"]
+        for portrait in shot["portraits"]:
+            with Image.open(world_map.FOLDER / f"portraits/{portrait['Id']}.png") as file:
+                picture, mask = (layer.crop((0, 0, 48, 64)) for layer in world_map.five_bits(file))
+            yield leveled(picture, lambda value: max(value, portrait["Floor"])), mask, portrait["X"], portrait["Y"]
+
+    def panel(self, shot, narration):
+        box = narration.data["box"]
+        picture, mask = narration.pictures[box["picture"]]
+        panel = plain((0, 0, 0), picture.size)
+        panel.paste(picture, (0, 0), mask)
+        panel.paste((0, 0, 0), (0, 0, picture.width, box["hiddenRows"]))
+        left, top = box["textX"] - box["x"], box["textY"] - box["y"]
+        for i, text in enumerate(shot["lines"]):
+            pixels, _ = self.letters[shot["language"]].line([self.SPACES.get(letter, letter) for letter in text])
+            for (x, y), number in pixels.items():
+                down = i * box["lineHeight"] + y - shot["scrolled"]
+                if down >= 0:
+                    panel.putpixel((left + x, top + down), self.colors[number])
+        if shot["arrow"]:
+            arrow, arrow_mask = narration.pictures[box["next"][shot["arrow"]]]
+            panel.paste(arrow, (box["next"]["x"] - box["x"], box["next"]["y"] - box["y"]), arrow_mask)
+        return panel
+
+
+def check_narration(shots):
+    """Too few pictures, or all of the same, would prove nothing."""
+    for language in LANGUAGES:
+        for size, least in NARRATION_PICTURES.items():
+            there = [shot for shot in shots if (shot["language"], shot["width"], shot["height"]) == (language, *size)]
+            if len(there) < least:
+                sys.exit(f"There are only {len(there)} pictures of the narration in {language} in {size}. Look at game/Tests/CaptureOpening.cs.")
+            if size == WINDOW and (missing := [name for name in SEEN if not any(shot[name] for shot in there)]):
+                sys.exit(f"The pictures of the narration in {language} never have {', '.join(missing)}. Look at game/Tests/CaptureOpening.cs.")
+
+
 def wanted():
     """Every picture that there has to be: its language, its size, its part and its frame."""
     for language in LANGUAGES:
@@ -115,16 +222,17 @@ def check(folder):
     if not json.loads(data.read_text(encoding="utf-8"))["history"].get("english"):
         sys.exit("The extracted data has nothing in English. Run the extractor again with both ROMs, as docs/guide/development.md says.")
     command = ["godot", "--disable-vsync", "--path", ROOT / "game", "res://Tests/CaptureOpening.tscn", "--", folder]
-    run = subprocess.run(command, capture_output=True, text=True, timeout=240)
+    run = subprocess.run(command, capture_output=True, text=True, timeout=480)
     if run.returncode != 0 or not (folder / "pictures.json").exists():
         sys.exit(f"The game could not save its pictures.\n{run.stdout}{run.stderr}")
 
-    expected, failures = Expected(), 0
+    expected, narration, failures = Expected(), NarrationView(), 0
     shots = json.loads((folder / "pictures.json").read_text(encoding="utf-8"))
-    captured = sorted((shot["language"], shot["width"], shot["height"], shot["part"], shot["tick"]) for shot in shots)
+    captured = sorted((shot["language"], shot["width"], shot["height"], shot["part"], shot["tick"]) for shot in shots if shot["part"] != "narration")
     if captured != sorted(wanted()):
         missing = sorted(set(wanted()) - set(captured))
         sys.exit(f"The game did not save the pictures that it should. Missing: {missing[:5]}. Look at game/Tests/CaptureOpening.cs.")
+    check_narration([shot for shot in shots if shot["part"] == "narration"])
     for shot in shots:
         width, height, scale = shot["width"], shot["height"], shot["scale"]
         with Image.open(folder / shot["file"]) as picture:
@@ -135,11 +243,16 @@ def check(folder):
             lines = int(down)
             first = HEIGHT - lines if lines > HEIGHT else (HEIGHT - lines) // 2
             screen, around, top = expected.history(shot["language"], shot["tick"], first, lines), (0, 0, 0), 0
+        elif shot["part"] == "narration":
+            if across < WIDTH or down < HEIGHT:
+                sys.exit(f"The narration does not fit in {width}x{height} with pixels of {scale}.")
+            # It goes from side to side, where the window can end in the middle of a pixel.
+            screen, around, top = narration.draw(shot, WIDTH + 2 * math.ceil((across - WIDTH) / 2) + 2), (0, 0, 0), int((down - HEIGHT) // 2) * scale
         else:
             screen, around = expected.card(shot["language"], shot["tick"])
             top = int((down - HEIGHT) // 2) * scale
         whole = plain(around, (width, height))
-        whole.paste(large(screen, scale), (int((across - WIDTH) // 2) * scale, top))
+        whole.paste(large(screen, scale), ((int((across - WIDTH) // 2) - (screen.width - WIDTH) // 2) * scale, top))
         box = ImageChops.difference(actual, whole).getbbox()
         if box:
             failures += 1

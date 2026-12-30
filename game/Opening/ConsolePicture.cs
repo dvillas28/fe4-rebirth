@@ -20,8 +20,12 @@ public sealed class ConsolePicture
     public ConsolePicture(int width, byte[] pixels)
     {
         (Width, Height) = (width, pixels.Length / Channels / width);
-        // The extractor repeats the upper bits to fill the byte.
-        _pixels = [.. pixels.Select((value, i) => i % Channels == Colors ? value : (byte)(value >> 3))];
+        _pixels = [.. pixels];
+        for (var i = 0; i < _pixels.Length; i++)
+        {
+            // The extractor repeats the upper bits to fill the byte.
+            _pixels[i] >>= i % Channels == Colors ? 0 : 3;
+        }
     }
 
     public int Width { get; }
