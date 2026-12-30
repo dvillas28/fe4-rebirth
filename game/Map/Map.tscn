@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://Map/MapScreen.cs" id="1"]
 [ext_resource type="Script" path="res://Map/MapCamera.cs" id="2"]
@@ -10,7 +10,8 @@
 [ext_resource type="Script" path="res://Play/BattleControl.cs" id="8"]
 [ext_resource type="Script" path="res://Map/MapBars.cs" id="9"]
 [ext_resource type="Script" path="res://Map/DangerOverlay.cs" id="10"]
-[ext_resource type="Script" path="res://Map/TerrainPanel.cs" id="11"]
+[ext_resource type="Script" path="res://Map/TalkMarks.cs" id="11"]
+[ext_resource type="Script" path="res://Map/TerrainPanel.cs" id="12"]
 
 [node name="Map" type="Node"]
 script = ExtResource("1")
@@ -29,6 +30,10 @@ script = ExtResource("7")
 
 [node name="Units" type="Node2D" parent="View"]
 script = ExtResource("5")
+
+[node name="Talks" type="Node2D" parent="View"]
+z_index = 1
+script = ExtResource("11")
 
 [node name="Cursor" type="Node2D" parent="View"]
 z_index = 2
@@ -49,4 +54,4 @@ script = ExtResource("6")
 
 [node name="TerrainPanel" type="PanelContainer" parent="Interface"]
 visible = false
-script = ExtResource("11")
+script = ExtResource("12")

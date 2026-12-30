@@ -121,6 +121,36 @@ public sealed class PrologueEventsTests(ExtractedDataFixture fixture) : IClassFi
         Assert.Null(Find(state, Sigurd)!.LoverId);
     }
 
+    /// <summary>All the conversations of the prologue that the player can start, from when they can be had until they cannot.</summary>
+    [Fact]
+    public void ConversationsComeAndGo()
+    {
+        Assert.Empty(Talks(At(turn: 1, Player)));
+        Assert.Equal([(Azel, Sigurd, false), (Lex, Sigurd, false)], Talks(At(turn: 2, Player)));
+        var all = new[] { (Azel, Sigurd, false), (Lex, Sigurd, false), (Quan, Sigurd, false), (Ethlyn, Sigurd, false) };
+        var state = At(turn: 3, Player);
+        Assert.Equal(all, Talks(state));
+
+        // Next to Sigurd, one talks.
+        var quan = Find(state, Quan)! with { Position = new Tile(60, 14) };
+        state = state.WithUnits(state.Units.Where(unit => unit.Position != quan.Position && unit.Id != quan.Id).Append(quan));
+        var talked = Runner.Execute(state, new TalkOrder(quan.Id, quan.Position, Find(state, Sigurd)!.Id)).State;
+        Assert.Equal(all.Where(talk => talk.Item1 != Quan), Talks(talked));
+
+        // Arvis comes to Sigurd, who can also start.
+        state = At(turn: 4, ArvisArmy, yngviTaken: true);
+        Assert.Equal([(Sigurd, Arvis, true), .. all], Talks(state));
+        var sigurd = Find(state, Sigurd)! with { Position = new Tile(32, 4) };
+        state = Runner.Execute(state.With(sigurd), new TalkOrder(Find(state, Arvis)!.Id, new Tile(32, 3), sigurd.Id)).State;
+        Assert.Equal(all, Talks(state));
+
+        (int, int, bool)[] Talks(BattleState state) =>
+        [
+            .. PossibleTalks.Of(state, fixture.PrologueEventRunner)
+                .Select(talk => (state.Unit(talk.TalkerId).Character.Id, state.Unit(talk.ListenerId).Character.Id, talk.IsOfChapter)),
+        ];
+    }
+
     [Fact]
     public void QuanTakesEthlynWithHim()
     {

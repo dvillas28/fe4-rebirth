@@ -20,6 +20,8 @@ public partial class MapScreen : Node
 
     public DangerOverlay Danger => GetNode<DangerOverlay>("View/Danger");
 
+    public TalkMarks Talks => GetNode<TalkMarks>("View/Talks");
+
     public UnitPanel Panel => GetNode<UnitPanel>("Interface/UnitPanel");
 
     public TerrainPanel Terrain => GetNode<TerrainPanel>("Interface/TerrainPanel");
@@ -82,6 +84,7 @@ public partial class MapScreen : Node
         Units.Show(session.State, sprites, spriteFolder);
         Cursor.LoadLook(sprites.Cursor, spriteFolder);
         Cursor.Start(Camera, map.Width, map.Height);
+        Talks.Start(Units, map.Width, map.Height);
         var settings = GameSettings.Load();
         Panel.Start(Units, Cursor, Camera, session.SideOf);
         Terrain.Start(session, settings, Cursor, Camera);

@@ -49,6 +49,7 @@ public sealed class GameSettings
     private const string AutoEndKey = "auto_end";
     private const string MapSection = "map";
     private const string DangerKey = "danger_zone";
+    private const string TalksKey = "talk_marks";
     private const string TerrainKey = "terrain_window";
     private const string TextSection = "text";
     private const string SpeedKey = "speed";
@@ -81,6 +82,9 @@ public sealed class GameSettings
 
     /// <summary>Whether the map can show every tile that the enemies can attack. The original only shows the range of one unit.</summary>
     public bool ShowsDanger { get; set; }
+
+    /// <summary>Whether the map marks who can talk with whom. The original only tells it unit by unit.</summary>
+    public bool ShowsTalks { get; set; }
 
     /// <summary>Whether the map tells the terrain under the cursor. The original does, and can stop too.</summary>
     public bool ShowsTerrain { get; set; } = true;
@@ -122,6 +126,7 @@ public sealed class GameSettings
         settings.ShowsOutcome = IsOn(file, Section, OutcomeKey);
         settings.EndsTurnAlone = IsOn(file, TurnSection, AutoEndKey);
         settings.ShowsDanger = IsOn(file, MapSection, DangerKey);
+        settings.ShowsTalks = IsOn(file, MapSection, TalksKey);
         settings.ShowsTerrain = IsOn(file, MapSection, TerrainKey, settings.ShowsTerrain);
         settings.MusicVolume = VolumeIn(file, MusicKey);
         settings.EffectsVolume = VolumeIn(file, EffectsKey);
@@ -182,6 +187,7 @@ public sealed class GameSettings
         file.SetValue(CastleSection, ViewKey, CastleView.ToString());
         file.SetValue(TurnSection, AutoEndKey, EndsTurnAlone);
         file.SetValue(MapSection, DangerKey, ShowsDanger);
+        file.SetValue(MapSection, TalksKey, ShowsTalks);
         file.SetValue(MapSection, TerrainKey, ShowsTerrain);
         file.SetValue(TextSection, SpeedKey, TextSpeed.ToString());
         file.SetValue(TextSection, LettersKey, Letters.ToString());
