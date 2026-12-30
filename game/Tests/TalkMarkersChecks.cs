@@ -114,9 +114,15 @@ public partial class InputCheck
     private async Task UntilReadyWithoutMarks()
     {
         // They take a moment to go.
-        var fading = 0;
-        await UntilReadyWithout(() => Marks.IsShown || (Marks.Visible && ++fading > 10), "A mark");
-        Check(fading <= 10);
+        var (fading, isGone) = (0, false);
+        await UntilReadyWithout(
+            () =>
+            {
+                isGone |= !Marks.Visible;
+                return Marks.IsShown || (Marks.Visible && (isGone || ++fading > 10));
+            },
+            "A mark");
+        Check(isGone);
     }
 
     private async Task CheckTalkMarkersInAFight()
@@ -127,6 +133,24 @@ public partial class InputCheck
         await Seconds(0.3);
         Check(Marks.Visible);
         var keyboard = new Keyboard(this);
+
+        // Whoever walks to where its menu opens is still the one chosen.
+        await keyboard.Choose(NoishStart);
+        // Slowly, to see it.
+        var speed = Engine.TimeScale;
+        Engine.TimeScale = 0.5;
+        await keyboard.Choose(new Vector2I(54, 13));
+        var frames = 0;
+        for (; _map.Battle.Step == BattleStep.Busy; frames++)
+        {
+            CheckMarks("2* > 1", "while who is chosen walks");
+            await Frames(1);
+        }
+
+        Engine.TimeScale = speed;
+        Check(frames > 5, $"The walk was seen in {frames} frames");
+        await keyboard.Back();
+        await keyboard.Back();
         await keyboard.Choose(Sigurd);
         await keyboard.Choose(Barbarian);
         Check(_map.Battle.Step == BattleStep.Forecast);

@@ -1692,7 +1692,8 @@ public partial class BattleControl : Node
     {
         BattleStep.Free => State.UnitAt(CursorTile)?.Id,
         BattleStep.Looking or BattleStep.Moving or BattleStep.Forecast => _unitId,
-        BattleStep.Menu when _choices is not null || IsPlacingUnit => _unitId,
+        // It is also busy while the unit walks to where its menu opens.
+        BattleStep.Menu or BattleStep.Busy when _choices is not null || IsPlacingUnit => _unitId,
         _ => null,
     };
 
