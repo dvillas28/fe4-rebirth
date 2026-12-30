@@ -41,6 +41,8 @@ La unión de lo que puede atacar cada enemigo desde donde puede detenerse, con t
 
 Mientras el jugador mira el mapa (al elegir, mover, en los menús sobre el mapa y en el pronóstico) mientras se muestra lo que hizo una orden y durante la fase enemiga. No se ve en un evento, en el castillo, en la ciudad ni al terminar la batalla. Va debajo del alcance, la ruta, las unidades y el cursor.
 
+Solo el botón la muestra o la esconde de a poco. Al empezar un evento o abrir el castillo se va en ese mismo cuadro, y al volver aparece completa.
+
 Empieza escondida en cada partida, y lo que elige el botón vale hasta salir de ella: no se guarda. Apagar y encender la opción la deja escondida. Como encenderla no muestra nada, *Options* dice debajo de la lista qué botón la muestra.
 
 ## Durante una orden y la fase enemiga

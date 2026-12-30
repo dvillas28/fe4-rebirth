@@ -153,7 +153,7 @@ public partial class BattleControl : Node
             _seen = _followsPlayback ? battle : null;
             if (battle is null)
             {
-                _map.Danger.HideAtOnce();
+                ShowDanger();
             }
         };
     }
@@ -1662,7 +1662,7 @@ public partial class BattleControl : Node
         {
             _wantsDanger = !_wantsDanger;
             this.Sound("menu-switch");
-            ShowDanger();
+            ShowDanger(isSwitched: true);
         }
     }
 
@@ -1676,12 +1676,22 @@ public partial class BattleControl : Node
         ShowTalks();
     }
 
-    private void ShowDanger()
+    /// <param name="isSwitched">Whether the player has just asked for it or against it.</param>
+    private void ShowDanger(bool isSwitched = false)
     {
         // Turning the option on never shows it: the button does.
         _wantsDanger &= _settings.ShowsDanger;
         var battle = _danger ?? _seen;
-        _map.Danger.IsShown = _wantsDanger && battle is not null;
+        var isShown = _wantsDanger && battle is not null;
+        if (battle is null || (isShown && !_map.Danger.IsShown && !isSwitched))
+        {
+            _map.Danger.Cut(isShown);
+        }
+        else
+        {
+            _map.Danger.Fade(isShown);
+        }
+
         if (_map.Danger.IsShown && !ReferenceEquals(battle, _measuredDanger))
         {
             _measuredDanger = battle;

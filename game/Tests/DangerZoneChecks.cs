@@ -159,6 +159,8 @@ public partial class InputCheck
         Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Busy);
         await PressDangerButton(device);
         Check(Danger.IsShown && _map.Battle.Step == BattleStep.Busy);
+        // While the button shows it, it comes little by little.
+        await Seconds(0.3);
         await WatchZone(_map.Battle.State);
         CheckDangerIs(_map.Battle.State, "in the turn after showing it");
         DeleteSettings();
@@ -211,7 +213,7 @@ public partial class InputCheck
                 return;
             }
 
-            missing += Danger.IsShown ? 0 : 1;
+            missing += Danger is { IsShown: true, Visible: true, Modulate.A: 1 } ? 0 : 1;
             // While one walks, it is still where it was.
             var nodes = _map.Units.GetChildren().OfType<MapUnit>().Where(node => !node.IsQueuedForDeletion()).ToArray();
             var places = string.Join(" ", nodes.Select(node => $"{node.Unit.Id}:{node.Tile}"));
@@ -306,8 +308,7 @@ public partial class InputCheck
         var (seen, frames) = (0, 0);
         for (; _map.Battle.Step == BattleStep.Busy && frames < 6000; frames++)
         {
-            // The rest of the time it is going away.
-            seen += Danger.IsShown || (frames > 30 && Danger.Visible) ? 1 : 0;
+            seen += Danger.IsShown || Danger.Visible ? 1 : 0;
             Scene.SkipEvent();
             await Frames(1);
         }
@@ -329,8 +330,16 @@ public partial class InputCheck
             await OpenGame();
             Restart(_map.Battle.State.With(Home(_map.Battle.State.Unit(1))));
             await PressDangerButton(keyboard);
+            await Seconds(0.3);
+            var (opened, seen) = (0, 0);
+            _afterFrame = () =>
+            {
+                opened += _map.Battle.Step == BattleStep.Free ? 0 : 1;
+                seen += _map.Battle.Step != BattleStep.Free && Danger.Visible ? 1 : 0;
+            };
             await keyboard.Choose(HomeGate);
-            Check(!Danger.IsShown, $"The zone in the castle, {view}");
+            _afterFrame = null;
+            Check(opened > 0 && seen == 0 && !Danger.IsShown, $"The zone in {seen} of the first {opened} frames of the castle, {view}");
             await Tap(PhysicalKey(Key.F));
             Check(!Danger.IsShown);
             await keyboard.Accept();
@@ -342,7 +351,7 @@ public partial class InputCheck
 
             await keyboard.Back();
             await keyboard.Back();
-            Check(_map.Battle.Step == BattleStep.Free);
+            Check(_map.Battle.Step == BattleStep.Free && Danger is { Visible: true, Modulate.A: 1 });
             // The button that did nothing in the castle has not hidden it either.
             CheckDangerIs(_map.Battle.State, $"after the castle, {view}");
         }

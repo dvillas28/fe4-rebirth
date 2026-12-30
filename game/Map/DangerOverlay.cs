@@ -30,18 +30,20 @@ public partial class DangerOverlay : Node2D
         Modulate = Colors.Transparent;
     }
 
-    /// <summary>Whether it is on the map. It takes a moment to come and to go.</summary>
-    public bool IsShown { get; set; }
+    /// <summary>Whether it is on the map, or coming to it.</summary>
+    public bool IsShown { get; private set; }
 
     /// <summary>The tiles that it marks when it is shown.</summary>
     public IReadOnlySet<Tile> Tiles => _tiles;
 
-    /// <summary>Hides it without the moment that it takes to go, because something else begins on the map.</summary>
-    public void HideAtOnce()
+    /// <summary>Shows or hides it, which takes a moment.</summary>
+    public void Fade(bool isShown) => IsShown = isShown;
+
+    /// <summary>Shows or hides it in this same frame, because of what else begins or ends on the map.</summary>
+    public void Cut(bool isShown)
     {
-        IsShown = false;
-        Visible = false;
-        Modulate = Colors.Transparent;
+        (IsShown, Visible) = (isShown, isShown);
+        Modulate = isShown ? Colors.White : Colors.Transparent;
     }
 
     public void ShowTiles(IReadOnlySet<Tile> tiles)
