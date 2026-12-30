@@ -25,7 +25,7 @@ A new check is a private method, and goes in the part it is about. If no part ru
 
 The game uses [Noto Sans JP Regular 2.004](https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf) as a fallback for Japanese. It is distributed with its [SIL Open Font License 1.1](../../game/Fonts/OFL.txt). The `--import` step prepares the font after cloning or updating the project.
 
-The extractor writes to `extracted/audio` the map music of the prologue and the effects of the map cursor (`map-cursor`), the menu cursor (`menu-cursor`), confirming and canceling. They are 16-bit stereo WAV files at 32 kHz. The `smpl` block marks the loop of the music, with an inclusive end. The conversion uses the [SPC libraries](../../native/spc/README.md) included for Linux and Windows x64.
+The extractor writes to `extracted/audio` the map music of the prologue and the effects of the map cursor (`map-cursor`), the menu cursor (`menu-cursor`), confirming and canceling. They are 16-bit stereo WAV files at 32 kHz. The `smpl` block marks the loop of the music, with an inclusive end. The conversion uses the [SPC libraries](../../native/spc/README.md) included for Linux and Windows x64 and for Android arm64.
 
 To compare the game with the original, see [Comparisons](comparisons.md). To export it or prepare a release, see [Exports and releases](releases.md).
 

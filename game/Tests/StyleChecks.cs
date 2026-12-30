@@ -1,5 +1,6 @@
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
+using Fe4.Extractor;
 using Fe4.Game.Map;
 using Fe4.Game.Menus;
 using Fe4.Game.Play;
@@ -286,6 +287,52 @@ public partial class InputCheck
     private static InputEventKey Pressing(Key key) => new() { Keycode = key, PhysicalKeycode = key };
 
     private static float LightOf(Color color) => color.SrgbToLinear().Luminance + 0.05f;
+
+    /// <summary>On a phone the same window has no place to write, and says at once that a file is not the ROM.</summary>
+    private async Task CheckPhoneRomScreen()
+    {
+        var folder = System.IO.Directory.CreateTempSubdirectory("fe4-phone-");
+        var setup = new RomSetup(onPhone: true);
+        try
+        {
+            AddChild(setup);
+            var installed = false;
+            setup.Configure(new DataInstallation(folder.FullName), "", _ => installed = true);
+            await Frames(3);
+            CheckStyled(setup, "what asks for the ROMs on a phone");
+            var fields = setup.FindChildren("*", nameof(LineEdit), true, false).Cast<LineEdit>().ToList();
+            var start = setup.FindChildren("*", nameof(Button), true, false).Cast<Button>().Single(button => button.Text == "Extract data");
+            Check(fields.Count == 2 && fields.All(field => !field.Editable && field.Text == "Not chosen"));
+            start.EmitSignal(BaseButton.SignalName.Pressed);
+            Check(Says("Choose the Japanese 1.0 ROM to continue."));
+
+            var file = System.IO.Path.Combine(folder.FullName, "content");
+            await System.IO.File.WriteAllBytesAsync(file, new byte[0x8000]);
+            setup.Choose(optional: false, file);
+            Check(Says("This file is not the Japanese 1.0 ROM. Expected SHA-1 " + SupportedRoms.JapaneseSha1));
+            setup.Choose(optional: true, file);
+            Check(Says("This file is not the supported Project Naga ROM. Expected SHA-1 " + SupportedRoms.ProjectNagaSha1));
+            await System.IO.File.WriteAllBytesAsync(file, "PK\x03\x04, and nothing else"u8.ToArray());
+            setup.Choose(optional: false, file);
+            Check(Says("The ZIP could not be opened. It is damaged, or it has a password"));
+            await System.IO.File.WriteAllBytesAsync(file, []);
+            setup.Choose(optional: false, file);
+            Check(Says("The file could not be read whole."));
+            await System.IO.File.WriteAllBytesAsync(file, new byte[Rom.MaxFileSize + 1]);
+            setup.Choose(optional: false, file);
+            Check(Says("This file is too large to be a SNES ROM."));
+            setup.Choose(optional: false, file + "-missing");
+            Check(Says("The file could not be read (FileNotFound)."));
+            Check(!start.Disabled && !installed && fields.All(field => field.Text == "Not chosen"));
+        }
+        finally
+        {
+            setup.Free();
+            folder.Delete(recursive: true);
+        }
+
+        bool Says(string text) => LabelsIn(setup).Any(label => label.Text.StartsWith(text));
+    }
 
     /// <summary>The window that asks for the ROMs is in the middle of the screen, and says all that it has to.</summary>
     private async Task CheckRomScreen()
