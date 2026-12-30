@@ -52,6 +52,34 @@ public class TerrainExtractorTests(ExtractedDataFixture fixture) : IClassFixture
     }
 
     [Fact]
+    public void TerrainsHaveTheirEnglishNames()
+    {
+        _ = fixture.Translation;
+
+        Assert.Equal(
+            [
+                "Peak", "Thicket", "Cliff", "Plain", "Woods", "Sea", "Stream", "Mountain", "Desert", "Castle", "Fort", "House", "Gate",
+                "Rampart", "Sands", "Bridge", "Bog", "Gate", "Village", "Ruin", "Store", "Ruin", "Chapel", "Shrine", "T. of Bragi", "Road",
+            ],
+            fixture.Terrain.Terrains.Select(terrain => terrain.EnglishName));
+    }
+
+    [Fact]
+    public void WithoutTheEnglishRomThereAreNoEnglishNames() =>
+        Assert.All(new TerrainExtractor(fixture.Original).Extract().Terrains, terrain => Assert.Null(terrain.EnglishName));
+
+    [Fact]
+    public void AnUnknownEnglishNameStopsTheExtraction()
+    {
+        // The width of the label of the last terrain.
+        var damaged = fixture.DamagedTranslation(0x503000 + Road * 16, 0);
+
+        var error = Assert.Throws<RomException>(() => new TerrainExtractor(fixture.Original, damaged).Extract());
+
+        Assert.Contains("terrain 25", error.Message);
+    }
+
+    [Fact]
     public void EveryClassUsesRowsThatExist()
     {
         var terrain = fixture.Terrain;

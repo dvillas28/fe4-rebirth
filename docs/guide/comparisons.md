@@ -23,8 +23,10 @@ python3 tools/compare_windows_with_game.py [--english]
 python3 tools/compare_screens_with_game.py [--english]
 python3 tools/compare_title_with_game.py [--english]
 python3 tools/compare_opening_with_game.py [--english]
+# The names, values and colors of the window of the terrain, and when the original hides it
+python3 tools/compare_terrain_with_game.py [--english]
 
-# Compare the English names, descriptions and history of Jugdral with the labels and texts of the English ROM
+# Compare the English names (also of terrains and castles), descriptions and history of Jugdral with the labels and texts of the English ROM
 python3 tools/compare_english_names.py <English ROM>
 
 # Compare the extracted data with the disassembly (maps, sprites, portraits, backdrops, windows, screens, the title and the opening need Pillow)

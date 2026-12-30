@@ -19,8 +19,9 @@ public partial class InputCheck
         string letters = "White",
         string autoEnd = "Off",
         string danger = "Off",
-        string talks = "Off") =>
-        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Text speed|‹|{speed}|›|Text color|‹|{letters}|›"
+        string talks = "Off",
+        string terrain = "On") =>
+        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Terrain window|‹|{terrain}|›|Text speed|‹|{speed}|›|Text color|‹|{letters}|›"
         + $"|Music|‹|{music}%|›|Sound effects|‹|{effects}%|›|Display|‹|{display}|›";
 
     private static Color LetterColorIn(Node window) => LabelsIn(window).First().GetThemeColor("font_color");
@@ -117,7 +118,7 @@ public partial class InputCheck
                     "", "[sound", "music=", "\0\u0001\uffff", "[sound]\nmusic=\"loud\"\neffects=[]\n[display]\nfull_screen=\"?\"\n",
                     "[display]\nfull_screen=\"false\"\n[forecast]\noutcome=\"false\"\n", "[display]\nfull_screen=7\n[forecast]\noutcome=[1]\n",
                     "[sound]\nmusic=-1\neffects=101\n[forecast]\nplace=7\noutcome={}\n[text]\nspeed=null\n",
-                    "[sound]\nmusic=nan\neffects=1e99\n", "[text]\ncolor=\"Green\"\n", "[text]\ncolor=\"White, Black\"\nspeed=\"1, 2\"\n", "[turn]\nauto_end=\"true\"\n", "[turn]\nauto_end=1\n", "[map]\ndanger_zone=\"true\"\n", "[map]\ndanger_zone=1\n", "[map]\ntalk_marks=\"true\"\n", "[map]\ntalk_marks=1\n", "[text]\ncolor=1\nspeed=\"0\"\n[castle]\nview=1\n",
+                    "[sound]\nmusic=nan\neffects=1e99\n", "[text]\ncolor=\"Green\"\n", "[text]\ncolor=\"White, Black\"\nspeed=\"1, 2\"\n", "[turn]\nauto_end=\"true\"\n", "[turn]\nauto_end=1\n", "[map]\ndanger_zone=\"true\"\n", "[map]\ndanger_zone=1\n", "[map]\ntalk_marks=\"true\"\n", "[map]\ntalk_marks=1\n", "[map]\nterrain_window=\"false\"\n", "[map]\nterrain_window=0\n", "[text]\ncolor=1\nspeed=\"0\"\n[castle]\nview=1\n",
                 })
             {
                 await File.WriteAllTextAsync(ProjectSettings.GlobalizePath(SettingsFile), text);
@@ -127,7 +128,7 @@ public partial class InputCheck
                     GameSettings.Load() is
                     {
                         MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, Letters: LetterColor.White, ForecastPlace: ForecastPlace.Side, CastleView: CastleView.Full,
-                        ShowsOutcome: false, EndsTurnAlone: false, ShowsDanger: false, ShowsTalks: false, IsFullScreen: false,
+                        ShowsOutcome: false, EndsTurnAlone: false, ShowsDanger: false, ShowsTalks: false, ShowsTerrain: true, IsFullScreen: false,
                     },
                     $"The options {text}");
                 var keyboard = new Keyboard(this);
@@ -142,6 +143,7 @@ public partial class InputCheck
             Check(GameSettings.Load() is
             {
                 ForecastPlace: ForecastPlace.Bottom, ShowsOutcome: true, TextSpeed: TextSpeed.Fast, MusicVolume: 30, EndsTurnAlone: true, ShowsDanger: true, ShowsTalks: false,
+                ShowsTerrain: true,
             });
         }
         finally
