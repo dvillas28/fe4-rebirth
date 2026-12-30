@@ -151,13 +151,14 @@ Con el **juego en Mesen** se comparan, píxel a píxel y con las dos ROMs:
 - cuadros de diálogo del mapa con sus colas, los de la primera conversación, y el nombre del castillo;
 - estado, experiencia, subida de nivel y mensaje del combate a pantalla completa;
 - opciones;
+- terreno en un castillo enemigo y en uno neutral, y el icono de curación (desde [DAN-179](2026-12-30-ventana-de-terreno.md));
 - mano, la flecha del mapa y la de las conversaciones, 18 habilidades, 8 opciones, evasión, y los iconos de la espada de acero, la lanza de hierro y el tipo espada.
 
 **Sin comparar con el juego**, solo con el desensamblado:
 
-- los colores que ninguna de esas ventanas usa: terreno enemigo y neutral, unidad aliada y neutral, fases propia, aliada y neutral, siete de los nueve colores de combate y doce emblemas;
+- los colores que ninguna de esas ventanas usa: unidad aliada y neutral, fases propia, aliada y neutral, siete de los nueve colores de combate y doce emblemas;
 - las barras de HP, que se ocultan junto con las letras;
-- los demás iconos de objetos y tipos de arma, el icono de curación, las habilidades *Holy* y *Darkness*, que ese menú no lista, y la opción de la IA enemiga;
+- los demás iconos de objetos y tipos de arma, las habilidades *Holy* y *Darkness*, que ese menú no lista, y la opción de la IA enemiga;
 - los avisos de los eventos y la ventana de guardar. Usan el marco de los menús, que sí se comparó, pero su tamaño y lugar salen solo de leer el código;
 - la ventana de la curación al empezar el turno, que usa el marco de la experiencia;
 - los avisos de objeto y de oro tras un combate, que abren la misma ventana que el del arma rota;

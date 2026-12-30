@@ -2,6 +2,31 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-30: la ventana de terreno (DAN-179)
+
+**Caso:** el mapa dice el terreno bajo el cursor como el original, en inglés y en japonés, sin tapar nada. Quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. Con una escena temporal, capturar en el juego la ventana sobre terrenos y castillos de cada dueño, en 1280 × 720, 1680 × 720 y 640 × 360, al elegir adónde mover y junto a la ventana de la unidad más alta. Mostrárselas al autor.
+2. `python3 tools/compare_terrain_with_game.py`, con las dos ROMs: nombres, valores, colores de cada dueño, superficie de los castillos y cuándo la esconde el original.
+3. `python3 tools/compare_english_names.py fe4_english.smc`.
+4. `python3 tools/check_map_view.py`.
+5. Exportar el juego para Linux y abrirlo con una carpeta de usuario propia, con datos marcados como de la versión 12, ajustes y un archivo en la carpeta de partidas. Comparar su pantalla con `tools/rom_screen.png`. Después, abrirlo con los datos nuevos.
+6. Sin ventana, `tools/check_game.py terrain terrain-places settings`.
+
+**Esperado:** el autor elige, ninguna diferencia con el original salvo cuándo se esconde, y los ajustes y la partida intactos.
+
+**Obtenido:** lo esperado.
+
+- El autor eligió el lugar del original, encendida, con la evasión de tierra, y que también se vea al elegir adónde mover.
+- 2115 comprobaciones de letras y valores con la ROM japonesa y 724 con la inglesa, 5 colores y 16 momentos con cada una, sin diferencias. Tampoco en los nombres en inglés.
+- Las 226 capturas del mapa son idénticas a los archivos extraídos.
+- La pantalla que pide las ROMs tiene 0 píxeles distintos, y los ajustes y el archivo de la partida quedaron iguales. Con los datos nuevos se abre el título.
+- Las comprobaciones del juego encontraron que, con nombres en japonés, la ventana mide 2 unidades más de alto que en inglés. No cambia mientras se juega, porque los datos tienen un solo idioma.
+
+**Sin probar:** un teléfono real, un control real y castillos de otros capítulos en su mapa. De esos solo se comprobó que el nombre cabe.
+
 ## 2026-12-29: marcas de quién puede hablar, como opción (DAN-161)
 
 **Caso:** con *Talk markers* encendida, el mapa dice quién puede empezar una conversación y con quién, se nota con el mapa alejado y no tapa a quien la lleva. Apagada, el mapa se ve igual que antes.
