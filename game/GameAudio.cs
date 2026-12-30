@@ -9,12 +9,15 @@ namespace Fe4.Game;
 /// <summary>One mixer for the lifetime of a set of screens. The buses belong to the user's settings.</summary>
 public partial class GameAudio : Node
 {
+    /// <summary>The sound of each letter of a narration.</summary>
+    internal const string NarrationText = "narration-text";
+
     private const string Required = """
         precombat chapter-intro cry-1 cry-2 cry-3 prologue allied victory verdane talk death abduction town-grannvale town-verdane game-over reinforcements arvis ending
-        text map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
+        text narration-text map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
         exp-start exp-tick stat-gain level-up obtained loss village-gold castle-taken transaction sortie walk march ride gallop flight
         hit ranged fatal no-damage dodge critical skill raid destroyed fire-launch fire-impact valflame-orb valflame-impact
-        heal recover edain-event evans-event title title-intro-end title-name title-fade
+        heal recover edain-event evans-event title title-intro-end title-name title-fade jugdral-history world-map
         """;
 
     // In seconds. Measured in the original's sound driver, whose volume changes in even steps, one in each of 60 frames.
@@ -121,7 +124,7 @@ public partial class GameAudio : Node
 
     private string FileOf(string name) => Path.Combine(_folder, name + ".wav");
 
-    private AudioStreamWav Clip(string name)
+    internal AudioStreamWav Clip(string name)
     {
         if (!_clips.TryGetValue(name, out var clip))
         {
@@ -213,6 +216,34 @@ public partial class GameAudio : Node
         }
     }
 
+    /// <summary>
+    /// Gets a song or an effect ready, so that a file that is not usable any more is known before it has to play. Throws an <see cref="IOException"/>
+    /// or <see cref="InvalidDataException"/> then.
+    /// </summary>
+    internal void Prepare(string name)
+    {
+        // Also if it is already there from another time, so that the same is said each time.
+        CheckWave(FileOf(name));
+        Clip(name);
+    }
+
+    /// <summary>What the song of the card of a chapter is called, or null if the music does not change. Throws an <see cref="InvalidDataException"/> if it is not known.</summary>
+    /// <param name="song">Its number in the original.</param>
+    internal static string? SongOfCard(int? song) => song switch
+    {
+        null => null,
+        0x6B => "chapter-intro",
+        _ => throw new InvalidDataException($"Unknown song {song} for the card of a chapter. Check the extracted opening."),
+    };
+
+    /// <summary>The same for the narration before a chapter.</summary>
+    internal static string? SongOfNarration(int? song) => song switch
+    {
+        null => null,
+        0x5E => "world-map",
+        _ => throw new InvalidDataException($"Unknown song {song} for the narration of a chapter. Check the extracted narration."),
+    };
+
     private void PrepareTitle()
     {
         StopEffects();
@@ -245,6 +276,9 @@ public partial class GameAudio : Node
 
     /// <summary>Plays the sound of a letter of a conversation, which cuts short that of the one before.</summary>
     internal void Letter() => Start(_letters, "text");
+
+    /// <summary>The same for the narrator, who has another one.</summary>
+    internal void NarrationLetter() => Start(_letters, NarrationText);
 
     /// <summary>Plays a jingle over the music, which is lower until it ends.</summary>
     internal void Jingle(string name)

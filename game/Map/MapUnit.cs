@@ -49,6 +49,9 @@ public partial class MapUnit : Node2D
     /// <summary>Whether it has the colors of those asleep and of the player's that have acted.</summary>
     public bool IsGray { get; private set; }
 
+    /// <summary>Whether its head goes over the tile above.</summary>
+    public bool IsTall => _look.IsTall;
+
     /// <summary>Puts it as the battle has it.</summary>
     public void Update(BattleUnit unit)
     {

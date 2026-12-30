@@ -11,8 +11,8 @@ public partial class ForecastWindow : Control
 {
     private const string Nothing = "--";
 
-    // Enough for any name and any number, so that nothing moves when the weapon or the target changes. With more at the side, they
-    // would cover a target in the middle of the screen.
+    // Enough for any name and any number, so that nothing moves when the weapon or the target changes. With more at the side, there
+    // would be less room between them for those who fight.
     private const int SideWidth = 288;
     private const int NameWidth = 206;
     private const int WeaponWidth = 246;
@@ -21,10 +21,18 @@ public partial class ForecastWindow : Control
     private const string WidestDamage = "88 ×2";
 
     private const int TopDistance = 110;
+    private const int Separation = 8;
+
+    // Those at the side go first where they always were, and then apart. Only if that covers someone do they go up or down.
+    private static readonly Row[] SideRows = [Row.Usual, Row.Top, Row.Bottom];
+    private static readonly Row[] BarRows = [Row.Bottom, Row.Top];
 
     private readonly Action _attack;
     private readonly Action _back;
     private readonly Action<int> _changeWeapon;
+
+    // One with both sides at the bottom, or the target's and the attacker's.
+    private Panel[] _windows = [];
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private ForecastWindow()
@@ -40,16 +48,27 @@ public partial class ForecastWindow : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
     }
 
+    internal enum Column
+    {
+        Left,
+        Right,
+        Apart,
+    }
+
+    internal enum Row
+    {
+        Usual,
+        Top,
+        Bottom,
+    }
+
+    /// <summary>Where the windows are, or null before the first time. A forecast that takes over from another starts with its place.</summary>
+    public Spot? Place { get; set; }
+
+    /// <summary>Changes what the windows say. They have no place until <see cref="PlaceAway"/>.</summary>
     /// <param name="attacker">Where it would attack from.</param>
     /// <param name="canChangeWeapon">Whether to offer other weapons.</param>
-    /// <param name="isTargetOnLeft">Whether the target is on the left half of the screen, which the windows leave free.</param>
-    public void Show(
-        BattleForecast forecast,
-        BattleUnit attacker,
-        BattleUnit defender,
-        GameSettings settings,
-        bool canChangeWeapon,
-        bool isTargetOnLeft)
+    public void Show(BattleForecast forecast, BattleUnit attacker, BattleUnit defender, GameSettings settings, bool canChangeWeapon)
     {
         foreach (var child in GetChildren())
         {
@@ -62,53 +81,100 @@ public partial class ForecastWindow : Control
             new(attacker, forecast.Attacker, forecast.HpLeft(attacker)),
             new(defender, forecast.Defender, forecast.HpLeft(defender)),
         ];
-        if (settings.ForecastPlace == ForecastPlace.Bottom)
-        {
-            ShowBar(fighters, settings.ShowsOutcome, canChangeWeapon);
-        }
-        else
-        {
-            ShowSides(fighters, settings.ShowsOutcome, canChangeWeapon, isTargetOnLeft);
-        }
-    }
-
-    private void ShowSides(Fighter[] fighters, bool showsOutcome, bool canChangeWeapon, bool isTargetOnLeft)
-    {
-        var both = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        both.AddThemeConstantOverride("separation", 8);
         // As in the original, the target's is on the left.
-        foreach (var fighter in fighters.Reverse())
+        _windows = settings.ForecastPlace == ForecastPlace.Bottom
+            ? [BarOf(fighters, settings.ShowsOutcome, canChangeWeapon)]
+            : [.. fighters.Reverse().Select(fighter => SideOf(fighter, fighter == fighters[0], settings.ShowsOutcome, canChangeWeapon))];
+        foreach (var window in _windows)
         {
-            var isAttacker = fighter == fighters[0];
-            var window = new Panel { CustomMinimumSize = new Vector2(SideWidth, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
-            window.Add(Panel.Name(fighter.Name, fighter.Unit.Army));
-            if (!isAttacker)
-            {
-                window.Add(Panel.Small($"{Names.Of(fighter.Unit.Class)}  Lv {fighter.Unit.Level}", WindowStyle.FightText));
-            }
-
-            window.Add(WeaponLine(fighter, isAttacker && canChangeWeapon));
-            foreach (var (name, value, _) in Rows(fighter, showsOutcome))
-            {
-                window.Add(Panel.Line(name, value));
-            }
-
-            if (isAttacker)
-            {
-                window.Add(Buttons(new HBoxContainer()));
-            }
-
-            both.AddChild(window);
+            AddChild(window);
         }
-
-        AddChild(both);
-        // It stays there if the screen changes its size.
-        both.SetAnchorsAndOffsetsPreset(
-            isTargetOnLeft ? LayoutPreset.TopRight : LayoutPreset.TopLeft, LayoutPresetMode.Minsize, GameWindow.EdgeDistance);
-        both.Position = both.Position with { Y = TopDistance };
     }
 
-    private void ShowBar(Fighter[] fighters, bool showsOutcome, bool canChangeWeapon)
+    /// <summary>
+    /// Puts the windows where they cover nobody, or as few as possible. They stay where they are if that is as good, and if not, they
+    /// prefer the half of the screen without the target, as in the original.
+    /// </summary>
+    /// <param name="target">In the units of the window, as the others.</param>
+    /// <param name="attacker">Where it is shown now.</param>
+    /// <param name="others">Where it would be with other weapons, so that the windows do not move when changing to one.</param>
+    public void PlaceAway(Rect2 target, Rect2 attacker, IReadOnlyList<Rect2> others)
+    {
+        var screen = GetViewportRect().Size;
+        Column[] columns = target.GetCenter().X < screen.X / 2
+            ? [Column.Right, Column.Left, Column.Apart]
+            : [Column.Left, Column.Right, Column.Apart];
+        IEnumerable<Spot> spots = _windows.Length == 1
+            ? BarRows.Select(row => new Spot(Column.Apart, row))
+            : SideRows.SelectMany(row => columns.Select(column => new Spot(column, row)));
+        if (Place is { } place)
+        {
+            spots = spots.OrderBy(spot => spot != place);
+        }
+
+        // The first of those that cover the least.
+        var best = spots.MinBy(spot =>
+        {
+            var windows = PlacesAt(spot, screen);
+            return (CoveredBy(windows, [target, attacker]), CoveredBy(windows, others));
+        });
+        Place = best;
+        foreach (var (window, rect) in _windows.Zip(PlacesAt(best, screen)))
+        {
+            window.PlaceAt(rect.Position);
+        }
+
+        static int CoveredBy(Rect2[] windows, IReadOnlyList<Rect2> bodies) =>
+            bodies.Count(body => windows.Any(window => window.Intersects(body)));
+    }
+
+    private Rect2[] PlacesAt(Spot spot, Vector2 screen)
+    {
+        Vector2[] sizes = [.. _windows.Select(window => window.GetCombinedMinimumSize())];
+        // The two have the same top, and only the highest one reaches the bottom.
+        var top = spot.Row switch
+        {
+            Row.Usual => TopDistance,
+            Row.Top => GameWindow.EdgeDistance,
+            _ => screen.Y - GameWindow.EdgeDistance - sizes.Max(size => size.Y),
+        };
+        if (sizes is [var bar])
+        {
+            return [new(new Vector2((screen.X - bar.X) / 2, top), bar)];
+        }
+
+        var (left, right) = (GameWindow.EdgeDistance, screen.X - GameWindow.EdgeDistance - sizes[1].X);
+        return
+        [
+            new(new Vector2(spot.Column == Column.Right ? right - Separation - sizes[0].X : left, top), sizes[0]),
+            new(new Vector2(spot.Column == Column.Left ? left + sizes[0].X + Separation : right, top), sizes[1]),
+        ];
+    }
+
+    private Panel SideOf(Fighter fighter, bool isAttacker, bool showsOutcome, bool canChangeWeapon)
+    {
+        var window = new Panel { CustomMinimumSize = new Vector2(SideWidth, 0) };
+        window.Add(Panel.Name(fighter.Name, fighter.Unit.Army));
+        if (!isAttacker)
+        {
+            window.Add(Panel.Small($"{Names.Of(fighter.Unit.Class)}  Lv {fighter.Unit.Level}", WindowStyle.FightText));
+        }
+
+        window.Add(WeaponLine(fighter, isAttacker && canChangeWeapon));
+        foreach (var (name, value, _) in Rows(fighter, showsOutcome))
+        {
+            window.Add(Panel.Line(name, value));
+        }
+
+        if (isAttacker)
+        {
+            window.Add(Buttons(new HBoxContainer()));
+        }
+
+        return window;
+    }
+
+    private Panel BarOf(Fighter[] fighters, bool showsOutcome, bool canChangeWeapon)
     {
         var window = new Panel();
         var line = new HBoxContainer();
@@ -143,8 +209,7 @@ public partial class ForecastWindow : Control
         line.AddChild(table);
         line.AddChild(Buttons(new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }));
         window.Add(line);
-        AddChild(window);
-        window.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, GameWindow.EdgeDistance);
+        return window;
     }
 
     /// <summary>As in the original, a side that cannot strike has no might, but does have a chance to hit.</summary>
@@ -195,6 +260,16 @@ public partial class ForecastWindow : Control
         box.AddChild(Panel.Press("Attack", _attack, isMain: true));
         box.AddChild(Panel.Press("Back", _back));
         return box;
+    }
+
+    /// <summary>One of the places for the windows.</summary>
+    public readonly record struct Spot
+    {
+        internal Spot(Column column, Row row) => (Column, Row) = (column, row);
+
+        internal Column Column { get; }
+
+        internal Row Row { get; }
     }
 
     private sealed record Fighter(BattleUnit Unit, FighterForecast Forecast, int HpLeft)

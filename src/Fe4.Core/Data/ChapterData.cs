@@ -203,6 +203,7 @@ public sealed record ArmyData(string? JapaneseName, int? HomeCastle, Allegiance[
 /// <param name="Services">What the town of a castle offers. Null for villages.</param>
 /// <param name="Banner">Null for villages. Required for castles in extracted chapters.</param>
 /// <param name="TownSong">The number of the song of its town. Null for villages. Required for castles in extracted chapters.</param>
+/// <param name="EnglishName">Null for villages. For castles, only known with the English ROM.</param>
 public sealed record LocationData(
     int Id,
     LocationKind Kind,
@@ -214,7 +215,8 @@ public sealed record LocationData(
     TileChange? Closed = null,
     TownService[]? Services = null,
     CastleBanner? Banner = null,
-    int? TownSong = null)
+    int? TownSong = null,
+    string? EnglishName = null)
 {
     /// <summary>What a raid takes from a village.</summary>
     public const int GoldPerRaid = 500;

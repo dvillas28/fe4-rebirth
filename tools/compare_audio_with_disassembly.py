@@ -179,6 +179,8 @@ def compare(root, output, reference=None):
         upload(0x4BA7, "samples", 0x32D)
         blocks.extend(bytes(4))
         check(name, 203 if phase or name.startswith("town-") else 201 if script == 0x72 else 200, script != 0x72, script)
+        if name == "world-map":
+            check("narration-text", 2, False)
         if name == "prologue":
             for effect, command in effects.items():
                 check(effect, command, command == 0x1B or 0x1001 <= command <= 0x1005)

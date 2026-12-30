@@ -18,7 +18,7 @@ public partial class TitleStage : Control
     /// <summary>How much the notice of the project takes at the bottom of the screen.</summary>
     public const int NoticeHeight = 38;
 
-    /// <summary>How much the menu takes over the notice. It is as tall as the options, which are the tallest.</summary>
+    /// <summary>How much the menu takes over the notice. The main menu and the rows of the options that are seen at once fit here.</summary>
     public const int MenuHeight = 372;
 
     private const float TicksPerSecond = 60;

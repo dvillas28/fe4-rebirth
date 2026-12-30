@@ -6,7 +6,7 @@ extracted pictures, places and times: the map, its lines, the regions, the marke
 shadows, the portraits, the box of the text and its arrow. Then it compares every pixel. Only
 three things come from the capture: in which frame each command of the narration runs, where
 the map is, which must move as the data say, and when the text waits for a button. The letters
-are not in the extracted data, so where they go it only checks that they have their colors.
+are not in the extracted data, because the game has its own, so where they go it only checks that they have their colors.
 With --english it does the same with the English ROM and its map.
 
 Needs Pillow and Mesen. See docs/guide/comparisons.md.

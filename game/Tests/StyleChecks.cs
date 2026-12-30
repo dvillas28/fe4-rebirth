@@ -209,7 +209,7 @@ public partial class InputCheck
 
     private void CheckAllStyled(string where, int count)
     {
-        var windows = _map.Interface.GetChildren().OfType<GameWindow>().Where(window => window.Visible && window != _map.Panel).ToArray();
+        var windows = _map.Interface.GetChildren().OfType<GameWindow>().Where(window => window.Visible && window != _map.Panel && window != _map.Terrain).ToArray();
         Check(windows.Length == count, $"{windows.Length} windows in the {where}");
         foreach (var window in windows)
         {

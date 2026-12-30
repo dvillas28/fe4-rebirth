@@ -16,6 +16,11 @@ public partial class InputCheck
         ("notices", CheckNoticesPart),
         ("castle", CheckCastlePart),
         ("units", CheckUnitsPart),
+        ("auto-end-turn", CheckAutoEndTurnPart),
+        ("danger-zone", CheckDangerZonePart),
+        ("talk-markers", CheckTalkMarkersPart),
+        ("terrain", CheckTerrainPart),
+        ("terrain-places", CheckTerrainPlacesPart),
         ("events", CheckEventsPart),
         ("fight-notices", CheckFightNoticesPart),
         ("map", CheckMapPart),
@@ -26,11 +31,15 @@ public partial class InputCheck
         ("style", CheckStylePart),
         ("fight-style", CheckFightStylePart),
         ("forecast-style", CheckForecastStylePart),
+        ("forecast-attacks", CheckForecastAttacksPart),
+        ("forecast-places", CheckForecastPlacesPart),
         ("sheet-style", CheckSheetStylePart),
         ("castle-style", CheckCastleStylePart),
         ("full-screens", CheckFullScreensPart),
         ("title", CheckTitlePart),
         ("title-buttons", CheckTitleButtonsPart),
+        ("opening", CheckOpeningPart),
+        ("narration", CheckNarrationPart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -71,6 +80,68 @@ public partial class InputCheck
         await Run(CheckLooking);
         await Run(CheckBars);
     }
+
+    /// <summary>The option that ends the turn once nobody is left to act.</summary>
+    private async Task CheckAutoEndTurnPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckAutoEndTurn(device));
+        }
+
+        await Run(CheckAutoEndTurnIsSeen);
+        await Run(CheckAutoEndTurnInNextTurns);
+        await Run(CheckAutoEndTurnIsTheSame);
+        await Run(CheckAutoEndTurnWaits);
+        await Run(CheckAutoEndTurnInCastle);
+        await Run(CheckAutoEndTurnAfterEvent);
+        await Run(CheckAutoEndTurnWithoutOrders);
+    }
+
+    /// <summary>The option that shows where the enemies can attack.</summary>
+    private async Task CheckDangerZonePart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckDangerZone(device));
+        }
+
+        await Run(CheckDangerZoneElsewhere);
+        await Run(CheckDangerZoneChangesNothing);
+        await Run(CheckDangerZoneWithDrags);
+    }
+
+    /// <summary>The option that marks who can talk with whom.</summary>
+    private async Task CheckTalkMarkersPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckTalkMarkers(device));
+        }
+
+        await Run(CheckTalkMarkersInAFight);
+        await Run(CheckTalkMarkersOfTheChapter);
+        await Run(CheckTalkMarkersInTheCastle);
+        await Run(CheckTalkMarkersAtTheEdges);
+        await Run(CheckTalkMarkersChangeNothing);
+    }
+
+    /// <summary>The window that tells the terrain under the cursor, and its option.</summary>
+    private async Task CheckTerrainPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckTerrainWindow(device));
+            await Run(() => CheckTerrainOption(device));
+        }
+
+        await Run(CheckTerrainOfCastles);
+        await Run(CheckTerrainWithoutEnglish);
+        await Run(CheckTerrainIsSteady);
+    }
+
+    /// <summary>That it covers nothing, in every size.</summary>
+    private async Task CheckTerrainPlacesPart() => await Run(CheckTerrainInPlace);
 
     /// <summary>The conversations and the events of the prologue.</summary>
     private async Task CheckEventsPart()
@@ -214,6 +285,17 @@ public partial class InputCheck
     /// <summary>The same for the forecast, in its two places.</summary>
     private async Task CheckForecastStylePart() => await Run(CheckForecastInPlace);
 
+    /// <summary>That the forecast covers nobody who fights.</summary>
+    private async Task CheckForecastAttacksPart()
+    {
+        await Run(CheckForecastSeesBoth);
+        await Run(CheckForecastAfterChanges);
+        await Run(CheckForecastWithoutRoom);
+    }
+
+    /// <summary>The same wherever the camera is.</summary>
+    private async Task CheckForecastPlacesPart() => await Run(CheckForecastPlaces);
+
     /// <summary>The same for the sheet of a unit, and for the full screens of the original.</summary>
     private async Task CheckSheetStylePart()
     {
@@ -251,8 +333,33 @@ public partial class InputCheck
     {
         await Run(CheckTitleTimes);
         await Run(CheckTitleFits);
+        await Run(CheckTitleList);
         await Run(CheckTitleMusic);
         await Run(CheckTitleWithoutEnglish);
+    }
+
+    /// <summary>What comes before the map of a new game.</summary>
+    private async Task CheckOpeningPart()
+    {
+        await Run(CheckWholeOpening);
+        await Run(CheckSkippedOpening);
+        await Run(CheckSkippedEnd);
+        await Run(CheckOpeningFits);
+        await Run(CheckOpeningOfSavedGame);
+        await Run(CheckOpeningWithoutEnglish);
+    }
+
+    /// <summary>The narration over the map of the continent, which is one of those screens.</summary>
+    private async Task CheckNarrationPart()
+    {
+        await Run(CheckNarrationButtons);
+        await Run(CheckNarrationSkipButton);
+        await Run(CheckNarrationHurry);
+        await Run(CheckNarrationFits);
+        await Run(CheckNarrationLetters);
+        await Run(CheckNarrationColors);
+        await Run(CheckNarrationSpeed);
+        await Run(CheckNarrationWithoutEnglish);
     }
 
     /// <summary>Losing and winning the prologue.</summary>

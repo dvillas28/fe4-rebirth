@@ -38,6 +38,8 @@ echo "== Game"
 [[ -f extracted/screens/screens.json ]] || fail "no extracted full screens. Run the extractor again, as the README says."
 [[ -f extracted/title/title.json ]] || fail "no extracted title screen. Run the extractor again, as the README says."
 [[ -f extracted/opening/opening.json ]] || fail "no extracted history and card of the chapter. Run the extractor again, as the README says."
+[[ -f extracted/chapters/prologue-narration.json && -f extracted/world-map/world-map.json && -d extracted/world-map/portraits ]] || fail "no extracted narration of the prologue, or its map. Run the extractor again, as the README says."
+[[ -f extracted/audio/world-map.wav && -f extracted/audio/narration-text.wav ]] || fail "no extracted song or sound of the narration. Run the extractor again, as the README says."
 [[ -d extracted/unit-portraits ]] || fail "no extracted portraits of the units. Run the extractor again, as the README says."
 [[ -f extracted/castle-seats.json ]] || fail "no extracted seats of the castle. Run the extractor again, as the README says."
 

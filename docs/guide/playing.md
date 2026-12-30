@@ -4,6 +4,8 @@ To download the game and open it for the first time, see the [README](../../READ
 
 For now the game has the prologue. Besides moving and attacking, you can visit villages, seize castles, and enter, leave and defend your own. When you win, the game tells you where to send feedback.
 
+As in the original, a new game starts with the history of Jugdral, what the narrator tells over the map of the continent, and the name of the chapter. The narrator waits for you at each text, and takes about three minutes. You can skip each of the three. The narration has the letters of the conversations, always white because its box is dark, while the history and the name of the chapter keep those of the original. A saved game goes straight to the map.
+
 ## Controls
 
 The game shows them in *Controls*, on the title screen and in the map menu. To open the menu of the title screen, press any button. While the title is still appearing, the first press shows it whole.
@@ -12,8 +14,8 @@ The game shows them in *Controls*, on the title screen and in the map menu. To o
 | --- | --- | --- | --- |
 | Choose, accept or speed up what is shown | Left click | Enter, Space or Z | A |
 | Shorten the notice of what an event or a village gives, or of a castle you take | Left or right click | Enter, Space, Z, Esc, Backspace or X | A, B, X, Y or Start |
-| Continue a conversation, or show the rest of the text at once | Left click | Enter, Space or Z | A |
-| Skip the conversation | *Skip* | M | Start |
+| Continue a conversation or the narration, or show the rest of the text at once | Left or right click | Enter, Space, Z, Esc, Backspace or X | A or B |
+| Skip the conversation, the history, the narration or the name of the chapter | *Skip* | M or, only before the map, F | Start or, only before the map, Back |
 | Skip the whole event | *Skip event* | F | Back |
 | Go back one step | Right click, *Back* or *Leave* if the window has it, or click outside of the menu if it is over the map | Esc, Backspace or X | B |
 | Open the map menu | Click on an empty tile | M, or accept on an empty tile | Start, or accept on an empty tile |
@@ -28,6 +30,7 @@ The game shows them in *Controls*, on the title screen and in the map menu. To o
 | Move the cursor | Point | Arrows (Shift: faster) | D-pad or left stick (X: faster) |
 | Move the camera | Drag, or take the mouse to the edge | WASD | Right stick |
 | Zoom in and out | Wheel | + and - | RT and LT |
+| Hide or show the danger zone, if it is on | Click the wheel | F | Back |
 
 The buttons are those of an Xbox controller.
 
@@ -44,7 +47,15 @@ Healing with a staff works in the same two ways.
 
 To fight back with another weapon in the enemy's turn, choose *Equip* in the menu of the unit. It appears when the unit can use two or more weapons, and it does not end its action. As in the original, the weapon stays even if you undo the move.
 
-*Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, the speed and the color of the text, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
+*Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, whether the turn ends by itself, whether the map shows where the enemies can attack, who can talk with whom and the terrain under the cursor, the speed and the color of the text, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
+
+*Auto end turn* is not in the original, so it starts off. With it on, the turn ends once nobody is left to act, on the map or inside your castle. Those who guard a castle do not count. *Ending turn…* appears first for two seconds: *Cancel*, a click on the map or the buttons to go back keep the turn, which then only ends from the map menu, and the accept button of the keyboard or the controller ends it at once. If you were pressing buttons or clicking to speed up what came before, they do nothing until you pause for a moment, except *Cancel*. It does not appear before your first order of the turn.
+
+*Danger zone* is not in the original either, so it starts off. With it on, purple stripes mark every tile that some enemy can attack in its next turn, from where everybody is now. Some of those enemies may stay where they are: the game does not tell. Enemies that are asleep or have no weapon that they can use do not count. While you choose where a unit goes, the zone is what the enemies could reach once it leaves, and with its menu open, what they can reach with it there.
+
+*Talk markers* is not in the original either, so it starts off. With it on, a balloon marks each of your units that can start a conversation. Put the cursor on one, or choose it: its balloon turns gold, a gold arrow points at whom it can talk to, and its window names them, in case they are off the screen. If they are inside a castle, the arrow is over the castle. With the cursor on somebody else, the gold balloons are of those who can talk to them. The mark goes away once they talk, or if one of the two is no longer there. It also tells of the conversations that belong to the chapter, which the sheet of the unit does not have.
+
+*Terrain window* is in the original, so it starts on. At the top of the side of the screen without the cursor, it tells the terrain under it, what it adds to the avoid of a unit on the ground (next to the shield) and, with a heart, that units recover HP there. As in the original, it does not count that a unit which flies gets another avoid. On a castle, it tells its name with the color of its owner: blue for you, red for the enemies, green for the allies and ochre for a neutral army. If nobody has the castle, the window has its usual color. Unlike in the original, it also shows while you choose where a unit goes and while you look at where an enemy can go.
 
 ## Saved games
 

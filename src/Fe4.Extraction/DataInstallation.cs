@@ -4,7 +4,7 @@ namespace Fe4.Extractor;
 public sealed class DataInstallation(string root)
 {
     // Increment when existing installations need new or corrected extractor output.
-    private const int FormatVersion = 10;
+    private const int FormatVersion = 13;
     private string Pointer => Path.Combine(root, $"current-v{FormatVersion}");
 
     /// <summary>Whether an extraction ended with this error because there was no space left.</summary>

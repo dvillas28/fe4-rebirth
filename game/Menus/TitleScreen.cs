@@ -9,6 +9,9 @@ public partial class TitleScreen : Control
 {
     public const string Notice = "A fan project, not affiliated with Nintendo or Intelligent Systems.";
 
+    // As many as fit without making the emblem smaller. The rest are seen by going down.
+    private const int OptionRows = 8;
+
     private const int MessageWidth = 900;
     private const int NoticeText = 18;
 
@@ -96,7 +99,7 @@ public partial class TitleScreen : Control
     {
         if (_menu is null)
         {
-            if (IsAnyButton(@event))
+            if (@event.IsAnyButton())
             {
                 GetViewport().SetInputAsHandled();
                 _sinceButton = 0;
@@ -107,7 +110,7 @@ public partial class TitleScreen : Control
         }
 
         // Whoever presses many times to get here has not seen what there is to choose.
-        if (_isHurrying && IsAnyButton(@event))
+        if (_isHurrying && @event.IsAnyButton())
         {
             _isHurrying = _sinceButton < Hurry;
             _sinceButton = 0;
@@ -169,16 +172,6 @@ public partial class TitleScreen : Control
         static int Pressed(StringName negative, StringName positive) =>
             (Input.IsActionJustPressed(positive) ? 1 : 0) - (Input.IsActionJustPressed(negative) ? 1 : 0);
     }
-
-    /// <summary>Of any device. The wheel, the sticks and the keys that only go with others are not buttons.</summary>
-    private static bool IsAnyButton(InputEvent input) => input switch
-    {
-        InputEventKey key => key is { Pressed: true, Echo: false } && key.Keycode is not (Key.Shift or Key.Ctrl or Key.Alt or Key.Meta),
-        InputEventMouseButton button => button.Pressed && button.ButtonIndex
-            is not (MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight),
-        InputEventJoypadButton button => button.Pressed,
-        _ => false,
-    };
 
     /// <summary>First the title is whole, and then it makes room for the menu.</summary>
     private void GoOn()
@@ -275,12 +268,17 @@ public partial class TitleScreen : Control
 
     private void Play(SaveSlot? saved) => _message.Say(_play(saved) ?? "");
 
-    private void OpenOptions(int selected) =>
-        Open(OptionsMenu.Create(_settings, this.Style(), selected, OpenOptions), () =>
+    /// <param name="scrolled">Where the list was, so that what is under the mouse stays there.</param>
+    private void OpenOptions(int selected, int scrolled = 0)
+    {
+        ChoiceMenu options = null!;
+        options = OptionsMenu.Create(_settings, this.Style(), selected, place => OpenOptions(place, options.Scrolled), OptionRows, scrolled);
+        Open(options, () =>
         {
             this.Sound("cancel");
             OpenMainMenu(4);
         });
+    }
 
     private void OpenControls()
     {

@@ -2,6 +2,200 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-30: la narración con la letra del juego (DAN-196)
+
+**Caso:** la narración del prólogo usa la letra de los diálogos, en inglés y en japonés, y ningún texto se corta, se sale de la caja o toca la flecha. Lo demás no cambia. Funciona con los datos que ya estaban instalados y con los nuevos.
+
+**Pasos**
+
+1. Con una escena temporal, capturar en el juego el texto más largo y uno corto, en los dos idiomas, en 1280 × 720, 1680 × 720, 640 × 360, 1511 × 647 y 1920 × 1080, y con letra negra. Mostrárselas al autor.
+2. `python3 tools/check_opening_view.py`: sin las letras, cada captura de la narración es la que se arma con los datos extraídos. Con ellas, solo cambia el lugar del texto. Con un programa temporal, poner un píxel fuera de ese lugar, a cada lado y sobre la flecha, y quitar las letras: tiene que avisar.
+3. Volver a extraer y comparar todos los archivos con los de antes.
+4. `tools/check_game.py narration` con los datos de antes y con los nuevos. Abrir el juego exportado para Linux con cada uno, en una carpeta de usuario propia.
+5. `compare_world_map_with_disassembly.py`, `compare_opening_with_disassembly.py`, `compare_narration_with_disassembly.py` y `compare_world_map_with_game.py`, este con las dos ROMs.
+
+**Esperado:** el autor elige. Ninguna diferencia, salvo los tres archivos de la letra original, que ya no se extraen. El juego abre con los dos datos.
+
+**Obtenido:** lo esperado.
+
+- El autor aprobó la letra blanca siempre, porque la negra casi no se lee sobre la caja, con 30 de tamaño en japonés y 27 en inglés.
+- 1978 capturas sin diferencias, en siete tamaños de ventana, con 716 de la narración. Las seis fallas puestas a propósito se detectaron.
+- Todas las líneas de los dos idiomas caben en nueve tamaños de ventana. Lo mide la parte `narration`.
+- Lo extraído es idéntico, menos esos tres archivos. La historia y la tarjeta no cambian.
+- La parte `narration` pasa con los datos de antes y con los nuevos: 959 comprobaciones con cada uno. El juego exportado abre el título con los dos, y ese cuadro es idéntico.
+- Con el desensamblado, ninguna diferencia. Con Mesen tampoco: 6386 cuadros con la ROM japonesa y 11 444 con la inglesa. Del texto solo revisa que tenga los colores extraídos.
+
+**Sin probar:** un teléfono real y un control real.
+
+## 2026-12-30: la ventana de terreno (DAN-179)
+
+**Caso:** el mapa dice el terreno bajo el cursor como el original, en inglés y en japonés, sin tapar nada. Quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. Con una escena temporal, capturar en el juego la ventana sobre terrenos y castillos de cada dueño, en 1280 × 720, 1680 × 720 y 640 × 360, al elegir adónde mover y junto a la ventana de la unidad más alta. Mostrárselas al autor.
+2. `python3 tools/compare_terrain_with_game.py`, con las dos ROMs: nombres, valores, colores de cada dueño, superficie de los castillos y cuándo la esconde el original.
+3. `python3 tools/compare_english_names.py fe4_english.smc`.
+4. `python3 tools/check_map_view.py`.
+5. Exportar el juego para Linux y abrirlo con una carpeta de usuario propia, con datos marcados como de la versión 12, ajustes y un archivo en la carpeta de partidas. Comparar su pantalla con `tools/rom_screen.png`. Después, abrirlo con los datos nuevos.
+6. Sin ventana, `tools/check_game.py terrain terrain-places settings`.
+
+**Esperado:** el autor elige, ninguna diferencia con el original salvo cuándo se esconde, y los ajustes y la partida intactos.
+
+**Obtenido:** lo esperado.
+
+- El autor eligió el lugar del original, encendida, con la evasión de tierra, y que también se vea al elegir adónde mover.
+- 2115 comprobaciones de letras y valores con la ROM japonesa y 724 con la inglesa, 5 comprobaciones de colores y 15 momentos con cada una, sin diferencias. Tampoco en los nombres en inglés.
+- Las 226 capturas del mapa son idénticas a los archivos extraídos.
+- La pantalla que pide las ROMs tiene 0 píxeles distintos, y los ajustes y el archivo de la partida quedaron iguales. Con los datos nuevos se abre el título.
+- Las comprobaciones del juego encontraron que, con nombres en japonés, la ventana mide 2 unidades más de alto que en inglés. No cambia mientras se juega, porque los datos tienen un solo idioma.
+
+**Sin probar:** un teléfono real, un control real y castillos de otros capítulos en su mapa. De esos solo se comprobó que el nombre cabe.
+
+## 2026-12-29: marcas de quién puede hablar, como opción (DAN-161)
+
+**Caso:** con *Talk markers* encendida, el mapa dice quién puede empezar una conversación y con quién, se nota con el mapa alejado y no tapa a quien la lleva. Apagada, el mapa se ve igual que antes.
+
+**Pasos**
+
+1. Con una escena temporal que usa acciones simuladas, llegar al turno 3 del prólogo y capturar tres variantes en 1280 × 720, 1680 × 720 y 640 × 360, de cerca y con el mapa alejado: con el cursor en Quan, en Sigurd y en Azel, y con Azel elegido. Mostrárselas al autor.
+2. Capturar lo mismo con la versión final y con *Danger zone* encendida.
+3. En la misma escena, medir 600 cuadros sin límite de velocidad, dos veces con las marcas y dos sin ellas.
+4. Con la opción apagada, `python3 tools/check_map_view.py`.
+5. Sin ventana, `tools/check_game.py talk-markers settings danger-zone map`.
+
+**Esperado:** el autor elige. Las marcas se distinguen sobre la zona de peligro y el alcance, y no tapan el cursor.
+
+**Obtenido:** lo esperado. El autor eligió el globo con puntos y la flecha dorada. Un cuadro tarda entre 1,82 y 1,97 ms sin las marcas, y entre 1,89 y 1,91 ms con ellas. Con la opción apagada, las 226 capturas del mapa son idénticas a los archivos extraídos. El globo puede tapar un poco a quien esté en la casilla de al lado. La revisión encontró que, al tomar la guardia desde el castillo, se perdía la flecha, y que un globo blanco podía tapar al dorado de otro en el mismo castillo. Corregido.
+
+La parte `talk-markers` prueba con mouse, teclado y control: apagada, encender, apuntar, elegir, mover, cancelar, hablar y terminar el turno. También la conversación del capítulo, con Arvis puesto a mano, un combate, uno o los dos dentro del castillo, tomar la guardia desde adentro y las esquinas del mapa. El turno siguiente, con sus números aleatorios, es igual con las marcas y sin ellas.
+
+**Sin probar:** un teléfono real, un control real y una partida completa con la opción encendida.
+
+## 2026-12-29: la narración del mapa del mundo (DAN-143)
+
+**Caso:** entre la historia y la tarjeta, una partida nueva muestra la narración como el original, en inglés y en japonés y en cualquier forma de ventana. Quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. Con una escena temporal, capturar en el juego la narración en 1280 × 720, 1680 × 720 y 640 × 360, con las variantes por decidir, y dos secuencias animadas. Mostrárselas al autor.
+2. `python3 tools/compare_world_map_with_game.py`, con las dos ROMs: la letra extraída, armada en líneas, es la que se ve en Mesen cada vez que el texto espera, sin píxeles de más ni de menos. Repetirla sin un píxel de una letra: tiene que fallar.
+3. `python3 tools/compare_world_map_with_disassembly.py`: las letras, sus anchos y las parejas que se acercan.
+4. Con dos programas temporales que usan el código del juego y la captura de Mesen del paso 2, con las dos ROMs:
+   - avanzar la narración pulsando cuando se pulsó en el original, y comparar en qué cuadro sale cada letra y cada espera, y dónde está el mapa en cada cuadro de sus movimientos;
+   - dar a `WorldMapStage` cada orden en el cuadro en que corrió, poner el mapa donde estaba en el original, pintar con `NarrationPainter` y comparar cada píxel.
+5. `python3 tools/check_opening_view.py`: lo que dibuja el juego es lo que se arma con los datos extraídos.
+6. Con un script temporal de Mesen, medir cuándo suena la primera nota de la canción.
+7. Exportar el juego para Linux y abrirlo con una carpeta de usuario propia, con datos de la versión 11, un archivo de partida y ajustes. Comparar su pantalla con `tools/rom_screen.png`. Después, abrirlo con los datos nuevos.
+8. Con otro programa temporal y los textos extraídos, completar cada tramo en su primera letra y anotar qué líneas se llegan a ver enteras.
+9. `python3 tools/compare_audio_with_disassembly.py`: el sonido de cada letra.
+
+**Esperado:** el autor elige. Ninguna diferencia en los pasos 2, 3, 5 y 9, y ninguna línea perdida en el 8. En el 4, solo lo que la consola tarda en cargar. El juego exportado pide las ROMs, y con los datos nuevos abre el título. La partida y los ajustes no cambian.
+
+**Obtenido:** el autor aprobó el mapa a todo el ancho, la letra original, ver toda la pantalla y que pulsar complete el texto.
+
+- **Letra:** 61 233 píxeles en japonés y 87 974 en inglés, en las 85 esperas. La única diferencia es la que se tolera: el contorno que la consola no envía al final de ocho líneas en inglés.
+- **Tiempos:** las 932 letras en japonés y las 2276 en inglés salen en el mismo orden y a la misma distancia, salvo uno o dos cuadros en 29 lugares de cada una, casi siempre porque el original está cargando algo. Los cinco movimientos del mapa pasan por los mismos lugares en los mismos cuadros.
+- **Mapa:** 6386 cuadros en japonés y 11 444 en inglés. En 6281 y 11 366, todo es igual al cuadro siguiente del original. En 99 y 74, una parte llega uno o dos cuadros más tarde que otra, porque la consola las prepara por separado. Quedan 6 y 4 cuadros con un retraso mayor en alguna parte, de 24 a 1257 píxeles, siempre al aparecer o desaparecer un marcador o un retrato.
+- **Completar el texto:** en 2 de las 44 esperas en inglés no cabe todo de una vez, y en japonés cabe siempre. No se pierde ninguna línea.
+- **Sonido de la letra:** igual al del desensamblado con los instrumentos de la canción de la narración, 3148 muestras.
+- **En el juego:** 1978 capturas sin diferencias, en siete tamaños de ventana.
+- **Canción:** la primera nota suena unos 10 cuadros después de que el mapa empieza a aparecer. En el juego son 9.
+- **Exportado:** con los datos de la versión 11, la pantalla que pide las ROMs tiene 0 píxeles distintos. Con los nuevos, abre el título. La partida y los ajustes no cambiaron.
+
+**Sin probar:** un control físico, un teléfono y el sonido de oído. Los botones están cubiertos con eventos simulados, y la música, con qué canción suena y a qué volumen. El archivo de partida del paso 7 no es una partida real: solo se comprobó que no cambia.
+
+## 2026-12-29: la zona de peligro, como opción (DAN-158)
+
+**Caso:** con *Danger zone* encendida, el mapa marca dónde pueden atacar los enemigos, se distingue del alcance de la unidad elegida y no frena el juego. En el título, la lista de *Options* se desplaza.
+
+**Pasos**
+
+1. Con una escena temporal que usa el teclado simulado, capturar un prototipo al principio del prólogo y con Sigurd, Noish y Alec entre los enemigos, en 1280 × 720, 1680 × 720 y 640 × 360, con tres variantes de color. Simular en ellas la deuteranopía. Mostrárselas al autor.
+2. Capturar la versión final en 1280 × 720: al empezar, al elegir a dónde va Sigurd, con su menú y con el pronóstico. En el título, *Options* arriba y abajo de la lista.
+3. En la misma escena, medir 30 veces cuánto tarda el cálculo, con los enemigos del prólogo y con 90 más. Medir también 400 cuadros sin límite de velocidad, con la zona y sin ella.
+4. Sin ventana, `tools/check_game.py danger-zone settings title saves`.
+
+**Esperado:** el autor elige. La zona no tapa el cursor, las unidades ni la ruta.
+
+**Obtenido:** lo esperado. El autor eligió el violeta con rayas, el botón y la lista que se desplaza.
+
+| Medida, en un notebook con Intel UHD 620 | Resultado |
+| --- | --- |
+| Cálculo con los 32 enemigos del prólogo | 3,2 ms, máximo 3,7 |
+| Cálculo con 122 enemigos | 10,4 ms, máximo 17,3 |
+| Un cuadro sin la zona | 1,63 ms |
+| Un cuadro con la zona | 1,68 ms |
+
+El cálculo se repite solo cuando cambia lo que se muestra: al elegir una unidad, al abrir su menú en otra casilla y después de cada acción. No se hace en cada cuadro. Después de las capturas finales, las rayas se hicieron un poco más opacas, para que se vean como en el prototipo. La revisión encontró que las rayas y el borde no se desvanecían a la par al esconder la zona. Corregido, y capturado con la opacidad al 100, 50 y 20 %.
+
+La parte automática `danger-zone` encontró que la zona seguía a la vista durante los combates y la fase enemiga. Corregido. Prueba con mouse, teclado y control: apagada, encender, esconder y mostrar, elegir, mover, cancelar, atacar y terminar el turno. También el castillo en sus dos vistas, tomar la guardia y arrastrar con la rueda. El turno siguiente, con sus números aleatorios, es igual con la zona y sin ella.
+
+**Sin probar:** un teléfono real, un control real, una partida completa con la opción encendida y otros tipos de daltonismo.
+
+## 2026-12-29: el turno termina solo, como opción (DAN-160)
+
+**Caso:** con *Auto end turn* encendida, el turno termina solo cuando nadie más puede actuar, y el aviso se ve bien.
+
+**Pasos**
+
+1. Con una escena temporal que usa el teclado simulado, dejar a Noish como el único que no ha actuado, además de Arden, que está de guardia. Mover a Noish y elegir *Wait*. Capturar el aviso en 1280 × 720, 1680 × 720 y 844 × 390.
+2. Con un prototipo anterior, capturar *Options* y dejar pasar los 2 segundos.
+3. Sin ventana, `tools/check_game.py auto-end-turn settings`.
+
+**Esperado:** aparece *Ending turn…* con *Cancel*, sin que Arden lo impida, y el turno pasa.
+
+**Obtenido:** lo esperado. El autor vio la opción y el aviso del prototipo, y pidió el texto y el clic que cancela, que son los de ahora.
+
+`tools/check.sh` encontró que la fila nueva de *Options* tapaba el aviso del proyecto en la pantalla de título. Corregido, se capturó en 1280 × 720: el emblema se achica un poco y nada se tapa.
+
+La parte automática `auto-end-turn` prueba con mouse, teclado y control: apagada, encendida a mitad del turno, cancelar, adelantar, esperar y pulsar muchas veces seguidas. También las dos formas de atacar con `Canto`, el castillo en sus dos vistas, una aldea con evento, y un turno y una partida cargada donde todos duermen. El turno siguiente, con sus números aleatorios, es igual si lo termina la opción o el menú.
+
+**Sin probar:** un teléfono real, y una partida completa con la opción encendida.
+
+## 2026-12-29: el pronóstico no tapa a quienes pelean (DAN-191)
+
+**Caso:** al elegir un enemigo, se ven enteros él y quien ataca, con las dos posiciones del pronóstico.
+
+**Pasos**
+
+1. Con una escena temporal, poner a Sigurd junto a un bárbaro, dar a Sigurd una jabalina y elegir al bárbaro directamente. Capturar lo mismo antes y después del cambio.
+2. Casos: Sigurd a la derecha, a distancia 1, en 1600 × 900, en medio del mapa y cerca del borde de arriba. A distancia 2, en 1600 × 900, 1680 × 720 y 844 × 390. Con el pronóstico abajo, los dos en la parte baja de la pantalla, en 1600 × 900.
+3. Sin ventana, `tools/check_game.py forecast-style forecast-attacks forecast-places`.
+
+**Esperado:** nadie queda tapado, y las ventanas siguen en su lugar habitual si ahí no estorban.
+
+**Obtenido:** lo esperado. Antes, Sigurd quedaba tapado en cinco de las seis capturas. Ahora se ven los dos en todas:
+
+- En las tres del costado en 1600 × 900, queda una ventana en cada costado.
+- En 844 × 390, las dos pasan a la otra mitad.
+- En 1680 × 720 ya había espacio y nada cambió.
+- La barra de abajo pasa arriba.
+
+Las partes automáticas prueban las dos formas de atacar, los cuatro lados y las diagonales, a distancia 1 y 2, y cambian de arma. `forecast-places` recorre las casillas visibles con cada acercamiento en nueve tamaños. Si se quita la elección del lugar, las dos partes nuevas fallan. También achican la ventana de 1680 × 720 a 640 × 360 con el pronóstico abierto, y los dos siguen en pantalla y a la vista. Y prueban un caso sin espacio para las casillas de dos armas: la barra cambia de lado con el arma, y siempre se ven los dos.
+
+**Sin probar:** un teléfono real, y armas de alcance 3 o más.
+
+## 2026-12-29: la historia de Jugdral y la tarjeta del capítulo (DAN-183)
+
+**Caso:** una partida nueva muestra la historia y la tarjeta como el original, en inglés y en japonés y en cualquier forma de ventana. Quien ya tenía datos recibe la petición de elegir las ROMs.
+
+**Pasos**
+
+1. Con una escena temporal, capturar en el juego la historia y la tarjeta en 1280 × 720, 1680 × 720, 1920 × 1080 y 640 × 360, con las variantes por decidir. Mostrárselas al autor.
+2. `python3 tools/compare_opening_with_game.py`, con las dos ROMs: lo que se ve en Mesen es lo que se arma con los datos y los tiempos extraídos.
+3. `python3 tools/check_opening_view.py`: lo que dibuja el juego es lo que se arma con esos datos y tiempos. No compara el juego con Mesen: las nubes y la textura de la tarjeta parten del origen de su imagen, y no se suma lo que la memoria de la consola agrega a ocho líneas de la textura. Son uno de cada 13 cuadros de la historia y todos los de la tarjeta, en los dos idiomas, y seis cuadros en otros cuatro tamaños.
+4. Con un script temporal de Mesen, medir cuánto queda en negro la pantalla antes de la tarjeta y antes del mapa, con las dos ROMs, viendo la narración completa y saltándola.
+5. Exportar el juego para Linux y abrirlo con una carpeta de usuario propia, que tiene los datos de la versión 10, un archivo de partida y ajustes. Comparar su pantalla con `tools/rom_screen.png`. Después, marcar esos datos como de la versión 11 y abrirlo otra vez.
+
+**Esperado:** el autor elige. Ninguna diferencia en los pasos 2 y 3. Los tiempos del paso 4 son los del spec de DAN-181. El juego exportado pide las ROMs, y con los datos nuevos abre el título. La partida y los ajustes no cambian.
+
+**Obtenido:** lo esperado, salvo dos tiempos en negro. El autor eligió la letra original, el negro a los lados, la distancia original de las líneas y poder saltar la tarjeta. En Mesen, 871 cuadros por ROM sin diferencias. En el juego, 1238 capturas sin diferencias. La pantalla de las ROMs tiene 0 píxeles distintos.
+
+Antes de la tarjeta son 21 cuadros con la japonesa, como decía el spec, y 26 con la inglesa. Antes del mapa son 57 y 45, y no 27. Se corrigió el spec. Es lo que tarda en cargar la consola, así que el juego no cambia.
+
+**Sin probar:** un control físico y el sonido de oído. Los botones están cubiertos con eventos simulados, y la música, con qué canción suena y a qué volumen. El archivo de partida del paso 5 no es una partida real: solo se comprobó que no cambia.
+
 ## 2026-12-29: el juego abre en un teléfono Android (DAN-81)
 
 **Caso:** un APK de prueba se instala en el Galaxy S23 del autor, con Android 16, y muestra la pantalla que pide las ROMs. Con los datos ya extraídos, el prólogo se puede jugar.
