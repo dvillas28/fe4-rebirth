@@ -26,7 +26,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 El cuadro más lento aparece también sin la zona.
 
-La parte `danger-zone` prueba con mouse, teclado y control: empezar una partida y cargarla, encender la opción, atacar, y terminar el turno con la zona visible, escondida y mostrándola en medio. En cada cuadro compara la zona con la que da la posición de los sprites. También revisa los eventos, que el botón los salte sin mostrar la zona, y curar dentro del castillo. Con la línea que dice el botón, *Options* tapaba el aviso legal del título. Ahora ahí se ven 7 filas en vez de 8. Esa línea se acortó después de las capturas.
+La parte `danger-zone` prueba con mouse, teclado y control: encender la opción, atacar, terminar el turno con la zona visible, escondida y mostrándola en medio, y que F y Back salten los eventos sin mostrar la zona. Solo con teclado, empezar una partida y cargarla, salir del castillo a atacar y curar adentro. En cada cuadro compara la zona con la que da la posición de los sprites. La revisión encontró que la zona tardaba ocho cuadros en irse al empezar un evento, que salir del castillo a atacar cerraba la puerta durante la caminata, que arrastrar con la rueda en la fase enemiga la escondía, y que la prueba de saltar eventos no probaba el botón. Corregido. Con la línea que dice el botón, *Options* tapaba el aviso legal del título. Ahora ahí se ven 7 filas en vez de 8. Esa línea se acortó después de las capturas.
 
 **Sin probar:** un teléfono real, un control real y una partida completa con la opción encendida.
 

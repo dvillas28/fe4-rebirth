@@ -33,6 +33,17 @@ public sealed class BattleOnMapTests
         var outside = BattleOnMap.After(inside, new WentOutOfCastle(0, Gate));
         Assert.Equal(0, outside.UnitAt(Gate)?.Id);
         Assert.Null(outside.Unit(0).InsideCastle);
+
+        // Even if nobody has told that it goes out.
+        var walked = BattleOnMap.After(inside, new UnitMoved(0, [new(5, 6)]));
+        Assert.Equal(0, walked.UnitAt(new Tile(5, 6))?.Id);
+    }
+
+    [Fact]
+    public void AMoveThatEndsWhereItBeganChangesNothing()
+    {
+        var state = Start();
+        Assert.Same(state, BattleOnMap.After(state, new UnitMoved(0, [])));
     }
 
     [Theory]

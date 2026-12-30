@@ -148,7 +148,14 @@ public partial class BattleControl : Node
         _map.Camera.Clicked += Click;
         _map.Camera.WheelClicked += SwitchDanger;
         _map.Panel.TalkOf = TalkOf;
-        Playback.Seen += battle => _seen = _followsPlayback ? battle : null;
+        Playback.Seen += battle =>
+        {
+            _seen = _followsPlayback ? battle : null;
+            if (battle is null)
+            {
+                _map.Danger.HideAtOnce();
+            }
+        };
     }
 
     /// <summary>Starts the chapter, or goes on with the saved game.</summary>

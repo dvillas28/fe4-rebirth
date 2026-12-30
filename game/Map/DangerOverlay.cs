@@ -12,7 +12,7 @@ public partial class DangerOverlay : Node2D
     private const int Size = MapFrame.TileSize;
     private const float EdgeWidth = 1.5f;
 
-    // An action that shows nothing hides it only for a moment, which would flicker.
+    // So that its button does not make it flicker.
     private const float FadeSeconds = 0.12f;
 
     // The shader tells them apart by their green.
@@ -35,6 +35,14 @@ public partial class DangerOverlay : Node2D
 
     /// <summary>The tiles that it marks when it is shown.</summary>
     public IReadOnlySet<Tile> Tiles => _tiles;
+
+    /// <summary>Hides it without the moment that it takes to go, because something else begins on the map.</summary>
+    public void HideAtOnce()
+    {
+        IsShown = false;
+        Visible = false;
+        Modulate = Colors.Transparent;
+    }
 
     public void ShowTiles(IReadOnlySet<Tile> tiles)
     {

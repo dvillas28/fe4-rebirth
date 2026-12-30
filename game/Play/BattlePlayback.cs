@@ -134,7 +134,7 @@ public partial class BattlePlayback : Node
             }
 
             // Whoever walks, arrives or goes away takes a while to be seen in its new place.
-            if (happened is not (UnitMoved or UnitArrived or UnitLeft or UnitDefeated))
+            if (happened is not (UnitMoved or UnitArrived or UnitLeft or UnitDefeated) && !IsOnlyPassing(i))
             {
                 See(happened);
             }
@@ -435,6 +435,11 @@ public partial class BattlePlayback : Node
 
         _map.Units.Update(after);
         Seen?.Invoke(after.Outcome == BattleOutcome.Undecided ? after : null);
+
+        // While the player chose where it goes, whoever leaves the castle did not close the gate. Nor does it on its way.
+        bool IsOnlyPassing(int place) => events[place] is WentOutOfCastle sortie
+            && SideOf(after, units[sortie.UnitId].Army) == Allegiance.Own
+            && events.ElementAtOrDefault(place + 1) is UnitMoved;
 
         void See(BattleEvent happened)
         {

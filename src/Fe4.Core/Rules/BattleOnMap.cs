@@ -14,7 +14,7 @@ public static class BattleOnMap
     /// <param name="state">With all the events before this one.</param>
     public static BattleState After(BattleState state, BattleEvent happened) => happened switch
     {
-        UnitMoved { Path: [.., var end] } moved => state.With(state.Unit(moved.UnitId) with { Position = end }),
+        UnitMoved { Path: [.., var end] } moved => state.With(state.Unit(moved.UnitId) with { Position = end, InsideCastle = null }),
         UnitPlaced placed => state.With(state.Unit(placed.UnitId) with { Position = placed.Tile }),
         WentIntoCastle entered => state.With(state.Unit(entered.UnitId) with { InsideCastle = entered.Castle }),
         WentOutOfCastle sortie => state.With(state.Unit(sortie.UnitId) with { Position = sortie.Tile, InsideCastle = null }),
