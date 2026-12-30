@@ -6,7 +6,7 @@ These commands check the game and the extracted data against the original. Run t
 # Compare what the game draws with the extracted map (opens the window for a few seconds; needs Pillow)
 python3 tools/check_map_view.py
 
-# Compare what the game draws before the map of a new game with the same frames put together from the extracted data of both ROMs (opens the window for a minute; needs Pillow)
+# Compare what the game draws before the map of a new game with the same frames put together from the extracted data of both ROMs (opens the window for a few minutes; needs Pillow)
 python3 tools/check_opening_view.py
 
 # Play the whole prologue in the original and in Core, and compare them after each order (needs Mesen, takes about 15 minutes)
@@ -85,6 +85,6 @@ The comparison of the title records it frame by frame, in the two ways in which 
 
 The comparison of the opening starts a new game twice. In the part `history`, it presses Start before the paper moves and then every other button, one by one, which must not change anything. It checks how long each step takes and compares one of each seven frames, and all of the first and the last ones. In the part `card`, Start skips what comes before, and every button is pressed while the card of the chapter shows, one by one and several at once, because it must not notice: it compares all of its frames. The original adds the wave of the texture of the card to what its memory had, so the comparison reads it from there and says in which lines it is not what the ROM says. It has `--part`, `--keep` and `--english` too.
 
-The comparison of the map of the continent plays the whole narration before the prologue, puts together each frame with the extracted parts and times, and compares it, which takes about three minutes. With `--keep` it leaves the capture in a folder, and uses it again if it is already there. `--english` does it with the map and the texts of the translation.
+The comparison of the map of the continent plays the whole narration before the prologue, puts together each frame with the extracted parts and times, and compares it, which takes about three minutes. Each time that the text waits, it also compares its two lines with the extracted letters. With `--keep` it leaves the capture in a folder, and uses it again if it is already there. `--english` does it with the map and the texts of the translation.
 
 For another comparison, add a Lua script in `tools/mesen/` and run it with `run`, from `tools/mesen/emulator.py`. `start_game.lua` already starts a game and reaches the first turn of the prologue; it also explains what the script can use. With `starts_game=False` the script runs from the start of the original, without it.
