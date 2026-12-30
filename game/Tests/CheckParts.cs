@@ -19,6 +19,8 @@ public partial class InputCheck
         ("auto-end-turn", CheckAutoEndTurnPart),
         ("danger-zone", CheckDangerZonePart),
         ("talk-markers", CheckTalkMarkersPart),
+        ("terrain", CheckTerrainPart),
+        ("terrain-places", CheckTerrainPlacesPart),
         ("events", CheckEventsPart),
         ("fight-notices", CheckFightNoticesPart),
         ("map", CheckMapPart),
@@ -123,6 +125,23 @@ public partial class InputCheck
         await Run(CheckTalkMarkersAtTheEdges);
         await Run(CheckTalkMarkersChangeNothing);
     }
+
+    /// <summary>The window that tells the terrain under the cursor, and its option.</summary>
+    private async Task CheckTerrainPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckTerrainWindow(device));
+            await Run(() => CheckTerrainOption(device));
+        }
+
+        await Run(CheckTerrainOfCastles);
+        await Run(CheckTerrainWithoutEnglish);
+        await Run(CheckTerrainIsSteady);
+    }
+
+    /// <summary>That it covers nothing, in every size.</summary>
+    private async Task CheckTerrainPlacesPart() => await Run(CheckTerrainInPlace);
 
     /// <summary>The conversations and the events of the prologue.</summary>
     private async Task CheckEventsPart()

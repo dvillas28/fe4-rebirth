@@ -69,7 +69,7 @@ public class ChapterExtractorTests(ExtractedDataFixture fixture) : IClassFixture
     public void AnotherAreaOfTheCastlesStopsTheExtraction()
     {
         // How far they go to the right.
-        var chapters = new ChapterExtractor(fixture.Damaged(DamageExtractor.TypeAddress(fixture.Original, type: 0) + 4, 2));
+        var chapters = new ChapterExtractor(fixture.Damaged(0x87F465, 2));
 
         var error = Assert.Throws<RomException>(
             () => chapters.ExtractPrologue(fixture.Maps.Extract(chapter: 0).Data, fixture.JapaneseData.Characters));
