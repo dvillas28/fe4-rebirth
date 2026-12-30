@@ -70,10 +70,14 @@ public partial class TalkMarks : Node2D
     /// <summary>What they mark when they are shown.</summary>
     public IReadOnlyList<PossibleTalk> Talks { get; private set; } = [];
 
-    /// <summary>Those with a balloon, and whether it is gold.</summary>
+    /// <summary>
+    /// Those with a balloon, and whether it is gold. The gold ones come last, to be in front: those inside a castle have all theirs
+    /// in the same place.
+    /// </summary>
     public IEnumerable<(int UnitId, bool IsGold)> Balloons => Talks
         .GroupBy(talk => talk.TalkerId)
-        .Select(talks => (talks.Key, talks.Key == Focus || talks.Any(talk => talk.ListenerId == Focus)));
+        .Select(talks => (UnitId: talks.Key, IsGold: talks.Key == Focus || talks.Any(talk => talk.ListenerId == Focus)))
+        .OrderBy(balloon => balloon.IsGold);
 
     /// <summary>Those with an arrow.</summary>
     public IEnumerable<int> Arrows => Talks.Where(talk => talk.TalkerId == Focus).Select(talk => talk.ListenerId);

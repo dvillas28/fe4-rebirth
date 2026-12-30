@@ -61,7 +61,7 @@ public partial class InputCheck
         Check(Marks.ZIndex == 1 && Marks.GetIndex() > _map.Units.GetIndex() && _map.Cursor.ZIndex > Marks.ZIndex);
 
         await PointAt(azel);
-        CheckMarks("10* 14 6 17 > 1", "with the cursor on Azel");
+        CheckMarks("14 6 17 10* > 1", "with the cursor on Azel");
         Check(PanelText.EndsWith("|Can talk to Sigurd"));
         // Only the others can start, so nothing points at anybody.
         await PointAt(Sigurd);
@@ -71,7 +71,7 @@ public partial class InputCheck
         // Once chosen, wherever the cursor goes.
         await device.Choose(quan);
         await PointAt(empty);
-        CheckMarks("10 14 6* 17 > 1", "with Quan chosen");
+        CheckMarks("10 14 17 6* > 1", "with Quan chosen");
         await device.Back();
         CheckMarks("10 14 6 17 > ", "after canceling");
 
@@ -83,7 +83,7 @@ public partial class InputCheck
         await device.Choose(quan);
         await device.Choose(VectorOf(free));
         await UntilReady();
-        CheckMarks("10 14 6* 17 > 1", "with the menu of Quan");
+        CheckMarks("10 14 17 6* > 1", "with the menu of Quan");
         Check(Marks.BalloonOf(talker) is { } balloon && balloon.Position == VectorOf(free) * MapFrame.TileSize + new Vector2I(9, -18));
         await device.ChooseOption("Talk");
         await device.ChooseOption("Sigurd");
@@ -101,12 +101,39 @@ public partial class InputCheck
 
         await device.OpenMapMenu();
         await device.ChooseOption("End turn");
-        await UntilReadyWithout(() => Marks.IsShown, "A mark");
+        await UntilReadyWithoutMarks();
         Check(Marks.IsShown);
         await device.OpenMapMenu();
         await device.ChooseOption("Options");
         await device.ChooseOption("Talk markers");
         Check(!Marks.IsShown && !GameSettings.Load().ShowsTalks);
+        DeleteSettings();
+    }
+
+    /// <summary>Waits as <see cref="UntilReady"/> does, and checks that the marks go away at once and do not come back meanwhile.</summary>
+    private async Task UntilReadyWithoutMarks()
+    {
+        // They take a moment to go.
+        var fading = 0;
+        await UntilReadyWithout(() => Marks.IsShown || (Marks.Visible && ++fading > 10), "A mark");
+        Check(fading <= 10);
+    }
+
+    private async Task CheckTalkMarkersInAFight()
+    {
+        UseTalkMarkers(true);
+        await OpenGame();
+        Restart(_map.Battle.State.With(_map.Battle.State.Unit(1) with { TalkTargetId = 1 }));
+        await Seconds(0.3);
+        Check(Marks.Visible);
+        var keyboard = new Keyboard(this);
+        await keyboard.Choose(Sigurd);
+        await keyboard.Choose(Barbarian);
+        Check(_map.Battle.Step == BattleStep.Forecast);
+        CheckMarks("2* > ", "with the forecast");
+        await keyboard.Confirm(Barbarian);
+        await UntilReadyWithoutMarks();
+        CheckMarks("2* > ", "in the second move");
         DeleteSettings();
     }
 
@@ -131,6 +158,14 @@ public partial class InputCheck
         Check(_map.Battle.Step == BattleStep.Looking);
         await PointAt(new Vector2I(56, 16));
         CheckMarks("1* > ", "with the range of the other");
+        await new Keyboard(this).Back();
+
+        // Two inside the same castle have their balloons in the same place, and the last one is in front.
+        var state = _map.Battle.State;
+        Restart(state.With(Home(state.Unit(0))).With(Home(state.Unit(1)) with { TalkTargetId = 1 }));
+        await PointAt(tile);
+        CheckMarks("2 1* > ", "with two inside and the cursor on the other");
+        Check(Marks.BalloonOf(0) == Marks.BalloonOf(1));
         DeleteSettings();
     }
 
@@ -161,12 +196,26 @@ public partial class InputCheck
             settings.Save();
             await OpenGame();
             state = _map.Battle.State;
-            Restart(state.With(Home(state.Unit(1) with { TalkTargetId = 1 })));
+            // With two weapons, to choose between them later.
+            var noish = state.Unit(1);
+            Restart(state.With(Home(noish with { TalkTargetId = 1, Inventory = noish.Inventory.Add(noish.Inventory[0]) })));
             Check(Marks.IsShown);
             await keyboard.Choose(HomeGate);
             Check(!Marks.IsShown, $"The marks in the castle, {view}");
             await keyboard.Back();
             Check(_map.Battle.Step == BattleStep.Free && Marks.IsShown, $"The marks after the castle, {view}");
+
+            // Whoever takes the place of the guard from inside is shown there before confirming it.
+            state = _map.Battle.State;
+            Restart(state.WithAllUnits(state.AllUnits.Where(unit => unit.Id != ArdenId)));
+            await keyboard.Choose(HomeGate);
+            await keyboard.Accept();
+            await (view == CastleView.Full ? keyboard.ChooseCommand("Guard") : keyboard.ChooseOption("Guard"));
+            await PointAt(new Vector2I(56, 15));
+            Check(_map.Battle.Step == BattleStep.Menu, $"The step while guarding, {view}: {_map.Battle.Step}");
+            CheckMarks("2* > 1", $"while guarding from inside, {view}");
+            await keyboard.ChooseOption("Equip");
+            CheckMarks("2* > 1", $"with the weapons of who guards, {view}");
         }
 
         DeleteSettings();

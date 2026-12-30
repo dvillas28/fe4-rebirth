@@ -16,9 +16,9 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Esperado:** el autor elige. Las marcas se distinguen sobre la zona de peligro y el alcance, y no tapan el cursor.
 
-**Obtenido:** lo esperado. El autor eligió el globo con puntos y la flecha dorada. Un cuadro tarda entre 1,82 y 1,97 ms sin las marcas, y entre 1,89 y 1,91 ms con ellas. Con la opción apagada, las 226 capturas del mapa son idénticas a los archivos extraídos. El globo puede tapar un poco a quien esté en la casilla de al lado.
+**Obtenido:** lo esperado. El autor eligió el globo con puntos y la flecha dorada. Un cuadro tarda entre 1,82 y 1,97 ms sin las marcas, y entre 1,89 y 1,91 ms con ellas. Con la opción apagada, las 226 capturas del mapa son idénticas a los archivos extraídos. El globo puede tapar un poco a quien esté en la casilla de al lado. La revisión encontró que, al tomar la guardia desde el castillo, se perdía la flecha, y que un globo blanco podía tapar al dorado de otro en el mismo castillo. Corregido.
 
-La parte `talk-markers` prueba con mouse, teclado y control: apagada, encender, apuntar, elegir, mover, cancelar, hablar y terminar el turno. También la conversación del capítulo, con Arvis puesto a mano, uno de los dos dentro del castillo y las esquinas del mapa. El turno siguiente, con sus números aleatorios, es igual con las marcas y sin ellas.
+La parte `talk-markers` prueba con mouse, teclado y control: apagada, encender, apuntar, elegir, mover, cancelar, hablar y terminar el turno. También la conversación del capítulo, con Arvis puesto a mano, un combate, uno o los dos dentro del castillo, tomar la guardia desde adentro y las esquinas del mapa. El turno siguiente, con sus números aleatorios, es igual con las marcas y sin ellas.
 
 **Sin probar:** un teléfono real, un control real y una partida completa con la opción encendida.
 

@@ -1684,12 +1684,15 @@ public partial class BattleControl : Node
         return names.Length > 0 ? $"Can talk to {string.Join(", ", names)}" : "";
     }
 
+    /// <summary>Whether the map shows the battle as it would be with what the unit is doing, also when it guards from inside.</summary>
+    private bool IsPlacingUnit => _danger is not null && !ReferenceEquals(_danger, State);
+
     /// <summary>The unit to which the player is paying attention: the one chosen, or the one under the cursor.</summary>
     private int? FocusedUnit => Step switch
     {
         BattleStep.Free => State.UnitAt(CursorTile)?.Id,
         BattleStep.Looking or BattleStep.Moving or BattleStep.Forecast => _unitId,
-        BattleStep.Menu when _choices is not null => _unitId,
+        BattleStep.Menu when _choices is not null || IsPlacingUnit => _unitId,
         _ => null,
     };
 

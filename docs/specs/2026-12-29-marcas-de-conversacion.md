@@ -29,7 +29,7 @@ La de Quan y Ethlyn en el castillo no cuenta: ocurre sola al entrar, y nadie eli
 
 ## Cuáles se marcan
 
-`PossibleTalks.Of` devuelve quién puede empezar, con quién y si es del capítulo. Solo quien puede empezar lleva globo: el cursor sobre Sigurd vuelve dorados los de quienes pueden hablarle, sin flecha.
+`PossibleTalks.Of` devuelve quién puede empezar, con quién y si es del capítulo. Solo quien puede empezar lleva globo. El cursor sobre quien no puede empezar vuelve dorados los globos de quienes pueden hablarle, sin ninguna flecha. Si puede hacer las dos cosas, como Sigurd cuando llega Arvis, se ven los globos dorados y la flecha. Varios dentro del mismo castillo comparten el lugar, y el dorado va adelante.
 
 - **Siguen marcadas** aunque quien empieza ya haya actuado, duerma o esté lejos, porque puede hacerlo en otro turno. También si uno está dentro de su castillo, del que puede salir.
 - **No se marcan** las que ya ocurrieron, las de quien murió o se fue, las de un prisionero o alguien encerrado en un castillo ajeno, ni las que solo puede empezar otro ejército.

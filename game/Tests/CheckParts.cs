@@ -117,6 +117,7 @@ public partial class InputCheck
             await Run(() => CheckTalkMarkers(device));
         }
 
+        await Run(CheckTalkMarkersInAFight);
         await Run(CheckTalkMarkersOfTheChapter);
         await Run(CheckTalkMarkersInTheCastle);
         await Run(CheckTalkMarkersAtTheEdges);
