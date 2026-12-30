@@ -26,8 +26,9 @@ CASTLE_COUNT = 46
 NAME_X, NAME_Y, NAME_WIDTH = TILE, TILE, 7 * TILE
 RECOVERY, AVOID, SIGN, TENS, UNITS = 2, 4, 5, 6, 7
 VALUES_ROW = 3
-STROKE, OUTLINE = (31, 31, 31), (4, 4, 5)
-ONLY_LETTERS = ("--snes.hideBgLayer1=true", "--snes.hideBgLayer2=true", "--snes.hideSprites=true")
+# The colors of the letters, as compare_english_names.py counts them. The icons have the three.
+KINDS = {(11, 12, 12): 1, (31, 31, 31): 2, (4, 4, 5): 3}
+NO_SPRITES = ("--snes.hideSprites=true",)
 # Those where it says no avoid, and those where it draws a heart.
 WITHOUT_AVOID, HEALING = (0, 2, 13), (9, 22)
 CASTLE_NAMES = 0x03F517
@@ -41,20 +42,24 @@ SHOWN = {
 
 
 class Letters:
-    """What the original writes in a window."""
+    """What the original writes in a window: all that is not the extracted window itself, which the owners compare."""
 
-    def __init__(self, folder, name):
+    def __init__(self, folder, name, color="plain"):
         self.name = name
         self.screen = windows.Screen(folder, name)
+        self.window = windows.build(windows.load(windows.WINDOWS, f"terrain-{color}"), COLUMNS, ROWS)
 
     def cell(self, x, y, width, height):
         """The pixels of the letters in a place of the window."""
-        rows = self.screen.pixels[TOP * TILE + y:TOP * TILE + y + height]
-        kinds = {STROKE: 2, OUTLINE: 3}
-        return {
-            (i, j): kinds[pixel] for j, row in enumerate(rows)
-            for i, pixel in enumerate(row[LEFT * TILE + x:LEFT * TILE + x + width]) if pixel in kinds
-        }
+        found = {}
+        for j in range(height):
+            for i in range(width):
+                pixel = self.screen.pixels[TOP * TILE + y + j][LEFT * TILE + x + i]
+                if pixel != self.window[y + j][x + i]:
+                    if pixel not in KINDS:
+                        raise SystemExit(f"{self.name}: the color {pixel} is neither of the window nor of its letters, at ({x + i}, {y + j}).")
+                    found[i, j] = KINDS[pixel]
+        return found
 
     def value(self, column):
         return frozenset(self.cell(column * TILE, VALUES_ROW * TILE, TILE, TILE).items())
@@ -95,8 +100,7 @@ class Comparison:
         self.same(letters.name, "recovery", terrain in HEALING, letters.value(RECOVERY))
         self.same(letters.name, "shield", avoid is not None, letters.value(AVOID))
         self.same(letters.name, "sign", (avoid > 0) - (avoid < 0) if avoid else 0, letters.value(SIGN))
-        # Without tens there is a blank, and without avoid too.
-        self.same(letters.name, "digit", abs(avoid) // 10 if avoid else " ", letters.value(TENS))
+        self.same(letters.name, "digit", " " if avoid is None else abs(avoid) // 10, letters.value(TENS))
         self.same(letters.name, "units", avoid is not None, letters.value(UNITS))
 
     def letters(self, folder):
@@ -112,7 +116,7 @@ class Comparison:
         castles = {castle["japaneseName"]: castle for castle in self.chapter["locations"] if castle["kind"] == "castle"}
         found = 0
         for number, (japanese, english) in enumerate(self.castle_names()):
-            self.name(Letters(folder, f"castle-{number}"), japanese, english)
+            self.name(Letters(folder, f"castle-{number}", "own"), japanese, english)
             if castle := castles.get(japanese):
                 found += 1
                 self.check(japanese, not self.english or castle["englishName"] == english, f"the original says {english!r}")
@@ -136,10 +140,10 @@ class Comparison:
         castle = next(place for place in self.chapter["locations"] if place["kind"] == "castle")
         inside = 0
         for x, y in AREA:
-            letters = Letters(folder, f"tile-{x}-{y}")
             terrain = self.map["terrains"][self.map["tiles"][y][x]]
             is_castle = abs(x - castle["x"]) <= 1 and -1 <= y - castle["y"] <= 2
             inside += is_castle
+            letters = Letters(folder, f"tile-{x}-{y}", "own" if is_castle else "plain")
             place = castle if is_castle else self.terrains["terrains"][terrain]
             self.name(letters, place["japaneseName"], place.get("englishName"))
             self.values(letters, terrain)
@@ -170,7 +174,7 @@ def japanese_text(rom, table, number):
     return rom[start:end].decode("cp932")
 
 
-PARTS = {"letters": ONLY_LETTERS, "owners": windows.NO_LETTERS, "hiding": ()}
+PARTS = {"letters": NO_SPRITES, "owners": windows.NO_LETTERS, "hiding": ()}
 
 
 def main():

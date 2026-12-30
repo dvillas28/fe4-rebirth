@@ -157,10 +157,13 @@ function parts.hiding()
     shown = shown or hasWindow()
   end
   note("in-enemy-phase", shown)
-  for i = 1, 600 do
-    press({b = i % 40 < 4 and i < 400})
+  -- The new turn begins with a conversation.
+  for i = 1, 2400 do
+    if hasWindow() then break end
+    press({a = i % 40 < 4})
     pause(1)
   end
+  press({})
   note("in-next-turn", hasWindow())
 end
 
