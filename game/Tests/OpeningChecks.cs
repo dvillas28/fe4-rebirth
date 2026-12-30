@@ -133,7 +133,7 @@ public partial class InputCheck
     /// <summary>A file of what comes before the map goes missing with the title open. The title stays, and says which.</summary>
     private void CheckFailedNewGame()
     {
-        foreach (var missing in new[] { "audio/jugdral-history.wav", "audio/chapter-intro.wav", "opening/history-paper.png", "opening/card-texture.png", "audio/world-map.wav", "world-map/lines.png" })
+        foreach (var missing in new[] { "audio/jugdral-history.wav", "audio/chapter-intro.wav", "opening/history-paper.png", "opening/card-texture.png", "audio/world-map.wav", "audio/narration-text.wav", "world-map/lines.png" })
         {
             var folder = CopyOfData();
             var screens = new GameScreens();

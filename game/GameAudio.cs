@@ -9,6 +9,9 @@ namespace Fe4.Game;
 /// <summary>One mixer for the lifetime of a set of screens. The buses belong to the user's settings.</summary>
 public partial class GameAudio : Node
 {
+    /// <summary>The sound of each letter of a narration.</summary>
+    internal const string NarrationText = "narration-text";
+
     private const string Required = """
         precombat chapter-intro cry-1 cry-2 cry-3 prologue allied victory verdane talk death abduction town-grannvale town-verdane game-over reinforcements arvis ending
         text narration-text map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
@@ -214,7 +217,7 @@ public partial class GameAudio : Node
     }
 
     /// <summary>
-    /// Gets a song ready, so that a file that is not usable any more is known before it has to play. Throws an <see cref="IOException"/>
+    /// Gets a song or an effect ready, so that a file that is not usable any more is known before it has to play. Throws an <see cref="IOException"/>
     /// or <see cref="InvalidDataException"/> then.
     /// </summary>
     internal void Prepare(string name)
@@ -275,7 +278,7 @@ public partial class GameAudio : Node
     internal void Letter() => Start(_letters, "text");
 
     /// <summary>The same for the narrator, who has another one.</summary>
-    internal void NarrationLetter() => Start(_letters, "narration-text");
+    internal void NarrationLetter() => Start(_letters, NarrationText);
 
     /// <summary>Plays a jingle over the music, which is lower until it ends.</summary>
     internal void Jingle(string name)

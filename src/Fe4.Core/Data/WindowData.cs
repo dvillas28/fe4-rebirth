@@ -90,7 +90,7 @@ public sealed record WindowShade(string Name, int[] Levels)
 /// <param name="Outline">Of what surrounds the stroke: darker on a light one, and lighter on a dark one.</param>
 public sealed partial record WindowText(string Name, string Soft, string Stroke, string Outline)
 {
-    internal bool HasColors => new[] { Soft, Stroke, Outline }.All(color => Color().IsMatch(color));
+    internal bool HasColors => new[] { Soft, Stroke, Outline }.All(color => color is not null && Color().IsMatch(color));
 
     [GeneratedRegex(@"^#[0-9a-f]{6}\z")]
     private static partial Regex Color();

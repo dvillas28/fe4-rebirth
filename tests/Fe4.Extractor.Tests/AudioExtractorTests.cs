@@ -140,7 +140,8 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
 
     [Theory]
     [InlineData(0x8B9203)] // Which sound the narration asks for.
-    [InlineData(0x9189F2)] // What that sound plays.
+    [InlineData(0x9189D7)] // Where what that sound does is.
+    [InlineData(0x9189F2)] // What it plays.
     public void UnknownSoundsOfTheNarratorStopTheExtraction(int address) =>
         Assert.Throws<RomException>(() => new AudioExtractor(fixture.Damaged(address, 0x7D)).CheckNarrationText());
 

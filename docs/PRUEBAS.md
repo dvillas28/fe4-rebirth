@@ -28,7 +28,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 - **Tiempos:** las 932 letras en japonés y las 2276 en inglés salen en el mismo orden y a la misma distancia, salvo uno o dos cuadros en 29 lugares de cada una, casi siempre porque el original está cargando algo. Los cinco movimientos del mapa pasan por los mismos lugares en los mismos cuadros.
 - **Mapa:** 6386 cuadros en japonés y 11 444 en inglés. En 6281 y 11 366, todo es igual al cuadro siguiente del original. En 99 y 74, una parte llega uno o dos cuadros más tarde que otra, porque la consola las prepara por separado. Quedan 6 y 4 cuadros con un retraso mayor en alguna parte, de 24 a 1257 píxeles, siempre al aparecer o desaparecer un marcador o un retrato.
 - **Completar el texto:** en 2 de las 44 esperas en inglés no cabe todo de una vez, y en japonés cabe siempre. No se pierde ninguna línea.
-- **Sonido de la letra:** igual al del desensamblado, 2678 muestras.
+- **Sonido de la letra:** igual al del desensamblado con los instrumentos de la canción de la narración, 3148 muestras.
 - **En el juego:** 1978 capturas sin diferencias, en siete tamaños de ventana.
 - **Canción:** la primera nota suena unos 10 cuadros después de que el mapa empieza a aparecer. En el juego son 9.
 - **Exportado:** con los datos de la versión 11, la pantalla que pide las ROMs tiene 0 píxeles distintos. Con los nuevos, abre el título. La partida y los ajustes no cambiaron.

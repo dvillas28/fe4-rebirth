@@ -24,7 +24,7 @@ public partial class InputCheck
             var narration = await OpenNarration();
             await UntilNarrationSays(narration, "At the h");
             // Each one ends before the next letter, so it may not be heard right now.
-            Check(Screens.Sound.Letters.Stream == Screens.Sound.Clip("narration-text"), "The letters of the narrator do not have their sound");
+            Check(Screens.Sound.Letters.Stream == Screens.Sound.Clip(GameAudio.NarrationText), "The letters of the narrator do not have their sound");
             await Tap(input);
             var text = narration.Timeline.Text!;
             Check(

@@ -27,6 +27,8 @@ public sealed class AudioExtractor(Rom rom)
     // Each letter of the narrator. The narration asks for the second sound of the texts, and this plays it.
     private const int NarrationText = 2;
     private static readonly int[] NarrationTextSounds = [0x8B9202, 0x9189F1];
+    // Where the original looks for what the second sound does.
+    private const int NarrationTextPlace = 0x9189D7;
 
     private readonly byte[] _state = new byte[0x10200];
     private readonly List<byte> _uploads = [];
@@ -62,6 +64,12 @@ public sealed class AudioExtractor(Rom rom)
                 _ => 6
             };
             SaveClip(folder, name, play, blocks, period, introSeconds);
+            if (id == 0x5E)
+            {
+                // It sounds with what its song brings, and it is only heard with it.
+                SaveClip(folder, "narration-text", NarrationText, blocks, 0, 0);
+            }
+
             if (id == 0x11)
             {
                 // One complete gait, starting after the first attack of the sample.
@@ -78,7 +86,7 @@ public sealed class AudioExtractor(Rom rom)
 
                 foreach (var (effect, command) in new[]
                 {
-                    ("text", 1), ("narration-text", NarrationText), ("map-cursor", 5), ("menu-cursor", 6), ("menu-switch", 7), ("confirm", 8),
+                    ("text", 1), ("map-cursor", 5), ("menu-cursor", 6), ("menu-switch", 7), ("confirm", 8),
                     ("menu-open", 9), ("accept", 10), ("save-write", 0x0E),
                     ("status-down", 0x11), ("status-up", 0x12),
                     ("minimap-open", 0x19), ("minimap-close", 0x1D),
@@ -149,6 +157,11 @@ public sealed class AudioExtractor(Rom rom)
         foreach (var address in NarrationTextSounds)
         {
             CheckSound(address, NarrationText);
+        }
+
+        if (rom.Word(NarrationTextPlace) != (NarrationTextSounds[1] & 0xFFFF))
+        {
+            throw Invalid(NarrationTextPlace);
         }
     }
 

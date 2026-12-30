@@ -72,10 +72,15 @@ public sealed class NarrationPainter(WorldMapData data, NarrationPictures pictur
         }
     }
 
-    /// <summary>The plain paper around the map, which its corner has.</summary>
+    /// <summary>The plain paper around the map, which its corner has. Throws an <see cref="InvalidDataException"/> if it has nothing.</summary>
     private static ConsolePicture PlainOf(ConsolePicture map, int width)
     {
         var corner = map.At(0, 0);
+        if (corner.IsEmpty)
+        {
+            throw new InvalidDataException("The map of the continent has no paper in its corner. Run the extractor again, as the README says.");
+        }
+
         byte[] color = [(byte)(corner[0] << 3), (byte)(corner[1] << 3), (byte)(corner[2] << 3), byte.MaxValue];
         return new ConsolePicture(width, [.. Enumerable.Repeat(color, width * map.Height).SelectMany(channels => channels)]);
     }

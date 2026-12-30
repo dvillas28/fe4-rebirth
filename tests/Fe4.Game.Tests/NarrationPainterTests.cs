@@ -118,6 +118,14 @@ public sealed class NarrationPainterTests
     }
 
     [Fact]
+    public void AMapWithoutPaperInItsCornerIsAnError()
+    {
+        var narration = Bright(new Pause(20), new WaitForScene(), new FadeOutWorldMap());
+
+        Assert.Throws<InvalidDataException>(() => Paint(narration, Picture(512, 256, (x, y) => (x, y) == (0, 0) ? Nothing : (30, 28, 26))));
+    }
+
+    [Fact]
     public void ALetterWithoutAPictureIsFound()
     {
         var letters = Letters();

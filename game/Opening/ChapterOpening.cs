@@ -180,10 +180,10 @@ public partial class ChapterOpening : CanvasLayer
         screen.Hide();
         screen.ProcessMode = ProcessModeEnum.Disabled;
         screen.Load(folder);
-        // Also its song: once the title is gone, nobody could say what is wrong with it.
-        if (screen.Song is { } song)
+        // Also what is heard: once the title is gone, nobody could say what is wrong with it.
+        foreach (var sound in screen.Song is { } song ? screen.Effects.Prepend(song) : screen.Effects)
         {
-            this.Audio()?.Prepare(song);
+            this.Audio()?.Prepare(sound);
         }
     }
 

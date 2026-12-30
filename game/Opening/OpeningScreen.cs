@@ -32,6 +32,9 @@ public abstract partial class OpeningScreen : Control
     /// <summary>What plays from its first frame, or null if the music does not change.</summary>
     public abstract string? Song { get; }
 
+    /// <summary>What else is heard in it.</summary>
+    public virtual IEnumerable<string> Effects => [];
+
     /// <summary>Whether it is black again and there is nothing else to see.</summary>
     public abstract bool IsOver { get; }
 

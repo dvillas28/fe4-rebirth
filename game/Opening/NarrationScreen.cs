@@ -31,6 +31,8 @@ public partial class NarrationScreen : OpeningScreen
 
     public override string? Song => GameAudio.SongOfNarration(_timeline.Song);
 
+    public override IEnumerable<string> Effects => [GameAudio.NarrationText];
+
     public override bool IsOver => _timeline.IsOver;
 
     public override bool CanSkip => _timeline.CanSkip;

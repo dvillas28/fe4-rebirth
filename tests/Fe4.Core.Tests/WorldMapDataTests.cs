@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Fe4.Core.Data;
 
 namespace Fe4.Core.Tests;
@@ -81,6 +82,21 @@ public sealed class WorldMapDataTests : IDisposable
 
         Assert.Contains(problem, error.Message);
         Assert.Contains("Run the extractor again", error.Message);
+    }
+
+    [Theory]
+    [InlineData("soft")]
+    [InlineData("stroke")]
+    [InlineData("outline")]
+    public void LettersWithoutAColorAreExplained(string color)
+    {
+        Example.Save(_folder.FullName);
+        var path = Path.Combine(_folder.FullName, "world-map.json");
+        var file = JsonNode.Parse(File.ReadAllText(path))!;
+        file["box"]!["text"]![color] = null;
+        File.WriteAllText(path, file.ToJsonString());
+
+        Assert.Contains("Run the extractor again", Assert.Throws<InvalidDataException>(() => WorldMapData.Load(_folder.FullName)).Message);
     }
 
     [Theory]

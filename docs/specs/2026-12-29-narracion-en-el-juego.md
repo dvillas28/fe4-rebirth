@@ -23,7 +23,7 @@ El ticket pedía extraerlo, pero no es un sonido. Es la orden `$E1` del controla
 
 ## El sonido de cada letra
 
-El narrador no suena como los diálogos. `rlInitWorldMapDialogueSlot` (`$8B91F6`) pide el segundo sonido de los textos, y `rsDialoguePlayTextSound` (`$9189B4`) lo toca con la orden 2. Los diálogos usan la 1. Se extrae como `narration-text.wav`, y si la ROM pide otro, la extracción se detiene.
+El narrador no suena como los diálogos. `rlInitWorldMapDialogueSlot` (`$8B91F6`) pide el segundo sonido de los textos, y `rsDialoguePlayTextSound` (`$9189B4`) lo toca con la orden 2. Los diálogos usan la 1. Se extrae como `narration-text.wav`, con los instrumentos que carga la canción de la narración, porque con los de otra canción suena distinto. Si la ROM pide otro, la extracción se detiene.
 
 ## Qué hace el original y qué se hizo
 

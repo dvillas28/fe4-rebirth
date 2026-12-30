@@ -116,7 +116,7 @@ def compare(root, output, reference=None):
         ("ending", 0xCE, 0x21E, [0xF9, 0xDC, 0x12E, 0xE0, 0xDE, 0xEA, 0xE3]),
     ]
     effects = {
-        "text": 1, "narration-text": 2,
+        "text": 1,
         "map-cursor": 5, "menu-cursor": 6, "confirm": 8, "cancel": 33,
         "menu-switch": 0x07, "menu-open": 0x09, "accept": 0x0A, "save-write": 0x0E,
         "status-down": 0x11, "status-up": 0x12, "invalid": 0x22,
@@ -179,6 +179,8 @@ def compare(root, output, reference=None):
         upload(0x4BA7, "samples", 0x32D)
         blocks.extend(bytes(4))
         check(name, 203 if phase or name.startswith("town-") else 201 if script == 0x72 else 200, script != 0x72, script)
+        if name == "world-map":
+            check("narration-text", 2, False)
         if name == "prologue":
             for effect, command in effects.items():
                 check(effect, command, command == 0x1B or 0x1001 <= command <= 0x1005)

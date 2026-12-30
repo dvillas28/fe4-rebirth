@@ -147,6 +147,8 @@ class Letters:
         compared = 0
         for i, line in enumerate(self.texts.pop(0)):
             pixels, end = self.line(line)
+            if out := [place for place in pixels if place[0] >= right - left]:
+                sys.exit(f"Frame {number}: the line {i} goes out of the box, at {out[0]}.")
             for y in range(self.size):
                 # Also where there are no letters, so that none of their pixels can be missing from the extracted ones.
                 for x in range(right - left):
