@@ -150,4 +150,4 @@ Con el **juego en Mesen**, la narración completa, cuadro a cuadro, armada con l
 
 Con el **desensamblado**: las 15 imágenes y todos los valores de `world-map.json`. El mapa inglés no está ahí, porque ese proyecto dibuja el suyo, y se arma otra vez desde la ROM.
 
-**Sin comparar:** la música, que no es de este ticket. El «sonido 225» del guion no es un sonido, sino la orden de bajarla: lo explica [el spec de DAN-143](2026-12-29-narracion-en-el-juego.md), que también extrae la letra y la compara.
+**Sin comparar:** la música, que no es de este ticket. El «sonido 225» del guion no es un sonido, sino la orden de bajarla: lo explica [el spec de DAN-143](2026-12-29-narracion-en-el-juego.md).

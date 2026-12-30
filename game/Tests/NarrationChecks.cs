@@ -172,7 +172,8 @@ public partial class InputCheck
     private async Task CheckNarrationColors()
     {
         var narration = await OpenNarration();
-        await UntilNarrationSays(narration, "At the heart");
+        // By then the map has appeared.
+        await UntilNarrationSays(narration, "At the heart of the continent of Jugdral");
         var expected = new Color(WorldMapData.Load(Path.Combine(DataFolder, "world-map")).Box.Text.Stroke);
         try
         {

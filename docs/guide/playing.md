@@ -4,7 +4,7 @@ To download the game and open it for the first time, see the [README](../../READ
 
 For now the game has the prologue. Besides moving and attacking, you can visit villages, seize castles, and enter, leave and defend your own. When you win, the game tells you where to send feedback.
 
-As in the original, a new game starts with the history of Jugdral, what the narrator tells over the map of the continent, and the name of the chapter. The narrator waits for you at each text, and takes about three minutes. You can skip each of the three. A saved game goes straight to the map.
+As in the original, a new game starts with the history of Jugdral, what the narrator tells over the map of the continent, and the name of the chapter. The narrator waits for you at each text, and takes about three minutes. You can skip each of the three. The narration has the letters of the conversations, always white because its box is dark, while the history and the name of the chapter keep those of the original. A saved game goes straight to the map.
 
 ## Controls
 

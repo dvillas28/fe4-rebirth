@@ -6,9 +6,8 @@ Usage: compare_world_map_with_disassembly.py <disassembly folder>
 Builds every picture again from the disassembly's own graphics, tile maps and colors, and
 compares all the pixels. It also compares all the values of world-map.json: which regions and
 markers the narration uses, the pieces and the shadow of each marker, the levels of the light,
-the edges, the box and all the times, and the letters of the narration, with how wide they are
-and which ones get closer. The disassembly draws its own English map, so that one
-is built from the English ROM of the repository's root, and so are the English letters. Exits with 1 if anything differs.
+the edges, the box and all the times. The disassembly draws its own English map, so that one
+is built from the English ROM of the repository's root. Exits with 1 if anything differs.
 
 Needs Pillow.
 """
@@ -19,7 +18,6 @@ import re
 import sys
 from pathlib import Path
 
-from compare_opening_with_disassembly import Letters
 from compare_windows_with_disassembly import Comparison, Disassembly, draw, entry, numbered, widen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,11 +27,6 @@ MAP, MARKERS, PORTRAITS, LIGHT = (f"{ENGINE}/{name}.asm" for name in ("world_map
 # Where Project Naga has its map: the graphics, which square goes in each place, and the tiles of each square.
 ENGLISH = (0x410010, 0x414EC0, 0x413800)
 COLUMNS, SQUARES = 32, 64
-# Its letters, how wide they are, and what it leaves of the code that puts some of them closer, all as places of the file.
-ENGLISH_LETTERS, ENGLISH_WIDTHS, ENGLISH_CLOSER = 0x128000, 0x119971, 0x118686
-ENGLISH_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz.,?!'-\"·:;()0123456789$%&*+/"
-ENGLISH_BLANK = 0xAF
-LETTER = 16
 OWN_COLORS = {1: "red", 2: "blue"}
 SHADOWS = {"rsWorldMapMarkerShadowLoadBluePalette": ("shadow-red", "aWorldMapMarkerShadowBluePalette"),
            "rsWorldMapMarkerShadowLoadRedPalette": ("shadow-blue", "aWorldMapMarkerShadowRedPalette")}
@@ -87,10 +80,9 @@ class WorldMap:
         self.markers()
         self.box()
         self.times()
-        self.letters()
         value = self.comparison.value
-        value("The list of pictures", sorted([*self.data["pictures"], "letters", "letters-english"]), sorted(path.stem for path in self.comparison.seen))
-        value("The files", sorted(path.stem for path in FOLDER.glob("*.png")), sorted([*self.data["pictures"], "letters", "letters-english"]))
+        value("The list of pictures", sorted(self.data["pictures"]), sorted(path.stem for path in self.comparison.seen))
+        value("The files", sorted(path.stem for path in FOLDER.glob("*.png")), sorted(self.data["pictures"]))
 
     def maps(self):
         self.whole_map(self.data["map"], *(self.stream(name) for name in ("gcWorldMapTiles.4bpp", "gcWorldMapTilemap.bin", "gcWorldMapTileset.bin")))
@@ -262,41 +254,6 @@ class WorldMap:
         value("The levels of the bottom edge", dimmed, list(range(14, 0, -2)))
         value("The hidden rows of the box", self.data["box"]["hiddenRows"], last + len(dimmed) + 1 - sum(counts))
         value("How fast Start leaves", view["fadeOutTicks"], number(MAP, "rlWorldMapRunFrame", r"lda #(\d+)\s+sta wScreenFadingProcInput"))
-
-    def letters(self):
-        """The Japanese ones are in the disassembly. The English ones are read from the ROM here again."""
-        sheets = json.loads((FOLDER / "letters.json").read_text(encoding="utf-8"))
-        font = Letters(self.source)
-        self.sheet(sheets["japanese"], "japanese", lambda letter: font.tiles_of(font.numbers[letter]), lambda letter: font.widths[font.numbers[letter]],
-                   lambda letter, following: font.gets_closer(font.numbers[letter], font.numbers[following]))
-
-        rom = (ROOT / "fe4_english.smc").read_bytes()
-        rom = rom[len(rom) % 1024:]
-        numbers = {letter: i for i, letter in enumerate(ENGLISH_ALPHABET)} | {" ": ENGLISH_BLANK}
-        tiles = graphics(rom[ENGLISH_LETTERS:ENGLISH_LETTERS + 0x4000], 2)
-
-        def tiles_of(letter):
-            first = numbers[letter] // 8 * 32 + numbers[letter] % 8 * 2
-            return [tiles[first + i] for i in (0, 1, 16, 17)]
-
-        # Three instructions that do nothing, in the place of the call that the Japanese one has.
-        self.comparison.value("What puts the English letters closer", rom[ENGLISH_CLOSER:ENGLISH_CLOSER + 3], bytes([0xEA] * 3))
-        self.sheet(sheets["english"], "english", tiles_of, lambda letter: rom[ENGLISH_WIDTHS + numbers[letter]], lambda *_: False)
-
-    def sheet(self, sheet, language, tiles_of, width_of, gets_closer):
-        said = {letter for step in self.narration if step["step"] == "narrate" for cue in step["text"][language] if cue["cue"] == "text" for letter in cue["text"]}
-        letters, value = sheet["letters"], self.comparison.value
-        value(f"The letters in {language}", (sorted(letters), len(letters)), (sorted(said), len(said)))
-        value(f"The widths in {language}", sheet["widths"], [width_of(letter) for letter in letters])
-        pairs = [first + following for first in letters for following in letters if gets_closer(first, following)]
-        value(f"The letters that get closer in {language}", sorted(sheet["closer"]), sorted(pairs))
-        colors = [None, *self.colors[1:4]]
-        rows = [[] for _ in range(LETTER)]
-        for letter in letters:
-            tiles = tiles_of(letter)
-            for y, row in enumerate(rows):
-                row += [colors[number] for side in (0, 1) for number in tiles[y // 8 * 2 + side][y % 8]]
-        self.comparison.picture(FOLDER, sheet["picture"], rows)
 
 
 def main():

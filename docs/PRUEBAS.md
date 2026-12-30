@@ -2,6 +2,29 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-30: la narración con la letra del juego (DAN-196)
+
+**Caso:** la narración del prólogo usa la letra de los diálogos, en inglés y en japonés, y ningún texto se corta, se sale de la caja o toca la flecha. Lo demás no cambia. Funciona con los datos que ya estaban instalados y con los nuevos.
+
+**Pasos**
+
+1. Con una escena temporal, capturar en el juego el texto más largo y uno corto, en los dos idiomas, en 1280 × 720, 1680 × 720, 640 × 360, 1511 × 647 y 1920 × 1080, y con letra negra. Mostrárselas al autor.
+2. `python3 tools/check_opening_view.py`: sin las letras, cada captura de la narración es la que se arma con los datos extraídos. Con ellas, solo cambia el lugar del texto. Con un programa temporal, poner un píxel fuera de ese lugar, a cada lado y sobre la flecha, y quitar las letras: tiene que avisar.
+3. Volver a extraer y comparar todos los archivos con los de antes.
+4. `tools/check_game.py narration` con los datos de antes y con los nuevos. Abrir el juego exportado para Linux con cada uno, en una carpeta de usuario propia.
+5. `compare_world_map_with_disassembly.py`, `compare_opening_with_disassembly.py`, `compare_narration_with_disassembly.py` y `compare_world_map_with_game.py`, este con las dos ROMs.
+
+**Esperado:** el autor elige. Ninguna diferencia, salvo los tres archivos de la letra original, que ya no se extraen. El juego abre con los dos datos.
+
+**Obtenido:** lo esperado.
+
+- El autor aprobó la letra blanca siempre, porque la negra casi no se lee sobre la caja, con 30 de tamaño en japonés y 27 en inglés.
+- 1978 capturas sin diferencias, en siete tamaños de ventana, con 716 de la narración. Las seis fallas puestas a propósito se detectaron.
+- Todas las líneas de los dos idiomas caben en nueve tamaños de ventana. Lo mide la parte `narration`.
+- Lo extraído es idéntico, menos esos tres archivos. La historia y la tarjeta no cambian.
+
+**Sin probar:** un teléfono real y un control real.
+
 ## 2026-12-30: la ventana de terreno (DAN-179)
 
 **Caso:** el mapa dice el terreno bajo el cursor como el original, en inglés y en japonés, sin tapar nada. Quien ya tenía datos recibe la petición de elegir las ROMs.
