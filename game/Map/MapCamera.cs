@@ -16,12 +16,15 @@ public partial class MapCamera : Node
     private Node2D _map = null!;
     private Vector2 _pressPosition;
     private bool _isPressed;
+
+    // Since the press, far enough to drag the map, even if it is held.
+    private bool _hasMoved;
     private bool _isMouseInside;
 
     /// <summary>A click or a tap that did not drag the map, on this tile, or on none if it was on a bar.</summary>
     public event Action<Vector2I?>? Clicked;
 
-    /// <summary>A click of the wheel that did not drag the map.</summary>
+    /// <summary>A click of the wheel that did not drag the map, nor tried to while it is held.</summary>
     public event Action? WheelClicked;
 
     /// <summary>While held, the player cannot move or zoom the map. Clicks still count.</summary>
@@ -80,14 +83,15 @@ public partial class MapCamera : Node
         else if (@event is InputEventMouseButton button && button.IsAction("camera_drag"))
         {
             var isClick = _isPressed && !button.Pressed && !IsDragging;
-            _isPressed = button.Pressed;
+            var hasMoved = _hasMoved;
+            (_isPressed, _hasMoved) = (button.Pressed, false);
             _pressPosition = button.Position;
             IsDragging = false;
             if (isClick && button.ButtonIndex == MouseButton.Left)
             {
                 Clicked?.Invoke(TileUnder(button.Position));
             }
-            else if (isClick)
+            else if (isClick && !hasMoved)
             {
                 WheelClicked?.Invoke();
             }
@@ -169,7 +173,8 @@ public partial class MapCamera : Node
 
         _isMouseInside = true;
         Mouse = motion.Position;
-        if (_isPressed && !IsHeld && !IsDragging && motion.Position.DistanceTo(_pressPosition) >= DragStart)
+        _hasMoved |= _isPressed && motion.Position.DistanceTo(_pressPosition) >= DragStart;
+        if (_isPressed && !IsHeld && !IsDragging && _hasMoved)
         {
             // Catches up with the mouse, so that what was pressed stays under it.
             IsDragging = true;

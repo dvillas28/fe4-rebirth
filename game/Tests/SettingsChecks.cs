@@ -20,9 +20,10 @@ public partial class InputCheck
         string autoEnd = "Off",
         string danger = "Off",
         string talks = "Off",
-        string terrain = "On") =>
+        string terrain = "On",
+        string hint = " ") =>
         $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Terrain window|‹|{terrain}|›|Text speed|‹|{speed}|›|Text color|‹|{letters}|›"
-        + $"|Music|‹|{music}%|›|Sound effects|‹|{effects}%|›|Display|‹|{display}|›";
+        + $"|Music|‹|{music}%|›|Sound effects|‹|{effects}%|›|Display|‹|{display}|›|{hint}";
 
     private static Color LetterColorIn(Node window) => LabelsIn(window).First().GetThemeColor("font_color");
 
@@ -89,7 +90,7 @@ public partial class InputCheck
     /// <summary>Changing the display from the map leaves the menu where it can be seen, even if the screen has another shape.</summary>
     private async Task CheckOptionsInAnotherSize()
     {
-        GetWindow().Size = new Vector2I(1024, 768);
+        GetWindow().Size = new Vector2I(900, 900);
         await OpenGame();
         var keyboard = new Keyboard(this);
         _map.Cursor.PlaceAt(new Vector2I(56, 15));

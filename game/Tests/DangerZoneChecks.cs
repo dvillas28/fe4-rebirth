@@ -2,6 +2,7 @@ using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Menus;
 using Fe4.Game.Play;
 using Godot;
 
@@ -10,7 +11,12 @@ namespace Fe4.Game.Tests;
 /// <summary>The option that shows where the enemies can attack.</summary>
 public partial class InputCheck
 {
+    // Looks at each frame once all the nodes have been processed, as the player sees it.
+    private Action? _afterFrame;
+
     private DangerOverlay Danger => _map.Danger;
+
+    public override void _Process(double delta) => _afterFrame?.Invoke();
 
     private static void UseDangerZone(bool isOn)
     {
@@ -32,7 +38,8 @@ public partial class InputCheck
     {
         if (device is Mouse mouse)
         {
-            await mouse.Click(ScreenPosition(new Vector2I(56, 15)), MouseButton.Middle);
+            // Away from the menus, wherever the enemies have taken the camera.
+            await mouse.Click(GetViewport().GetVisibleRect().Size * new Vector2(0.1f, 0.9f), MouseButton.Middle);
         }
         else
         {
@@ -52,14 +59,20 @@ public partial class InputCheck
         Check(!Danger.IsShown && !Danger.Visible && _map.Battle.Step == BattleStep.Moving);
         await device.Back();
 
-        // It comes as soon as it is turned on, behind the menu.
+        // Turning it on does not show it: its button does.
         await device.OpenMapMenu();
         await device.ChooseOption("Options");
         await device.ChooseOption("Danger zone");
-        Check(MenuText == OptionsText(danger: "On") && GameSettings.Load().ShowsDanger);
+        Check(MenuText == OptionsText(danger: "On", hint: OptionsMenu.DangerHint) && GameSettings.Load().ShowsDanger);
+        Check(!Danger.IsShown);
+        await PressDangerButton(device);
         CheckDangerIs(start, "with the options open");
+        await PressDangerButton(device);
         await device.Back();
         await device.Back();
+        await Seconds(0.3);
+        Check(!Danger.IsShown && !Danger.Visible);
+        await PressDangerButton(device);
         await Seconds(0.3);
         Check(Danger.Visible && Danger.Modulate.A == 1);
         CheckDangerIs(start, "at the beginning");
@@ -98,11 +111,11 @@ public partial class InputCheck
         CheckDangerIs(start, "after canceling");
         Check(ReferenceEquals(start, _map.Battle.State));
 
-        // It is gone in the fight, and comes back with what changed.
+        // It stays in the fight, and goes with what changes.
         await device.Choose(Sigurd);
         await device.Choose(Barbarian);
         await device.Confirm(Barbarian);
-        await UntilReadyWithoutDanger();
+        await WatchZone(start);
         var after = _map.Battle.State;
         Check(_map.Battle.Step == BattleStep.Moving && after.UnitAt(new Tile(51, 14)) is null);
         CheckDangerIs(after.WithUnits(after.Units.Where(unit => unit.Id != 0)), "in the second move");
@@ -113,22 +126,200 @@ public partial class InputCheck
         CheckDangerIs(_map.Battle.State, "after an action");
         Check(!DangerIn(_map.Battle.State).SetEquals(DangerIn(start)));
 
-        // Nor is it there in the turn of the enemies.
+        // In the turn of the enemies it stays, and goes with each of them.
+        after = _map.Battle.State;
+        await device.OpenMapMenu();
+        await device.ChooseOption("End turn");
+        await WatchZone(after);
+        Check(_map.Battle.State.Turn == 2);
+        Check(_map.Battle.State.Units.Count(unit => after.AllUnits.Any(old => old.Id == unit.Id && old.Position != unit.Position)) > 5);
+        CheckDangerIs(_map.Battle.State, "in the next turn");
+
+        // The option turns it off, and turning it on again leaves it hidden.
+        await device.OpenMapMenu();
+        await device.ChooseOption("Options");
+        var fading = 0;
+        _afterFrame = () => fading += Danger.Visible && !Danger.IsShown ? 1 : 0;
+        await device.ChooseOption("Danger zone");
+        _afterFrame = null;
+        Check(fading == 0, $"Turning the option off leaves the zone for {fading} frames");
+        Check(!Danger.IsShown && !Danger.Visible && !GameSettings.Load().ShowsDanger);
+        await device.ChooseOption("Danger zone");
+        Check(!Danger.IsShown && GameSettings.Load().ShowsDanger);
+        await device.Back();
+        await device.Back();
+
+        // Hidden, it stays hidden, and the button works in the turn of the enemies too.
         await device.OpenMapMenu();
         await device.ChooseOption("End turn");
         await UntilReadyWithoutDanger();
-        Check(_map.Battle.State.Turn == 2);
-        CheckDangerIs(_map.Battle.State, "in the next turn");
-
-        // The option turns it off, and on again even if the button had hidden it.
-        await PressDangerButton(device);
+        Check(_map.Battle.State.Turn == 3);
         await device.OpenMapMenu();
-        await device.ChooseOption("Options");
-        await device.ChooseOption("Danger zone");
-        Check(!Danger.IsShown && !GameSettings.Load().ShowsDanger);
-        await device.ChooseOption("Danger zone");
-        Check(Danger.IsShown);
+        await device.ChooseOption("End turn");
+        await UntilWalking();
+        await PressDangerButton(device);
+        Check(Danger.IsShown && _map.Battle.Step == BattleStep.Busy);
+        await PressDangerButton(device);
+        Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Busy);
+        await PressDangerButton(device);
+        Check(Danger.IsShown && _map.Battle.Step == BattleStep.Busy);
+        // While the button shows it, it comes little by little.
+        await Seconds(0.3);
+        await WatchZone(_map.Battle.State);
+        CheckDangerIs(_map.Battle.State, "in the turn after showing it");
         DeleteSettings();
+    }
+
+    /// <summary>Waits until an enemy walks.</summary>
+    private async Task UntilWalking()
+    {
+        bool IsWalking() => _map.Battle.State.ActiveArmy != ChapterData.PlayerArmy
+            && _map.Units.GetChildren().OfType<MapUnit>().Any(unit => unit.IsWalking);
+        for (var i = 0; !IsWalking() && i < 6000; i++)
+        {
+            Scene.SkipEvent();
+            await Frames(1);
+        }
+
+        Check(IsWalking() && !Scene.IsInEvent);
+    }
+
+    /// <summary>
+    /// Waits while an order or the turn of the enemies is shown, and checks in every frame that the zone is there, without flickering, and that it is that of
+    /// the units as the map has them. In the events there is none.
+    /// </summary>
+    /// <param name="before">The battle before that, or before what is shown now.</param>
+    /// <param name="first">What to do once every frame is being looked at.</param>
+    /// <param name="isSwitching">Whether the player shows and hides it all the time. Then it only has to be right while it is seen.</param>
+    private async Task WatchZone(BattleState before, Func<Task>? first = null, bool isSwitching = false)
+    {
+        var (missing, inEvents, changes, frames) = (0, 0, 0, 0);
+        var stale = new List<string>();
+        var last = "";
+        var zone = Danger.Tiles;
+        var after = _map.Battle.State;
+        _afterFrame = Look;
+        if (first is not null)
+        {
+            await first();
+        }
+
+        for (; _map.Battle.Step == BattleStep.Busy && frames < 9000; frames++)
+        {
+            Scene.SkipEvent();
+            await Frames(1);
+            if (isSwitching && frames % 12 == 0)
+            {
+                await Tap(PhysicalKey(Key.F));
+            }
+        }
+
+        _afterFrame = null;
+        Check(frames is > 50 and < 9000 && changes > 0, $"{changes} changes in {frames} frames");
+        Check(missing == 0 && inEvents == 0, $"The zone is missing in {missing} frames of {frames}, and there in {inEvents} of the events");
+        Check(stale.Count == 0, $"The zone is not that of the map in the frames {string.Join(", ", stale)} of {frames}");
+        await Frames(2);
+
+        void Look()
+        {
+            if (Scene.IsInEvent)
+            {
+                inEvents += Danger.IsShown || Danger.Visible ? 1 : 0;
+                return;
+            }
+
+            if (isSwitching && !Danger.Visible)
+            {
+                last = "";
+                return;
+            }
+
+            missing += isSwitching || Danger is { IsShown: true, Visible: true, Modulate.A: 1 } ? 0 : 1;
+            // While one walks, it is still where it was.
+            var nodes = _map.Units.GetChildren().OfType<MapUnit>().Where(node => !node.IsQueuedForDeletion()).ToArray();
+            var places = string.Join(" ", nodes.Select(node => $"{node.Unit.Id}:{node.Tile}"));
+            if (places == last && ReferenceEquals(zone, Danger.Tiles))
+            {
+                return;
+            }
+
+            changes += places != last ? 1 : 0;
+            (last, zone) = (places, Danger.Tiles);
+            if (!ReferenceEquals(after, _map.Battle.State))
+            {
+                (before, after) = (after, _map.Battle.State);
+            }
+
+            // The map does not say who has each castle, which may already have changed in the battle or not.
+            // Nor who is chosen, who closes no way until it stops.
+            var units = nodes.Where(node => !(node.IsWalking && node.Unit.Army == ChapterData.PlayerArmy)).Select(node => node.Unit with { Position = TileOf(node.Tile) }).ToArray();
+            if (!zone.SetEquals(DangerIn(after.WithUnits(units))) && !zone.SetEquals(DangerIn(before.WithUnits(units))))
+            {
+                stale.Add($"{frames}");
+            }
+        }
+    }
+
+    /// <summary>With the option on from before, a new game and a saved one begin without the zone.</summary>
+    private async Task CheckDangerZoneStartsHidden()
+    {
+        UseDangerZone(true);
+        await OpenGame();
+        await Seconds(0.3);
+        Check(!Danger.IsShown && !Danger.Visible);
+        var keyboard = new Keyboard(this);
+        await PressDangerButton(keyboard);
+        CheckDangerIs(_map.Battle.State, "in a new game");
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("Save");
+        await keyboard.ChooseSlot(1);
+        await UntilReady();
+
+        await OpenTitle();
+        await keyboard.ChooseInTitle("Continue");
+        _map = Screens.Map!;
+        await Seconds(0.3);
+        Check(_map.Battle.Step == BattleStep.Free && !Danger.IsShown && !Danger.Visible);
+        await PressDangerButton(keyboard);
+        CheckDangerIs(_map.Battle.State, "in a saved game");
+        DeleteSettings();
+        DeleteSaves();
+    }
+
+    /// <summary>What an event shows covers the zone, and its button is then the one that skips the event.</summary>
+    private async Task CheckDangerZoneInEvents(Device device)
+    {
+        UseDangerZone(true);
+        await OpenGameToWatch();
+        var keyboard = new Keyboard(this);
+        Check(Scene.IsInEvent && !Scene.IsSkipping && !Danger.IsShown);
+        await PressToSkip();
+        await UntilReady();
+        Check(!Danger.IsShown, "Skipping an event has shown the zone");
+        await PressDangerButton(device);
+        var before = _map.Battle.State;
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("End turn");
+        var frames = 0;
+        for (; !Scene.IsInEvent && frames < 6000; frames++)
+        {
+            await Frames(1);
+        }
+
+        // From its first frame.
+        Check(Scene.IsInEvent && !Danger.IsShown && !Danger.Visible, "The zone in an event of the turn of the enemies");
+        await Seconds(0.3);
+        Check(Scene.IsInEvent && !Scene.IsSkipping && !Danger.Visible);
+        await WatchZone(before, PressToSkip);
+        CheckDangerIs(_map.Battle.State, "after skipping an event with its button");
+        DeleteSettings();
+
+        // The wheel does not skip. Nothing else does it here, so that the check is of the button.
+        async Task PressToSkip()
+        {
+            await PressDangerButton(device);
+            Check((Scene.IsSkipping || !Scene.IsInEvent) == device is not Mouse, $"Whether {device.GetType().Name} skips the event");
+        }
     }
 
     /// <summary>Waits as <see cref="UntilReady"/> does, and checks that the zone is hidden meanwhile.</summary>
@@ -137,7 +328,7 @@ public partial class InputCheck
         var (seen, frames) = (0, 0);
         for (; _map.Battle.Step == BattleStep.Busy && frames < 6000; frames++)
         {
-            seen += Danger.IsShown ? 1 : 0;
+            seen += Danger.IsShown || Danger.Visible ? 1 : 0;
             Scene.SkipEvent();
             await Frames(1);
         }
@@ -158,8 +349,17 @@ public partial class InputCheck
             settings.Save();
             await OpenGame();
             Restart(_map.Battle.State.With(Home(_map.Battle.State.Unit(1))));
+            await PressDangerButton(keyboard);
+            await Seconds(0.3);
+            var (opened, seen) = (0, 0);
+            _afterFrame = () =>
+            {
+                opened += _map.Battle.Step == BattleStep.Free ? 0 : 1;
+                seen += _map.Battle.Step != BattleStep.Free && Danger.Visible ? 1 : 0;
+            };
             await keyboard.Choose(HomeGate);
-            Check(!Danger.IsShown, $"The zone in the castle, {view}");
+            _afterFrame = null;
+            Check(opened > 0 && seen == 0 && !Danger.IsShown, $"The zone in {seen} of the first {opened} frames of the castle, {view}");
             await Tap(PhysicalKey(Key.F));
             Check(!Danger.IsShown);
             await keyboard.Accept();
@@ -171,7 +371,7 @@ public partial class InputCheck
 
             await keyboard.Back();
             await keyboard.Back();
-            Check(_map.Battle.Step == BattleStep.Free);
+            Check(_map.Battle.Step == BattleStep.Free && Danger is { Visible: true, Modulate.A: 1 });
             // The button that did nothing in the castle has not hidden it either.
             CheckDangerIs(_map.Battle.State, $"after the castle, {view}");
         }
@@ -182,6 +382,7 @@ public partial class InputCheck
         // With an enemy near enough for it to close the way.
         var foe = state.UnitAt(TileOf(Barbarian))!;
         Restart(state.WithUnits(state.Units.Where(unit => unit.Id != ArdenId).Select(unit => unit.Id == foe.Id ? unit with { Position = new Tile(59, 13) } : unit)));
+        await PressDangerButton(keyboard);
         await keyboard.Choose(NoishStart);
         // Here it does matter that who is chosen no longer closes the way.
         var near = _map.Battle.State;
@@ -198,6 +399,42 @@ public partial class InputCheck
         DeleteSettings();
     }
 
+    /// <summary>What is shown of those inside a castle does not bring the zone.</summary>
+    private async Task CheckDangerZoneInsideCastle()
+    {
+        var keyboard = new Keyboard(this);
+        foreach (var view in Enum.GetValues<CastleView>())
+        {
+            UseDangerZone(true);
+            var settings = GameSettings.Load();
+            settings.CastleView = view;
+            settings.Save();
+            await OpenGame();
+            var state = WithEthlyn(_map.Battle.State);
+            var hurt = Home(state.Unit(0)) with { HasActed = true, Hp = 5 };
+            Restart(OnlyLeft(state, 2).With(hurt).With(Home(state.Unit(2))));
+            await PressDangerButton(keyboard);
+            CheckDangerIs(_map.Battle.State, $"before healing inside, {view}");
+            await keyboard.Choose(HomeGate);
+            await keyboard.Accept();
+            if (view == CastleView.Full)
+            {
+                await keyboard.ChooseCommand("Staff");
+            }
+            else
+            {
+                await keyboard.ChooseOption("Staff");
+            }
+
+            await keyboard.ChooseOption("Heal");
+            await keyboard.Accept();
+            await UntilReadyWithoutDanger();
+            Check(_map.Battle.State.Unit(0).Hp > 5 && !Danger.IsShown, $"The zone after healing inside, {view}");
+        }
+
+        DeleteSettings();
+    }
+
     /// <summary>What happens is the same, with its random numbers, with the zone and without it.</summary>
     private async Task CheckDangerZoneChangesNothing()
     {
@@ -207,6 +444,7 @@ public partial class InputCheck
             UseDangerZone(isOn);
             await OpenGame();
             var keyboard = new Keyboard(this);
+            await PressDangerButton(keyboard);
             await keyboard.Choose(Sigurd);
             await keyboard.Choose(Barbarian);
             await keyboard.Accept();
@@ -229,6 +467,7 @@ public partial class InputCheck
     {
         UseDangerZone(true);
         await OpenGame();
+        await PressDangerButton(new Keyboard(this));
         var center = GetViewport().GetVisibleRect().Size / 2;
         await MoveMouse(center, Vector2.One);
         var left = Frame.Left;
@@ -240,6 +479,65 @@ public partial class InputCheck
         Check(Danger.IsShown);
         await Press(MouseButton.Middle, center, false);
         Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Free);
+
+        // While the enemies play the map is held, but it is not a click either.
+        var keyboard = new Keyboard(this);
+        await PressDangerButton(keyboard);
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("End turn");
+        await UntilWalking();
+        await Press(MouseButton.Middle, center, true);
+        await MoveMouse(center + new Vector2(90, 0), new Vector2(90, 0));
+        await Press(MouseButton.Middle, center + new Vector2(90, 0), false);
+        Check(Danger.IsShown && _map.Battle.Step == BattleStep.Busy, "Dragging with the wheel in the turn of the enemies");
+        await Press(MouseButton.Middle, center, true);
+        await Press(MouseButton.Middle, center, false);
+        Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Busy);
+        await UntilReady();
+        DeleteSettings();
+    }
+
+    /// <summary>While its button makes it come and go, it is still that of the units as they are.</summary>
+    private async Task CheckDangerZoneWhileSwitching()
+    {
+        UseDangerZone(true);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        var before = _map.Battle.State;
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("End turn");
+        // So that it takes the frames that the player sees.
+        Engine.TimeScale = 1;
+        await WatchZone(before, isSwitching: true);
+        Engine.TimeScale = 4;
+        DeleteSettings();
+    }
+
+    /// <summary>Whoever goes out of the castle to attack leaves the gate free until it stops.</summary>
+    private async Task CheckDangerZoneInSortie()
+    {
+        UseDangerZone(true);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        var state = _map.Battle.State;
+        var foe = state.UnitAt(TileOf(Barbarian))! with { Position = new Tile(57, 13) };
+        Restart(state.With(foe).With(Home(state.Unit(0))));
+        await PressDangerButton(keyboard);
+        await keyboard.Choose(HomeGate);
+        await keyboard.Accept();
+        await keyboard.ChooseCommand("Sortie");
+        var start = _map.Battle.State;
+        var without = start.WithAllUnits(start.AllUnits.Where(unit => unit.Id != 0));
+        CheckDangerIs(without, "before going out");
+        Check(!DangerIn(without).SetEquals(DangerIn(start.With(start.Unit(0) with { InsideCastle = null }))), "The gate changes nothing");
+        await keyboard.Choose(new Vector2I(57, 13));
+        // Slowly, because the way is so short that it would end before looking at it.
+        Engine.TimeScale = 0.5;
+        await keyboard.Accept();
+        Check(_map.Units.Of(0).IsWalking);
+        await WatchZone(start);
+        Engine.TimeScale = 4;
+        Check(_map.Battle.State.Unit(0).InsideCastle is null);
         DeleteSettings();
     }
 }

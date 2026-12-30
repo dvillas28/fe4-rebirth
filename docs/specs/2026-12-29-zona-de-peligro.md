@@ -1,6 +1,6 @@
 # Mostrar la zona de peligro, como opción (DAN-158)
 
-El plan va en la descripción del PR.
+El plan va en la descripción del PR. Los cambios del 30 de diciembre (DAN-197) ya están incluidos: la zona empieza escondida y sigue visible en la fase enemiga.
 
 ## Qué hace el original
 
@@ -8,17 +8,20 @@ Muestra el alcance de una unidad a la vez, también el de un enemigo ([controlar
 
 ## Decisiones del autor
 
-Tomadas el 29 de diciembre de 2026, sobre un prototipo en el juego.
+Tomadas el 29 de diciembre de 2026, sobre un prototipo en el juego. Las que dicen DAN-197 son del 30, después de jugar con ella, y reemplazan a las primeras.
 
 | Tema | Decisión |
 | --- | --- |
-| Cómo se muestra | *Danger zone*, en *Options*, justo debajo de *Auto end turn*. Encendida, la zona empieza visible, y un botón la esconde o la muestra: F, Back o clic con la rueda |
+| Cómo se muestra | *Danger zone*, en *Options*, justo debajo de *Auto end turn*. Un botón muestra o esconde la zona: F, Back o clic con la rueda |
+| Cómo empieza (DAN-197) | Escondida, también si la opción ya estaba encendida o se enciende durante la partida. Antes empezaba visible |
+| Fase enemiga (DAN-197) | Si está visible, sigue visible y se actualiza. Antes se escondía |
+| Órdenes del jugador (DAN-197) | También sigue visible y se actualiza durante la caminata y el combate, para que no parpadee en cada orden. Antes se escondía y volvía al terminar |
 | Enemigos sueltos | Se deja para después. Elegir uno ya muestra su alcance |
 | Color | Violeta, con rayas y borde. Las rayas la distinguen del alcance de la unidad elegida aunque se confundan los colores |
 | Quién cuenta | Todo enemigo que podría atacar, aunque espere sin moverse. Mostrar solo a los que se moverán revelaría sus planes |
 | *Options* en el título | La lista se desplaza, y el emblema ya no se achica con cada opción nueva |
 
-F y Back son los botones que saltan un evento, que en el mapa no hacían nada. Arrastrar con la rueda sigue moviendo la cámara.
+F y Back son los botones que saltan un evento, que en el mapa no hacían nada. Mientras se muestra una orden o la fase enemiga también muestran o esconden la zona. No chocan: durante un evento la zona no se ve y el botón lo salta. Arrastrar con la rueda sigue moviendo la cámara.
 
 ## Qué casillas marca
 
@@ -36,9 +39,27 @@ La unión de lo que puede atacar cada enemigo desde donde puede detenerse, con t
 
 ## Cuándo se ve
 
-Mientras el jugador mira el mapa: al elegir, mover, en los menús sobre el mapa y en el pronóstico. No se ve mientras se muestra lo que hizo una orden, en un evento, en la fase enemiga, en el castillo, en la ciudad ni al terminar la batalla. Va debajo del alcance, la ruta, las unidades y el cursor.
+Mientras el jugador mira el mapa (al elegir, mover, en los menús sobre el mapa y en el pronóstico) mientras se muestra lo que hizo una orden y durante la fase enemiga. No se ve en un evento, en el castillo, en la ciudad ni al terminar la batalla. Va debajo del alcance, la ruta, las unidades y el cursor.
 
-El botón vale hasta salir de la partida, y no se guarda. Apagar y encender la opción vuelve a mostrar la zona.
+Solo el botón la muestra o la esconde de a poco, y mientras tanto sigue al día. Al empezar un evento, abrir el castillo o apagar la opción se va en ese mismo cuadro, y al volver aparece completa.
+
+Empieza escondida en cada partida, y lo que elige el botón vale hasta salir de ella: no se guarda. Apagar y encender la opción la deja escondida. Como encenderla no muestra nada, *Options* dice debajo de la lista qué botón la muestra.
+
+## Durante una orden y la fase enemiga
+
+La zona es la de las unidades como se ven en ese momento. Mientras un enemigo camina, sigue contando donde estaba. Al llegar, cuenta desde su casilla nueva. Una unidad del jugador que camina no cierra el paso hasta llegar, igual que al elegir adónde va. Quien cae deja de contar cuando desaparece del mapa.
+
+Las reglas dan de una vez la batalla después de cada orden, y el juego muestra lo que pasó paso a paso. `BattleOnMap.After`, en `Fe4.Core`, aplica un evento a la batalla que se ve: solo posiciones, estados, casillas del mapa y dueños de castillos, que es de lo que depende la zona. Al terminar cada orden se vuelve a usar la batalla completa. Lo que pasa dentro de un castillo no trae la zona, porque al dar esa orden no estaba a la vista.
+
+La zona se calcula a lo más una vez por cuadro. Muchos enemigos pueden terminar su orden en el mismo cuadro, si no se mueven, y calcular la de cada uno frenaría el juego.
+
+Enfoques que se compararon:
+
+1. **Aplicar cada evento a la batalla que se ve (elegido).** La zona cambia justo cuando el enemigo llega o cae.
+2. **Actualizarla solo al terminar cada orden.** No necesita nada nuevo en `Fe4.Core`, pero durante todo un combate quedaría la zona de donde estaba el enemigo.
+3. **Leer las posiciones de los sprites.** Haría que `game` arme una batalla con lo que dibuja, y no sabría de estados ni de dueños de castillos. Se usa en las pruebas, como segunda forma de obtener lo mismo.
+
+DAN-194 puede usar lo mismo: la batalla que se ve ya sirve para `DangerZone.Of` con un solo enemigo.
 
 ## Enfoques
 
@@ -48,4 +69,4 @@ El botón vale hasta salir de la partida, y no se guarda. Apagar y encender la o
 
 ## *Options* en el título
 
-Reemplaza lo que dejó [terminar el turno automáticamente](2026-12-29-terminar-el-turno-solo.md), donde el emblema se achicaba. Se ven 8 filas, que son las que caben con el emblema en su tamaño, y el resto aparece al bajar o con la rueda. Al cambiar un valor, la lista queda donde estaba, para que el mouse siga sobre la misma fila. En el mapa nada cambia: ahí caben 13.
+Reemplaza lo que dejó [terminar el turno automáticamente](2026-12-29-terminar-el-turno-solo.md), donde el emblema se achicaba. Se ven 7 filas y la línea que dice qué botón muestra la zona, que es lo que cabe con el emblema en su tamaño, y el resto aparece al bajar o con la rueda. Al cambiar un valor, la lista queda donde estaba, para que el mouse siga sobre la misma fila. En el mapa nada cambia: ahí caben 13.

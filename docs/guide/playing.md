@@ -30,7 +30,7 @@ The game shows them in *Controls*, on the title screen and in the map menu. To o
 | Move the cursor | Point | Arrows (Shift: faster) | D-pad or left stick (X: faster) |
 | Move the camera | Drag, or take the mouse to the edge | WASD | Right stick |
 | Zoom in and out | Wheel | + and - | RT and LT |
-| Hide or show the danger zone, if it is on | Click the wheel | F | Back |
+| Show or hide the danger zone, if it is on in *Options* | Click the wheel | F | Back |
 
 The buttons are those of an Xbox controller.
 
@@ -51,7 +51,7 @@ To fight back with another weapon in the enemy's turn, choose *Equip* in the men
 
 *Auto end turn* is not in the original, so it starts off. With it on, the turn ends once nobody is left to act, on the map or inside your castle. Those who guard a castle do not count. *Ending turn…* appears first for two seconds: *Cancel*, a click on the map or the buttons to go back keep the turn, which then only ends from the map menu, and the accept button of the keyboard or the controller ends it at once. If you were pressing buttons or clicking to speed up what came before, they do nothing until you pause for a moment, except *Cancel*. It does not appear before your first order of the turn.
 
-*Danger zone* is not in the original either, so it starts off. With it on, purple stripes mark every tile that some enemy can attack in its next turn, from where everybody is now. Some of those enemies may stay where they are: the game does not tell. Enemies that are asleep or have no weapon that they can use do not count. While you choose where a unit goes, the zone is what the enemies could reach once it leaves, and with its menu open, what they can reach with it there.
+*Danger zone* is not in the original either, so it starts off. Turning it on shows nothing yet: on the map, F, Back or a click of the wheel shows the zone, and hides it again. Every game starts with it hidden. Purple stripes mark every tile that some enemy can attack in its next turn, from where everybody is now. Some of those enemies may stay where they are: the game does not tell. Enemies that are asleep or have no weapon that they can use do not count. While you choose where a unit goes, the zone is what the enemies could reach once it leaves, and with its menu open, what they can reach with it there. If the zone is in sight, it stays there while your orders and the turn of the enemies are shown, and changes as the units move or fall. The same button shows or hides it then too. During an event there is no zone, and F and Back skip the event.
 
 *Talk markers* is not in the original either, so it starts off. With it on, a balloon marks each of your units that can start a conversation. Put the cursor on one, or choose it: its balloon turns gold, a gold arrow points at whom it can talk to, and its window names them, in case they are off the screen. If they are inside a castle, the arrow is over the castle. With the cursor on somebody else, the gold balloons are of those who can talk to them. The mark goes away once they talk, or if one of the two is no longer there. It also tells of the conversations that belong to the chapter, which the sheet of the unit does not have.
 

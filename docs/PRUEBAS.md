@@ -2,6 +2,34 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-30: la zona de peligro empieza escondida y sigue a los enemigos (DAN-197)
+
+**Caso:** con *Danger zone* encendida, la zona no se ve hasta apretar su botón. Si está visible, sigue visible y al día mientras se muestran las órdenes del jugador y la fase enemiga, sin frenar el juego.
+
+**Pasos**
+
+1. Con una escena temporal que usa el teclado simulado, grabar en 1280 × 720 el primer turno del prólogo: empezar, mostrar la zona, atacar con Sigurd y terminar el turno. Dos veces: escondiendo la zona durante la orden y manteniéndola. Mostrárselas al autor.
+2. Capturar *Options* en el mapa y en el título, con *Danger zone* marcada.
+3. En la misma escena, sin límite de velocidad, medir cada cuadro de la fase enemiga con la zona y sin ella, dos veces cada una. Repetirlo apurando todo lo que se muestra.
+4. Sin ventana, `tools/check_game.py danger-zone settings title`.
+
+**Esperado:** el autor elige. La zona cambia cuando un enemigo llega o cae, y no parpadea.
+
+**Obtenido:** lo esperado. El autor eligió mantenerla durante las órdenes propias.
+
+| Fase enemiga del primer turno, en el mismo notebook | Sin la zona | Con la zona |
+| --- | --- | --- |
+| Duración | 8,41 y 8,37 s | 8,40 y 8,42 s |
+| Un cuadro, mediana | 1,83 y 1,56 ms | 1,74 y 1,91 ms |
+| Cuadro más lento | 108,7 y 99,3 ms | 99,1 y 100,0 ms |
+| Duración apurando todo | 0,28 y 0,25 s | 0,28 y 0,29 s |
+
+El cuadro más lento aparece también sin la zona.
+
+La parte `danger-zone` prueba con mouse, teclado y control: encender la opción, atacar, terminar el turno con la zona visible, escondida y mostrándola en medio, y que F y Back salten los eventos sin mostrar la zona. Solo con teclado, empezar una partida y cargarla, salir del castillo a atacar y curar adentro. En cada cuadro compara la zona con la que da la posición de los sprites. La revisión encontró que la zona tardaba ocho cuadros en irse al empezar un evento, que salir del castillo a atacar cerraba la puerta durante la caminata, que arrastrar con la rueda en la fase enemiga la escondía, y que la prueba de saltar eventos no probaba el botón. También, que tardaba en irse al abrir el castillo y en volver después de un evento, y que al esconderla con el botón quedaba una zona vieja durante siete cuadros si un enemigo llegaba en ese momento. Corregido. Con la línea que dice el botón, *Options* tapaba el aviso legal del título. Ahora ahí se ven 7 filas en vez de 8. Esa línea se acortó después de las capturas.
+
+**Sin probar:** un teléfono real, un control real y una partida completa con la opción encendida.
+
 ## 2026-12-30: extraer los datos en un teléfono Android (DAN-71)
 
 **Caso:** en el Galaxy S23 del autor, con Android 16, basta con elegir las ROMs para que el juego extraiga los datos y abra el título. Los datos tienen el mismo contenido que los del computador, y una extracción cortada no se confunde con una completa.

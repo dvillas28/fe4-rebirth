@@ -106,7 +106,16 @@ public partial class InputCheck
             await Run(() => CheckDangerZone(device));
         }
 
+        await Run(CheckDangerZoneStartsHidden);
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckDangerZoneInEvents(device));
+        }
+
+        await Run(CheckDangerZoneWhileSwitching);
+        await Run(CheckDangerZoneInSortie);
         await Run(CheckDangerZoneElsewhere);
+        await Run(CheckDangerZoneInsideCastle);
         await Run(CheckDangerZoneChangesNothing);
         await Run(CheckDangerZoneWithDrags);
     }

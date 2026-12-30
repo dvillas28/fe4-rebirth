@@ -8,6 +8,9 @@ public static class OptionsMenu
 {
     private const int VolumeStep = 10;
 
+    /// <summary>Turning it on shows nothing by itself.</summary>
+    internal const string DangerHint = "F, Back or a click of the wheel shows it on the map";
+
     /// <summary>
     /// Returns the menu with what is chosen now. Choosing an option goes to its next value, and around at the end. Left and right
     /// go to the one before or after. Each change is applied and saved at once.
@@ -28,7 +31,7 @@ public static class OptionsMenu
         Add("Castle", settings.CastleView == CastleView.Full ? "Full screen" : "Over the map",
             step => settings.CastleView = Next(settings.CastleView, step));
         Add("Auto end turn", settings.EndsTurnAlone ? "On" : "Off", _ => settings.EndsTurnAlone = !settings.EndsTurnAlone);
-        Add("Danger zone", settings.ShowsDanger ? "On" : "Off", _ => settings.ShowsDanger = !settings.ShowsDanger);
+        Add("Danger zone", settings.ShowsDanger ? "On" : "Off", _ => settings.ShowsDanger = !settings.ShowsDanger, hint: DangerHint);
         Add("Talk markers", settings.ShowsTalks ? "On" : "Off", _ => settings.ShowsTalks = !settings.ShowsTalks);
         Add("Terrain window", settings.ShowsTerrain ? "On" : "Off", _ => settings.ShowsTerrain = !settings.ShowsTerrain);
         Add("Text speed", settings.TextSpeed.ToString(), step => settings.TextSpeed = Next(settings.TextSpeed, step));
@@ -53,10 +56,14 @@ public static class OptionsMenu
             step => change(Math.Clamp(volume + step * VolumeStep, 0, GameSettings.FullVolume)),
             () => change(volume == GameSettings.FullVolume ? 0 : Math.Min(volume + VolumeStep, GameSettings.FullVolume)));
 
-        void Add(string name, string value, Action<int> change, Action? choose = null)
+        void Add(string name, string value, Action<int> change, Action? choose = null, string? hint = null)
         {
             var place = choices.Count;
-            choices.Add(new Choice(name, () => Do(choose ?? (() => change(1))), value) { Change = step => Do(() => change(step)) });
+            choices.Add(new Choice(name, () => Do(choose ?? (() => change(1))), value)
+            {
+                Change = step => Do(() => change(step)),
+                Hint = hint,
+            });
 
             void Do(Action action)
             {

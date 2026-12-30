@@ -12,7 +12,7 @@ public partial class DangerOverlay : Node2D
     private const int Size = MapFrame.TileSize;
     private const float EdgeWidth = 1.5f;
 
-    // An action that shows nothing hides it only for a moment, which would flicker.
+    // So that its button does not make it flicker.
     private const float FadeSeconds = 0.12f;
 
     // The shader tells them apart by their green.
@@ -30,11 +30,21 @@ public partial class DangerOverlay : Node2D
         Modulate = Colors.Transparent;
     }
 
-    /// <summary>Whether it is on the map. It takes a moment to come and to go.</summary>
-    public bool IsShown { get; set; }
+    /// <summary>Whether it is on the map, or coming to it.</summary>
+    public bool IsShown { get; private set; }
 
     /// <summary>The tiles that it marks when it is shown.</summary>
     public IReadOnlySet<Tile> Tiles => _tiles;
+
+    /// <summary>Shows or hides it, which takes a moment.</summary>
+    public void Fade(bool isShown) => IsShown = isShown;
+
+    /// <summary>Shows or hides it in this same frame, because of what else begins or ends on the map.</summary>
+    public void Cut(bool isShown)
+    {
+        (IsShown, Visible) = (isShown, isShown);
+        Modulate = isShown ? Colors.White : Colors.Transparent;
+    }
 
     public void ShowTiles(IReadOnlySet<Tile> tiles)
     {

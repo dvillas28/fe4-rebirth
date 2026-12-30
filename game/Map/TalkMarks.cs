@@ -12,7 +12,7 @@ public partial class TalkMarks : Node2D
 {
     private const double ArrowMovesPerSecond = 3;
 
-    // As in DangerOverlay, an action that shows nothing hides them only for a moment.
+    // An action that shows nothing hides them only for a moment.
     private const float FadeSeconds = 0.12f;
 
     // From the corner of the tile. A tall unit has its head in the tile above.
