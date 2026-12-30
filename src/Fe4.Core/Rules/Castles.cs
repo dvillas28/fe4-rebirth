@@ -6,6 +6,12 @@ namespace Fe4.Core.Rules;
 /// <summary>How units go into castles and out of them.</summary>
 public static class Castles
 {
+    /// <summary>How many tiles a castle takes at each side of the one where it is guarded.</summary>
+    public const int SideReach = 1;
+
+    /// <summary>The same above that tile. Below, it takes up to the gate.</summary>
+    public const int UpperReach = 1;
+
     /// <summary>The classes of the player that can take castles: Knight Lord and Junior Lord.</summary>
     private static readonly int[] LordClasses = [6, 44];
 
@@ -30,15 +36,14 @@ public static class Castles
     public static bool IsLockedUp(BattleState state, BattleUnit unit) => unit.InsideCastle is { } castle
         && (unit.Status == UnitStatus.Captive || castle != state.Armies[unit.Army].HomeCastle);
 
-    /// <summary>
-    /// Whether a tile is part of the home castle of an army, and the castle is still its own. It takes 3 tiles across, and 4 down
-    /// to the row of the gate.
-    /// </summary>
+    /// <summary>Whether a tile is part of the home castle of an army, and the castle is still its own.</summary>
     public static bool IsAtHome(BattleState state, Tile tile, int army) => state.HomeGateOf(army) is { } gate
         && state.IsOwnHomeGate(gate, army)
-        && Math.Abs(tile.X - gate.X) <= 1
-        && tile.Y <= gate.Y
-        && tile.Y > gate.Y - 4;
+        && Covers(gate with { Y = gate.Y - BattleState.GateDistance }, tile);
+
+    /// <summary>Returns the castle that a tile is part of, whoever has it and even if it is destroyed, or null if there is none.</summary>
+    public static LocationData? On(BattleState state, Tile tile) => state.Locations.FirstOrDefault(
+        place => place.Kind == LocationKind.Castle && Covers(new Tile(place.X, place.Y), tile));
 
     /// <summary>
     /// Whether a unit inside a castle can be asked to do something. Going out also needs the gate to be free, and guarding, that
@@ -90,6 +95,12 @@ public static class Castles
         events.Add(new CaptiveFreed(prisoner.Id));
         return state.With(free with { Hp = UnitStats.MaxHp(free) });
     }
+
+    /// <summary>Whether a tile is part of a castle: 3 tiles across, and 4 down to the row of the gate.</summary>
+    /// <param name="castle">The tile where it is guarded.</param>
+    private static bool Covers(Tile castle, Tile tile) => Math.Abs(tile.X - castle.X) <= SideReach
+        && tile.Y >= castle.Y - UpperReach
+        && tile.Y <= castle.Y + BattleState.GateDistance;
 
     /// <param name="relations">What the owner of the castle can be to the unit.</param>
     private static LocationData? At(BattleState state, BattleUnit unit, params ReadOnlySpan<Allegiance> relations)

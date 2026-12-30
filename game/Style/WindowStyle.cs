@@ -14,6 +14,9 @@ public enum WindowLook
     /// <summary>Of who is under the cursor. It has the color of a side.</summary>
     Unit,
 
+    /// <summary>Of the terrain under the cursor. On a castle, it has the color of a side.</summary>
+    Terrain,
+
     /// <summary>Of what each one says in a conversation.</summary>
     Dialogue,
 
@@ -151,6 +154,8 @@ public sealed class WindowStyle
 
     private const int StripeSide = 12;
 
+    private const int SmallIcon = 8;
+
     private const int RowPadding = 3;
     private const int RowSide = 10;
     private const int HandDistance = 6;
@@ -179,6 +184,7 @@ public sealed class WindowStyle
         // All of them now, so that a damaged file is known before playing.
         _hand = PictureFile.Load(IconData.PictureFile(icons, "hand"), new Vector2I(IconData.Size, IconData.Size));
         (Next, NextInConversation) = (Arrow("next"), Arrow("next-conversation"));
+        (Avoid, Recovery) = (Icon("avoid"), Icon("recovery"));
         (EmptyGauge, FullGauge) = (Load("gauge-empty", new(24, 8)), Load("gauge-full", new(24, 8)));
         (TailUp, TailDown) = (Load("dialogue-tail-up", new(16, 16)), Load("dialogue-tail-down", new(16, 16)));
         _emblems = [.. _data.Armies.Select(army => Load("emblem", new(24, 32), $"{army.Emblem}"))];
@@ -187,6 +193,7 @@ public sealed class WindowStyle
         _black = LetterPalette.Dark(new Color(TextOf("unit").Stroke));
 
         Add(WindowLook.Menu, null, MenuFrame(null), _white);
+        Add(WindowLook.Terrain, null, FrameLikeMenu("terrain", null), _white);
         Add(WindowLook.Buttons, null, new StyleBoxEmpty(), _white);
         Screens = new ScreenPictures(Path.Combine(dataFolder, "screens"));
         var inset = WithPadding(new FrameBox(Load("menu", new(88, 56)), InsetCorner), InsetPadding, Shadow);
@@ -214,6 +221,7 @@ public sealed class WindowStyle
         foreach (var side in Enum.GetValues<Allegiance>())
         {
             Add(WindowLook.Menu, side, MenuFrame(side), _white);
+            Add(WindowLook.Terrain, side, FrameLikeMenu("terrain", side), _white);
             Add(WindowLook.Unit, side, WithPadding(new FrameBox(Load("unit", new(40, 40), ColorOf(side)), Corner), Padding, 0), _black);
             Add(WindowLook.CastleName, side, Strip(LoadImage("menu", new(88, 56), ColorOf(side)), 32, "castle-name"), _white);
             // It lets the map be seen through it.
@@ -243,8 +251,10 @@ public sealed class WindowStyle
             _themes.Add((look, side), theme);
         }
 
-        FrameBox MenuFrame(Allegiance? side) =>
-            WithPadding(new FrameBox(Load("menu", new(88, 56), ColorOf(side)), Corner), Padding, Shadow);
+        FrameBox MenuFrame(Allegiance? side) => FrameLikeMenu("menu", side);
+
+        FrameBox FrameLikeMenu(string name, Allegiance? side) =>
+            WithPadding(new FrameBox(Load(name, new(88, 56), ColorOf(side)), Corner), Padding, Shadow);
 
         FrameBox Strip(Image picture, int height, string shade)
         {
@@ -255,6 +265,8 @@ public sealed class WindowStyle
         }
 
         Texture2D Arrow(string name) => PictureFile.Load(IconData.PictureFile(icons, name), new Vector2I(2 * IconData.Size, IconData.Size));
+
+        Texture2D Icon(string name) => PictureFile.Load(IconData.PictureFile(icons, name), new Vector2I(SmallIcon, SmallIcon));
     }
 
     /// <summary>The full screens, for a <see cref="ScreenBackdrop"/>.</summary>
@@ -273,6 +285,12 @@ public sealed class WindowStyle
 
     /// <summary>From the text at the top to who says it.</summary>
     public Texture2D TailDown { get; }
+
+    /// <summary>What goes before the avoid that a terrain gives.</summary>
+    public Texture2D Avoid { get; }
+
+    /// <summary>What tells that a terrain can give HP back.</summary>
+    public Texture2D Recovery { get; }
 
     public Texture2D EmptyGauge { get; }
 
@@ -295,7 +313,7 @@ public sealed class WindowStyle
     public void UseLetters(LetterColor color)
     {
         Letters = color;
-        foreach (var look in new[] { WindowLook.Menu, WindowLook.Screen, WindowLook.Saves })
+        foreach (var look in new[] { WindowLook.Menu, WindowLook.Terrain, WindowLook.Screen, WindowLook.Saves })
         {
             var palette = color == LetterColor.Black && look != WindowLook.Saves ? _black : _white;
             var theme = _themes[(look, null)];

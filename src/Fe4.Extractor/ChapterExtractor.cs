@@ -1,9 +1,11 @@
+using Fe4.Core.Battle;
 using Fe4.Core.Data;
+using Fe4.Core.Rules;
 
 namespace Fe4.Extractor;
 
 /// <summary>Reads who is on the map of the prologue.</summary>
-/// <param name="english">Where the English names of the armies come from, if given.</param>
+/// <param name="english">Where the English names of the armies and the castles come from, if given.</param>
 public sealed class ChapterExtractor(Rom rom, Rom? english = null)
 {
     private const int EventBank = 0x900000;
@@ -190,38 +192,46 @@ public sealed class ChapterExtractor(Rom rom, Rom? english = null)
         return [.. values];
     }
 
-    private LocationData[] ReadLocations(MapData map, int address) =>
-    [
-        .. Enumerable.Range(0, rom.Byte(address)).Select(i =>
+    private LocationData[] ReadLocations(MapData map, int address)
+    {
+        // How far the castle goes to the left, up, right and down. The rules count on it.
+        var area = DamageExtractor.TypeAddress(rom, CastleType) + 2;
+        var reach = Enumerable.Range(0, 4).Select(i => (int)(sbyte)rom.Byte(area + i)).ToArray();
+        return reach is [-Castles.SideReach, -Castles.UpperReach, Castles.SideReach, BattleState.GateDistance]
+            ? [.. Enumerable.Range(0, rom.Byte(address)).Select(i => ReadLocation(map, address, i))]
+            : throw new RomException($"The castles take an unknown area, ({string.Join(", ", reach)}), at ${area:X6}.");
+    }
+
+    private LocationData ReadLocation(MapData map, int list, int number)
+    {
+        var location = EventBank | rom.Word(list + 1 + number * 2);
+        var (x, y) = (rom.Byte(location + 3), rom.Byte(location + 4));
+        return rom.Byte(location + 2) switch
         {
-            var location = EventBank | rom.Word(address + 1 + i * 2);
-            var (x, y) = (rom.Byte(location + 3), rom.Byte(location + 4));
-            return rom.Byte(location + 2) switch
-            {
-                CastleType => new LocationData(
-                    rom.Byte(location),
-                    LocationKind.Castle,
-                    Names.Japanese(rom, _castleNames[rom.Byte(location + 1)]),
-                    x,
-                    y,
-                    GoldOf(CastleType),
-                    _damage.OfCastle(x, y),
-                    Services: ReadServices(location),
-                    Banner: _banners.Extract(map, x, y),
-                    TownSong: ReadTownSong(rom.Byte(location + 1))),
-                VillageType => new LocationData(
-                    rom.Byte(location),
-                    LocationKind.Village,
-                    null,
-                    x,
-                    y,
-                    GoldOf(VillageType),
-                    _damage.OfVillage(rom.Byte(location), x, y),
-                    _damage.OfClosedVillage(x, y)),
-                var type => throw new RomException($"Location {i} of the prologue has the unknown type {type}."),
-            };
-        }),
-    ];
+            CastleType => new LocationData(
+                rom.Byte(location),
+                LocationKind.Castle,
+                Names.Japanese(rom, _castleNames[rom.Byte(location + 1)]),
+                x,
+                y,
+                GoldOf(CastleType),
+                _damage.OfCastle(x, y),
+                Services: ReadServices(location),
+                Banner: _banners.Extract(map, x, y),
+                TownSong: ReadTownSong(rom.Byte(location + 1)),
+                EnglishName: _englishNames?.OfCastle(rom.Byte(location), rom.Byte(location + 1))),
+            VillageType => new LocationData(
+                rom.Byte(location),
+                LocationKind.Village,
+                null,
+                x,
+                y,
+                GoldOf(VillageType),
+                _damage.OfVillage(rom.Byte(location), x, y),
+                _damage.OfClosedVillage(x, y)),
+            var type => throw new RomException($"Location {number} of the prologue has the unknown type {type}."),
+        };
+    }
 
     /// <param name="castleName">The number of the castle's name. A castle keeps its song in every chapter.</param>
     private int ReadTownSong(int castleName)

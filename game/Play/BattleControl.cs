@@ -1614,6 +1614,7 @@ public partial class BattleControl : Node
         _map.Cursor.Visible = step != BattleStep.Busy;
         _map.Cursor.IsSelecting = step is BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast && _choices is not null;
         _map.Panel.IsHeld = !isOnMap;
+        _map.Terrain.IsHeld = !isOnMap;
         ShowDanger();
         if (isOnMap || step is BattleStep.EndingTurn or BattleStep.Over)
         {
