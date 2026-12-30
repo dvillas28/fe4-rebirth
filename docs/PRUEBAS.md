@@ -22,6 +22,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 - 1978 capturas sin diferencias, en siete tamaños de ventana, con 716 de la narración. Las seis fallas puestas a propósito se detectaron.
 - Todas las líneas de los dos idiomas caben en nueve tamaños de ventana. Lo mide la parte `narration`.
 - Lo extraído es idéntico, menos esos tres archivos. La historia y la tarjeta no cambian.
+- La parte `narration` pasa con los datos de antes y con los nuevos: 959 comprobaciones con cada uno. El juego exportado abre el título con los dos, y ese cuadro es idéntico.
+- Con el desensamblado, ninguna diferencia. Con Mesen tampoco: 6386 cuadros con la ROM japonesa y 11 444 con la inglesa. Del texto solo revisa que tenga los colores extraídos.
 
 **Sin probar:** un teléfono real y un control real.
 
