@@ -94,11 +94,16 @@ public partial class CaptureOpening : Node
             screen._Process(1 / 60.0);
             if (timeline.Ticks % each == 0)
             {
+                // The letters are the game's own, so what is behind them is also seen without them.
+                screen.Lines.Hide();
                 var (file, width, height) = await Shoot();
+                screen.Lines.Show();
+                var text = (await Shoot("text-")).File;
                 var map = timeline.Map;
                 _pictures.Add(new
                 {
                     file,
+                    text,
                     part = "narration",
                     language = isEnglish ? "english" : "japanese",
                     tick = timeline.Ticks,
@@ -129,11 +134,11 @@ public partial class CaptureOpening : Node
         screen.Free();
     }
 
-    private async Task<(string File, int Width, int Height)> Shoot()
+    private async Task<(string File, int Width, int Height)> Shoot(string prefix = "")
     {
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        var file = $"{_pictures.Count:D4}.png";
+        var file = $"{prefix}{_pictures.Count:D4}.png";
         using var texture = GetViewport().GetTexture();
         using var image = texture.GetImage();
         image.SavePng(Path.Combine(_folder, file));

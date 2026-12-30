@@ -7,7 +7,7 @@ Una partida nueva muestra la historia de Jugdral, la narración sobre el mapa de
 Aprobó una muestra dentro del juego, en inglés y en japonés, en 16:9, 21:9 y una ventana pequeña:
 
 1. El mapa llena el ancho de la ventana y conserva la altura del original. Las regiones se ven como las trae el original.
-2. La caja y la letra son las del original, como en la historia.
+2. La caja es la del original. La letra es la del juego, la de los diálogos ([DAN-196](https://linear.app/daniel-villasenor/issue/DAN-196)). Al principio era la original, y el autor la cambió al verla en el juego. La historia y la tarjeta siguen con la original.
 3. Se ve toda la pantalla del original, con píxeles del mismo tamaño que en el resto del juego. Si no cabe, se achican.
 4. Pulsar mientras se escribe completa el texto, como en los diálogos del juego. **Es distinto del original**, donde A y B no hacen nada hasta que aparece la flecha. Ver abajo qué pasa si no cabe.
 5. La velocidad del texto de *Options* no se aplica, como en el original: siempre son 3 cuadros por letra.
@@ -36,18 +36,21 @@ El narrador no suena como los diálogos. `rlInitWorldMapDialogueSlot` (`$8B91F6`
 | El mapa se detiene un cuadro después del primer píxel de cada movimiento | Igual |
 | Al cargar un retrato, un marcador o una región se demora uno o dos cuadros | No se demora |
 | Si se avanza muy rápido, la sombra de un marcador puede heredar los pasos de la anterior | Cada sombra empieza de cero |
-| No envía la última columna de una línea en inglés si cae justo al empezar un cuadro de 8 píxeles. Se pierden hasta 5 píxeles del contorno | Se ve entera |
 | Fuera de la pantalla no hay nada | A los lados sigue el mapa. Donde termina, sigue el papel liso con sus líneas |
 
 Ver la narración o saltarla deja la misma partida, con los mismos números aleatorios. Cargar una partida no la muestra.
 
 ## La letra
 
-`world-map/letters.json` y dos PNG tienen las letras que usa la narración: 257 en japonés y 54 en inglés, con su ancho y los colores de la caja. El formato está en [NarrationLetterData](../../src/Fe4.Core/Data/NarrationLetterData.cs).
+- **Color.** Blanca con borde, con los colores que el original usa en esta caja. No cambia con la letra negra de *Options*, que es para fondos claros: esta caja es oscura, como las de los diálogos.
+- **Nitidez.** Se escribe a la resolución de la pantalla, sobre el dibujo ya ampliado.
+- **Tamaño.** El de los diálogos, 10 píxeles del original, si caben todas las líneas de la narración. Si no, el mayor con el que caben, el mismo para todos los textos. A 1280 × 720 es 30 en japonés y 27 en inglés, porque la línea más larga en inglés mediría 247 píxeles y la caja tiene lugar para 224.
+- **Líneas.** Son las de la ROM. Los dos textos en inglés que no caben de una vez siguen igual: tienen más de dos líneas antes de la flecha, con cualquier letra.
+- **Espacios de ajuste.** El guion en japonés tiene dos espacios, de uno y de cuatro píxeles, que acomodan la letra original. No se ven, como en los diálogos, pero tardan y suenan como una letra.
 
-- El original acerca un píxel algunas letras según la siguiente. Las parejas que lo hacen van en `closer`.
-- Project Naga anula esa rutina: en `$918686`, donde el original la llama, tiene tres instrucciones que no hacen nada. El extractor lo comprueba, y otro valor lo detiene.
-- Donde dos letras se tocan, sus números de color se mezclan bit a bit, como en la consola.
+**Alternativas descartadas:** usar siempre 30 y cortar las líneas en otros lugares, que cambia el ritmo y agrega pausas. Achicar solo las líneas largas, que hace saltar el tamaño entre un texto y otro.
+
+La letra original ya no se extrae, porque nadie más la usaba. `FormatVersion` no sube por eso: en una instalación anterior solo sobran tres archivos.
 
 ## Enfoques
 
@@ -57,17 +60,18 @@ Ver la narración o saltarla deja la misma partida, con los mismos números alea
 
 ## Diseño
 
-Todo está en `game/Opening`, y solo `NarrationScreen` usa Godot:
+Todo está en `game/Opening`, y solo `NarrationScreen` y `NarrationLines` usan Godot:
 
 - `NarrationTimeline` sigue los pasos del guion, cuadro a cuadro. Revisa al abrir que el guion no pida algo que falta o que el juego no conoce.
 - `NarrationText` es un texto: las dos líneas, cuándo suben y cuándo esperan.
 - `WorldMapStage` es lo que hay en el mapa: la cámara, la luz, los marcadores y los retratos.
-- `NarrationPainter` y `NarrationLetters` lo pintan. El mapa se junta una vez con sus líneas al abrir.
+- `NarrationPainter` pinta todo menos las letras. El mapa se junta una vez con sus líneas al abrir.
+- `NarrationLines` escribe el texto encima, con `TextLetters`, que también usan los diálogos.
 - `NarrationScreen` es la `OpeningScreen`. `ChapterOpening` la pone entre las otras dos y dice cuánto dura el negro antes de cada una.
 
 **Otros capítulos (M5).** `ChapterOpening.Open` recibe el nombre del capítulo y abre `chapters/<nombre>-narration.json`. Falta extraer las otras narraciones, y la orden que mueve un retrato.
 
-**Idioma.** Si hay ROM inglesa, el mapa, la letra y los textos son los suyos. Si no, todo es japonés.
+**Idioma.** Si hay ROM inglesa, el mapa y los textos son los suyos. Si no, todo es japonés.
 
 **Errores.** Un archivo que falta o está dañado se dice al abrir el juego, y también al elegir *New game*, sin salir del título.
 
