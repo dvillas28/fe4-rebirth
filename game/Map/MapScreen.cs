@@ -24,6 +24,8 @@ public partial class MapScreen : Node
 
     public UnitPanel Panel => GetNode<UnitPanel>("Interface/UnitPanel");
 
+    public TerrainPanel Terrain => GetNode<TerrainPanel>("Interface/TerrainPanel");
+
     public CanvasLayer Interface => GetNode<CanvasLayer>("Interface");
 
     public BattleControl Battle => GetNode<BattleControl>("Battle");
@@ -83,9 +85,11 @@ public partial class MapScreen : Node
         Cursor.LoadLook(sprites.Cursor, spriteFolder);
         Cursor.Start(Camera, map.Width, map.Height);
         Talks.Start(Units, map.Width, map.Height);
+        var settings = GameSettings.Load();
         Panel.Start(Units, Cursor, Camera, session.SideOf);
+        Terrain.Start(session, settings, Cursor, Camera);
         GD.Print($"Map {name}: {map.Width}x{map.Height} tiles, {session.State.AllUnits.Count()} units, turn {session.State.Turn}.");
-        Battle.Start(this, session, GameSettings.Load(), dataFolder);
+        Battle.Start(this, session, settings, dataFolder);
         if (isWaiting)
         {
             ProcessMode = ProcessModeEnum.Disabled;

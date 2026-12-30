@@ -44,7 +44,7 @@ public partial class CaptureMap : Node
             }
 
             // Some pictures have only the map. The player's mouse must not move it.
-            _map.Panel.ProcessMode = ProcessModeEnum.Disabled;
+            _map.Panel.ProcessMode = _map.Terrain.ProcessMode = ProcessModeEnum.Disabled;
             _map.Cursor.Hide();
             _map.Camera.SetProcessUnhandledInput(false);
             foreach (var window in Windows)

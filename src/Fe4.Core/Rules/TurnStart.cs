@@ -6,7 +6,7 @@ namespace Fe4.Core.Rules;
 /// <summary>What happens to the units when a turn or a phase begins.</summary>
 public static class TurnStart
 {
-    private const int ChurchTerrain = 22;
+    internal const int ChurchTerrain = 22;
     private const int GoldPerHp = 5;
     private const int CastleHealingPercent = 20;
     private const int MostHealing = 80;

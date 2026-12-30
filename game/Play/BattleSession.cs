@@ -161,6 +161,11 @@ public sealed class BattleSession
     /// <summary>See <see cref="PossibleTalks.Of"/>.</summary>
     public IReadOnlyList<PossibleTalk> Talks => PossibleTalks.Of(State, _events);
 
+    /// <summary>Returns what the original tells of a tile. See <see cref="TileSummary"/>.</summary>
+    public TileSummary SummaryOf(Tile tile) => TileSummary.Of(State, tile, _terrain);
+
+    public TerrainInfo TerrainOf(int id) => _terrain.Terrains.Single(terrain => terrain.Id == id);
+
     /// <summary>Returns the battle as it would be if a unit were on another tile, out of any castle.</summary>
     public BattleState With(int unitId, Tile tile) =>
         State.With(State.Unit(unitId) with { Position = tile, InsideCastle = null });

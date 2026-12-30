@@ -52,7 +52,7 @@ public static class Extraction
         var sprites = new MapSpriteExtractor(japanese).Extract();
         sprites.Save(Path.Combine(folder, "map-sprites"));
         progress?.Report(80);
-        var terrain = new TerrainExtractor(japanese).Extract();
+        var terrain = new TerrainExtractor(japanese, english).Extract();
         terrain.Save(Path.Combine(folder, "terrain.json"));
         var holyBlood = new HolyBloodExtractor(japanese, data.Items).Extract();
         holyBlood.Save(Path.Combine(folder, "holy-blood.json"));

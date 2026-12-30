@@ -99,6 +99,8 @@ public class EnglishNameExtractorTests
         Assert.Contains("character 64", Assert.Throws<RomException>(() => names.OfCharacter(64, nameId: 570)).Message);
         Assert.Contains("class 72", Assert.Throws<RomException>(() => names.OfClass(72)).Message);
         Assert.Contains("item 5", Assert.Throws<RomException>(() => names.OfItem(5, nameId: 138)).Message);
+        Assert.Contains("terrain 26", Assert.Throws<RomException>(() => names.OfTerrain(26)).Message);
+        Assert.Contains("castle 2", Assert.Throws<RomException>(() => names.OfCastle(2, nameId: 46)).Message);
     }
 
     [Fact]

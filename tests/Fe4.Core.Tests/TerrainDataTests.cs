@@ -11,7 +11,7 @@ public sealed class TerrainDataTests : IDisposable
     private readonly string _folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
 
     private static TerrainData Data => new(
-        [.. Enumerable.Range(0, 26).Select(id => new TerrainInfo(id, $"地形{id}"))],
+        [.. Enumerable.Range(0, 26).Select(id => new TerrainInfo(id, $"地形{id}", id == 0 ? null : $"Terrain {id}"))],
         [3, 11, 20, 30, 40, 50, 60, 999],
         [.. Enumerable.Range(0, 15).Select(_ => Row<int?>(0, 7, null))],
         [Row(-15, 25, 0), Row(5, 0, 0)]);

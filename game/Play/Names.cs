@@ -27,6 +27,11 @@ public static class Names
     /// <summary>Null if the original gives the army no name.</summary>
     public static string? Of(ArmyData army) => army.EnglishName ?? army.JapaneseName;
 
+    public static string Of(TerrainInfo terrain) => terrain.EnglishName ?? terrain.JapaneseName;
+
+    /// <summary>Null for a village, which has no name.</summary>
+    public static string? Of(LocationData place) => place.EnglishName ?? place.JapaneseName;
+
     /// <summary>What an item does. Null if the original says nothing.</summary>
     public static string? DescriptionOf(ItemData item) => item.EnglishDescription ?? item.JapaneseDescription;
 }

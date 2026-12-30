@@ -10,7 +10,7 @@ and shares nothing with the extractor on purpose. The font draws "I" and "l"
 alike. Text confirms initials and names with a separate text entry. For other
 characters, an interior lowercase l follows the positional convention only.
 A description is drawn line by line, and all its words must be in the picture.
-Only the names of the armies of the extracted chapters are compared.
+Only the names of the armies and the castles of the extracted chapters are compared.
 Exits with 1 if anything differs.
 """
 
@@ -58,6 +58,9 @@ SKILL_NUMBERS = {
 }
 SKILL_COUNT = 31
 ARMY_NAMES = (0x03D8E8, 0x505000, 55)
+# The menus of the original show the castles with their first label. The other two of each record only have other margins.
+CASTLE_NAMES = (0x03F517, 0x503200, 46)
+TERRAIN_LABELS, TERRAIN_COUNT = 0x503000, 26
 # The rows of the history: a drawing, a year and where the record of its text is in its bank. A record starts with the size of its picture, which has
 # two tiles for each column, and where it is.
 HISTORY, HISTORY_RECORDS, HISTORY_COUNT = 0x11B34C, 0x110000, 54
@@ -228,6 +231,34 @@ def check_description(rom, where, text, lines, width, result):
         f"{text!r} has an I or an l that may be the other")
 
 
+def compare_places(rom, folder, result):
+    """The castles and the terrains."""
+    table, labels, count = CASTLE_NAMES
+    names = {}
+    for index in range(count):
+        names.setdefault(rom.japanese(table, index), []).append(index)
+    chapters = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("chapters/*.json"))]
+    places = [place for chapter in chapters if "startingUnits" in chapter for place in chapter["locations"]]
+    castles = [place for place in places if place["kind"] == "castle"]
+    result.check("castles", bool(castles), "there are none")
+    for castle in castles:
+        for index in names[castle["japaneseName"]]:
+            check_label(rom, castle["japaneseName"], castle.get("englishName"), labels + index * 16, result)
+    result.check("villages", not any("englishName" in place for place in places if place["kind"] != "castle"), "one has a name")
+
+    terrains = json.loads((folder / "terrain.json").read_text(encoding="utf-8"))["terrains"]
+    result.check("terrains", [terrain["id"] for terrain in terrains] == list(range(TERRAIN_COUNT)), "some are missing or out of order")
+    for terrain in terrains:
+        check_label(rom, f"terrain {terrain['id']}", terrain.get("englishName"), TERRAIN_LABELS + terrain["id"] * 16, result)
+    return len(castles), len(terrains)
+
+
+def check_label(rom, where, name, record, result):
+    is_right = bool(name) and all(letter in LETTERS for letter in name) and rom.draw(name) == rom.label(record)
+    result.check(where, is_right, f"{name!r} is not what the picture shows")
+    result.check(where, "I" not in (name or "")[1:] and not (name or "").startswith("l"), f"{name!r} has an I or an l that may be the other")
+
+
 def compare_armies(rom, folder, result):
     table, labels, count = ARMY_NAMES
     names = {}
@@ -310,7 +341,7 @@ def main():
     folder = Path(sys.argv[2] if len(sys.argv) == 3 else "extracted")
     data = {group: json.loads((folder / f"{group}.json").read_text(encoding="utf-8")) for group in GROUPS}
 
-    pictures, texts, descriptions, armies, history = (Comparison() for _ in range(5))
+    pictures, texts, descriptions, armies, places, history = (Comparison() for _ in range(6))
     for group, rows in data.items():
         compare_pictures(rom, group, rows, pictures)
         print(f"{group}: {len(rows)} names, {len({row.get('englishName') for row in rows})} different")
@@ -321,9 +352,10 @@ def main():
     print(f"descriptions: {sum('englishDescription' in row for row in data['items'])} items and {len(skills)} skills")
     print(f"armies: {compare_armies(rom, folder, armies)}")
 
+    print("castles: {}, terrains: {}".format(*compare_places(rom, folder, places)))
     print(f"history: {compare_history(rom, folder, history)} lines")
 
-    results = {"pictures": pictures, "texts": texts, "descriptions": descriptions, "armies": armies, "history": history}
+    results = {"pictures": pictures, "texts": texts, "descriptions": descriptions, "armies": armies, "places": places, "history": history}
     for name, result in results.items():
         print(f"{name}: {result.count} checks, {len(result.mismatches)} mismatches")
         for mismatch in result.mismatches:
