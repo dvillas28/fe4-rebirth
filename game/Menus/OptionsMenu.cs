@@ -18,11 +18,13 @@ public static class OptionsMenu
     public static ChoiceMenu Create(GameSettings settings, WindowStyle? style, int selected, Action<int> reopen)
     {
         List<Choice> choices = [];
+        // First what changes the battle, then the texts, the sound and the screen.
         Add("Forecast", settings.ForecastPlace == ForecastPlace.Side ? "At the side" : "At the bottom",
             step => settings.ForecastPlace = Next(settings.ForecastPlace, step));
         Add("Damage and HP left", settings.ShowsOutcome ? "On" : "Off", _ => settings.ShowsOutcome = !settings.ShowsOutcome);
         Add("Castle", settings.CastleView == CastleView.Full ? "Full screen" : "Over the map",
             step => settings.CastleView = Next(settings.CastleView, step));
+        Add("Auto end turn", settings.EndsTurnAlone ? "On" : "Off", _ => settings.EndsTurnAlone = !settings.EndsTurnAlone);
         Add("Text speed", settings.TextSpeed.ToString(), step => settings.TextSpeed = Next(settings.TextSpeed, step));
         Add("Text color", settings.Letters.ToString(), step =>
         {

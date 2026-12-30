@@ -16,6 +16,7 @@ public partial class InputCheck
         ("notices", CheckNoticesPart),
         ("castle", CheckCastlePart),
         ("units", CheckUnitsPart),
+        ("auto-end-turn", CheckAutoEndTurnPart),
         ("events", CheckEventsPart),
         ("fight-notices", CheckFightNoticesPart),
         ("map", CheckMapPart),
@@ -73,6 +74,23 @@ public partial class InputCheck
         await Run(CheckCanto);
         await Run(CheckLooking);
         await Run(CheckBars);
+    }
+
+    /// <summary>The option that ends the turn once nobody is left to act.</summary>
+    private async Task CheckAutoEndTurnPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckAutoEndTurn(device));
+        }
+
+        await Run(CheckAutoEndTurnIsSeen);
+        await Run(CheckAutoEndTurnInNextTurns);
+        await Run(CheckAutoEndTurnIsTheSame);
+        await Run(CheckAutoEndTurnWaits);
+        await Run(CheckAutoEndTurnInCastle);
+        await Run(CheckAutoEndTurnAfterEvent);
+        await Run(CheckAutoEndTurnWithoutOrders);
     }
 
     /// <summary>The conversations and the events of the prologue.</summary>

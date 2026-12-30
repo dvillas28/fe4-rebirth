@@ -50,6 +50,6 @@ public static class ReadyStops
         return stops[index >= 0 ? index : step > 0 ? 0 : stops.Count - 1];
     }
 
-    private static bool IsAnyoneReadyInside(BattleState state, Tile gate) => Castles.IsAtHome(state, gate, ChapterData.PlayerArmy)
+    internal static bool IsAnyoneReadyInside(BattleState state, Tile gate) => Castles.IsAtHome(state, gate, ChapterData.PlayerArmy)
         && state.UnitsInside.Any(unit => unit.Army == ChapterData.PlayerArmy && Castles.CanActInside(state, unit));
 }

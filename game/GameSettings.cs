@@ -45,6 +45,8 @@ public sealed class GameSettings
     private const string OutcomeKey = "outcome";
     private const string CastleSection = "castle";
     private const string ViewKey = "view";
+    private const string TurnSection = "turn";
+    private const string AutoEndKey = "auto_end";
     private const string TextSection = "text";
     private const string SpeedKey = "speed";
     private const string LettersKey = "color";
@@ -70,6 +72,9 @@ public sealed class GameSettings
     public bool ShowsOutcome { get; set; }
 
     public CastleView CastleView { get; set; } = CastleView.Full;
+
+    /// <summary>Whether the turn ends by itself once nobody is left to act. The original only ends it from the menu.</summary>
+    public bool EndsTurnAlone { get; set; }
 
     public TextSpeed TextSpeed { get; set; } = TextSpeed.Normal;
 
@@ -106,6 +111,7 @@ public sealed class GameSettings
         settings.TextSpeed = ChoiceIn(file, TextSection, SpeedKey, settings.TextSpeed);
         settings.Letters = ChoiceIn(file, TextSection, LettersKey, settings.Letters);
         settings.ShowsOutcome = IsOn(file, Section, OutcomeKey);
+        settings.EndsTurnAlone = IsOn(file, TurnSection, AutoEndKey);
         settings.MusicVolume = VolumeIn(file, MusicKey);
         settings.EffectsVolume = VolumeIn(file, EffectsKey);
         settings.IsFullScreen = IsOn(file, DisplaySection, FullScreenKey);
@@ -163,6 +169,7 @@ public sealed class GameSettings
         file.SetValue(Section, PlaceKey, ForecastPlace.ToString());
         file.SetValue(Section, OutcomeKey, ShowsOutcome);
         file.SetValue(CastleSection, ViewKey, CastleView.ToString());
+        file.SetValue(TurnSection, AutoEndKey, EndsTurnAlone);
         file.SetValue(TextSection, SpeedKey, TextSpeed.ToString());
         file.SetValue(TextSection, LettersKey, Letters.ToString());
         file.SetValue(SoundSection, MusicKey, MusicVolume);
