@@ -25,7 +25,7 @@ F y Back son los botones que saltan un evento, que en el mapa no hacían nada. A
 La unión de lo que puede atacar cada enemigo desde donde puede detenerse, con todas las armas que puede usar.
 
 - **Incluye las casillas a las que puede entrar.** El alcance de una unidad las pinta de otro color, pero ahí también se puede recibir un ataque.
-- **No cuentan** los dormidos, los que no tienen un arma que puedan usar, los que solo llevan bastones, ni los ejércitos neutrales o aliados. Un enemigo silenciado no cuenta con su magia, pero sí con sus otras armas.
+- **No cuentan** los dormidos ni los demás que no podrán actuar en su fase por su estado, los que no tienen un arma que puedan usar, los que solo llevan bastones, ni los ejércitos neutrales o aliados. Un enemigo silenciado no cuenta con su magia, pero sí con sus otras armas.
 - **Quien cuida un castillo** ataca desde ahí y a quien esté en la puerta. Las reglas también lo dejan salir y atacar, pero la IA del original nunca lo hace.
 - **La casilla del castillo del jugador** se marca si algún enemigo llega a la puerta con un arma de alcance 1, porque desde ahí puede asaltar a quien lo cuide.
 - **Quien puede usar un arma de 10 casillas** no se mueve, igual que en su alcance.

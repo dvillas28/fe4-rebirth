@@ -84,10 +84,12 @@ public partial class InputCheck
         await PressDangerButton(device);
         Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Moving && _map.Range.HasRange);
         await PressDangerButton(device);
-        await device.Choose(new Vector2I(52, 14));
+        await device.Choose(new Vector2I(53, 13));
         await UntilReady();
         Check(_map.Battle.Step == BattleStep.Menu);
-        CheckDangerIs(start.With(start.Unit(0) with { Position = new Tile(52, 14) }), "with the menu of the unit");
+        var moved = start.With(start.Unit(0) with { Position = new Tile(53, 13) });
+        Check(!DangerIn(moved).SetEquals(DangerIn(start)), "Moving there changes nothing, so it does not tell which zone is shown");
+        CheckDangerIs(moved, "with the menu of the unit");
         await device.Back();
         await device.Choose(Barbarian);
         Check(_map.Battle.Step == BattleStep.Forecast && Danger.IsShown);
@@ -177,13 +179,17 @@ public partial class InputCheck
         // Whoever takes the place of the guard is shown there before confirming it.
         await OpenGame();
         var state = _map.Battle.State;
-        Restart(state.WithUnits(state.Units.Where(unit => unit.Id != ArdenId)));
+        // With an enemy near enough for it to close the way.
+        var foe = state.UnitAt(TileOf(Barbarian))!;
+        Restart(state.WithUnits(state.Units.Where(unit => unit.Id != ArdenId).Select(unit => unit.Id == foe.Id ? unit with { Position = new Tile(59, 13) } : unit)));
         await keyboard.Choose(NoishStart);
         await keyboard.Choose(HomeGate);
         await UntilReady();
         await keyboard.ChooseOption("Guard");
         Check(_map.Battle.Step == BattleStep.Menu);
-        CheckDangerIs(_map.Battle.State.With(_map.Battle.State.Unit(1) with { Position = TileOf(Post) }), "while guarding");
+        var guarding = _map.Battle.State.With(_map.Battle.State.Unit(1) with { Position = TileOf(Post) });
+        Check(!DangerIn(guarding).SetEquals(DangerIn(_map.Battle.State)), "Guarding changes nothing, so it does not tell which zone is shown");
+        CheckDangerIs(guarding, "while guarding");
         DeleteSettings();
     }
 

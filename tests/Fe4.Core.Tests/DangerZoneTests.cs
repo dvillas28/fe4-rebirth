@@ -123,12 +123,29 @@ public sealed class DangerZoneTests
             Foe(3, TestData.Weapon(id: 8, type: WeaponType.Bow)),
             Foe(3, Tome) with { Status = UnitStatus.Silence, StatusTurnsLeft = 2 },
             Foe(3, Sword) with { Status = UnitStatus.Sleep, StatusTurnsLeft = 2 },
+            Foe(3, Sword) with { Status = UnitStatus.Sleep, StatusTurnsLeft = 1 },
+            Foe(3, Sword) with { Status = UnitStatus.Captive },
+            Foe(3, Sword) with { Status = UnitStatus.Cured, StatusTurnsLeft = 2 },
+            Foe(3, Sword) with { Status = UnitStatus.Freelancer, StatusTurnsLeft = 2 },
         ];
         Assert.All(harmless, foe => Assert.Empty(ZoneOf(Draw([foe], ".....", "..0..", "....."))));
 
         // The silenced one still has a sword.
         AssertZone(
             [Foe(0, Tome, Sword) with { Status = UnitStatus.Silence, StatusTurnsLeft = 2 }], [".....", "..0..", "....."], ["  x  ", " x x ", "  x  "]);
+    }
+
+    /// <summary>These end as the phase of the unit begins, so it can act in it.</summary>
+    [Theory]
+    [InlineData(UnitStatus.Cured)]
+    [InlineData(UnitStatus.Freelancer)]
+    public void WhoIsBackInItsPhaseCounts(UnitStatus status)
+    {
+        var state = Draw([Foe(3, Sword) with { Status = status, StatusTurnsLeft = 1 }], ".....", "..0..", ".....");
+        var runner = new BattleRunner(TestData.Combat, TestData.Terrain, TestData.HolyBlood, [Sword], new Misses());
+
+        Assert.NotEmpty(ZoneOf(state));
+        Assert.Equal(UnitStatus.Healthy, runner.Execute(state.WithPhase(1, ChapterData.PlayerArmy), new EndPhaseOrder()).State.Units.Single().Status);
     }
 
     [Fact]

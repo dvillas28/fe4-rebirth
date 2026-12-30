@@ -15,7 +15,7 @@ public partial class DangerOverlay : Node2D
     // An action that shows nothing hides it only for a moment, which would flicker.
     private const float FadeSeconds = 0.12f;
 
-    // The shader tells them apart by how opaque they are.
+    // The shader tells them apart by their green.
     private static readonly Color InsideColor = new(0.62f, 0.12f, 0.85f, 0.2f);
     private static readonly Color EdgeColor = new(0.93f, 0.6f, 1, 0.95f);
 

@@ -24,7 +24,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 | Un cuadro sin la zona | 1,63 ms |
 | Un cuadro con la zona | 1,68 ms |
 
-El cálculo se hace una vez por acción, y no en cada cuadro. Después de las capturas finales, las rayas se hicieron un poco más opacas, para que se vean como en el prototipo.
+El cálculo se repite solo cuando cambia lo que se muestra: al elegir una unidad, al abrir su menú en otra casilla y después de cada acción. No se hace en cada cuadro. Después de las capturas finales, las rayas se hicieron un poco más opacas, para que se vean como en el prototipo. La revisión encontró que las rayas y el borde no se desvanecían a la par al esconder la zona. Corregido, y capturado con la opacidad al 100, 50 y 20 %.
 
 La parte automática `danger-zone` encontró que la zona seguía a la vista durante los combates y la fase enemiga. Corregido. Prueba con mouse, teclado y control: apagada, encender, esconder y mostrar, elegir, mover, cancelar, atacar y terminar el turno. También el castillo en sus dos vistas, tomar la guardia y arrastrar con la rueda. El turno siguiente, con sus números aleatorios, es igual con la zona y sin ella.
 

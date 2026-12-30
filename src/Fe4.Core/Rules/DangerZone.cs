@@ -23,7 +23,7 @@ public static class DangerZone
 
     /// <summary>
     /// Returns every tile that a unit can attack, also those that it can enter, which <see cref="MovementRange.CanAttack"/> leaves
-    /// out. None if it is asleep or has no weapon that it can use now.
+    /// out. None if its status does not let it act or it has no weapon that it can use now.
     /// </summary>
     public static IReadOnlySet<Tile> Of(BattleState state, int unitId, TerrainData terrain, HolyBloodData holyBlood)
     {
@@ -35,11 +35,21 @@ public static class DangerZone
     private static bool IsEnemy(BattleState state, BattleUnit unit) =>
         state.Armies[unit.Army].Relations[ChapterData.PlayerArmy] == Allegiance.Enemy;
 
+    /// <summary>
+    /// Whether its status lets a unit act once its phase begins. Most only count down when a turn begins, but those that give a
+    /// reward do it then too.
+    /// </summary>
+    private static bool CanActInItsPhase(BattleUnit unit) => unit.Status switch
+    {
+        UnitStatus.Sleep or UnitStatus.Captive => false,
+        UnitStatus.Cured or UnitStatus.Freelancer => unit.StatusTurnsLeft == 1,
+        _ => true,
+    };
+
     private static void AddAttacksOf(
         HashSet<Tile> zone, BattleState state, BattleUnit unit, TerrainData terrain, HolyBloodData holyBlood)
     {
-        // Both last until its phase is over, because they only count down when a turn begins.
-        if (unit.Status is UnitStatus.Sleep or UnitStatus.Captive)
+        if (!CanActInItsPhase(unit))
         {
             return;
         }
