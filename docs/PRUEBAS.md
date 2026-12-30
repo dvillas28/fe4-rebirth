@@ -20,7 +20,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Obtenido:** lo esperado.
 
 - El autor eligió el lugar del original, encendida, con la evasión de tierra, y que también se vea al elegir adónde mover.
-- 2115 comprobaciones de letras y valores con la ROM japonesa y 724 con la inglesa, 5 colores y 16 momentos con cada una, sin diferencias. Tampoco en los nombres en inglés.
+- 2115 comprobaciones de letras y valores con la ROM japonesa y 724 con la inglesa, 5 comprobaciones de colores y 15 momentos con cada una, sin diferencias. Tampoco en los nombres en inglés.
 - Las 226 capturas del mapa son idénticas a los archivos extraídos.
 - La pantalla que pide las ROMs tiene 0 píxeles distintos, y los ajustes y el archivo de la partida quedaron iguales. Con los datos nuevos se abre el título.
 - Las comprobaciones del juego encontraron que, con nombres en japonés, la ventana mide 2 unidades más de alto que en inglés. No cambia mientras se juega, porque los datos tienen un solo idioma.

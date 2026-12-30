@@ -4,7 +4,7 @@ También cubre los nombres de los castillos en inglés (DAN-140). Plan: [ventana
 
 ## Qué hace el original
 
-Comprobado en Mesen con las dos ROMs.
+`tools/compare_terrain_with_game.py` lo comprueba en Mesen con las dos ROMs, salvo cuatro cosas. Que se esconde durante un evento, que una aldea dice su terreno y de qué lado aparece se midieron aparte, en la revisión y solo con la ROM japonesa. Que se puede apagar se leyó en el desensamblado.
 
 - **Lugar:** 9 × 5 casillas de 8 píxeles, en la fila 1 y en la columna 2 o 21, del lado contrario al cursor.
 - **Contenido:** el nombre del terreno, y un escudo con la evasión de una unidad de tierra, también si es 0 %. Los picos, los acantilados y las murallas no la dicen. Un corazón marca la casilla central de un castillo y las capillas, donde se recupera HP.
@@ -24,6 +24,8 @@ Tomadas el 30 de diciembre de 2026, sobre un prototipo en el juego.
 | Opción | *Terrain window*, en *Options*, debajo de *Talk markers*. Encendida |
 | Evasión | Siempre la de tierra, como el original. A quien vuela le corresponde otra |
 | Nombres en inglés | Los de la traducción, sin cambios. Los más raros son *T. of Bragi*, *Stream* y *Bog* |
+
+**Otra diferencia:** mantener Y no la esconde. En el remake ese botón abre la ficha de la unidad, y para esconder la ventana está la opción.
 
 Se descartaron un lugar fijo arriba a la derecha, uno abajo junto a la unidad, y la evasión real de quien vuela.
 
