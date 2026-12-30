@@ -11,7 +11,7 @@ public partial class GameAudio : Node
 {
     private const string Required = """
         precombat chapter-intro cry-1 cry-2 cry-3 prologue allied victory verdane talk death abduction town-grannvale town-verdane game-over reinforcements arvis ending
-        text map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
+        text narration-text map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
         exp-start exp-tick stat-gain level-up obtained loss village-gold castle-taken transaction sortie walk march ride gallop flight
         hit ranged fatal no-damage dodge critical skill raid destroyed fire-launch fire-impact valflame-orb valflame-impact
         heal recover edain-event evans-event title title-intro-end title-name title-fade jugdral-history world-map
@@ -121,7 +121,7 @@ public partial class GameAudio : Node
 
     private string FileOf(string name) => Path.Combine(_folder, name + ".wav");
 
-    private AudioStreamWav Clip(string name)
+    internal AudioStreamWav Clip(string name)
     {
         if (!_clips.TryGetValue(name, out var clip))
         {
@@ -273,6 +273,9 @@ public partial class GameAudio : Node
 
     /// <summary>Plays the sound of a letter of a conversation, which cuts short that of the one before.</summary>
     internal void Letter() => Start(_letters, "text");
+
+    /// <summary>The same for the narrator, who has another one.</summary>
+    internal void NarrationLetter() => Start(_letters, "narration-text");
 
     /// <summary>Plays a jingle over the music, which is lower until it ends.</summary>
     internal void Jingle(string name)

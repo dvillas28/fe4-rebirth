@@ -37,6 +37,9 @@ public sealed class NarrationText(IReadOnlyList<DialogueCue> cues, int ticksPerL
     private int _character;
     private int _pause = StartTicks;
 
+    // Which lines have letters that Accept has just shown, which nobody has read.
+    private readonly bool[] _isNew = new bool[LineCount];
+
     // What is left of the scroll, and whether it empties the box.
     private int _scroll;
     private bool _isEmptying;
@@ -54,7 +57,10 @@ public sealed class NarrationText(IReadOnlyList<DialogueCue> cues, int ticksPerL
     /// <summary>Whether a letter came in the last frame. As in the conversations, the spaces are heard too.</summary>
     public bool IsLetterHeard { get; private set; }
 
-    /// <summary>Goes on if it was waiting. If not, it shows at once all that comes before the next wait, as the conversations do.</summary>
+    /// <summary>
+    /// Goes on if it was waiting. If not, it shows at once all that comes before the next wait, as the conversations do. If that does not fit in
+    /// the box, it shows what fits, and the rest comes when it would have come without this, or at once if it is asked for again.
+    /// </summary>
     public void Accept()
     {
         if (IsWaiting)
@@ -63,13 +69,30 @@ public sealed class NarrationText(IReadOnlyList<DialogueCue> cues, int ticksPerL
             return;
         }
 
+        Array.Clear(_isNew);
+        var saved = _pause;
         while (!IsWaiting && !IsOver)
         {
+            if (LosesNewLetters())
+            {
+                _pause = saved;
+                return;
+            }
+
             Step();
+            saved += _pause;
         }
 
         _pause = 0;
     }
+
+    /// <summary>Whether what comes next takes away a line that nobody has had time to read.</summary>
+    private bool LosesNewLetters() => _scroll == 0 && _next < cues.Count && cues[_next] is DialogueCommand command && command.Action switch
+    {
+        DialogueAction.NewLine => _line == LineCount - 1 && _isNew[0],
+        DialogueAction.Scroll or DialogueAction.Clear => _isNew.Contains(true),
+        _ => false,
+    };
 
     /// <summary>Lets one frame of the original pass.</summary>
     public void Tick()
@@ -115,6 +138,7 @@ public sealed class NarrationText(IReadOnlyList<DialogueCue> cues, int ticksPerL
         {
             case DialogueText text:
                 _lines[_line].Append(text.Text[_character++]);
+                _isNew[_line] = true;
                 IsLetterHeard = true;
                 _pause = ticksPerLetter;
                 if (_character < text.Text.Length)
@@ -187,6 +211,7 @@ public sealed class NarrationText(IReadOnlyList<DialogueCue> cues, int ticksPerL
         Scrolled = 0;
         var first = _lines[0].Clear();
         (_lines[0], _lines[1]) = (_lines[1], first);
+        (_isNew[0], _isNew[1]) = (_isNew[1], false);
     }
 
     private void Clear()
@@ -196,6 +221,7 @@ public sealed class NarrationText(IReadOnlyList<DialogueCue> cues, int ticksPerL
             line.Clear();
         }
 
+        Array.Clear(_isNew);
         (_line, Scrolled) = (0, 0);
     }
 }

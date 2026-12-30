@@ -19,7 +19,7 @@ public partial class CaptureOpening : Node
     private const int NarrationEach = 41;
     private const int NarrationEachInOthers = 401;
 
-    private static readonly Vector2I[] OtherWindows = [new(1680, 720), new(640, 360), new(1511, 647), new(1024, 768)];
+    private static readonly Vector2I[] OtherWindows = [new(1680, 720), new(640, 360), new(1511, 647), new(1024, 768), new(1366, 768), new(1280, 350)];
 
     private readonly List<object> _pictures = [];
     private string _folder = "";

@@ -116,7 +116,7 @@ def compare(root, output, reference=None):
         ("ending", 0xCE, 0x21E, [0xF9, 0xDC, 0x12E, 0xE0, 0xDE, 0xEA, 0xE3]),
     ]
     effects = {
-        "text": 1,
+        "text": 1, "narration-text": 2,
         "map-cursor": 5, "menu-cursor": 6, "confirm": 8, "cancel": 33,
         "menu-switch": 0x07, "menu-open": 0x09, "accept": 0x0A, "save-write": 0x0E,
         "status-down": 0x11, "status-up": 0x12, "invalid": 0x22,

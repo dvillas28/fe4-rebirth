@@ -143,15 +143,19 @@ class Letters:
 
     def compare(self, number, picture, text):
         """The original does not send the last column of a line if it is the first one of a tile, and it only has the edge of a letter."""
-        left, top, *_ = text
+        left, top, right, _ = text
         compared = 0
         for i, line in enumerate(self.texts.pop(0)):
             pixels, end = self.line(line)
-            for (x, y), color in pixels.items():
-                actual = picture.getpixel((left + x, top + i * self.size + y))
-                if actual != self.colors[color] and not (x == end and x % 8 == 0 and color == 3):
-                    sys.exit(f"Frame {number}: the text has {actual} at ({x}, {y}) of the line {i} instead of {self.colors[color]}.")
-                compared += 1
+            for y in range(self.size):
+                # Also where there are no letters, so that none of their pixels can be missing from the extracted ones.
+                for x in range(right - left):
+                    color, actual = pixels.get((x, y), 0), picture.getpixel((left + x, top + i * self.size + y))
+                    if not color and actual in self.colors[1:]:
+                        sys.exit(f"Frame {number}: the text has {actual} at ({x}, {y}) of the line {i}, where the extracted letters have nothing.")
+                    if color and actual != self.colors[color] and not (x == end and x % 8 == 0 and color == 3):
+                        sys.exit(f"Frame {number}: the text has {actual} at ({x}, {y}) of the line {i} instead of {self.colors[color]}.")
+            compared += len(pixels)
         return compared
 
 

@@ -9,15 +9,21 @@ Aprobó una muestra dentro del juego, en inglés y en japonés, en 16:9, 21:9 y 
 1. El mapa llena el ancho de la ventana y conserva la altura del original. Las regiones se ven como las trae el original.
 2. La caja y la letra son las del original, como en la historia.
 3. Se ve toda la pantalla del original, con píxeles del mismo tamaño que en el resto del juego. Si no cabe, se achican.
-4. Pulsar mientras se escribe completa el texto, como en los diálogos del juego. **Es distinto del original**, donde A y B no hacen nada hasta que aparece la flecha.
+4. Pulsar mientras se escribe completa el texto, como en los diálogos del juego. **Es distinto del original**, donde A y B no hacen nada hasta que aparece la flecha. Ver abajo qué pasa si no cabe.
 5. La velocidad del texto de *Options* no se aplica, como en el original: siempre son 3 cuadros por letra.
 6. Se salta como la historia y la tarjeta: *Skip*, M, F, Start o Back.
 
 **Por qué las regiones no se completan.** DAN-142 advertía que su dibujo está cortado en los bordes de la pantalla. A la altura original, solo importan los cortes de los lados, y ahí a Agustria, a Grannvale y a Verdane les faltan unos pocos píxeles del borde derecho. El corte grande está arriba y abajo, y no se ve.
 
+**Si lo que falta no cabe en la caja.** En inglés, dos veces hay más de dos líneas antes de la flecha. Completarlas de una vez borraría una línea que nadie alcanzó a leer. Por eso se completa solo lo que cabe, y lo demás sigue cuando habría llegado sin pulsar, o al pulsar otra vez.
+
 ## El sonido 225
 
 El ticket pedía extraerlo, pero no es un sonido. Es la orden `$E1` del controlador, que baja la música en 64 cuadros. El guion la manda con `$12`, que llega a `rlSendSoundCommand` (`engine/events/commands/presentation.asm`), y [DAN-115](2026-12-26-reproduccion.md) ya la había medido. El juego hace el mismo fundido, y no hay nada que extraer. Otro valor es un error al abrir.
+
+## El sonido de cada letra
+
+El narrador no suena como los diálogos. `rlInitWorldMapDialogueSlot` (`$8B91F6`) pide el segundo sonido de los textos, y `rsDialoguePlayTextSound` (`$9189B4`) lo toca con la orden 2. Los diálogos usan la 1. Se extrae como `narration-text.wav`, y si la ROM pide otro, la extracción se detiene.
 
 ## Qué hace el original y qué se hizo
 
@@ -27,6 +33,7 @@ El ticket pedía extraerlo, pero no es un sonido. Es la orden `$E1` del controla
 | Queda en negro 75 cuadros antes del mapa, o 76 con la inglesa | 75. Antes de la tarjeta siguen siendo 21 |
 | Al final, la música baja en 64 cuadros mientras la pantalla se oscurece, y la tarjeta la corta | Igual |
 | Start salta todo. La música no baja: sigue hasta la tarjeta | Igual |
+| El mapa se detiene un cuadro después del primer píxel de cada movimiento | Igual |
 | Al cargar un retrato, un marcador o una región se demora uno o dos cuadros | No se demora |
 | Si se avanza muy rápido, la sombra de un marcador puede heredar los pasos de la anterior | Cada sombra empieza de cero |
 | No envía la última columna de una línea en inglés si cae justo al empezar un cuadro de 8 píxeles. Se pierden hasta 5 píxeles del contorno | Se ve entera |

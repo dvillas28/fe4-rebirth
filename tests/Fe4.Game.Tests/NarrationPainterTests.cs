@@ -47,13 +47,19 @@ public sealed class NarrationPainterTests
     }
 
     [Fact]
-    public void TheMapEndsInMoreOfTheSame()
+    public void BeyondTheMapThereIsPlainPaperWithItsLines()
     {
+        // The map has something else at both ends, but for its corner.
+        var map = Picture(512, 256, (x, y) => y > 0 && x is < 8 or >= 504 ? (12, 13, 14) : (30, 28, 26));
         var narration = Bright(new PlaceCamera(0, 0), new Pause(20), new WaitForScene(), new FadeOutWorldMap());
         Run(narration, 5);
-        Paint(narration);
+        Paint(narration, map);
 
-        Assert.Equal((30, 28, 26), At(-3, 80));
+        Assert.Equal([(21, 23, 25), (30, 28, 26), (30, 28, 26), (30, 28, 26), (3, 8, 13), (12, 13, 14)], Enumerable.Range(-4, 6).Select(x => At(x, 80)));
+
+        narration.Map.Place(512 - ScreenData.Width, 0);
+        Paint(narration, map);
+        Assert.Equal([(12, 13, 14), (21, 23, 25), (30, 28, 26)], Enumerable.Range(255, 3).Select(x => At(x, 80)));
     }
 
     [Fact]
@@ -122,7 +128,7 @@ public sealed class NarrationPainterTests
         Assert.Throws<InvalidDataException>(() => new NarrationLetters(new LetterSheet("letters", "a", [1], []), Picture(16, 16, (_, _) => (1, 2, 3)), Data.Box.Text));
     }
 
-    private void Paint(NarrationTimeline narration)
+    private void Paint(NarrationTimeline narration, ConsolePicture? map = null)
     {
         var others = new Dictionary<string, ConsolePicture>
         {
@@ -137,7 +143,7 @@ public sealed class NarrationPainterTests
             ["dark"] = Picture(1, 1, (_, _) => (9, 9, 9)),
         };
         var portraits = new[] { 5, 6 }.ToDictionary(id => id, id => Picture(80, 1, (x, _) => x < 48 ? (id, id, id) : (31, 31, 31)));
-        new NarrationPainter(Data, new NarrationPictures(Picture(512, 256, (_, _) => (30, 28, 26)), others, portraits, Letters())).Paint(_screen, Width, narration);
+        new NarrationPainter(Data, new NarrationPictures(map ?? Picture(512, 256, (_, _) => (30, 28, 26)), others, portraits, Letters())).Paint(_screen, Width, narration);
     }
 
     // A column of soft pixels and one of stroke, three pixels away from it, and for the other letter, one of stroke in its first pixel.

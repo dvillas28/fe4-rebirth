@@ -23,6 +23,9 @@ public partial class InputCheck
         {
             var narration = await OpenNarration();
             await UntilNarrationSays(narration, "At the h");
+            Check(
+                Screens.Sound.Letters is { Playing: true, Stream: { } sound } && sound == Screens.Sound.Clip("narration-text"),
+                "The letters of the narrator do not have their sound");
             await Tap(input);
             var text = narration.Timeline.Text!;
             Check(

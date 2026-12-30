@@ -87,12 +87,12 @@ public sealed class NarrationTextTests
     [Fact]
     public void ThePlayerCanSeeAtOnceWhatComesBeforeTheNextWait()
     {
-        var text = Open(new DialogueText("abc"), NewLine, new HideMarker(1), new DialogueText("d"), NewLine, new DialogueText("e"), Wait, Scroll, new DialogueText("f"), Wait);
+        var text = Open(new DialogueText("abc"), NewLine, new HideMarker(1), new DialogueText("d"), Wait, Scroll, new DialogueText("f"), Wait);
         Run(text, 5);
 
         text.Accept();
         Assert.True(text.IsWaiting);
-        AssertShows(text, ["d", "e"], 0);
+        AssertShows(text, ["abc", "d"], 0);
         Assert.Equal([new HideMarker(1)], _onMap);
         // Nobody hears it.
         text.Tick();
@@ -109,6 +109,60 @@ public sealed class NarrationTextTests
         text.Accept();
         text.Accept();
         Assert.True(text.IsOver);
+    }
+
+    [Fact]
+    public void WhatHasJustBeenShownDoesNotGoAwayBeforeItsTime()
+    {
+        DialogueCue[] cues = [new DialogueText("abc"), NewLine, new DialogueText("def"), NewLine, new DialogueText("ghi"), NewLine, new DialogueText("j"), Wait];
+        var (slow, text) = (Open(cues), Open(cues));
+        Run(slow, 5);
+        Run(text, 5);
+
+        text.Accept();
+        Assert.False(text.IsWaiting);
+        AssertShows(text, ["abc", "def"], 0);
+
+        // The rest comes as if nothing had been pressed.
+        while (slow.Scrolled == 0)
+        {
+            AssertShows(text, ["abc", "def"], 0);
+            slow.Tick();
+            text.Tick();
+        }
+
+        while (!slow.IsWaiting)
+        {
+            AssertShows(text, [.. slow.Lines], slow.Scrolled);
+            slow.Tick();
+            text.Tick();
+        }
+
+        Assert.True(text.IsWaiting);
+    }
+
+    [Fact]
+    public void AskingAgainShowsTheRestOfWhatDidNotFit()
+    {
+        var text = Open(new DialogueText("abc"), NewLine, new DialogueText("def"), NewLine, new DialogueText("ghi"), NewLine, new DialogueText("j"), Wait);
+        Run(text, 5);
+
+        text.Accept();
+        text.Accept();
+        Assert.True(text.IsWaiting);
+        AssertShows(text, ["ghi", "j"], 0);
+    }
+
+    [Fact]
+    public void WhatWasAlreadyReadCanGoAwayAtOnce()
+    {
+        var text = Open(new DialogueText("a"), NewLine, new DialogueText("bcd"), NewLine, new DialogueText("e"), Wait);
+        Run(text, 17);
+        Assert.Equal(["a", "b"], text.Lines);
+
+        text.Accept();
+        Assert.True(text.IsWaiting);
+        AssertShows(text, ["bcd", "e"], 0);
     }
 
     [Fact]

@@ -74,8 +74,8 @@ public partial class NarrationScreen : OpeningScreen
     {
         DrawRect(new Rect2(Vector2.Zero, Size), Colors.Black);
         var grid = Grid();
-        // One column more at each side than those that are seen whole.
-        var side = Math.Max(0, Mathf.CeilToInt((grid.Size.X - ScreenData.Width) / 2));
+        // Enough at each side even if the window ends in the middle of a pixel, and the original's screen starts in a whole one.
+        var side = Mathf.CeilToInt((grid.Size.X - ScreenData.Width) / 2) + 1;
         var size = new Vector2I(ScreenData.Width + 2 * side, ScreenData.Height);
         var place = ((grid.Size - new Vector2(ScreenData.Width, ScreenData.Height)) / 2).Floor() - new Vector2(side, 0);
         DrawPainted(grid, size, place, pixels => _painter.Paint(pixels, size.X, _timeline));
@@ -95,7 +95,7 @@ public partial class NarrationScreen : OpeningScreen
         _timeline.Tick();
         if (_timeline.IsLetterHeard)
         {
-            this.Audio()?.Letter();
+            this.Audio()?.NarrationLetter();
         }
 
         if (_timeline.HasFadedMusic)

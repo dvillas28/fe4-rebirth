@@ -20,6 +20,7 @@ public sealed class NarrationPainter(WorldMapData data, NarrationPictures pictur
 
     // The map with its lines, which always go together, and where what lights up is seen: where there is no line.
     private readonly byte[] _paper = PaperOf(pictures.Map, pictures.Others[data.Lines]);
+    private readonly byte[] _beyond = PaperOf(PlainOf(pictures.Map, pictures.Others[data.Lines].Width), pictures.Others[data.Lines]);
     private readonly bool[] _canLight = LightOf(pictures.Map, pictures.Others[data.Lines]);
     private readonly ConsolePicture _box = pictures.Others[data.Box.Picture];
     private readonly byte[] _line = new byte[NarrationLetters.LineWidth * LetterSheet.Size];
@@ -71,6 +72,14 @@ public sealed class NarrationPainter(WorldMapData data, NarrationPictures pictur
         }
     }
 
+    /// <summary>The plain paper around the map, which its corner has.</summary>
+    private static ConsolePicture PlainOf(ConsolePicture map, int width)
+    {
+        var corner = map.At(0, 0);
+        byte[] color = [(byte)(corner[0] << 3), (byte)(corner[1] << 3), (byte)(corner[2] << 3), byte.MaxValue];
+        return new ConsolePicture(width, [.. Enumerable.Repeat(color, width * map.Height).SelectMany(channels => channels)]);
+    }
+
     private static byte[] PaperOf(ConsolePicture map, ConsolePicture lines)
     {
         var paper = new byte[map.Width * map.Height * Colors];
@@ -105,22 +114,23 @@ public sealed class NarrationPainter(WorldMapData data, NarrationPictures pictur
     private void PaintMap(WorldMapStage stage)
     {
         var (width, height) = (pictures.Map.Width, pictures.Map.Height);
-        var left = stage.Camera.X - _margin;
-        // Beyond its ends there would only be more of the same plain paper, with its lines.
+        var (left, plain) = (stage.Camera.X - _margin, pictures.Others[data.Lines].Width);
         var (before, after) = (Math.Clamp(-left, 0, _width), Math.Clamp(left + _width - width, 0, _width));
         for (var y = data.View.Top; y < End; y++)
         {
-            var paper = _paper.AsSpan(Around(stage.Camera.Y + y, height) * width * Colors, width * Colors);
+            var line = Around(stage.Camera.Y + y, height);
+            var paper = _paper.AsSpan(line * width * Colors, width * Colors);
+            var beyond = _beyond.AsSpan(line * plain * Colors, plain * Colors);
             var row = _colors.AsSpan(y * _width * Colors, _width * Colors);
             paper.Slice((left + before) * Colors, (_width - before - after) * Colors).CopyTo(row[(before * Colors)..]);
             for (var x = 0; x < before; x++)
             {
-                paper.Slice(Around(left + x, width) * Colors, Colors).CopyTo(row[(x * Colors)..]);
+                beyond.Slice(Around(left + x, plain) * Colors, Colors).CopyTo(row[(x * Colors)..]);
             }
 
             for (var x = _width - after; x < _width; x++)
             {
-                paper.Slice(Around(left + x, width) * Colors, Colors).CopyTo(row[(x * Colors)..]);
+                beyond.Slice(Around(left + x, plain) * Colors, Colors).CopyTo(row[(x * Colors)..]);
             }
         }
 

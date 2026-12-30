@@ -13,6 +13,9 @@ public sealed class WorldMapStage(WorldMapData data)
     private readonly int[] _shadow = new int[WorldMapData.MostOfChannel + 1];
     private (int X, int Y) _target;
 
+    // How many frames ago the map was told to move.
+    private int _moving;
+
     private int _lightStep;
     private int _lightWay;
     private int _shadowStep;
@@ -48,7 +51,7 @@ public sealed class WorldMapStage(WorldMapData data)
 
     public void Place(int x, int y) => (Camera, _target) = ((x, y), (x, y));
 
-    public void Scroll(int x, int y) => _target = (x, y);
+    public void Scroll(int x, int y) => (_target, _moving) = ((x, y), 0);
 
     public void Light(MapRegion region) => (Region, Shadow, _lightStep, _lightWay, RegionLevel) = (region, null, 0, 1, data.Light.Levels[0]);
 
@@ -109,6 +112,12 @@ public sealed class WorldMapStage(WorldMapData data)
 
     private void Move()
     {
+        // The original stops for a frame after the first step.
+        if (_moving++ == 1)
+        {
+            return;
+        }
+
         Camera = (Closer(Camera.X, _target.X), Closer(Camera.Y, _target.Y));
 
         int Closer(int from, int to) => from + Math.Clamp(to - from, -data.View.ScrollStep, data.View.ScrollStep);

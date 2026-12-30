@@ -30,7 +30,8 @@ public sealed class NarrationTimelineTests
             new PlaceCamera(0, 0), new ScrollWorldMap(20, 10), new WaitForScene(), Say(new DialogueText("a")), new WaitForScene(), new ClearNarration(), new WaitForScene(),
             new ScrollWorldMap(0, 10), new FadeOutWorldMap());
 
-        Assert.Equal(22, TicksUntil(narration, () => narration.Text is not null));
+        // One of them is the stop after the first step.
+        Assert.Equal(23, TicksUntil(narration, () => narration.Text is not null));
         // Five for it to start, and three for the letter. The next two steps come one by one.
         Assert.Equal(8, TicksUntil(narration, () => narration.Text!.IsOver));
         Assert.Equal(1, TicksUntil(narration, () => narration.Text is null));

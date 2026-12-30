@@ -39,7 +39,7 @@ STILL = 13
 
 # What the game has to capture. If it leaves something out, nothing would be proved about it.
 LANGUAGES = ("english", "japanese")
-WINDOW, OTHER_WINDOWS = (1280, 720), ((1680, 720), (640, 360), (1511, 647), (1024, 768))
+WINDOW, OTHER_WINDOWS = (1280, 720), ((1680, 720), (640, 360), (1511, 647), (1024, 768), (1366, 768), (1280, 350))
 HISTORY, CARD = range(0, 1901, 13), range(448)
 OTHER_HISTORY, OTHER_CARD = (16, 500, 1800), (20, 60, 250)
 # How many pictures of the narration there have to be, at least, in each language and size, and what has to be seen in them.
@@ -247,7 +247,7 @@ def check(folder):
             if across < WIDTH or down < HEIGHT:
                 sys.exit(f"The narration does not fit in {width}x{height} with pixels of {scale}.")
             # It goes from side to side, where the window can end in the middle of a pixel.
-            screen, around, top = narration.draw(shot, WIDTH + 2 * math.ceil((across - WIDTH) / 2)), (0, 0, 0), int((down - HEIGHT) // 2) * scale
+            screen, around, top = narration.draw(shot, WIDTH + 2 * math.ceil((across - WIDTH) / 2) + 2), (0, 0, 0), int((down - HEIGHT) // 2) * scale
         else:
             screen, around = expected.card(shot["language"], shot["tick"])
             top = int((down - HEIGHT) // 2) * scale

@@ -9,23 +9,27 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 **Pasos**
 
 1. Con una escena temporal, capturar en el juego la narración en 1280 × 720, 1680 × 720 y 640 × 360, con las variantes por decidir, y dos secuencias animadas. Mostrárselas al autor.
-2. `python3 tools/compare_world_map_with_game.py`, con las dos ROMs: la letra extraída, armada en líneas, es la que se ve en Mesen cada vez que el texto espera.
+2. `python3 tools/compare_world_map_with_game.py`, con las dos ROMs: la letra extraída, armada en líneas, es la que se ve en Mesen cada vez que el texto espera, sin píxeles de más ni de menos. Repetirla sin un píxel de una letra: tiene que fallar.
 3. `python3 tools/compare_world_map_with_disassembly.py`: las letras, sus anchos y las parejas que se acercan.
 4. Con dos programas temporales que usan el código del juego y la captura de Mesen del paso 2, con las dos ROMs:
-   - avanzar la narración pulsando cuando se pulsó en el original, y comparar en qué cuadro sale cada letra y cada espera;
-   - dar a `WorldMapStage` cada orden en el cuadro en que corrió, pintar con `NarrationPainter` y comparar cada píxel del mapa.
+   - avanzar la narración pulsando cuando se pulsó en el original, y comparar en qué cuadro sale cada letra y cada espera, y dónde está el mapa en cada cuadro de sus movimientos;
+   - dar a `WorldMapStage` cada orden en el cuadro en que corrió, poner el mapa donde estaba en el original, pintar con `NarrationPainter` y comparar cada píxel.
 5. `python3 tools/check_opening_view.py`: lo que dibuja el juego es lo que se arma con los datos extraídos.
 6. Con un script temporal de Mesen, medir cuándo suena la primera nota de la canción.
 7. Exportar el juego para Linux y abrirlo con una carpeta de usuario propia, con datos de la versión 11, un archivo de partida y ajustes. Comparar su pantalla con `tools/rom_screen.png`. Después, abrirlo con los datos nuevos.
+8. Con otro programa temporal y los textos extraídos, completar cada tramo en su primera letra y anotar qué líneas se llegan a ver enteras.
+9. `python3 tools/compare_audio_with_disassembly.py`: el sonido de cada letra.
 
-**Esperado:** el autor elige. Ninguna diferencia en los pasos 2, 3 y 5. En el 4, solo lo que la consola tarda en cargar. El juego exportado pide las ROMs, y con los datos nuevos abre el título. La partida y los ajustes no cambian.
+**Esperado:** el autor elige. Ninguna diferencia en los pasos 2, 3, 5 y 9, y ninguna línea perdida en el 8. En el 4, solo lo que la consola tarda en cargar. El juego exportado pide las ROMs, y con los datos nuevos abre el título. La partida y los ajustes no cambian.
 
 **Obtenido:** el autor aprobó el mapa a todo el ancho, la letra original, ver toda la pantalla y que pulsar complete el texto.
 
 - **Letra:** 61 233 píxeles en japonés y 87 974 en inglés, en las 85 esperas. La única diferencia es la que se tolera: el contorno que la consola no envía al final de ocho líneas en inglés.
-- **Tiempos:** las 932 letras en japonés y las 2276 en inglés salen en el mismo orden y a la misma distancia, salvo uno o dos cuadros de carga en 26 lugares de cada una.
+- **Tiempos:** las 932 letras en japonés y las 2276 en inglés salen en el mismo orden y a la misma distancia, salvo uno o dos cuadros en 29 lugares de cada una, casi siempre porque el original está cargando algo. Los cinco movimientos del mapa pasan por los mismos lugares en los mismos cuadros.
 - **Mapa:** 6386 cuadros en japonés y 11 444 en inglés. En 6281 y 11 366, todo es igual al cuadro siguiente del original. En 99 y 74, una parte llega uno o dos cuadros más tarde que otra, porque la consola las prepara por separado. Quedan 6 y 4 cuadros con un retraso mayor en alguna parte, de 24 a 1257 píxeles, siempre al aparecer o desaparecer un marcador o un retrato.
-- **En el juego:** 1864 capturas sin diferencias, 626 de ellas de la narración.
+- **Completar el texto:** en 2 de las 44 esperas en inglés no cabe todo de una vez, y en japonés cabe siempre. No se pierde ninguna línea.
+- **Sonido de la letra:** igual al del desensamblado, 2678 muestras.
+- **En el juego:** 1978 capturas sin diferencias, en siete tamaños de ventana.
 - **Canción:** la primera nota suena unos 10 cuadros después de que el mapa empieza a aparecer. En el juego son 9.
 - **Exportado:** con los datos de la versión 11, la pantalla que pide las ROMs tiene 0 píxeles distintos. Con los nuevos, abre el título. La partida y los ajustes no cambiaron.
 

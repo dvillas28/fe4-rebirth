@@ -24,6 +24,10 @@ public sealed class AudioExtractor(Rom rom)
     // The instructions that play them.
     private static readonly (int Address, int Command)[] TitleSounds = [(0x9BFBB0, TitleWeapons), (0x9BFBB8, TitleName)];
 
+    // Each letter of the narrator. The narration asks for the second sound of the texts, and this plays it.
+    private const int NarrationText = 2;
+    private static readonly int[] NarrationTextSounds = [0x8B9202, 0x9189F1];
+
     private readonly byte[] _state = new byte[0x10200];
     private readonly List<byte> _uploads = [];
 
@@ -33,6 +37,7 @@ public sealed class AudioExtractor(Rom rom)
 
     public void Save(string folder)
     {
+        CheckNarrationText();
         Directory.CreateDirectory(folder);
         // Periods in stereo frames measured at the SPC pattern pointer ($24).
         foreach (var (id, name, period) in new[]
@@ -73,7 +78,7 @@ public sealed class AudioExtractor(Rom rom)
 
                 foreach (var (effect, command) in new[]
                 {
-                    ("text", 1), ("map-cursor", 5), ("menu-cursor", 6), ("menu-switch", 7), ("confirm", 8),
+                    ("text", 1), ("narration-text", NarrationText), ("map-cursor", 5), ("menu-cursor", 6), ("menu-switch", 7), ("confirm", 8),
                     ("menu-open", 9), ("accept", 10), ("save-write", 0x0E),
                     ("status-down", 0x11), ("status-up", 0x12),
                     ("minimap-open", 0x19), ("minimap-close", 0x1D),
@@ -126,19 +131,33 @@ public sealed class AudioExtractor(Rom rom)
             SaveClip(folder, name, StartTitleSong, blocks, period, introSeconds);
             if (id == 2)
             {
-                const byte loadA = 0xA9;
                 foreach (var (address, command) in TitleSounds)
                 {
-                    if (rom.Byte(address) != loadA || rom.Word(address + 1) != (command & 0xFFFF))
-                    {
-                        throw Invalid(address);
-                    }
+                    CheckSound(address, command & 0xFFFF);
                 }
 
                 // These use what this song brings.
                 SaveClip(folder, "title-weapons", TitleWeapons, blocks, 0, 0);
                 SaveClip(folder, "title-name", TitleName, blocks, 0, 0);
             }
+        }
+    }
+
+    /// <summary>Makes sure that the narrator has the sound that <see cref="Save"/> takes.</summary>
+    public void CheckNarrationText()
+    {
+        foreach (var address in NarrationTextSounds)
+        {
+            CheckSound(address, NarrationText);
+        }
+    }
+
+    private void CheckSound(int address, int command)
+    {
+        const byte loadA = 0xA9;
+        if (rom.Byte(address) != loadA || rom.Word(address + 1) != command)
+        {
+            throw Invalid(address);
         }
     }
 

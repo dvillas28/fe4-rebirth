@@ -48,6 +48,9 @@ public sealed class WorldMapDataTests : IDisposable
         { "box", Example with { Box = Example.Box with { LetterTicks = 0 } } },
         { "box", Example with { Box = Example.Box with { Next = Example.Box.Next with { DarkTicks = 32 } } } },
         { "box", Example with { Box = Example.Box with { Next = Example.Box.Next with { Bright = "other" } } } },
+        { "color", Example with { Box = Example.Box with { Text = Example.Box.Text with { Soft = "#zzzzzz" } } } },
+        { "color", Example with { Box = Example.Box with { Text = Example.Box.Text with { Stroke = "#fff" } } } },
+        { "color", Example with { Box = Example.Box with { Text = Example.Box.Text with { Outline = "" } } } },
     };
 
     public void Dispose() => _folder.Delete(recursive: true);

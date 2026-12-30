@@ -15,7 +15,8 @@ public sealed class WorldMapStageTests
         Assert.False(_stage.IsMoving);
         _stage.Scroll(104, 98);
 
-        Assert.Equal([(101, 99), (102, 98), (103, 98), (104, 98), (104, 98)], Each(5, () => _stage.Camera));
+        // It stops for a frame after the first step, as in the captures of the original.
+        Assert.Equal([(101, 99), (101, 99), (102, 98), (103, 98), (104, 98), (104, 98)], Each(6, () => _stage.Camera));
         Assert.False(_stage.IsMoving);
     }
 
