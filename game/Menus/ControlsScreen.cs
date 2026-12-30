@@ -37,6 +37,7 @@ public partial class ControlsScreen : GameWindow
                 new("Move the cursor faster", "—", "Hold Shift", "Hold X", "cursor_fast"),
                 new("Move the camera", "Drag, or go to the edge", "W, A, S and D", "Right stick", "camera_up", "camera_left", "camera_down", "camera_right", "camera_drag"),
                 new("Zoom in and out", "Wheel", "+ and -", "RT and LT", "zoom_in", "zoom_out"),
+                new("Show or hide the danger zone", "Click the wheel", "F", "Back", "danger_zone"),
             ]),
         new(
             "Attacking",

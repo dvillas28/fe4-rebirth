@@ -1,0 +1,111 @@
+using Fe4.Core.Battle;
+using Fe4.Core.Data;
+
+namespace Fe4.Core.Rules;
+
+/// <summary>Where the enemies of the player can attack in their next phase. The original only shows the range of one unit at a time.</summary>
+public static class DangerZone
+{
+    /// <summary>
+    /// Returns every tile that some enemy can attack from where the units are now. It does not look at what the enemies plan, which
+    /// the player cannot know, so some of them may not come. Units that another army has as neutral or allied do not count.
+    /// </summary>
+    public static IReadOnlySet<Tile> Of(BattleState state, TerrainData terrain, HolyBloodData holyBlood)
+    {
+        var zone = new HashSet<Tile>();
+        foreach (var unit in state.Units.Where(unit => IsEnemy(state, unit)))
+        {
+            AddAttacksOf(zone, state, unit, terrain, holyBlood);
+        }
+
+        return zone;
+    }
+
+    /// <summary>
+    /// Returns every tile that a unit can attack, also those that it can enter, which <see cref="MovementRange.CanAttack"/> leaves
+    /// out. None if it is asleep or has no weapon that it can use now.
+    /// </summary>
+    public static IReadOnlySet<Tile> Of(BattleState state, int unitId, TerrainData terrain, HolyBloodData holyBlood)
+    {
+        var zone = new HashSet<Tile>();
+        AddAttacksOf(zone, state, state.Unit(unitId), terrain, holyBlood);
+        return zone;
+    }
+
+    private static bool IsEnemy(BattleState state, BattleUnit unit) =>
+        state.Armies[unit.Army].Relations[ChapterData.PlayerArmy] == Allegiance.Enemy;
+
+    private static void AddAttacksOf(
+        HashSet<Tile> zone, BattleState state, BattleUnit unit, TerrainData terrain, HolyBloodData holyBlood)
+    {
+        // Both last until its phase is over, because they only count down when a turn begins.
+        if (unit.Status is UnitStatus.Sleep or UnitStatus.Captive)
+        {
+            return;
+        }
+
+        WeaponData[] weapons =
+        [
+            .. unit.Inventory
+                .Where(carried => carried.Item.EquipmentType == EquipmentType.Weapon && Equipment.IsUseful(unit, carried.Item, holyBlood))
+                .Select(carried => carried.Item.Weapon!),
+        ];
+        if (weapons.Length == 0)
+        {
+            return;
+        }
+
+        var isGuarding = state.IsGuarding(unit);
+        var range = isGuarding
+            ? MovementRange.InPlace(state, unit.Id, holyBlood)
+            : MovementRange.Of(state, unit.Id, terrain, holyBlood);
+        var offsets = OffsetsOf(weapons);
+        foreach (var stop in range.Stops)
+        {
+            foreach (var (x, y) in offsets)
+            {
+                var target = new Tile(stop.X + x, stop.Y + y);
+                if (!MovementRange.IsEdge(state.Map, target))
+                {
+                    zone.Add(target);
+                }
+            }
+        }
+
+        // Between a castle and its gate, a weapon that reaches one tile is enough.
+        if (!weapons.Any(weapon => weapon.MinRange == 1))
+        {
+            return;
+        }
+
+        if (isGuarding)
+        {
+            zone.Add(unit.Position with { Y = unit.Position.Y + BattleState.GateDistance });
+        }
+
+        foreach (var castle in state.Locations.Where(place => place.Kind == LocationKind.Castle && IsOfFoe(place)))
+        {
+            if (range.CanStopAt(BattleState.EntranceOf(castle)))
+            {
+                zone.Add(new Tile(castle.X, castle.Y));
+            }
+        }
+
+        bool IsOfFoe(LocationData castle) => state.CastleOwners.TryGetValue(castle.Id, out var owner)
+            && state.Armies[unit.Army].Relations[owner] == Allegiance.Enemy;
+    }
+
+    /// <summary>Returns how far from the unit is each tile that some of the weapons reach.</summary>
+    private static (int X, int Y)[] OffsetsOf(WeaponData[] weapons)
+    {
+        var farthest = weapons.Max(weapon => weapon.MaxRange);
+        return
+        [
+            .. from y in Enumerable.Range(-farthest, 2 * farthest + 1)
+               from x in Enumerable.Range(-farthest, 2 * farthest + 1)
+               let distance = Math.Abs(x) + Math.Abs(y)
+               where weapons.Any(weapon => distance >= weapon.MinRange && distance <= weapon.MaxRange)
+               select (x, y),
+        ];
+    }
+}
