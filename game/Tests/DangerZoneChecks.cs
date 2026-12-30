@@ -183,6 +183,11 @@ public partial class InputCheck
         var foe = state.UnitAt(TileOf(Barbarian))!;
         Restart(state.WithUnits(state.Units.Where(unit => unit.Id != ArdenId).Select(unit => unit.Id == foe.Id ? unit with { Position = new Tile(59, 13) } : unit)));
         await keyboard.Choose(NoishStart);
+        // Here it does matter that who is chosen no longer closes the way.
+        var near = _map.Battle.State;
+        var without = near.WithUnits(near.Units.Where(unit => unit.Id != 1));
+        Check(!DangerIn(without).SetEquals(DangerIn(near)), "Choosing changes nothing, so it does not tell which zone is shown");
+        CheckDangerIs(without, "with Noish chosen");
         await keyboard.Choose(HomeGate);
         await UntilReady();
         await keyboard.ChooseOption("Guard");
