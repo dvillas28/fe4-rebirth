@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Fe4.Core.Data;
 
@@ -87,7 +88,13 @@ public sealed record WindowShade(string Name, int[] Levels)
 /// <summary>The three colors of a letter, as #rrggbb.</summary>
 /// <param name="Soft">Of the pixels that smooth the stroke.</param>
 /// <param name="Outline">Of what surrounds the stroke: darker on a light one, and lighter on a dark one.</param>
-public sealed record WindowText(string Name, string Soft, string Stroke, string Outline);
+public sealed partial record WindowText(string Name, string Soft, string Stroke, string Outline)
+{
+    internal bool HasColors => new[] { Soft, Stroke, Outline }.All(color => color is not null && Color().IsMatch(color));
+
+    [GeneratedRegex(@"^#[0-9a-f]{6}\z")]
+    private static partial Regex Color();
+}
 
 /// <param name="Fight">The color of its windows in a fight.</param>
 /// <param name="Emblem">The number of its emblem, in a fight and when its phase starts.</param>

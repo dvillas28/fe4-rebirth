@@ -31,6 +31,15 @@ public sealed class ExtractedDataFixture
         }
     }
 
+    public Rom Translation
+    {
+        get
+        {
+            Assert.SkipWhen(_translation is null, "Missing English ROM. See README.");
+            return _translation;
+        }
+    }
+
     public ExtractedDataFixture()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
@@ -59,7 +68,7 @@ public sealed class ExtractedDataFixture
         _chapters = japanese is null ? null : new ChapterExtractor(japanese, english);
         _plans = japanese is null ? null : new PlanExtractor(japanese, _chapters!);
         _events = japanese is null ? null : new EventExtractor(japanese, _chapters!);
-        _terrain = japanese is null ? null : new TerrainExtractor(japanese).Extract();
+        _terrain = japanese is null ? null : new TerrainExtractor(japanese, english).Extract();
         _holyBlood = japanese is null ? null : new HolyBloodExtractor(japanese, _japaneseData!.Items).Extract();
         _combat = japanese is null ? null : new CombatExtractor(japanese, _japaneseData!).Extract();
         _castleSeats = japanese is null ? null : new CastleSeatExtractor(japanese).Extract();
@@ -79,6 +88,9 @@ public sealed class ExtractedDataFixture
         Assert.SkipWhen(_original is null || (translated && _translation is null), "Missing ROMs. See README.");
         return new NarrationExtractor(_original, translated ? _translation : null).ExtractPrologue();
     }
+
+    public ExtractedWorldMap WorldMap(bool translated) =>
+        new WorldMapExtractor(Original, translated ? _translation : null).Extract(PrologueNarration(translated).Data);
 
     public SkillDescriptions SkillDescriptions(bool translated)
     {
@@ -202,13 +214,20 @@ public sealed class ExtractedDataFixture
         return new TitleExtractor(_original, translated ? _translation : null).Extract();
     }
 
+    public ExtractedOpening Opening(bool translated) => new OpeningExtractor(Original, translated ? Translation : null).Extract();
+
     public ExtractedIcons Icons => new IconExtractor(Original).Extract();
 
     /// <summary>The original with another value in one byte.</summary>
-    public Rom Damaged(int address, byte value)
+    public Rom Damaged(int address, byte value) => Damaged(Original, 0x400000, address, value);
+
+    /// <summary>The same for the translation, whose data past the size of the original is in the same place of the file.</summary>
+    public Rom DamagedTranslation(int address, byte value) => Damaged(Translation, 0x800000, address, value);
+
+    private static Rom Damaged(Rom rom, int size, int address, byte value)
     {
-        var image = Original.FileBytes(0, 0x400000).ToArray();
-        image[address & 0x3FFFFF] = value;
+        var image = rom.FileBytes(0, size).ToArray();
+        image[address < 0x800000 ? address : address & 0x3FFFFF] = value;
         return new Rom(image);
     }
 

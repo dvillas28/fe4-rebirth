@@ -6,7 +6,11 @@
 
   <ItemGroup>
     <Compile Include="../Fe4.Extractor/*.cs" Exclude="../Fe4.Extractor/Program.cs" />
-    <None Include="../../native/spc/libfe4spc.so;../../native/spc/fe4spc.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Godot names the platform it exports to, and each one takes only its library. -->
+    <SpcLibrary Include="../../native/spc/libfe4spc.so" Condition="'$(GodotTargetPlatform)' == '' or '$(GodotTargetPlatform)' == 'linuxbsd'" />
+    <SpcLibrary Include="../../native/spc/fe4spc.dll" Condition="'$(GodotTargetPlatform)' == '' or '$(GodotTargetPlatform)' == 'windows'" />
+    <SpcLibrary Include="../../native/spc/android-arm64/libfe4spc.so" Condition="'$(GodotTargetPlatform)' == 'android'" />
+    <None Include="@(SpcLibrary)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Fe4.Core/Fe4.Core.csproj" />
   </ItemGroup>
 

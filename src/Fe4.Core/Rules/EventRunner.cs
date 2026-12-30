@@ -101,10 +101,14 @@ public sealed class EventRunner(
 
     /// <summary>Whether a unit has something to say to another, wherever they are.</summary>
     public bool CanTalk(BattleState state, BattleUnit unit, BattleUnit target) =>
-        (target.Army == ChapterData.PlayerArmy && unit.TalkTargetId == target.Character.Id)
+        WantsToTalk(unit, target)
         || _script.Talks.Any(talk => talk.CharacterId == unit.Character.Id
             && talk.TargetId == target.Character.Id
             && !state.PastEvents.Contains(talk.Event));
+
+    /// <summary>Whether a unit wants to talk to another by itself, and not because of <see cref="ChapterEvents.Talks"/>.</summary>
+    internal static bool WantsToTalk(BattleUnit unit, BattleUnit target) =>
+        target.Army == ChapterData.PlayerArmy && unit.TalkTargetId == target.Character.Id;
 
     /// <summary>Runs an event. The game knows where it starts and ends, unless there is nothing to see.</summary>
     private BattleState Run(BattleState state, int? actorId, EventStep[] steps, ICollection<BattleEvent> events)

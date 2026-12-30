@@ -45,6 +45,12 @@ public sealed class GameSettings
     private const string OutcomeKey = "outcome";
     private const string CastleSection = "castle";
     private const string ViewKey = "view";
+    private const string TurnSection = "turn";
+    private const string AutoEndKey = "auto_end";
+    private const string MapSection = "map";
+    private const string DangerKey = "danger_zone";
+    private const string TalksKey = "talk_marks";
+    private const string TerrainKey = "terrain_window";
     private const string TextSection = "text";
     private const string SpeedKey = "speed";
     private const string LettersKey = "color";
@@ -70,6 +76,18 @@ public sealed class GameSettings
     public bool ShowsOutcome { get; set; }
 
     public CastleView CastleView { get; set; } = CastleView.Full;
+
+    /// <summary>Whether the turn ends by itself once nobody is left to act. The original only ends it from the menu.</summary>
+    public bool EndsTurnAlone { get; set; }
+
+    /// <summary>Whether the map can show every tile that the enemies can attack. The original only shows the range of one unit.</summary>
+    public bool ShowsDanger { get; set; }
+
+    /// <summary>Whether the map marks who can talk with whom. The original only tells it unit by unit.</summary>
+    public bool ShowsTalks { get; set; }
+
+    /// <summary>Whether the map tells the terrain under the cursor. The original does, and can stop too.</summary>
+    public bool ShowsTerrain { get; set; } = true;
 
     public TextSpeed TextSpeed { get; set; } = TextSpeed.Normal;
 
@@ -106,6 +124,10 @@ public sealed class GameSettings
         settings.TextSpeed = ChoiceIn(file, TextSection, SpeedKey, settings.TextSpeed);
         settings.Letters = ChoiceIn(file, TextSection, LettersKey, settings.Letters);
         settings.ShowsOutcome = IsOn(file, Section, OutcomeKey);
+        settings.EndsTurnAlone = IsOn(file, TurnSection, AutoEndKey);
+        settings.ShowsDanger = IsOn(file, MapSection, DangerKey);
+        settings.ShowsTalks = IsOn(file, MapSection, TalksKey);
+        settings.ShowsTerrain = IsOn(file, MapSection, TerrainKey, settings.ShowsTerrain);
         settings.MusicVolume = VolumeIn(file, MusicKey);
         settings.EffectsVolume = VolumeIn(file, EffectsKey);
         settings.IsFullScreen = IsOn(file, DisplaySection, FullScreenKey);
@@ -120,11 +142,11 @@ public sealed class GameSettings
         return Enum.GetNames<T>().Contains(name) ? Enum.Parse<T>(name) : byDefault;
     }
 
-    private static bool IsOn(ConfigFile file, string section, string key)
+    private static bool IsOn(ConfigFile file, string section, string key, bool byDefault = false)
     {
         // Almost anything else would count as true, even the text "false".
-        var value = file.GetValue(section, key, false);
-        return value.VariantType == Variant.Type.Bool && value.AsBool();
+        var value = file.GetValue(section, key, byDefault);
+        return value.VariantType == Variant.Type.Bool ? value.AsBool() : byDefault;
     }
 
     private static int VolumeIn(ConfigFile file, string key)
@@ -163,6 +185,10 @@ public sealed class GameSettings
         file.SetValue(Section, PlaceKey, ForecastPlace.ToString());
         file.SetValue(Section, OutcomeKey, ShowsOutcome);
         file.SetValue(CastleSection, ViewKey, CastleView.ToString());
+        file.SetValue(TurnSection, AutoEndKey, EndsTurnAlone);
+        file.SetValue(MapSection, DangerKey, ShowsDanger);
+        file.SetValue(MapSection, TalksKey, ShowsTalks);
+        file.SetValue(MapSection, TerrainKey, ShowsTerrain);
         file.SetValue(TextSection, SpeedKey, TextSpeed.ToString());
         file.SetValue(TextSection, LettersKey, Letters.ToString());
         file.SetValue(SoundSection, MusicKey, MusicVolume);

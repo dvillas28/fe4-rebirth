@@ -97,6 +97,12 @@ public partial class BattlePlayback : Node
     /// <summary>Whether what is shown is a notice that the original hurries, with A, B, X, Y or Start.</summary>
     public bool IsInHurriableNotice { get; private set; }
 
+    /// <summary>
+    /// Tells how the battle is now on the map, each time that it changes there. Null while something else is shown: an event of the
+    /// chapter, or how the battle ended.
+    /// </summary>
+    public event Action<BattleState?>? Seen;
+
     /// <summary>Whether a window stays until the player closes it.</summary>
     public bool IsWaitingForPlayer { get; private set; }
 
@@ -107,6 +113,7 @@ public partial class BattlePlayback : Node
         var units = before.AllUnits.ToDictionary(unit => unit.Id);
         // The scenes need the tiles as they are seen.
         var shown = before;
+        var seen = before;
         CastleTaken? withOldBanner = null;
         CastleTaken? withoutMessage = null;
         // As in the original, what an event gives and the gold of a village are told once the event is over, the items first.
@@ -126,6 +133,12 @@ public partial class BattlePlayback : Node
                 ChangeBanner();
             }
 
+            // Whoever walks, arrives or goes away takes a while to be seen in its new place.
+            if (happened is not (UnitMoved or UnitArrived or UnitLeft or UnitDefeated) && !IsOnlyPassing(i))
+            {
+                See(happened);
+            }
+
             switch (happened)
             {
                 case ChapterEventStarted:
@@ -141,9 +154,11 @@ public partial class BattlePlayback : Node
                     }
 
                     Scene.Begin([.. steps.Select(other => other.Step)], shown, units);
+                    Seen?.Invoke(null);
                     break;
                 case ChapterEventEnded:
                     await Scene.End();
+                    Seen?.Invoke(seen);
                     foreach (var gift in given)
                     {
                         Audio?.Jingle("obtained");
@@ -179,6 +194,7 @@ public partial class BattlePlayback : Node
                     break;
                 case UnitMoved moved:
                     await Walk(units[moved.UnitId], moved.Path);
+                    See(moved);
                     break;
                 case FightStarted fight:
                     (_fight, _teller, _isMusicLowered) = (fight.Forecast, TellerOf(fight.Forecast), false);
@@ -249,6 +265,8 @@ public partial class BattlePlayback : Node
                     }
 
                     await ShowDefeat(defeated, units);
+                    See(defeated);
+                    await TellDefeat(defeated, units);
                     break;
                 case ExperienceGained gained:
                     await ShowExperience(gained, after);
@@ -321,6 +339,7 @@ public partial class BattlePlayback : Node
                     units.Add(arrived.Unit.Id, arrived.Unit);
                     _map.Units.Add(arrived.Unit, SideOf(after, arrived.Unit.Army));
                     await Scene.Arrive(arrived.Unit, arrived.Walk);
+                    See(arrived);
                     break;
                 case WentIntoCastle entered:
                     _map.Units.Remove(entered.UnitId);
@@ -342,12 +361,14 @@ public partial class BattlePlayback : Node
 
                     break;
                 case UnitLeft left when units[left.UnitId].InsideCastle is not null:
+                    See(left);
                     break;
                 case UnitLeft left when Scene.IsInEvent:
                     // As in the original, it is gone at once. If it is seen going away, that is a step of its own.
                     Scene.Forget(left.UnitId);
                     _map.Units.Remove(left.UnitId);
                     units.Remove(left.UnitId);
+                    See(left);
                     break;
                 case UnitLeft left:
                     // An army that loses its home cries once.
@@ -359,6 +380,7 @@ public partial class BattlePlayback : Node
 
                     LookAt(left.UnitId);
                     await FadeAway(left.UnitId);
+                    See(left);
                     break;
                 case UnitPlaced placed:
                     _map.Units.Of(placed.UnitId).PlaceAt(VectorOf(placed.Tile));
@@ -374,6 +396,7 @@ public partial class BattlePlayback : Node
                         Audio?.FadeTo("game-over");
                     }
 
+                    Seen?.Invoke(null);
                     ShowEnd(ended.Outcome);
                     break;
                 case ActionEnded or CantoStarted or StoppedAtHomeGate:
@@ -411,6 +434,21 @@ public partial class BattlePlayback : Node
         }
 
         _map.Units.Update(after);
+        Seen?.Invoke(after.Outcome == BattleOutcome.Undecided ? after : null);
+
+        // While the player chose where it goes, whoever leaves the castle did not close the gate. Nor does it on its way.
+        bool IsOnlyPassing(int place) => events[place] is WentOutOfCastle sortie
+            && SideOf(after, units[sortie.UnitId].Army) == Allegiance.Own
+            && events.ElementAtOrDefault(place + 1) is UnitMoved;
+
+        void See(BattleEvent happened)
+        {
+            seen = BattleOnMap.After(seen, happened);
+            if (!Scene.IsInEvent)
+            {
+                Seen?.Invoke(seen);
+            }
+        }
 
         // Whether the fight, or the healing, has more to show. An event may come in the middle.
         bool GoesOn(int next)
@@ -753,7 +791,10 @@ public partial class BattlePlayback : Node
         {
             window.QueueFree();
         }
+    }
 
+    private async Task TellDefeat(UnitDefeated defeated, Dictionary<int, BattleUnit> units)
+    {
         var name = Names.Of(units[defeated.UnitId]);
         if (defeated.Outcome == Defeat.Captured)
         {

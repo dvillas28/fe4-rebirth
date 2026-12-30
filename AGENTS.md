@@ -46,7 +46,7 @@ Antes de seguir, consultar al usuario con una recomendación si:
 - la acción es difícil de deshacer, como borrar o sobrescribir algo sin respaldo, o reescribir una rama compartida;
 - hay que publicar o integrar en `main`;
 - cambian las reglas de este archivo;
-- el revisor y el autor del cambio no se ponen de acuerdo en un hallazgo grave o en si lo es, o quedan hallazgos graves tras tres revisiones;
+- el revisor y el autor del cambio no se ponen de acuerdo en un hallazgo grave o en si lo es, o la cuarta revisión, o una posterior, deja hallazgos graves, aunque ya estén corregidos;
 - una comparación con el original falla y no se sabe por qué.
 
 ## Revisión
@@ -57,7 +57,7 @@ Revisa un agente nuevo, que no participó en el cambio. De preferencia, un model
 - **Busca** errores, diferencias con el original, reglas de este archivo que no se cumplen, pruebas que no prueban lo que dicen y afirmaciones sin evidencia.
 - **Entrega** cada hallazgo con archivo, línea, un caso que falla y si es grave o menor. No cambia archivos ni integra.
 
-Un hallazgo es grave si da un resultado incorrecto, pierde datos, no cumple el ticket o afirma algo que no se comprobó. Un hallazgo menor se corrige o se descarta con el motivo.
+Un hallazgo es grave si da un resultado incorrecto, pierde datos, no cumple el ticket o afirma algo que no se comprobó. Un problema que solo ocurre con una ROM alterada es menor, porque el juego solo acepta las dos ROMs conocidas; la extracción igual tiene que detenerse ante un valor desconocido. Un hallazgo menor se corrige o se descarta con el motivo.
 
 Todo commit posterior al informe se revisa antes de integrar. Basta con revisar lo que cambió desde el último commit revisado. El informe y lo que se hizo con cada hallazgo se comentan en el PR.
 

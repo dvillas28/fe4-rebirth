@@ -7,6 +7,12 @@ public static class Extraction
         progress?.Report(0);
         var japanese = SupportedRoms.OpenJapanese(japanesePath);
         var english = englishPath is not null ? SupportedRoms.OpenEnglish(englishPath) : null;
+        return Run(japanese, folder, english, progress);
+    }
+
+    /// <summary>The same with ROMs that are already open and are the supported ones.</summary>
+    public static string Run(Rom japanese, string folder, Rom? english, IProgress<int>? progress = null)
+    {
         progress?.Report(10);
         var data = new TableExtractor(japanese, english).Extract();
         data.Save(folder);
@@ -29,6 +35,8 @@ public static class Extraction
         dialogue.Save(folder);
         var narration = new NarrationExtractor(japanese, english).ExtractPrologue();
         narration.Save(folder);
+        var worldMap = new WorldMapExtractor(japanese, english).Extract(narration.Data);
+        worldMap.Save(Path.Combine(folder, "world-map"));
         var faces = new UnitPortraitExtractor(japanese).ExtractPrologue(chapter, events, data.Characters);
         faces.Save(Path.Combine(folder, "unit-portraits"));
         progress?.Report(60);
@@ -42,11 +50,13 @@ public static class Extraction
         screens.Save(Path.Combine(folder, "screens"));
         var title = new TitleExtractor(japanese, english).Extract();
         title.Save(Path.Combine(folder, "title"));
+        var opening = new OpeningExtractor(japanese, english).Extract();
+        opening.Save(Path.Combine(folder, "opening"));
         progress?.Report(70);
         var sprites = new MapSpriteExtractor(japanese).Extract();
         sprites.Save(Path.Combine(folder, "map-sprites"));
         progress?.Report(80);
-        var terrain = new TerrainExtractor(japanese).Extract();
+        var terrain = new TerrainExtractor(japanese, english).Extract();
         terrain.Save(Path.Combine(folder, "terrain.json"));
         var holyBlood = new HolyBloodExtractor(japanese, data.Items).Extract();
         holyBlood.Save(Path.Combine(folder, "holy-blood.json"));
@@ -59,7 +69,7 @@ public static class Extraction
         return
             $"{data.Characters.Count} characters, {data.Classes.Count} classes, {data.Items.Count} items, {skills.Skills.Length} skill descriptions, "
             + $"the {prologue.Data.Width}x{prologue.Data.Height} prologue map with {chapter.StartingUnits.Length} units, {plans.Armies.Sum(army => army.Count)} plans and {events.Rules.Length} events, "
-            + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, a narration of {narration.Data.Steps.Length} steps and {narration.Portraits.Count} portraits, {faces.Portraits.Count} portraits of units, {backdrops.Pictures.Length} backdrops, {windows.Pictures.Count} pictures of windows, {icons.Sheets.Count} sheets of icons, {screens.Pictures.Count} pictures of screens and {title.Pictures.Count} of the title, "
+            + $"{dialogue.Data.Conversations.Count} conversations and {dialogue.Portraits.Count} portraits, a narration of {narration.Data.Steps.Length} steps and {narration.Portraits.Count} portraits, {worldMap.Pictures.Count} pictures of its map, {faces.Portraits.Count} portraits of units, {backdrops.Pictures.Length} backdrops, {windows.Pictures.Count} pictures of windows, {icons.Sheets.Count} sheets of icons, {screens.Pictures.Count} pictures of screens, {title.Pictures.Count} of the title and {opening.Pictures.Count} of the history and the card of the chapter, "
             + $"{sprites.Data.Sprites.Length} map sprites, {terrain.Terrains.Length} terrains, "
             + $"{holyBlood.Bloodlines.Length} holy bloodlines, the weaknesses of {combat.ClassWeaknesses.Length} classes "
             + $"and {castleSeats.FirstGeneration.Length + castleSeats.SecondGeneration.Length} castle seats in {folder}";

@@ -97,11 +97,11 @@ public sealed record ScrollWorldMap([property: JsonRequired] int X, [property: J
 public sealed record HighlightRegion([property: JsonRequired] MapRegion Region) : WorldMapStep;
 
 /// <summary>
-/// The narrator speaks in a box of two lines. <see cref="DialogueAction.Scroll"/> takes out all that it has.
+/// The narrator speaks in a box of two lines, which is always there. <see cref="DialogueAction.Scroll"/> takes out all that it has.
 /// </summary>
 public sealed record Narrate(Conversation Text) : WorldMapStep;
 
-/// <summary>Removes the box of the narrator, and with it the region or the shadow of a marker if they are still lit.</summary>
+/// <summary>Removes the text, and with it the region or the shadow of a marker if they are still lit. The box stays empty.</summary>
 public sealed record ClearNarration : WorldMapStep;
 
 /// <summary>
@@ -109,7 +109,7 @@ public sealed record ClearNarration : WorldMapStep;
 /// </summary>
 /// <param name="X">In pixels of the screen, like <paramref name="Y"/>.</param>
 /// <param name="Slot">Which of the markers on the screen it is, from 0.</param>
-/// <param name="Marker">The number of its picture, from 0. The pictures are not extracted yet.</param>
+/// <param name="Marker">The number of its picture, from 0. See <see cref="WorldMapData.Markers"/>.</param>
 public sealed record ShowMarker(
     [property: JsonRequired] int X,
     [property: JsonRequired] int Y,

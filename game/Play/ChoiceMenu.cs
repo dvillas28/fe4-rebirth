@@ -12,18 +12,24 @@ public sealed record Choice(
 {
     public bool IsEnabled => Problem is null;
 
+    /// <summary>Whether there is less to do with it than with the others, which makes it dimmer.</summary>
+    public bool IsLimited => (Problem ?? Note) is not null;
+
+    /// <summary>How to use what it changes, or null if there is nothing to add.</summary>
+    public string? Hint { get; init; }
+
     /// <summary>What left, with -1, and right, with 1, do to the detail. Null if it is not something to change.</summary>
     public Action<int>? Change { get; init; }
 
     /// <summary>What to say of it below the list.</summary>
-    public string? Reason => Problem ?? Note;
+    public string? Reason => Problem ?? Note ?? Hint;
 }
 
 /// <summary>A list to choose from, with the buttons or the mouse.</summary>
 public partial class ChoiceMenu : GameWindow
 {
-    // As many as fit in the lowest screen, with room for the reason.
-    private const int VisibleRows = 13;
+    /// <summary>How many rows fit in the lowest screen, with room for the reason.</summary>
+    public const int MostRows = 13;
 
     // Enough for what the options say, so that the arrows do not move when it changes.
     private const int ChangeableWidth = 170;
@@ -33,6 +39,7 @@ public partial class ChoiceMenu : GameWindow
     private readonly Label? _problem;
     private readonly VBoxContainer _list = new();
     private readonly ScrollContainer? _scroll;
+    private readonly int _visibleRows;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private ChoiceMenu() => _choices = [];
@@ -41,8 +48,17 @@ public partial class ChoiceMenu : GameWindow
     /// <param name="selected">The one marked at first.</param>
     /// <param name="question">What to say above them, or null for nothing.</param>
     /// <param name="above">More to show above them, or null for nothing.</param>
-    public ChoiceMenu(IReadOnlyList<Choice> choices, int selected = 0, string? question = null, Control? above = null)
+    /// <param name="visibleRows">How many are seen at once. The list moves up and down if there are more.</param>
+    /// <param name="scrolled">Where the list starts, which is what another one had in <see cref="Scrolled"/>.</param>
+    public ChoiceMenu(
+        IReadOnlyList<Choice> choices,
+        int selected = 0,
+        string? question = null,
+        Control? above = null,
+        int visibleRows = MostRows,
+        int scrolled = 0)
     {
+        _visibleRows = visibleRows;
         SetLook(WindowLook.Menu);
         _choices = choices;
         CustomMinimumSize = new Vector2(180, 0);
@@ -63,11 +79,17 @@ public partial class ChoiceMenu : GameWindow
             AddRow(i);
         }
 
-        if (choices.Count > VisibleRows)
+        if (choices.Count > visibleRows)
         {
             _scroll = Scrolling(_list);
             // Until it has its size, it does not know what is out of sight.
-            _scroll.Resized += () => ShowRow(_scroll, () => Selected);
+            _scroll.Resized += () =>
+            {
+                ScrollTo(scrolled);
+                // Only the first time that it has a size.
+                scrolled = 0;
+                ShowRow(_scroll, () => Selected);
+            };
             Lines.AddChild(_scroll);
         }
         else
@@ -107,6 +129,9 @@ public partial class ChoiceMenu : GameWindow
     /// <summary>Whether the marked one is a unit, and not something to do.</summary>
     public bool IsOfUnits => _choices[Selected].OpenSheet is not null;
 
+    /// <summary>How far down the list is, or 0 if all of it is seen.</summary>
+    public int Scrolled => _scroll?.ScrollVertical ?? 0;
+
     public string SelectedText => _choices[Selected].Text;
 
     /// <summary>Whether another menu came out of this one. The mouse then marks nothing here, but it can still choose.</summary>
@@ -143,7 +168,22 @@ public partial class ChoiceMenu : GameWindow
         // Only now do the rows have the height of the style.
         if (_scroll is not null)
         {
-            _scroll.CustomMinimumSize = new Vector2(0, VisibleRows * _rows.Max(row => row.GetCombinedMinimumSize().Y));
+            _scroll.CustomMinimumSize = new Vector2(0, _visibleRows * _rows.Max(row => row.GetCombinedMinimumSize().Y));
+        }
+    }
+
+    /// <summary>As with <see cref="GameWindow.ShowRow"/>, the rows have no place until later.</summary>
+    private void ScrollTo(int scrolled)
+    {
+        if (scrolled > 0)
+        {
+            Callable.From(() =>
+            {
+                if (IsInstanceValid(this) && IsInsideTree())
+                {
+                    _scroll!.ScrollVertical = scrolled;
+                }
+            }).CallDeferred();
         }
     }
 
@@ -159,7 +199,7 @@ public partial class ChoiceMenu : GameWindow
             AddArrows(index, line);
         }
 
-        line.Modulate = choice.Reason is null ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow);
+        line.Modulate = choice.IsLimited ? new Color(1, 1, 1, WindowStyle.DimmedRow) : Colors.White;
         row.AddChild(line);
         row.GuiInput += input => ReadMouse(index, row, input);
         _list.AddChild(row);

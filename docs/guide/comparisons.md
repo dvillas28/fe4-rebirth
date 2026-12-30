@@ -6,23 +6,30 @@ These commands check the game and the extracted data against the original. Run t
 # Compare what the game draws with the extracted map (opens the window for a few seconds; needs Pillow)
 python3 tools/check_map_view.py
 
+# Compare what the game draws before the map of a new game with the same frames put together from the extracted data of both ROMs (opens the window for a few minutes; needs Pillow)
+python3 tools/check_opening_view.py
+
 # Play the whole prologue in the original and in Core, and compare them after each order (needs Mesen, takes about 15 minutes)
 python3 tools/compare_battle_with_game.py --check-diagnostic [Japanese ROM]
 
-# Compare the map, the portraits of the conversations and of the sheets, the backdrops of the conversations, the narration, the windows, the full screens and the title with the original game (they need Mesen and Pillow)
+# Compare the map, the portraits of the conversations and of the sheets, the backdrops of the conversations, the narration, the windows, the full screens, the title, and the history of Jugdral and the card of the chapter with the original game (they need Mesen and Pillow)
 python3 tools/compare_map_with_game.py [Japanese ROM]
 python3 tools/compare_portraits_with_game.py
 python3 tools/compare_unit_portraits_with_game.py
 python3 tools/compare_backdrops_with_game.py
 python3 tools/compare_narration_with_game.py
+python3 tools/compare_world_map_with_game.py [--english]
 python3 tools/compare_windows_with_game.py [--english]
 python3 tools/compare_screens_with_game.py [--english]
 python3 tools/compare_title_with_game.py [--english]
+python3 tools/compare_opening_with_game.py [--english]
+# The names, values and colors of the window of the terrain, and when the original hides it
+python3 tools/compare_terrain_with_game.py [--english]
 
-# Compare the English names and descriptions with the labels and texts of the English ROM
+# Compare the English names (also of terrains and castles), descriptions and history of Jugdral with the labels and texts of the English ROM
 python3 tools/compare_english_names.py <English ROM>
 
-# Compare the extracted data with the disassembly (maps, sprites, portraits, backdrops, windows, screens and the title need Pillow)
+# Compare the extracted data with the disassembly (maps, sprites, portraits, backdrops, windows, screens, the title and the opening need Pillow)
 python3 tools/compare_audio_with_disassembly.py <disassembly folder>
 python3 tools/compare_with_disassembly.py <disassembly folder>
 python3 tools/compare_maps_with_disassembly.py <disassembly folder>
@@ -33,11 +40,14 @@ python3 tools/compare_events_with_disassembly.py <disassembly folder>
 # Dialogue, narration and their portraits need Pillow, and fe4_english.smc in the root
 python3 tools/compare_dialogue_with_disassembly.py <disassembly folder>
 python3 tools/compare_narration_with_disassembly.py <disassembly folder>
+# So does the map under the narration
+python3 tools/compare_world_map_with_disassembly.py <disassembly folder>
 python3 tools/compare_unit_portraits_with_disassembly.py <disassembly folder>
 python3 tools/compare_backdrops_with_disassembly.py <disassembly folder>
 python3 tools/compare_windows_with_disassembly.py <disassembly folder>
 python3 tools/compare_screens_with_disassembly.py <disassembly folder>
 python3 tools/compare_title_with_disassembly.py <disassembly folder>
+python3 tools/compare_opening_with_disassembly.py <disassembly folder>
 python3 tools/compare_terrain_with_disassembly.py <disassembly folder>
 python3 tools/compare_holy_blood_with_disassembly.py <disassembly folder>
 python3 tools/compare_combat_with_disassembly.py <disassembly folder>
@@ -74,5 +84,9 @@ The comparison of the full screens works the same way, with the same two options
 The comparison of the portraits of the sheets opens those of ten units of the first turn. For the rest of the units of the prologue, which are far or come later, it changes in the memory of the game whose portrait the sheet of Sigurd loads.
 
 The comparison of the title records it frame by frame, in the two ways in which it opens and while it goes away, and puts together each frame with the extracted parts and times. Before the background covers the screen, it only compares what is over the last scene of the intro. The part `music` keeps the title open for two minutes, by setting its counter of frames back, to measure when the song repeats. It has `--part` and `--keep` too, and `--english` for the letters of the translation.
+
+The comparison of the opening starts a new game twice. In the part `history`, it presses Start before the paper moves and then every other button, one by one, which must not change anything. It checks how long each step takes and compares one of each seven frames, and all of the first and the last ones. In the part `card`, Start skips what comes before, and every button is pressed while the card of the chapter shows, one by one and several at once, because it must not notice: it compares all of its frames. The original adds the wave of the texture of the card to what its memory had, so the comparison reads it from there and says in which lines it is not what the ROM says. It has `--part`, `--keep` and `--english` too.
+
+The comparison of the map of the continent plays the whole narration before the prologue, puts together each frame with the extracted parts and times, and compares it, which takes about three minutes. Where the text goes, it only checks that the letters have their colors, because the game has its own. With `--keep` it leaves the capture in a folder, and uses it again if it is already there. `--english` does it with the map and the texts of the translation. `compare_world_map_with_disassembly.py` also checks that there are no other pictures, so if `extracted/world-map` still has `letters.png` and `letters-english.png` from an old extraction, delete them first.
 
 For another comparison, add a Lua script in `tools/mesen/` and run it with `run`, from `tools/mesen/emulator.py`. `start_game.lua` already starts a game and reaches the first turn of the prologue; it also explains what the script can use. With `starts_game=False` the script runs from the start of the original, without it.

@@ -42,6 +42,8 @@ public partial class InputCheck : Node
             return;
         }
 
+        // After the game. See _afterFrame.
+        ProcessPriority = int.MaxValue;
         // The player's own must stay as they are.
         GameSettings.DefaultFile = SettingsFile;
         SaveScreen.Folder = SavesFolder;
@@ -2074,7 +2076,7 @@ public partial class InputCheck : Node
             + " village-gold heal exp-tick cry-1");
         // Nothing is left on the screen but the last message.
         Check(TextOf<MessageWindow>() == "Chapter complete");
-        Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child is MessageWindow));
+        Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child == _map.Terrain || child is MessageWindow));
     }
 
     /// <summary>The experience and the stats go up with their sounds, and hurrying them shows how they end.</summary>
@@ -2607,6 +2609,8 @@ public partial class InputCheck : Node
 
     private static Vector2I VectorOf(Tile tile) => new(tile.X, tile.Y);
 
+    private static Tile TileOf(Vector2I tile) => new(tile.X, tile.Y);
+
     private string MenuText => TextOf<ChoiceMenu>();
 
     private string ForecastText => TextOf<ForecastWindow>();
@@ -2626,6 +2630,8 @@ public partial class InputCheck : Node
         await OpenTitle();
         await new Keyboard(this).ChooseInTitle("New game");
         Check(Screens.Title is null);
+        // The checks of the opening watch it. For the rest it would only take time.
+        Screens.Opening!.End();
         _openings++;
         _map = Screens.Map!;
         await Frames(2);
@@ -2823,6 +2829,7 @@ public partial class InputCheck : Node
 
         public override async Task ChooseInTitle(string text)
         {
+            await Game.WheelTo(text);
             var place = LabelsIn(Game.Screens.Title!.Menu).Single(label => label.Text == text).GetGlobalRect().GetCenter();
             await Game.MoveMouse(place, Vector2.One);
             await Click(place, MouseButton.Left);
@@ -3089,7 +3096,7 @@ public partial class InputCheck : Node
 
     private static string DataFolder => ProjectSettings.GlobalizePath("res://../extracted");
 
-    private string PanelText => string.Join("|", _map.Panel.FindChildren("*", "Label", true, false).Select(label => ((Label)label).Text));
+    private string PanelText => string.Join("|", _map.Panel.FindChildren("*", "Label", true, false).OfType<Label>().Where(label => label.Visible).Select(label => label.Text));
 
     private Vector2 ScreenPosition(Vector2I tile) =>
         (_map.Units.GetGlobalTransformWithCanvas() * ((tile + new Vector2(0.5f, 0.5f)) * MapFrame.TileSize));

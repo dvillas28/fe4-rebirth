@@ -18,7 +18,13 @@ public partial class MapScreen : Node
 
     public RangeOverlay Range => GetNode<RangeOverlay>("View/Range");
 
+    public DangerOverlay Danger => GetNode<DangerOverlay>("View/Danger");
+
+    public TalkMarks Talks => GetNode<TalkMarks>("View/Talks");
+
     public UnitPanel Panel => GetNode<UnitPanel>("Interface/UnitPanel");
+
+    public TerrainPanel Terrain => GetNode<TerrainPanel>("Interface/TerrainPanel");
 
     public CanvasLayer Interface => GetNode<CanvasLayer>("Interface");
 
@@ -32,6 +38,16 @@ public partial class MapScreen : Node
     /// <summary>Returns where a tile is on the screen, in the units of the window.</summary>
     public Rect2 PlaceOf(Vector2I tile) =>
         Units.GetGlobalTransformWithCanvas() * new Rect2(tile * MapFrame.TileSize, MapFrame.TileSize, MapFrame.TileSize);
+
+    /// <summary>
+    /// Returns the place on the screen of a unit on a tile, with the head of a rider, which goes over the tile above, and the corners
+    /// of the cursor around it.
+    /// </summary>
+    public Rect2 BodyOf(Vector2I tile)
+    {
+        var place = PlaceOf(tile);
+        return place.Grow(place.Size.X / 4);
+    }
 
     /// <summary>
     /// Reads what a battle needs, but only the pictures of its map and of the sheets of its units. Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if it
@@ -50,7 +66,8 @@ public partial class MapScreen : Node
     /// <param name="dataFolder">Where the extractor left its files.</param>
     /// <param name="name">What the files of the map and the chapter are called.</param>
     /// <param name="saved">What to go on with, or null to start the chapter.</param>
-    public void Open(string dataFolder, string name, SavedGame? saved = null)
+    /// <param name="isWaiting">Whether something covers it for now, so nothing happens until <see cref="Begin"/>.</param>
+    public void Open(string dataFolder, string name, SavedGame? saved = null, bool isWaiting = false)
     {
         var (session, map, sprites) = Load(dataFolder, name, saved);
         var folder = Path.Combine(dataFolder, "maps", name);
@@ -67,9 +84,27 @@ public partial class MapScreen : Node
         Units.Show(session.State, sprites, spriteFolder);
         Cursor.LoadLook(sprites.Cursor, spriteFolder);
         Cursor.Start(Camera, map.Width, map.Height);
+        Talks.Start(Units, map.Width, map.Height);
+        var settings = GameSettings.Load();
         Panel.Start(Units, Cursor, Camera, session.SideOf);
+        Terrain.Start(session, settings, Cursor, Camera);
         GD.Print($"Map {name}: {map.Width}x{map.Height} tiles, {session.State.AllUnits.Count()} units, turn {session.State.Turn}.");
-        Battle.Start(this, session, GameSettings.Load(), dataFolder);
+        Battle.Start(this, session, settings, dataFolder);
+        if (isWaiting)
+        {
+            ProcessMode = ProcessModeEnum.Disabled;
+        }
+        else
+        {
+            Battle.Begin();
+        }
+    }
+
+    /// <summary>The map is seen now, if it was waiting.</summary>
+    public void Begin()
+    {
+        ProcessMode = ProcessModeEnum.Inherit;
+        Battle.Begin();
     }
 
     private static string SpriteFolderOf(string dataFolder) => Path.Combine(dataFolder, "map-sprites");

@@ -134,4 +134,5 @@ public sealed record TerrainData(
 }
 
 /// <param name="Id">The column of the terrain in the tables.</param>
-public sealed record TerrainInfo(int Id, string JapaneseName);
+/// <param name="EnglishName">Only known with the English ROM.</param>
+public sealed record TerrainInfo(int Id, string JapaneseName, string? EnglishName = null);

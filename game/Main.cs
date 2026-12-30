@@ -8,11 +8,17 @@ namespace Fe4.Game;
 /// <summary>Opens the title, or says why it cannot.</summary>
 public partial class Main : Control
 {
+    private readonly bool _onPhone = OS.HasFeature("android");
     private DataInstallation _data = null!;
 
     public override void _Ready()
     {
         _data = new DataInstallation(ProjectSettings.GlobalizePath("user://data"));
+        if (_onPhone)
+        {
+            RemoveUnusedData();
+        }
+
         try
         {
             var folder = OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://../extracted") : _data.Current();
@@ -30,6 +36,20 @@ public partial class Main : Control
         }
     }
 
+    /// <summary>Android can close the game while it extracts, and only one copy of the game runs there.</summary>
+    private void RemoveUnusedData()
+    {
+        try
+        {
+            _data.RemoveUnused();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // It only takes space, so the game can go on.
+            GD.PrintErr(error.Message);
+        }
+    }
+
     /// <summary>Asks for the ROMs, over the whole screen.</summary>
     internal void Setup(string message)
     {
@@ -40,7 +60,7 @@ public partial class Main : Control
         backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var center = new CenterContainer();
         backdrop.AddChild(center);
-        var setup = new RomSetup();
+        var setup = new RomSetup(_onPhone);
         center.AddChild(setup);
         setup.Configure(_data, message, Open);
     }

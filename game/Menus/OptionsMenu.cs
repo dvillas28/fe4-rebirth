@@ -8,6 +8,9 @@ public static class OptionsMenu
 {
     private const int VolumeStep = 10;
 
+    /// <summary>Turning it on shows nothing by itself.</summary>
+    internal const string DangerHint = "F, Back or a click of the wheel shows it on the map";
+
     /// <summary>
     /// Returns the menu with what is chosen now. Choosing an option goes to its next value, and around at the end. Left and right
     /// go to the one before or after. Each change is applied and saved at once.
@@ -15,14 +18,22 @@ public static class OptionsMenu
     /// <param name="selected">The option marked at first.</param>
     /// <param name="style">What changes at once with the color of the letters.</param>
     /// <param name="reopen">Shows the menu again with the option at this place marked, because its texts have changed.</param>
-    public static ChoiceMenu Create(GameSettings settings, WindowStyle? style, int selected, Action<int> reopen)
+    /// <param name="visibleRows">See <see cref="ChoiceMenu"/>.</param>
+    /// <param name="scrolled">See <see cref="ChoiceMenu"/>.</param>
+    public static ChoiceMenu Create(
+        GameSettings settings, WindowStyle? style, int selected, Action<int> reopen, int visibleRows = ChoiceMenu.MostRows, int scrolled = 0)
     {
         List<Choice> choices = [];
+        // First what changes the battle, then the texts, the sound and the screen.
         Add("Forecast", settings.ForecastPlace == ForecastPlace.Side ? "At the side" : "At the bottom",
             step => settings.ForecastPlace = Next(settings.ForecastPlace, step));
         Add("Damage and HP left", settings.ShowsOutcome ? "On" : "Off", _ => settings.ShowsOutcome = !settings.ShowsOutcome);
         Add("Castle", settings.CastleView == CastleView.Full ? "Full screen" : "Over the map",
             step => settings.CastleView = Next(settings.CastleView, step));
+        Add("Auto end turn", settings.EndsTurnAlone ? "On" : "Off", _ => settings.EndsTurnAlone = !settings.EndsTurnAlone);
+        Add("Danger zone", settings.ShowsDanger ? "On" : "Off", _ => settings.ShowsDanger = !settings.ShowsDanger, hint: DangerHint);
+        Add("Talk markers", settings.ShowsTalks ? "On" : "Off", _ => settings.ShowsTalks = !settings.ShowsTalks);
+        Add("Terrain window", settings.ShowsTerrain ? "On" : "Off", _ => settings.ShowsTerrain = !settings.ShowsTerrain);
         Add("Text speed", settings.TextSpeed.ToString(), step => settings.TextSpeed = Next(settings.TextSpeed, step));
         Add("Text color", settings.Letters.ToString(), step =>
         {
@@ -37,7 +48,7 @@ public static class OptionsMenu
             // Only here: the player may have changed the window in another way.
             settings.ApplyDisplay();
         });
-        return new ChoiceMenu(choices, selected) { SelectionSound = "menu-switch" };
+        return new ChoiceMenu(choices, selected, visibleRows: visibleRows, scrolled: scrolled) { SelectionSound = "menu-switch" };
 
         void AddVolume(string name, int volume, Action<int> change) => Add(
             name,
@@ -45,10 +56,14 @@ public static class OptionsMenu
             step => change(Math.Clamp(volume + step * VolumeStep, 0, GameSettings.FullVolume)),
             () => change(volume == GameSettings.FullVolume ? 0 : Math.Min(volume + VolumeStep, GameSettings.FullVolume)));
 
-        void Add(string name, string value, Action<int> change, Action? choose = null)
+        void Add(string name, string value, Action<int> change, Action? choose = null, string? hint = null)
         {
             var place = choices.Count;
-            choices.Add(new Choice(name, () => Do(choose ?? (() => change(1))), value) { Change = step => Do(() => change(step)) });
+            choices.Add(new Choice(name, () => Do(choose ?? (() => change(1))), value)
+            {
+                Change = step => Do(() => change(step)),
+                Hint = hint,
+            });
 
             void Do(Action action)
             {

@@ -636,29 +636,7 @@ public sealed class TitleExtractor(Rom japanese, Rom? english = null)
     /// <summary>Adds the tiles that have something.</summary>
     private TitlePart AddCut(string name, Image image)
     {
-        var (left, top, right, bottom) = (image.Width, image.Height, 0, 0);
-        for (var i = 0; i < image.Width * image.Height; i++)
-        {
-            var (y, x) = Math.DivRem(i, image.Width);
-            if (image[x, y].Alpha > 0)
-            {
-                (left, top) = (Math.Min(left, x / Tile * Tile), Math.Min(top, y / Tile * Tile));
-                (right, bottom) = (Math.Max(right, (x / Tile + 1) * Tile), Math.Max(bottom, (y / Tile + 1) * Tile));
-            }
-        }
-
-        if (right == 0)
-        {
-            throw new RomException($"The part {name} of the title is empty.");
-        }
-
-        var cut = new Image(right - left, bottom - top);
-        for (var i = 0; i < cut.Width * cut.Height; i++)
-        {
-            var (y, x) = Math.DivRem(i, cut.Width);
-            cut[x, y] = image[left + x, top + y];
-        }
-
+        var (cut, left, top) = image.Cut() ?? throw new RomException($"The part {name} of the title is empty.");
         return Add(name, cut, left, top);
     }
 

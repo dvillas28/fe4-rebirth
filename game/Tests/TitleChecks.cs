@@ -1,6 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
 using Fe4.Game.Menus;
+using Fe4.Game.Play;
 using Fe4.Game.Style;
 using Godot;
 
@@ -193,9 +194,11 @@ public partial class InputCheck
             Screens.Title!.ShowMenu();
             await Frames(3);
             CheckMenu("menu");
+            var emblem = Stage.Emblem.GetGlobalRect();
             await keyboard.ChooseInTitle("Options");
             await Frames(3);
             CheckMenu("options");
+            Check(Stage.Emblem.GetGlobalRect() == emblem, $"The options change the emblem from {emblem} to {Stage.Emblem.GetGlobalRect()} in {size}");
 
             // With the window open, the screen can change its shape.
             GetWindow().Size = new Vector2I(1920, 800);
@@ -240,6 +243,76 @@ public partial class InputCheck
         }
     }
 
+    /// <summary>The options do not fit at once, and the list stays where it is after changing one, so the mouse is still over it.</summary>
+    private async Task CheckTitleList()
+    {
+        await OpenTitle();
+        var (mouse, keyboard) = (new Mouse(this), new Keyboard(this));
+        await mouse.ChooseInTitle("Options");
+        await Frames(3);
+        Check(Menu.Scrolled == 0 && !IsSeen("Display"));
+        await mouse.ChooseInTitle("Display");
+        await Frames(3);
+        Check(IsSeen("Display") && !IsSeen("Forecast") && GameSettings.Load().IsFullScreen);
+        await keyboard.Accept();
+        await Frames(3);
+
+        // One in the middle, more than once.
+        var scrolled = Menu.Scrolled;
+        var place = Row("Text speed").GetCenter();
+        Check(scrolled > 0);
+        for (var i = 0; i < 3; i++)
+        {
+            await mouse.Click(place, MouseButton.Left);
+            await Frames(3);
+            Check(Menu.Scrolled == scrolled && Menu.SelectedText == "Text speed" && Row("Text speed").HasPoint(place), $"The list goes from {scrolled} to {Menu.Scrolled}");
+        }
+
+        Check(GameSettings.Load().TextSpeed == TextSpeed.Normal);
+        // With the buttons it follows the mark, also around the ends.
+        while (Menu.SelectedText != "Display")
+        {
+            await Tap(PhysicalKey(Key.Down));
+            await Frames(2);
+            Check(IsSeen(Menu.SelectedText));
+        }
+
+        await Tap(PhysicalKey(Key.Down));
+        await Frames(2);
+        Check(Menu.SelectedText == "Forecast" && Menu.Scrolled == 0 && IsSeen("Forecast"));
+        await Tap(PhysicalKey(Key.Up));
+        await Frames(2);
+        Check(Menu.SelectedText == "Display" && IsSeen("Display"));
+        DeleteSettings();
+        GameSettings.Load().Apply();
+
+        Rect2 Row(string text) => LabelsIn(Menu).Single(label => label.Text == text).GetGlobalRect();
+        bool IsSeen(string text) => TitleList!.GetGlobalRect().Grow(0.5f).Encloses(Row(text));
+    }
+
+    private ChoiceMenu Menu => Screens.Title!.Menu;
+
+    /// <summary>What moves up and down in the menu, or null if all of it is seen.</summary>
+    private ScrollContainer? TitleList => Menu.FindChildren("*", "ScrollContainer", true, false).Cast<ScrollContainer>().SingleOrDefault();
+
+    /// <summary>Turns the wheel until a choice of the title is seen.</summary>
+    private async Task WheelTo(string text)
+    {
+        for (var i = 0; i < 40 && TitleList is { } list; i++)
+        {
+            var (seen, row) = (list.GetGlobalRect().Grow(0.5f), LabelsIn(list).Single(label => label.Text == text).GetGlobalRect());
+            if (seen.Encloses(row))
+            {
+                return;
+            }
+
+            var button = row.Position.Y < seen.Position.Y ? MouseButton.WheelUp : MouseButton.WheelDown;
+            await MoveMouse(seen.GetCenter(), Vector2.One);
+            await Press(button, seen.GetCenter(), true);
+            await Press(button, seen.GetCenter(), false);
+        }
+    }
+
     /// <summary>The song goes on with any window of the title, ends when a battle starts, and starts again after it.</summary>
     private async Task CheckTitleMusic()
     {
@@ -271,7 +344,7 @@ public partial class InputCheck
         await keyboard.Back();
 
         await keyboard.ChooseInTitle("New game");
-        Check(audio.Song == "chapter-intro" && audio.Music.Playing && IsVolume(1), $"A new game starts with {audio.Song}");
+        Check(audio.Song == "jugdral-history" && audio.Music.Playing && IsVolume(1), $"A new game starts with {audio.Song}");
         await GoToBattle();
         await keyboard.OpenMapMenu();
         await keyboard.ChooseOption("Return to title");
