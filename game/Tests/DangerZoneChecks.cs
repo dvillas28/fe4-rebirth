@@ -132,17 +132,19 @@ public partial class InputCheck
     }
 
     /// <summary>Waits as <see cref="UntilReady"/> does, and checks that the zone is hidden meanwhile.</summary>
-    private async Task UntilReadyWithoutDanger()
+    private Task UntilReadyWithoutDanger() => UntilReadyWithout(() => Danger.IsShown, "The zone");
+
+    private async Task UntilReadyWithout(Func<bool> isShown, string what)
     {
         var (seen, frames) = (0, 0);
         for (; _map.Battle.Step == BattleStep.Busy && frames < 6000; frames++)
         {
-            seen += Danger.IsShown ? 1 : 0;
+            seen += isShown() ? 1 : 0;
             Scene.SkipEvent();
             await Frames(1);
         }
 
-        Check(frames > 5 && seen == 0, $"The zone is seen in {seen} frames of {frames}");
+        Check(frames > 5 && seen == 0, $"{what} is seen in {seen} frames of {frames}");
         await Frames(2);
     }
 

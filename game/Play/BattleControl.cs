@@ -107,10 +107,13 @@ public partial class BattleControl : Node
     private BattleState? _kept;
 
     // The battle whose danger zone goes on the map, as it would be with what the player is doing, or null while something else is
-    // shown. Then the last one that was worked out, and whether the player has hidden it.
+    // shown, when the talks are not marked either. Then the last one that was worked out, and whether the player has hidden it.
     private BattleState? _danger;
     private BattleState? _measuredDanger;
     private bool _hidesDanger;
+
+    // The last battle whose talks were worked out.
+    private BattleState? _talking;
 
     // Where the player was when choosing the unit.
     private Action _leaveUnit = () => { };
@@ -140,8 +143,7 @@ public partial class BattleControl : Node
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
         _map.Camera.WheelClicked += SwitchDanger;
-        _map.Panel.TalksOf = unit => !_map.Talks.IsShown ? []
-            : [.. _session.Talks.Where(talk => talk.TalkerId == unit.Id).Select(talk => Names.Of(State.Unit(talk.ListenerId)))];
+        _map.Panel.TalkOf = TalkOf;
     }
 
     /// <summary>Starts the chapter, or goes on with the saved game.</summary>
@@ -1465,7 +1467,7 @@ public partial class BattleControl : Node
     private void EndTurn() => Run(async () =>
     {
         this.Audio()?.EndTurn();
-        HideDanger();
+        HideMarks();
         Order order = new EndPhaseOrder();
         while (true)
         {
@@ -1489,7 +1491,7 @@ public partial class BattleControl : Node
     private void Send(Order order, Action next) => Run(async () =>
     {
         _hasGivenOrder = true;
-        HideDanger();
+        HideMarks();
         var before = State;
         await ShowEvents(_session.Execute(order), before, next);
     });
@@ -1618,6 +1620,7 @@ public partial class BattleControl : Node
         _map.Cursor.IsSelecting = step is BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast && _choices is not null;
         _map.Panel.IsHeld = !isOnMap;
         ShowDanger();
+        ShowTalks();
         if (isOnMap || step is BattleStep.EndingTurn or BattleStep.Over)
         {
             // Not while something is shown, because whoever acted inside the castle is still there.
@@ -1640,20 +1643,15 @@ public partial class BattleControl : Node
     }
 
     /// <summary>Until the player is given something to do on the map again.</summary>
-    private void HideDanger()
+    private void HideMarks()
     {
         _danger = null;
         ShowDanger();
+        ShowTalks();
     }
 
     private void ShowDanger()
     {
-        _map.Talks.IsShown = _settings.ShowsTalks && _danger is not null;
-        if (_map.Talks.IsShown)
-        {
-            _map.Talks.ShowTalks(State, _session.Talks);
-        }
-
         // Turning the option on again always shows it.
         _hidesDanger &= _settings.ShowsDanger;
         _map.Danger.IsShown = _settings.ShowsDanger && !_hidesDanger && _danger is not null;
@@ -1662,6 +1660,28 @@ public partial class BattleControl : Node
             _measuredDanger = _danger;
             _map.Danger.ShowTiles(_session.DangerIn(_danger!));
         }
+    }
+
+    private void ShowTalks()
+    {
+        _map.Talks.IsShown = _settings.ShowsTalks && _danger is not null;
+        if (_map.Talks.IsShown && !ReferenceEquals(State, _talking))
+        {
+            _talking = State;
+            _map.Talks.ShowTalks(State, _session.Talks);
+        }
+    }
+
+    /// <summary>Says with whom a unit can talk, for its panel.</summary>
+    private string TalkOf(int unitId)
+    {
+        string[] names =
+        [
+            .. from talk in _map.Talks.Talks
+               where _map.Talks.IsShown && talk.TalkerId == unitId
+               select Names.Of(State.Unit(talk.ListenerId)),
+        ];
+        return names.Length > 0 ? $"Can talk to {string.Join(", ", names)}" : "";
     }
 
     /// <summary>The unit to which the player is paying attention: the one chosen, or the one under the cursor.</summary>

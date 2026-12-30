@@ -23,7 +23,7 @@ public partial class UnitPanel : GameWindow
     private MapCursor _cursor = null!;
     private MapCamera _camera = null!;
     private Func<BattleUnit, Allegiance> _sideOf = null!;
-    private (BattleUnit Unit, Allegiance Side)? _shown;
+    private (BattleUnit Unit, Allegiance Side, string Talk)? _shown;
 
     public UnitPanel()
     {
@@ -46,8 +46,8 @@ public partial class UnitPanel : GameWindow
     /// <summary>Hidden while something else needs the screen.</summary>
     public bool IsHeld { get; set; }
 
-    /// <summary>With whom each unit can talk, while the map marks it.</summary>
-    public Func<BattleUnit, IReadOnlyList<string>> TalksOf { get; set; } = _ => [];
+    /// <summary>Tells with whom a unit can talk, by its number in the battle. Empty if there is nobody, or while the map does not mark it.</summary>
+    public Func<int, string> TalkOf { get; set; } = _ => "";
 
     /// <param name="sideOf">Tells the side of a unit.</param>
     public void Start(MapUnits units, MapCursor cursor, MapCamera camera, Func<BattleUnit, Allegiance> sideOf) =>
@@ -68,30 +68,25 @@ public partial class UnitPanel : GameWindow
             return;
         }
 
-        var shown = (unit, _sideOf(unit));
+        var shown = (unit, _sideOf(unit), TalkOf(unit.Id));
         if (shown != _shown)
         {
-            Write(unit);
+            Write(unit, shown.Item3);
             SetLook(WindowLook.Unit, shown.Item2);
             _shown = shown;
-        }
-
-        var talks = TalksOf(unit);
-        _talk.Visible = talks.Count > 0;
-        if (talks.Count > 0)
-        {
-            _talk.SetGameText($"Can talk to {string.Join(", ", talks)}");
         }
 
         var corner = _camera.Frame.IsOnLeft(_cursor.Tile.X) ? LayoutPreset.BottomRight : LayoutPreset.BottomLeft;
         SetAnchorsAndOffsetsPreset(corner, LayoutPresetMode.Minsize, EdgeDistance);
     }
 
-    private void Write(BattleUnit unit)
+    private void Write(BattleUnit unit, string talk)
     {
         _name.SetGameText(Names.Of(unit));
         _class.SetGameText(Names.Of(unit.Class));
         _level.SetGameText($"Lv {unit.Level}");
         _hp.SetGameText($"HP {unit.Hp}/{UnitStats.MaxHp(unit)}");
+        _talk.SetGameText(talk);
+        _talk.Visible = talk.Length > 0;
     }
 }

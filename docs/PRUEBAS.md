@@ -2,6 +2,26 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: marcas de quién puede hablar, como opción (DAN-161)
+
+**Caso:** con *Talk markers* encendida, el mapa dice quién puede empezar una conversación y con quién, se nota con el mapa alejado y no tapa a quien la lleva. Apagada, el mapa se ve igual que antes.
+
+**Pasos**
+
+1. Con una escena temporal que usa acciones simuladas, llegar al turno 3 del prólogo y capturar tres variantes en 1280 × 720, 1680 × 720 y 640 × 360, de cerca y con el mapa alejado: con el cursor en Quan, en Sigurd y en Azel, y con Azel elegido. Mostrárselas al autor.
+2. Capturar lo mismo con la versión final y con *Danger zone* encendida.
+3. En la misma escena, medir 600 cuadros sin límite de velocidad, dos veces con las marcas y dos sin ellas.
+4. Con la opción apagada, `python3 tools/check_map_view.py`.
+5. Sin ventana, `tools/check_game.py talk-markers settings danger-zone map`.
+
+**Esperado:** el autor elige. Las marcas se distinguen sobre la zona de peligro y el alcance, y no tapan el cursor.
+
+**Obtenido:** lo esperado. El autor eligió el globo con puntos y la flecha dorada. Un cuadro tarda entre 1,82 y 1,97 ms sin las marcas, y entre 1,89 y 1,91 ms con ellas. Con la opción apagada, las 226 capturas del mapa son idénticas a los archivos extraídos. El globo puede tapar un poco a quien esté en la casilla de al lado.
+
+La parte `talk-markers` prueba con mouse, teclado y control: apagada, encender, apuntar, elegir, mover, cancelar, hablar y terminar el turno. También la conversación del capítulo, con Arvis puesto a mano, uno de los dos dentro del castillo y las esquinas del mapa. El turno siguiente, con sus números aleatorios, es igual con las marcas y sin ellas.
+
+**Sin probar:** un teléfono real, un control real y una partida completa con la opción encendida.
+
 ## 2026-12-29: la zona de peligro, como opción (DAN-158)
 
 **Caso:** con *Danger zone* encendida, el mapa marca dónde pueden atacar los enemigos, se distingue del alcance de la unidad elegida y no frena el juego. En el título, la lista de *Options* se desplaza.
