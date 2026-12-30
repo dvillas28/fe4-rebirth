@@ -1,6 +1,6 @@
 namespace Fe4.Extractor;
 
-/// <summary>Draws with the letters of the dialogues, as the original does. The English ROM has its own ones in the same place.</summary>
+/// <summary>Draws a line of text with the letters of the Japanese dialogues, as the original does.</summary>
 /// <remarks>Each letter has its own width, and some lose one pixel depending on the one that follows.</remarks>
 public sealed class DialogueLetters(Rom rom)
 {
@@ -28,7 +28,6 @@ public sealed class DialogueLetters(Rom rom)
     private const int EndOfList = 0x0200;
     private const int LongestList = 0x400;
 
-    /// <summary>Draws a line of Japanese text.</summary>
     /// <returns>The color numbers, from 0 to 3, row by row.</returns>
     public byte[,] Draw(int address)
     {
@@ -69,43 +68,6 @@ public sealed class DialogueLetters(Rom rom)
         return line;
     }
 
-    /// <summary>Draws a single letter, and says how far the next one goes from it.</summary>
-    /// <param name="page">Of the font, from 0.</param>
-    /// <param name="code">What stands for it in the texts.</param>
-    public (byte[,] Letter, int Width) DrawLetter(int page, int code)
-    {
-        var index = page * LettersPerPage + code - FirstLetter;
-        var letter = new byte[Height, Height];
-        Draw(letter, 0, index);
-        return (letter, rom.Byte(Widths + index));
-    }
-
-    /// <summary>Whether a letter of the first page loses a pixel before another one, which the font of the other pages never does.</summary>
-    public bool IsCloserTo(int letter, int next)
-    {
-        if (rom.Byte(BringsCloser + next - FirstLetter) != 0)
-        {
-            return true;
-        }
-
-        // Each list goes on until the end of the last one, as the original reads it.
-        var list = CloserLists & 0xFF0000 | rom.Word(CloserLists + (next - FirstLetter) * 2);
-        for (var place = list; rom.Word(place) != EndOfList; place++)
-        {
-            if (rom.Byte(place) == letter)
-            {
-                return true;
-            }
-
-            if (place - list == LongestList)
-            {
-                throw new RomException($"The list of letters at ${list:X6} does not end.");
-            }
-        }
-
-        return false;
-    }
-
     private void Draw(byte[,] line, int left, int index)
     {
         var (bank, letter) = Math.DivRem(index, LettersPerBank);
@@ -126,6 +88,31 @@ public sealed class DialogueLetters(Rom rom)
     {
         // It looks past the change to the first page, and not past the others.
         var code = rom.Byte(next) == FirstPage ? rom.Byte(next + 1) : rom.Byte(next);
-        return code >= FirstLetter && IsCloserTo(letter, code);
+        if (code < FirstLetter)
+        {
+            return false;
+        }
+
+        if (rom.Byte(BringsCloser + code - FirstLetter) != 0)
+        {
+            return true;
+        }
+
+        // Each list goes on until the end of the last one, as the original reads it.
+        var list = CloserLists & 0xFF0000 | rom.Word(CloserLists + (code - FirstLetter) * 2);
+        for (var place = list; rom.Word(place) != EndOfList; place++)
+        {
+            if (rom.Byte(place) == letter)
+            {
+                return true;
+            }
+
+            if (place - list == LongestList)
+            {
+                throw new RomException($"The list of letters at ${list:X6} does not end.");
+            }
+        }
+
+        return false;
     }
 }

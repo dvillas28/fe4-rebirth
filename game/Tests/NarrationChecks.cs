@@ -1,5 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Game.Opening;
+using Fe4.Game.Play;
+using Fe4.Game.Style;
 using Godot;
 
 namespace Fe4.Game.Tests;
@@ -102,11 +104,96 @@ public partial class InputCheck
             Check(narration.GetGlobalRect() == screen, $"The narration takes {narration.GetGlobalRect()} in {size}");
             Check(screen.Encloses(Before.SkipButton!.GetGlobalRect()), $"The button takes {Before.SkipButton.GetGlobalRect()} in {size}");
             Check(grid.Size.X >= ScreenData.Width && grid.Size.Y >= ScreenData.Height, $"Only {grid.Size} pixels of the narration fit in {size}");
-            var usual = Style.PixelGrid.Of(narration, new Rect2(Vector2.Zero, narration.Size)).Scale;
+            var usual = PixelGrid.Of(narration, new Rect2(Vector2.Zero, narration.Size)).Scale;
             Check(
                 grid.Scale == usual || (grid.Scale < usual && (grid.Size.X * grid.Scale < ScreenData.Width * (grid.Scale + 1) || grid.Size.Y * grid.Scale < ScreenData.Height * (grid.Scale + 1))),
                 $"The pixels of the narration measure {grid.Scale} in {size}, and there is room for more");
         }
+    }
+
+    /// <summary>
+    /// The letters are those of the conversations, as large as there if they fit. Nothing that the narrator says goes out of the box or
+    /// reaches the arrow, in both languages and in every size.
+    /// </summary>
+    private async Task CheckNarrationLetters()
+    {
+        await OpenTitle();
+        var folder = Path.Combine(DataFolder, "world-map");
+        var data = WorldMapData.Load(folder);
+        foreach (var isEnglish in new[] { true, false })
+        {
+            foreach (var size in StyleSizes.Concat([new(640, 360), new(720, 1280)]))
+            {
+                GetWindow().Size = size;
+                await Frames(3);
+                var narration = new NarrationScreen(
+                    new NarrationTimeline(NarrationData.Load(PrologueNarration), data, isEnglish), data, isEnglish ? data.EnglishMap! : data.Map);
+                narration.Load(folder);
+                AddChild(narration);
+                await Frames(3);
+
+                var (timeline, lines, letters) = (narration.Timeline, narration.Lines, narration.Lines.Letters);
+                var unit = narration.Grid().ToItem.Scale.X;
+                var texts = timeline.Lines.Where(line => line.Length > 0).ToArray();
+                Check(texts.Length > 40, $"The narration only says {texts.Length} lines");
+                Check(string.Concat(texts).All(letter => letters.Font.HasChar(letter)), "The font lacks a letter of the narration");
+                var longest = texts.Max(text => WidthOf(text, letters.Size));
+                Check(longest <= lines.Room * unit, $"A line of {longest} does not fit in {lines.Room * unit} in {size}");
+                // The usual ones have three units in each pixel of the original.
+                var asInConversations = (int)(DialogueSide.FontSize * unit / PixelGrid.PixelSize + 0.01f);
+                Check(
+                    letters.Size == asInConversations || (letters.Size < asInConversations && texts.Any(text => WidthOf(text, letters.Size + 1) > lines.Room * unit)),
+                    $"The letters measure {letters.Size} in {size}, and there is room for {asInConversations}");
+
+                // Of the same narration, but without waiting for the screen.
+                var arrow = (data.Box.Next.X - data.Box.TextX) * unit;
+                var waits = 0;
+                while (!timeline.IsOver)
+                {
+                    timeline.Tick();
+                    if (timeline.IsWaiting)
+                    {
+                        waits++;
+                        var width = WidthOf(timeline.Text!.Lines[1], letters.Size);
+                        Check(width < arrow, $"\"{timeline.Text.Lines[1]}\" reaches the arrow in {size}");
+                        timeline.Accept();
+                    }
+                }
+
+                Check(waits > 40, $"The narration only waits {waits} times");
+                narration.Free();
+
+                float WidthOf(string text, int letterSize) => letters.Font.GetStringSize(text, fontSize: letterSize).X;
+            }
+        }
+    }
+
+    /// <summary>The box is dark, so the letters are always white, as in the conversations. They get dark with the rest.</summary>
+    private async Task CheckNarrationColors()
+    {
+        var narration = await OpenNarration();
+        // By then the map has appeared.
+        await UntilNarrationSays(narration, "At the heart of the continent of Jugdral");
+        var expected = new Color(WorldMapData.Load(Path.Combine(DataFolder, "world-map")).Box.Text.Stroke);
+        try
+        {
+            foreach (var color in Enum.GetValues<LetterColor>())
+            {
+                Screens.Style!.UseLetters(color);
+                await Frames(2);
+                Check(narration.Timeline.Brightness == WorldMapData.Brightest && narration.Lines.Letters.Color.IsEqualApprox(expected), $"With {color}, the letters are {narration.Lines.Letters.Color}");
+            }
+        }
+        finally
+        {
+            Screens.Style!.UseLetters(LetterColor.White);
+        }
+
+        narration.Skip();
+        await Frames(10);
+        var letters = narration.Lines.Letters;
+        Check(narration.Timeline.Brightness is > 0 and < WorldMapData.Brightest && letters.Color.R < expected.R && letters.Color.A == 1, "The letters do not go dark with the screen");
+        Check(narration.Lines.Visible && narration.Timeline.Text!.Lines[0].StartsWith("At the heart"));
     }
 
     /// <summary>As in the original, the speed that the player chose for the conversations changes nothing here.</summary>
@@ -142,7 +229,6 @@ public partial class InputCheck
 
         var data = WorldMapData.Load(folder);
         (data with { EnglishMap = null, Pictures = [.. data.Pictures.Where(name => name != data.EnglishMap)] }).Save(folder);
-        (NarrationLetterData.Load(folder) with { English = null }).Save(folder);
         ChapterOpening.CheckFiles(all, "prologue", 0);
         var narration = NarrationScreen.Open(Path.Combine(all, "chapters", "prologue-narration.json"), folder);
         narration.Load(folder);

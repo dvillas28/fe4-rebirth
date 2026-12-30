@@ -55,6 +55,16 @@ public sealed class NarrationTimelineTests
     }
 
     [Fact]
+    public void ItKnowsWhatEachLineGetsToSay()
+    {
+        var narration = Timeline(
+            Say(new DialogueText("a"), Wait, new DialoguePause(3), new DialogueText("b"), NewLine, new DialogueText("c"), Scroll, new DialogueText("d")), new WaitForScene(),
+            Say(new DialogueText("e"), new DialogueCommand(DialogueAction.Clear)), new WaitForScene(), new FadeOutWorldMap());
+
+        Assert.Equal(["ab", "c", "d", "e"], narration.Lines.Where(line => line.Length > 0));
+    }
+
+    [Fact]
     public void AtTheEndItGoesDarkWithItsMusic()
     {
         var narration = Bright(new PlaySound(0xE1), new FadeOutWorldMap());

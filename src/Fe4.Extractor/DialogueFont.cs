@@ -3,8 +3,6 @@ namespace Fe4.Extractor;
 /// <summary>Unicode readings of the glyphs of the prologue and of what comes before it, in the Japanese 2bpp font at $928000, $938000 and $948000.</summary>
 internal static class DialogueFont
 {
-    private const char Unknown = '.';
-
     // Six pages starting at code $10. A dot is outside the known alphabet.
     private static readonly string[] Pages =
     [
@@ -36,24 +34,10 @@ internal static class DialogueFont
         "...惑...清........校",
     ];
 
-    /// <summary>Where a letter is, or null if it is not known.</summary>
-    public static (int Page, int Code)? PlaceOf(char letter)
-    {
-        for (var page = 0; page < Pages.Length; page++)
-        {
-            if (Pages[page].IndexOf(letter) is var index and >= 0 && letter != Unknown)
-            {
-                return (page, index + 0x10);
-            }
-        }
-
-        return null;
-    }
-
     public static char? Japanese(int page, int code)
     {
         var index = code - 0x10;
         var letters = Pages[page];
-        return index < letters.Length && letters[index] != Unknown ? letters[index] : null;
+        return index < letters.Length && letters[index] != '.' ? letters[index] : null;
     }
 }

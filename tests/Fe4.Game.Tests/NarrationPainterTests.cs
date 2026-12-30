@@ -94,27 +94,22 @@ public sealed class NarrationPainterTests
     }
 
     [Fact]
-    public void TheLettersAreMixedAndGoUpBehindTheEdge()
+    public void TheArrowIsOnlySeenWhileItWaits()
     {
-        var narration = Bright(Say(new DialogueText("ab"), Wait, Scroll, new DialogueText("b"), Wait), new WaitForScene(), new FadeOutWorldMap());
+        var narration = Bright(Say(new DialogueText("a"), Wait, new DialogueText("b"), Wait), new WaitForScene(), new FadeOutWorldMap());
         while (!narration.IsWaiting)
         {
             narration.Tick();
         }
 
         Paint(narration);
-        // Each letter has a column of its color, soft and stroke, and another one of the first where the second begins, with one pixel less.
-        Assert.Equal(((7, 7, 7), (0, 0, 1), (4, 4, 4)), (At(16, 180), At(18, 180), At(19, 180)));
-        Assert.NotEqual((4, 4, 4), At(226, 196));
+        Assert.Contains(At(226, 196), new[] { (8, 8, 8), (9, 9, 9) });
+        // The letters are not painted here: only the box is where they go.
+        Assert.Equal((4, 4, 4), At(16, 180));
 
         narration.Accept();
-        Run(narration, 7);
         Paint(narration);
         Assert.Equal((4, 4, 4), At(226, 196));
-        Assert.True(narration.Text!.Scrolled > 0);
-        Assert.Equal((4, 4, 4), At(16, 175));
-        Assert.Equal((7, 7, 7), At(16, 176));
-        Assert.Equal((4, 4, 4), At(16, 191));
     }
 
     [Fact]
@@ -123,17 +118,6 @@ public sealed class NarrationPainterTests
         var narration = Bright(new Pause(20), new WaitForScene(), new FadeOutWorldMap());
 
         Assert.Throws<InvalidDataException>(() => Paint(narration, Picture(512, 256, (x, y) => (x, y) == (0, 0) ? Nothing : (30, 28, 26))));
-    }
-
-    [Fact]
-    public void ALetterWithoutAPictureIsFound()
-    {
-        var letters = Letters();
-
-        Assert.Null(letters.MissingIn("abba"));
-        Assert.Equal('c', letters.MissingIn("abcd"));
-        Assert.Throws<InvalidDataException>(() => new NarrationLetters(new LetterSheet("letters", "abc", [1, 1, 1], []), Picture(32, 16, (_, _) => Nothing), Data.Box.Text));
-        Assert.Throws<InvalidDataException>(() => new NarrationLetters(new LetterSheet("letters", "a", [1], []), Picture(16, 16, (_, _) => (1, 2, 3)), Data.Box.Text));
     }
 
     private void Paint(NarrationTimeline narration, ConsolePicture? map = null)
@@ -151,14 +135,8 @@ public sealed class NarrationPainterTests
             ["dark"] = Picture(1, 1, (_, _) => (9, 9, 9)),
         };
         var portraits = new[] { 5, 6 }.ToDictionary(id => id, id => Picture(80, 1, (x, _) => x < 48 ? (id, id, id) : (31, 31, 31)));
-        new NarrationPainter(Data, new NarrationPictures(map ?? Picture(512, 256, (_, _) => (30, 28, 26)), others, portraits, Letters())).Paint(_screen, Width, narration);
+        new NarrationPainter(Data, new NarrationPictures(map ?? Picture(512, 256, (_, _) => (30, 28, 26)), others, portraits)).Paint(_screen, Width, narration);
     }
-
-    // A column of soft pixels and one of stroke, three pixels away from it, and for the other letter, one of stroke in its first pixel.
-    private static NarrationLetters Letters() => new(
-        new LetterSheet("letters", "ab", [3, 2], ["ab"]),
-        Picture(32, 16, (x, _) => x switch { 0 => (7, 7, 7), 2 => (7, 7, 7), 16 => (29, 31, 31), _ => Nothing }),
-        Data.Box.Text);
 
     private static NarrationTimeline Bright(params EventStep[] steps)
     {

@@ -355,6 +355,8 @@ public partial class InputCheck
         await Run(CheckNarrationSkipButton);
         await Run(CheckNarrationHurry);
         await Run(CheckNarrationFits);
+        await Run(CheckNarrationLetters);
+        await Run(CheckNarrationColors);
         await Run(CheckNarrationSpeed);
         await Run(CheckNarrationWithoutEnglish);
     }

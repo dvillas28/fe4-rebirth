@@ -60,6 +60,32 @@ public sealed class NarrationTimeline
     /// <summary>All that the texts say and ask for, in their language.</summary>
     public IEnumerable<DialogueCue> Cues => _narration.Steps.OfType<Narrate>().SelectMany(CuesOf);
 
+    /// <summary>What each line of the box says when it is complete, in the order in which they come. Some can be empty.</summary>
+    public IEnumerable<string> Lines
+    {
+        get
+        {
+            foreach (var narrate in _narration.Steps.OfType<Narrate>())
+            {
+                var line = "";
+                foreach (var cue in CuesOf(narrate))
+                {
+                    if (cue is DialogueText text)
+                    {
+                        line += text.Text;
+                    }
+                    else if (cue is DialogueCommand { Action: DialogueAction.NewLine or DialogueAction.Scroll or DialogueAction.Clear })
+                    {
+                        yield return line;
+                        line = "";
+                    }
+                }
+
+                yield return line;
+            }
+        }
+    }
+
     /// <summary>Lets one frame of the original pass.</summary>
     public void Tick()
     {

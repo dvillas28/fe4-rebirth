@@ -219,18 +219,11 @@ public partial class DialogueSide : Control
         public override void _Draw()
         {
             var y = -_box.Scrolled * LineHeight / DialogueBox.LineHeight;
-            // In the middle of the line.
-            var baseline = (LineHeight - _font.GetHeight(FontSize)) / 2 + _font.GetAscent(FontSize);
+            var letters = new TextLetters(
+                _font, FontSize, GetThemeColor("font_color", nameof(Label)), GetThemeColor("font_outline_color", nameof(Label)), GetThemeConstant("outline_size", nameof(Label)));
             foreach (var line in _box.Lines)
             {
-                if (line.Length > 0)
-                {
-                    var place = new Vector2(EdgeRoom, y + baseline);
-                    var edge = GetThemeConstant("outline_size", nameof(Label));
-                    DrawStringOutline(_font, place, line, fontSize: FontSize, size: edge, modulate: GetThemeColor("font_outline_color", nameof(Label)));
-                    DrawString(_font, place, line, fontSize: FontSize, modulate: GetThemeColor("font_color", nameof(Label)));
-                }
-
+                letters.Draw(this, line, new Vector2(EdgeRoom, y + letters.BaselineIn(LineHeight)));
                 y += LineHeight;
             }
         }

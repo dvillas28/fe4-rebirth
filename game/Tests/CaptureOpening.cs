@@ -80,10 +80,10 @@ public partial class CaptureOpening : Node
         GetWindow().Size = window;
         await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
         var folder = ProjectSettings.GlobalizePath("res://../extracted/world-map");
-        var (data, letters) = (WorldMapData.Load(folder), NarrationLetterData.Load(folder));
+        var data = WorldMapData.Load(folder);
         var narration = NarrationData.Load(ProjectSettings.GlobalizePath("res://../extracted/chapters/prologue-narration.json"));
         var screen = new NarrationScreen(
-            new NarrationTimeline(narration, data, isEnglish), data, isEnglish ? data.EnglishMap! : data.Map, isEnglish ? letters.English! : letters.Japanese);
+            new NarrationTimeline(narration, data, isEnglish), data, isEnglish ? data.EnglishMap! : data.Map);
         screen.Load(folder);
         AddChild(screen);
         screen.SetProcess(false);
@@ -94,11 +94,16 @@ public partial class CaptureOpening : Node
             screen._Process(1 / 60.0);
             if (timeline.Ticks % each == 0)
             {
+                // The letters are the game's own, so what is behind them is also seen without them.
+                screen.Lines.Hide();
                 var (file, width, height) = await Shoot();
+                screen.Lines.Show();
+                var text = (await Shoot("text-")).File;
                 var map = timeline.Map;
                 _pictures.Add(new
                 {
                     file,
+                    text,
                     part = "narration",
                     language = isEnglish ? "english" : "japanese",
                     tick = timeline.Ticks,
@@ -129,11 +134,11 @@ public partial class CaptureOpening : Node
         screen.Free();
     }
 
-    private async Task<(string File, int Width, int Height)> Shoot()
+    private async Task<(string File, int Width, int Height)> Shoot(string prefix = "")
     {
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        var file = $"{_pictures.Count:D4}.png";
+        var file = $"{prefix}{_pictures.Count:D4}.png";
         using var texture = GetViewport().GetTexture();
         using var image = texture.GetImage();
         image.SavePng(Path.Combine(_folder, file));

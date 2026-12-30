@@ -14,12 +14,6 @@ public sealed class NarrationText(IReadOnlyList<DialogueCue> cues, int ticksPerL
     /// <summary>How many pixels a line takes.</summary>
     public const int LineHeight = 16;
 
-    /// <summary>What stands for a gap of one pixel between two letters, which only the original's letters need.</summary>
-    public const char OnePixel = '\u200A';
-
-    /// <summary>The same for one of four pixels.</summary>
-    public const char FourPixels = '\u2005';
-
     private const int ScrollSpeed = 2;
 
     // The original scrolls three lines to empty the box, and takes a moment before and after it.
@@ -183,8 +177,7 @@ public sealed class NarrationText(IReadOnlyList<DialogueCue> cues, int ticksPerL
                 IsWaiting = true;
                 break;
             case DialogueAction.SpaceOnePixel or DialogueAction.SpaceFourPixels:
-                _lines[_line].Append(action == DialogueAction.SpaceOnePixel ? OnePixel : FourPixels);
-                // It takes as long as a letter, and is heard as one.
+                // It adjusts the original's letters, and the game has others. But it takes as long as a letter, and is heard as one.
                 (IsLetterHeard, _pause) = (true, ticksPerLetter);
                 break;
             default:

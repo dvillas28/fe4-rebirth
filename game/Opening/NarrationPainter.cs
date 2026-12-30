@@ -6,11 +6,11 @@ namespace Fe4.Game.Opening;
 /// <param name="Others">Those of <see cref="WorldMapData.Pictures"/>, by their names.</param>
 /// <param name="Portraits">By their numbers.</param>
 public sealed record NarrationPictures(
-    ConsolePicture Map, IReadOnlyDictionary<string, ConsolePicture> Others, IReadOnlyDictionary<int, ConsolePicture> Portraits, NarrationLetters Letters);
+    ConsolePicture Map, IReadOnlyDictionary<string, ConsolePicture> Others, IReadOnlyDictionary<int, ConsolePicture> Portraits);
 
 /// <summary>
 /// Paints a narration as the console does: what lights up is taken from the colors of the map, and so are the lines of the paper, which go
-/// over it. Unlike there, the map goes on at both sides of the original's screen.
+/// over it. Unlike there, the map goes on at both sides of the original's screen. The text is not here, because it has the game's own letters.
 /// </summary>
 public sealed class NarrationPainter(WorldMapData data, NarrationPictures pictures)
 {
@@ -23,7 +23,6 @@ public sealed class NarrationPainter(WorldMapData data, NarrationPictures pictur
     private readonly byte[] _beyond = PaperOf(PlainOf(pictures.Map, pictures.Others[data.Lines].Width), pictures.Others[data.Lines]);
     private readonly bool[] _canLight = LightOf(pictures.Map, pictures.Others[data.Lines]);
     private readonly ConsolePicture _box = pictures.Others[data.Box.Picture];
-    private readonly byte[] _line = new byte[NarrationLetters.LineWidth * LetterSheet.Size];
 
     // What each pixel has before the light of the screen, and where the original's screen starts in it.
     private byte[] _colors = [];
@@ -55,11 +54,6 @@ public sealed class NarrationPainter(WorldMapData data, NarrationPictures pictur
         }
 
         PaintBox();
-        if (narration.Text is { } text)
-        {
-            PaintText(text);
-        }
-
         if (narration.IsWaiting)
         {
             var next = data.Box.Next;
@@ -219,25 +213,6 @@ public sealed class NarrationPainter(WorldMapData data, NarrationPictures pictur
         for (var i = 0; i < box.HiddenRows * _box.Width; i++)
         {
             Put(box.X + i % _box.Width, box.Y + i / _box.Width, [0, 0, 0]);
-        }
-    }
-
-    private void PaintText(NarrationText text)
-    {
-        var box = data.Box;
-        for (var i = 0; i < NarrationText.LineCount; i++)
-        {
-            pictures.Letters.Draw(text.Lines[i], _line);
-            var top = box.TextY + i * box.LineHeight - text.Scrolled;
-            for (var at = 0; at < _line.Length; at++)
-            {
-                var y = top + at / NarrationLetters.LineWidth;
-                // What goes up does it behind the edge of the text.
-                if (_line[at] != 0 && y >= box.TextY)
-                {
-                    Put(box.TextX + at % NarrationLetters.LineWidth, y, pictures.Letters.ColorOf(_line[at]));
-                }
-            }
         }
     }
 

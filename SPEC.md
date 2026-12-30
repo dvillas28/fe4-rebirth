@@ -27,6 +27,7 @@ Este documento dice **qué** es el producto. El avance vive en [Linear](https://
 | 2026-12-28 | El aviso del oro robado en un combate muestra siempre el total correcto. El original se equivoca si pasa de 65 535, porque el número no cabe, y no se copia ese error. |
 | 2026-12-29 | La tarjeta con el nombre del capítulo se puede saltar, igual que la historia de Jugdral. El original obliga a verla completa. Si nadie la salta, se ve igual, y la partida no cambia. |
 | 2026-12-29 | En la narración sobre el mapa del continente, aceptar mientras se escribe completa el texto, como en los diálogos. En el original no hace nada hasta que aparece la flecha. La partida no cambia. |
+| 2026-12-30 | La narración usa la letra del juego, siempre blanca con borde, como los diálogos. La historia de Jugdral y la tarjeta del capítulo siguen con la original. |
 | 2026-12-30 | La ventana de terreno viene encendida, como en el original, y se puede apagar. También se ve al elegir adónde mover y al mirar el alcance de un enemigo, donde el original la esconde. Ninguna regla cambia. |
 
 ## Fidelidad
