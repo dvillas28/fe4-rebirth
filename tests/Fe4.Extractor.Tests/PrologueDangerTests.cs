@@ -54,6 +54,51 @@ public sealed class PrologueDangerTests(ExtractedDataFixture fixture) : IClassFi
         Assert.True(attacks > 40, $"{attacks} attacks");
     }
 
+    /// <summary>
+    /// What each order and event did, seen one by one, ends with every unit where it is and with the same zone. The player does
+    /// nothing, so the enemies raid, fight, take castles and win.
+    /// </summary>
+    [Fact]
+    public void WhatIsSeenEndsAsTheBattle()
+    {
+        var luck = RandomNumbers.AtPowerOn();
+        var runner = fixture.PrologueRunner(luck);
+        var ai = new ArmyAi(fixture.ProloguePlans, fixture.Combat, fixture.Terrain, fixture.HolyBlood, luck);
+        var state = fixture.PrologueStart;
+        var seen = new HashSet<Type>();
+        Follow(runner.Begin(state));
+        while (state.Turn <= 40 && state.Outcome == BattleOutcome.Undecided)
+        {
+            var order = state.ActiveArmy != ChapterData.PlayerArmy && ai.NextUnit(state) is not null
+                ? ai.Decide(state)
+                : new EndPhaseOrder();
+            if (order is not null)
+            {
+                Follow(runner.Execute(state, order));
+            }
+        }
+
+        Assert.Equal(BattleOutcome.Lost, state.Outcome);
+        Assert.Superset(
+            new HashSet<Type> { typeof(UnitMoved), typeof(UnitDefeated), typeof(UnitArrived), typeof(UnitLeft), typeof(MapChanged), typeof(CastleTaken) },
+            seen);
+
+        void Follow(OrderResult result)
+        {
+            seen.UnionWith(result.Events.Select(happened => happened.GetType()));
+            var shown = result.Events.Aggregate(state, BattleOnMap.After);
+            state = result.State;
+            Assert.Equal(Places(state), Places(shown));
+            Assert.Equal(state.CastleOwners.OrderBy(pair => pair.Key), shown.CastleOwners.OrderBy(pair => pair.Key));
+            Assert.True(
+                DangerZone.Of(state, fixture.Terrain, fixture.HolyBlood).SetEquals(DangerZone.Of(shown, fixture.Terrain, fixture.HolyBlood)),
+                $"The zone is another one in turn {state.Turn}.");
+        }
+
+        static IEnumerable<(int, Tile, int?, UnitStatus)> Places(BattleState state) =>
+            state.AllUnits.Select(unit => (unit.Id, unit.Position, unit.InsideCastle, unit.Status));
+    }
+
     [Fact]
     public void EveryArmyOfTheEnemyCountsAndNoOther()
     {

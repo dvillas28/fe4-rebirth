@@ -12,11 +12,17 @@ public sealed record Choice(
 {
     public bool IsEnabled => Problem is null;
 
+    /// <summary>Whether there is less to do with it than with the others, which makes it dimmer.</summary>
+    public bool IsLimited => (Problem ?? Note) is not null;
+
+    /// <summary>How to use what it changes, or null if there is nothing to add.</summary>
+    public string? Hint { get; init; }
+
     /// <summary>What left, with -1, and right, with 1, do to the detail. Null if it is not something to change.</summary>
     public Action<int>? Change { get; init; }
 
     /// <summary>What to say of it below the list.</summary>
-    public string? Reason => Problem ?? Note;
+    public string? Reason => Problem ?? Note ?? Hint;
 }
 
 /// <summary>A list to choose from, with the buttons or the mouse.</summary>
@@ -193,7 +199,7 @@ public partial class ChoiceMenu : GameWindow
             AddArrows(index, line);
         }
 
-        line.Modulate = choice.Reason is null ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow);
+        line.Modulate = choice.IsLimited ? new Color(1, 1, 1, WindowStyle.DimmedRow) : Colors.White;
         row.AddChild(line);
         row.GuiInput += input => ReadMouse(index, row, input);
         _list.AddChild(row);

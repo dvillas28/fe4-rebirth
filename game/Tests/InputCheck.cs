@@ -42,6 +42,8 @@ public partial class InputCheck : Node
             return;
         }
 
+        // After the game. See _afterFrame.
+        ProcessPriority = int.MaxValue;
         // The player's own must stay as they are.
         GameSettings.DefaultFile = SettingsFile;
         SaveScreen.Folder = SavesFolder;

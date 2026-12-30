@@ -107,10 +107,14 @@ public partial class BattleControl : Node
     private BattleState? _kept;
 
     // The battle whose danger zone goes on the map, as it would be with what the player is doing, or null while something else is
-    // shown, when the talks are not marked either. Then the last one that was worked out, and whether the player has hidden it.
+    // shown, when the talks are not marked either. Then the last one that was worked out, and whether the player wants to see it.
     private BattleState? _danger;
     private BattleState? _measuredDanger;
-    private bool _hidesDanger;
+    private bool _wantsDanger;
+
+    // Whether the zone stays on the map with what is shown on it, and that battle as it is seen now. See BattlePlayback.Seen.
+    private bool _followsPlayback;
+    private BattleState? _seen;
 
     // The last battle whose talks were worked out.
     private BattleState? _talking;
@@ -144,6 +148,7 @@ public partial class BattleControl : Node
         _map.Camera.Clicked += Click;
         _map.Camera.WheelClicked += SwitchDanger;
         _map.Panel.TalkOf = TalkOf;
+        Playback.Seen += battle => _seen = _followsPlayback ? battle : null;
     }
 
     /// <summary>Starts the chapter, or goes on with the saved game.</summary>
@@ -217,7 +222,7 @@ public partial class BattleControl : Node
             : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
             : @event.IsActionPressed("open_menu") ? OpenMapMenuOrSkip
-            // On the map, the button that skips an event has nothing to skip.
+            // The same button skips an event, but then there is no zone.
             : HasDanger && @event.IsActionPressed("danger_zone") ? SwitchDanger
             : @event.IsActionPressed("skip_event") ? Playback.Scene.SkipEvent
             : @event.IsActionPressed("cycle_units") ? () => JumpToUnit(@event is InputEventKey { ShiftPressed: true } ? -1 : 1)
@@ -239,6 +244,11 @@ public partial class BattleControl : Node
         if (Step == BattleStep.Moving)
         {
             ShowRoute();
+        }
+        else if (Step == BattleStep.Busy)
+        {
+            // Only here, because many enemies can do something in the same frame, and working out the zone of each would stop the game.
+            ShowDanger();
         }
         else if (Step == BattleStep.EndingTurn && _endTurnNotice!.IsOver(delta))
         {
@@ -1467,7 +1477,7 @@ public partial class BattleControl : Node
     private void EndTurn() => Run(async () =>
     {
         this.Audio()?.EndTurn();
-        HideMarks();
+        FollowPlayback(State);
         Order order = new EndPhaseOrder();
         while (true)
         {
@@ -1491,7 +1501,8 @@ public partial class BattleControl : Node
     private void Send(Order order, Action next) => Run(async () =>
     {
         _hasGivenOrder = true;
-        HideMarks();
+        // Inside a castle there was no zone, and it does not come while something is shown of those inside.
+        FollowPlayback(_danger);
         var before = State;
         await ShowEvents(_session.Execute(order), before, next);
     });
@@ -1611,6 +1622,11 @@ public partial class BattleControl : Node
     private void Enter(BattleStep step, Action goBack)
     {
         (Step, _goBack) = (step, goBack);
+        if (step != BattleStep.Busy)
+        {
+            (_followsPlayback, _seen) = (false, null);
+        }
+
         // After losing, the end of the game covers it.
         var isOnMap = step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving
             || (step == BattleStep.Over && State.Outcome == BattleOutcome.Won);
@@ -1629,37 +1645,40 @@ public partial class BattleControl : Node
         }
     }
 
-    /// <summary>Whether the map is in sight with a danger zone that the player can hide or show again.</summary>
-    private bool HasDanger => _settings.ShowsDanger && _danger is not null
-        && Step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast;
+    /// <summary>Whether the map is in sight with a danger zone that the player can show or hide.</summary>
+    private bool HasDanger => _settings.ShowsDanger && (_danger ?? _seen) is not null
+        && Step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast or BattleStep.Busy;
 
     private void SwitchDanger()
     {
         if (HasDanger)
         {
-            _hidesDanger = !_hidesDanger;
+            _wantsDanger = !_wantsDanger;
             this.Sound("menu-switch");
             ShowDanger();
         }
     }
 
-    /// <summary>Until the player is given something to do on the map again.</summary>
-    private void HideMarks()
+    /// <summary>
+    /// Until the player is given something to do on the map again, the zone goes with what is shown there, and the talks are hidden.
+    /// </summary>
+    /// <param name="battle">The one whose zone is on the map now, or null if there is none and it has to stay so.</param>
+    private void FollowPlayback(BattleState? battle)
     {
-        _danger = null;
-        ShowDanger();
+        (_danger, _seen, _followsPlayback) = (null, battle, battle is not null);
         ShowTalks();
     }
 
     private void ShowDanger()
     {
-        // Turning the option on again always shows it.
-        _hidesDanger &= _settings.ShowsDanger;
-        _map.Danger.IsShown = _settings.ShowsDanger && !_hidesDanger && _danger is not null;
-        if (_map.Danger.IsShown && !ReferenceEquals(_danger, _measuredDanger))
+        // Turning the option on never shows it: the button does.
+        _wantsDanger &= _settings.ShowsDanger;
+        var battle = _danger ?? _seen;
+        _map.Danger.IsShown = _wantsDanger && battle is not null;
+        if (_map.Danger.IsShown && !ReferenceEquals(battle, _measuredDanger))
         {
-            _measuredDanger = _danger;
-            _map.Danger.ShowTiles(_session.DangerIn(_danger!));
+            _measuredDanger = battle;
+            _map.Danger.ShowTiles(_session.DangerIn(battle!));
         }
     }
 

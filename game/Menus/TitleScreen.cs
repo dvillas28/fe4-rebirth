@@ -10,7 +10,7 @@ public partial class TitleScreen : Control
     public const string Notice = "A fan project, not affiliated with Nintendo or Intelligent Systems.";
 
     // As many as fit without making the emblem smaller. The rest are seen by going down.
-    private const int OptionRows = 8;
+    private const int OptionRows = 7;
 
     private const int MessageWidth = 900;
     private const int NoticeText = 18;
