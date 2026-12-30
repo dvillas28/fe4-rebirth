@@ -2,6 +2,45 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-30: extraer los datos en un teléfono Android (DAN-71)
+
+**Caso:** en el Galaxy S23 del autor, con Android 16, basta con elegir las ROMs para que el juego extraiga los datos y abra el título. Los datos tienen el mismo contenido que los del computador, y una extracción cortada no se confunde con una completa.
+
+**Pasos**
+
+El 29 de diciembre, con un APK del commit `981fc18` y las dos ROMs en *Downloads*:
+
+1. El autor elige la ROM inglesa en el campo de la japonesa. Después, la japonesa en ZIP y la inglesa en `.smc`.
+2. Tocar *Extract data* y cerrar la app con `adb shell am force-stop` cuando ya hay audio escrito. Mirar su carpeta de datos con `run-as`, abrirla y mirarla otra vez.
+3. Elegir las ROMs de nuevo y extraer. A los 2 segundos, pasar la app a segundo plano, y luego apagar la pantalla. El autor desbloquea el teléfono y vuelve a la app.
+4. Cerrar la app y abrirla.
+
+El 30 de diciembre, con el APK de `d27e630`, que trae los datos de la versión 13:
+
+5. Instalarlo encima del anterior, que tenía los datos de la versión 10, y abrirlo.
+6. El autor abre el selector y vuelve atrás sin elegir. Después elige las dos ROMs.
+7. Extraer con la app delante. Medir cada 0,4 s la memoria y los archivos, y seis veces los últimos 127 cuadros con `dumpsys SurfaceFlinger --latency`.
+8. Comparar cada archivo con los que extrae la terminal del computador desde el mismo commit. Si un PNG difiere, comparar sus píxeles descomprimidos.
+9. El autor empieza una partida y mira la introducción.
+
+**Esperado:** la ROM incorrecta dice qué se esperaba. Después del cierre no hay datos que parezcan completos, y al abrir se piden las ROMs. Los datos tienen el mismo contenido y la pantalla no se congela.
+
+**Obtenido:** lo esperado.
+
+- El cierre dejó 398 archivos y ningún `current-v10`. Al abrir, la app los borró y pidió las ROMs.
+- En segundo plano, la extracción se detuvo en 241 archivos por más de un minuto. Al volver siguió desde ahí y abrió el título. Los 449 archivos tienen el mismo contenido que los del computador.
+- Al actualizar, la app borró los datos de la versión 10 y pidió las ROMs.
+- Volver atrás en el selector no cambia nada, y los botones siguen funcionando.
+- La extracción completa tomó 8,8 s. La memoria residente pasó de 443 MB, con las dos ROMs elegidas, a un máximo de 578 MB. Los datos ocupan 131 MB y la app instalada, 116 MB. El APK pesa 50,0 MB y no pide permisos.
+- En los 762 cuadros medidos, el más lento tomó 25 ms. Lo normal fue 8,3 ms, unos 120 por segundo.
+- De los 459 archivos, 262 son idénticos, entre ellos todos los JSON y WAV. Los otros 197 son PNG con los mismos píxeles y distinta compresión.
+- El autor confirma que el título se oye y que la historia, el mapa del mundo y la narración se ven bien.
+- El registro de la app no tiene errores de Godot ni excepciones de C#.
+
+Al terminar se borraron las ROMs del teléfono y se desinstaló la app.
+
+**Sin probar:** quedarse sin espacio en el teléfono, que solo se probó en Linux; *Atrás* durante la extracción; un archivo de la nube; dos toques seguidos en los dos *Browse…*; otros teléfonos y otras versiones de Android; ni un APK de *release*.
+
 ## 2026-12-30: la narración con la letra del juego (DAN-196)
 
 **Caso:** la narración del prólogo usa la letra de los diálogos, en inglés y en japonés, y ningún texto se corta, se sale de la caja o toca la flecha. Lo demás no cambia. Funciona con los datos que ya estaban instalados y con los nuevos.
