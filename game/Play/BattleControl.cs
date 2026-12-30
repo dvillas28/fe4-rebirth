@@ -1683,7 +1683,7 @@ public partial class BattleControl : Node
         _wantsDanger &= _settings.ShowsDanger;
         var battle = _danger ?? _seen;
         var isShown = _wantsDanger && battle is not null;
-        if (battle is null || (isShown && !_map.Danger.IsShown && !isSwitched))
+        if (battle is null || !_settings.ShowsDanger || (isShown && !_map.Danger.IsShown && !isSwitched))
         {
             _map.Danger.Cut(isShown);
         }
@@ -1692,10 +1692,11 @@ public partial class BattleControl : Node
             _map.Danger.Fade(isShown);
         }
 
-        if (_map.Danger.IsShown && !ReferenceEquals(battle, _measuredDanger))
+        // Also while it fades away.
+        if (battle is not null && (isShown || _map.Danger.Visible) && !ReferenceEquals(battle, _measuredDanger))
         {
             _measuredDanger = battle;
-            _map.Danger.ShowTiles(_session.DangerIn(battle!));
+            _map.Danger.ShowTiles(_session.DangerIn(battle));
         }
     }
 

@@ -139,7 +139,7 @@ public partial class InputCheck
         await device.OpenMapMenu();
         await device.ChooseOption("Options");
         await device.ChooseOption("Danger zone");
-        Check(!Danger.IsShown && !GameSettings.Load().ShowsDanger);
+        Check(!Danger.IsShown && !Danger.Visible && !GameSettings.Load().ShowsDanger);
         await device.ChooseOption("Danger zone");
         Check(!Danger.IsShown && GameSettings.Load().ShowsDanger);
         await device.Back();
@@ -185,7 +185,9 @@ public partial class InputCheck
     /// the units as the map has them. In the events there is none.
     /// </summary>
     /// <param name="before">The battle before that, or before what is shown now.</param>
-    private async Task WatchZone(BattleState before)
+    /// <param name="first">What to do once every frame is being looked at.</param>
+    /// <param name="isSwitching">Whether the player shows and hides it all the time. Then it only has to be right while it is seen.</param>
+    private async Task WatchZone(BattleState before, Func<Task>? first = null, bool isSwitching = false)
     {
         var (missing, inEvents, changes, frames) = (0, 0, 0, 0);
         var stale = new List<string>();
@@ -193,10 +195,19 @@ public partial class InputCheck
         var zone = Danger.Tiles;
         var after = _map.Battle.State;
         _afterFrame = Look;
+        if (first is not null)
+        {
+            await first();
+        }
+
         for (; _map.Battle.Step == BattleStep.Busy && frames < 9000; frames++)
         {
             Scene.SkipEvent();
             await Frames(1);
+            if (isSwitching && frames % 12 == 0)
+            {
+                await Tap(PhysicalKey(Key.F));
+            }
         }
 
         _afterFrame = null;
@@ -213,7 +224,13 @@ public partial class InputCheck
                 return;
             }
 
-            missing += Danger is { IsShown: true, Visible: true, Modulate.A: 1 } ? 0 : 1;
+            if (isSwitching && !Danger.Visible)
+            {
+                last = "";
+                return;
+            }
+
+            missing += isSwitching || Danger is { IsShown: true, Visible: true, Modulate.A: 1 } ? 0 : 1;
             // While one walks, it is still where it was.
             var nodes = _map.Units.GetChildren().OfType<MapUnit>().Where(node => !node.IsQueuedForDeletion()).ToArray();
             var places = string.Join(" ", nodes.Select(node => $"{node.Unit.Id}:{node.Tile}"));
@@ -289,8 +306,7 @@ public partial class InputCheck
         Check(Scene.IsInEvent && !Danger.IsShown && !Danger.Visible, "The zone in an event of the turn of the enemies");
         await Seconds(0.3);
         Check(Scene.IsInEvent && !Scene.IsSkipping && !Danger.Visible);
-        await PressToSkip();
-        await WatchZone(before);
+        await WatchZone(before, PressToSkip);
         CheckDangerIs(_map.Battle.State, "after skipping an event with its button");
         DeleteSettings();
 
@@ -474,6 +490,22 @@ public partial class InputCheck
         await Press(MouseButton.Middle, center, false);
         Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Busy);
         await UntilReady();
+        DeleteSettings();
+    }
+
+    /// <summary>While its button makes it come and go, it is still that of the units as they are.</summary>
+    private async Task CheckDangerZoneWhileSwitching()
+    {
+        UseDangerZone(true);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        var before = _map.Battle.State;
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("End turn");
+        // So that it takes the frames that the player sees.
+        Engine.TimeScale = 1;
+        await WatchZone(before, isSwitching: true);
+        Engine.TimeScale = 4;
         DeleteSettings();
     }
 
