@@ -27,8 +27,8 @@ public sealed class NarrationLetterExtractorTests(ExtractedDataFixture fixture) 
         var data = new NarrationLetterExtractor(fixture.Original, fixture.Translation).Extract(narration).Data;
 
         Assert.Equal(773, data.Japanese.Closer.Length);
-        // Only those of the first page of the font, which has no kanji.
-        Assert.DoesNotContain(data.Japanese.Closer, pair => pair.Any(letter => letter is >= '一' and <= '龯'));
+        // Only those of the first page of the font, whose only kanji are numbers.
+        Assert.DoesNotContain(data.Japanese.Closer, pair => pair.Any(letter => letter is >= '一' and <= '龯' && !"一二三四五六七十".Contains(letter)));
         Assert.Empty(data.English!.Closer);
     }
 
