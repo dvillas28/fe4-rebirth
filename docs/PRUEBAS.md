@@ -27,7 +27,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 - **Mapa:** 6386 cuadros en japonés y 11 444 en inglés. En 6281 y 11 366, todo es igual al cuadro siguiente del original. En 99 y 74, una parte llega uno o dos cuadros más tarde que otra, porque la consola las prepara por separado. Quedan 6 y 4 cuadros con un retraso mayor en alguna parte, de 24 a 1257 píxeles, siempre al aparecer o desaparecer un marcador o un retrato.
 - **En el juego:** 1864 capturas sin diferencias, 626 de ellas de la narración.
 - **Canción:** la primera nota suena unos 10 cuadros después de que el mapa empieza a aparecer. En el juego son 9.
-- **Exportado:** EXPORTADO
+- **Exportado:** con los datos de la versión 11, la pantalla que pide las ROMs tiene 0 píxeles distintos. Con los nuevos, abre el título. La partida y los ajustes no cambiaron.
 
 **Sin probar:** un control físico, un teléfono y el sonido de oído. Los botones están cubiertos con eventos simulados, y la música, con qué canción suena y a qué volumen. El archivo de partida del paso 7 no es una partida real: solo se comprobó que no cambia.
 
