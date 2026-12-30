@@ -68,7 +68,7 @@ public sealed class ExtractedDataFixture
         _chapters = japanese is null ? null : new ChapterExtractor(japanese, english);
         _plans = japanese is null ? null : new PlanExtractor(japanese, _chapters!);
         _events = japanese is null ? null : new EventExtractor(japanese, _chapters!);
-        _terrain = japanese is null ? null : new TerrainExtractor(japanese).Extract();
+        _terrain = japanese is null ? null : new TerrainExtractor(japanese, english).Extract();
         _holyBlood = japanese is null ? null : new HolyBloodExtractor(japanese, _japaneseData!.Items).Extract();
         _combat = japanese is null ? null : new CombatExtractor(japanese, _japaneseData!).Extract();
         _castleSeats = japanese is null ? null : new CastleSeatExtractor(japanese).Extract();

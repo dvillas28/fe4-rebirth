@@ -9,7 +9,7 @@ local function shoot(name)
   file:close()
 end
 
-local FLAGS, OPTIONS, OWNERS = 0x788, 0xD6F, 0x4E45
+local FLAGS, OWNERS, TURN = 0x788, 0x4E45, 0xD8F
 local TERRAINS, MAP = 0x12000, 0x12400
 local WINDOWS = 0xA800
 -- The first castle of the prologue: its record in the file, and where the game keeps who owns each one.
@@ -48,7 +48,8 @@ local function note(name, value) lines[#lines + 1] = name .. " " .. tostring(val
 
 local parts = {}
 
-function parts.names()
+-- Every terrain, every castle, and what the window says in each tile around the first castle.
+function parts.letters()
   pause(60)
   move(62, 13)
   local tile = word(MAP + (13 * 64 + 62) * 2) & 0x3FF
@@ -64,10 +65,19 @@ function parts.names()
   local entry = word(0x590)
   local address = emu.convertAddress(0x900000 | entry, memory).address
   assert(emu.read(address + 3, rom) == CASTLE_X and emu.read(address + 4, rom) == CASTLE_Y, "The cursor is not on the first castle.")
+  local kept = emu.read(address + 1, rom)
   for name = 0, 45 do
     emu.write(address + 1, name, rom)
     refresh()
     shoot("castle-" .. name)
+  end
+  emu.write(address + 1, kept, rom)
+  for y = 8, 14 do
+    for x = 58, 62 do
+      move(x, y)
+      pause(30)
+      shoot(string.format("tile-%d-%d", x, y))
+    end
   end
 end
 
@@ -84,18 +94,6 @@ function parts.owners()
     emu.write(OWNERS + id, (kept & 0xF8) | army, wram)
     refresh()
     shoot("owner-" .. name)
-  end
-end
-
--- What the window says in each tile around the castle.
-function parts.area()
-  pause(60)
-  for y = 8, 14 do
-    for x = 58, 62 do
-      move(x, y)
-      pause(30)
-      shoot(string.format("tile-%d-%d", x, y))
-    end
   end
 end
 
@@ -133,11 +131,9 @@ function parts.hiding()
   note("on-unit", hasWindow())
   tap("a", 60)
   note("selected", hasWindow())
-  shoot("selected")
   move(57, 13)
   pause(30)
   note("choosing-tile", hasWindow())
-  shoot("choosing-tile")
   tap("a", 200)
   note("unit-menu", hasWindow())
   tap("b", 120)
@@ -152,16 +148,20 @@ function parts.hiding()
   note("before-phase", hasWindow())
   tap("a", 60)
   tap("up", 40)
-  tap("a", 4)
-  local shown = 0
-  for i = 1, 1500 do
-    -- It goes through what they say.
-    press({a = i % 40 < 4})
+  tap("a", 40)
+  -- It goes through what they say, until the turn changes.
+  local turn, shown = word(TURN), false
+  while word(TURN) == turn do
+    press({a = frame % 40 < 4})
     pause(1)
-    if i > 30 and hasWindow() then shown = shown + 1 end
+    shown = shown or hasWindow()
   end
-  note("frames-in-enemy-phase", shown)
-  note("options", word(OPTIONS))
+  note("in-enemy-phase", shown)
+  for i = 1, 600 do
+    press({b = i % 40 < 4 and i < 400})
+    pause(1)
+  end
+  note("in-next-turn", hasWindow())
 end
 
 local file = assert(io.open(OUTPUT .. "part", "r"))

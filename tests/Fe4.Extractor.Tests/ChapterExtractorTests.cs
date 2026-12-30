@@ -50,8 +50,31 @@ public class ChapterExtractorTests(ExtractedDataFixture fixture) : IClassFixture
         var castles = Prologue.Locations.Where(location => location.Kind == LocationKind.Castle).ToArray();
 
         Assert.Equal(["シアルフィ城", "ユングヴィ城", "エバンス城"], castles.Select(castle => castle.JapaneseName));
+        Assert.Equal(["Chalphy", "Jungby", "Evans"], castles.Select(castle => castle.EnglishName));
         Assert.Equal([(60, 10), (33, 23), (5, 13)], castles.Select(castle => (castle.X, castle.Y)));
         Assert.Equal(5, Prologue.Locations.Count(location => location.Kind == LocationKind.Village));
+    }
+
+    [Fact]
+    public void WithoutTheEnglishRomCastlesOnlyHaveTheirJapaneseNames()
+    {
+        var prologue = new ChapterExtractor(fixture.Original)
+            .ExtractPrologue(fixture.Maps.Extract(chapter: 0).Data, fixture.JapaneseData.Characters);
+
+        Assert.All(prologue.Locations, place => Assert.Null(place.EnglishName));
+        Assert.Equal(3, prologue.Locations.Count(place => place.JapaneseName is not null));
+    }
+
+    [Fact]
+    public void AnotherAreaOfTheCastlesStopsTheExtraction()
+    {
+        // How far they go to the right.
+        var chapters = new ChapterExtractor(fixture.Damaged(DamageExtractor.TypeAddress(fixture.Original, type: 0) + 4, 2));
+
+        var error = Assert.Throws<RomException>(
+            () => chapters.ExtractPrologue(fixture.Maps.Extract(chapter: 0).Data, fixture.JapaneseData.Characters));
+
+        Assert.Contains("unknown area, (-1, -1, 2, 2)", error.Message);
     }
 
     [Fact]

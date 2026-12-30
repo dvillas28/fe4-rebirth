@@ -172,8 +172,8 @@ def main():
     extracted = Path(sys.argv[2] if len(sys.argv) == 3 else "extracted")
     actual = json.loads((extracted / "chapters/prologue.json").read_text(encoding="utf-8"))
     # The disassembly has no English names. compare_english_names.py compares them.
-    for army in actual["armies"]:
-        army.pop("englishName", None)
+    for named in actual["armies"] + actual["locations"]:
+        named.pop("englishName", None)
     mismatches = []
     count = compare("prologue", actual, read_expected(Path(sys.argv[1])), mismatches)
     print(*mismatches, sep="\n", end="\n" if mismatches else "")
