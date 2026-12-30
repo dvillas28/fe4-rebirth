@@ -314,7 +314,7 @@ public partial class InputCheck
             Check(Says("This file is not the supported Project Naga ROM. Expected SHA-1 " + SupportedRoms.ProjectNagaSha1));
             await System.IO.File.WriteAllBytesAsync(file, "PK\x03\x04, and nothing else"u8.ToArray());
             setup.Choose(optional: false, file);
-            Check(Says("The ZIP is damaged or incomplete. Copy it again"));
+            Check(Says("The ZIP could not be opened. It is damaged, or it has a password"));
             await System.IO.File.WriteAllBytesAsync(file, []);
             setup.Choose(optional: false, file);
             Check(Says("The file could not be read whole."));

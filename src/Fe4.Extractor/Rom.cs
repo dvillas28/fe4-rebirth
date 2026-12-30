@@ -55,7 +55,7 @@ public sealed class Rom
         }
         catch (InvalidDataException)
         {
-            throw new RomException($"{name} is damaged or incomplete. Copy it again, or choose the .smc or .sfc file.");
+            throw new RomException($"{name} could not be opened. It is damaged, or it has a password or a compression that the game does not know. Copy it again, or choose the .smc or .sfc file.");
         }
     }
 
