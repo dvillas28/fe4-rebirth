@@ -158,6 +158,9 @@ public sealed class BattleSession
     /// <summary>Returns where the enemies can attack in a battle, which may not be the one being played. See <see cref="DangerZone"/>.</summary>
     public IReadOnlySet<Tile> DangerIn(BattleState state) => DangerZone.Of(state, _terrain, _holyBlood);
 
+    /// <summary>See <see cref="PossibleTalks.Of"/>.</summary>
+    public IReadOnlyList<PossibleTalk> Talks => PossibleTalks.Of(State, _events);
+
     /// <summary>Returns the battle as it would be if a unit were on another tile, out of any castle.</summary>
     public BattleState With(int unitId, Tile tile) =>
         State.With(State.Unit(unitId) with { Position = tile, InsideCastle = null });

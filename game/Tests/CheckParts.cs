@@ -18,6 +18,7 @@ public partial class InputCheck
         ("units", CheckUnitsPart),
         ("auto-end-turn", CheckAutoEndTurnPart),
         ("danger-zone", CheckDangerZonePart),
+        ("talk-markers", CheckTalkMarkersPart),
         ("events", CheckEventsPart),
         ("fight-notices", CheckFightNoticesPart),
         ("map", CheckMapPart),
@@ -106,6 +107,21 @@ public partial class InputCheck
         await Run(CheckDangerZoneElsewhere);
         await Run(CheckDangerZoneChangesNothing);
         await Run(CheckDangerZoneWithDrags);
+    }
+
+    /// <summary>The option that marks who can talk with whom.</summary>
+    private async Task CheckTalkMarkersPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckTalkMarkers(device));
+        }
+
+        await Run(CheckTalkMarkersInAFight);
+        await Run(CheckTalkMarkersOfTheChapter);
+        await Run(CheckTalkMarkersInTheCastle);
+        await Run(CheckTalkMarkersAtTheEdges);
+        await Run(CheckTalkMarkersChangeNothing);
     }
 
     /// <summary>The conversations and the events of the prologue.</summary>

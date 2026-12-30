@@ -3094,7 +3094,7 @@ public partial class InputCheck : Node
 
     private static string DataFolder => ProjectSettings.GlobalizePath("res://../extracted");
 
-    private string PanelText => string.Join("|", _map.Panel.FindChildren("*", "Label", true, false).Select(label => ((Label)label).Text));
+    private string PanelText => string.Join("|", _map.Panel.FindChildren("*", "Label", true, false).OfType<Label>().Where(label => label.Visible).Select(label => label.Text));
 
     private Vector2 ScreenPosition(Vector2I tile) =>
         (_map.Units.GetGlobalTransformWithCanvas() * ((tile + new Vector2(0.5f, 0.5f)) * MapFrame.TileSize));

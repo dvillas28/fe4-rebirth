@@ -20,6 +20,8 @@ public partial class MapScreen : Node
 
     public DangerOverlay Danger => GetNode<DangerOverlay>("View/Danger");
 
+    public TalkMarks Talks => GetNode<TalkMarks>("View/Talks");
+
     public UnitPanel Panel => GetNode<UnitPanel>("Interface/UnitPanel");
 
     public CanvasLayer Interface => GetNode<CanvasLayer>("Interface");
@@ -80,6 +82,7 @@ public partial class MapScreen : Node
         Units.Show(session.State, sprites, spriteFolder);
         Cursor.LoadLook(sprites.Cursor, spriteFolder);
         Cursor.Start(Camera, map.Width, map.Height);
+        Talks.Start(Units, map.Width, map.Height);
         Panel.Start(Units, Cursor, Camera, session.SideOf);
         GD.Print($"Map {name}: {map.Width}x{map.Height} tiles, {session.State.AllUnits.Count()} units, turn {session.State.Turn}.");
         Battle.Start(this, session, GameSettings.Load(), dataFolder);
