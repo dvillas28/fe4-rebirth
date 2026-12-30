@@ -35,6 +35,34 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Sin probar:** un control físico, un teléfono y el sonido de oído. Los botones están cubiertos con eventos simulados, y la música, con qué canción suena y a qué volumen. El archivo de partida del paso 7 no es una partida real: solo se comprobó que no cambia.
 
+## 2026-12-29: la zona de peligro, como opción (DAN-158)
+
+**Caso:** con *Danger zone* encendida, el mapa marca dónde pueden atacar los enemigos, se distingue del alcance de la unidad elegida y no frena el juego. En el título, la lista de *Options* se desplaza.
+
+**Pasos**
+
+1. Con una escena temporal que usa el teclado simulado, capturar un prototipo al principio del prólogo y con Sigurd, Noish y Alec entre los enemigos, en 1280 × 720, 1680 × 720 y 640 × 360, con tres variantes de color. Simular en ellas la deuteranopía. Mostrárselas al autor.
+2. Capturar la versión final en 1280 × 720: al empezar, al elegir a dónde va Sigurd, con su menú y con el pronóstico. En el título, *Options* arriba y abajo de la lista.
+3. En la misma escena, medir 30 veces cuánto tarda el cálculo, con los enemigos del prólogo y con 90 más. Medir también 400 cuadros sin límite de velocidad, con la zona y sin ella.
+4. Sin ventana, `tools/check_game.py danger-zone settings title saves`.
+
+**Esperado:** el autor elige. La zona no tapa el cursor, las unidades ni la ruta.
+
+**Obtenido:** lo esperado. El autor eligió el violeta con rayas, el botón y la lista que se desplaza.
+
+| Medida, en un notebook con Intel UHD 620 | Resultado |
+| --- | --- |
+| Cálculo con los 32 enemigos del prólogo | 3,2 ms, máximo 3,7 |
+| Cálculo con 122 enemigos | 10,4 ms, máximo 17,3 |
+| Un cuadro sin la zona | 1,63 ms |
+| Un cuadro con la zona | 1,68 ms |
+
+El cálculo se repite solo cuando cambia lo que se muestra: al elegir una unidad, al abrir su menú en otra casilla y después de cada acción. No se hace en cada cuadro. Después de las capturas finales, las rayas se hicieron un poco más opacas, para que se vean como en el prototipo. La revisión encontró que las rayas y el borde no se desvanecían a la par al esconder la zona. Corregido, y capturado con la opacidad al 100, 50 y 20 %.
+
+La parte automática `danger-zone` encontró que la zona seguía a la vista durante los combates y la fase enemiga. Corregido. Prueba con mouse, teclado y control: apagada, encender, esconder y mostrar, elegir, mover, cancelar, atacar y terminar el turno. También el castillo en sus dos vistas, tomar la guardia y arrastrar con la rueda. El turno siguiente, con sus números aleatorios, es igual con la zona y sin ella.
+
+**Sin probar:** un teléfono real, un control real, una partida completa con la opción encendida y otros tipos de daltonismo.
+
 ## 2026-12-29: el turno termina solo, como opción (DAN-160)
 
 **Caso:** con *Auto end turn* encendida, el turno termina solo cuando nadie más puede actuar, y el aviso se ve bien.

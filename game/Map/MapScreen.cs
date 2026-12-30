@@ -18,6 +18,8 @@ public partial class MapScreen : Node
 
     public RangeOverlay Range => GetNode<RangeOverlay>("View/Range");
 
+    public DangerOverlay Danger => GetNode<DangerOverlay>("View/Danger");
+
     public UnitPanel Panel => GetNode<UnitPanel>("Interface/UnitPanel");
 
     public CanvasLayer Interface => GetNode<CanvasLayer>("Interface");

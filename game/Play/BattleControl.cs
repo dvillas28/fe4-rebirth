@@ -106,6 +106,12 @@ public partial class BattleControl : Node
     // The battle as it was when it started or was last saved.
     private BattleState? _kept;
 
+    // The battle whose danger zone goes on the map, as it would be with what the player is doing, or null while something else is
+    // shown. Then the last one that was worked out, and whether the player has hidden it.
+    private BattleState? _danger;
+    private BattleState? _measuredDanger;
+    private bool _hidesDanger;
+
     // Where the player was when choosing the unit.
     private Action _leaveUnit = () => { };
 
@@ -133,6 +139,7 @@ public partial class BattleControl : Node
         _portraits = UnitPortrait.FolderOf(dataFolder);
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
+        _map.Camera.WheelClicked += SwitchDanger;
     }
 
     /// <summary>Starts the chapter, or goes on with the saved game.</summary>
@@ -206,6 +213,8 @@ public partial class BattleControl : Node
             : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
             : @event.IsActionPressed("open_menu") ? OpenMapMenuOrSkip
+            // On the map, the button that skips an event has nothing to skip.
+            : HasDanger && @event.IsActionPressed("danger_zone") ? SwitchDanger
             : @event.IsActionPressed("skip_event") ? Playback.Scene.SkipEvent
             : @event.IsActionPressed("cycle_units") ? () => JumpToUnit(@event is InputEventKey { ShiftPressed: true } ? -1 : 1)
             : null;
@@ -447,6 +456,7 @@ public partial class BattleControl : Node
         CloseWindows();
         _choices = null;
         _map.Range.Clear();
+        _danger = State.Outcome == BattleOutcome.Undecided ? State : null;
         if (State.Outcome == BattleOutcome.Won && !_isEndTold)
         {
             _isEndTold = true;
@@ -530,6 +540,7 @@ public partial class BattleControl : Node
     {
         CloseWindows();
         _unitId = unitId;
+        _danger = State;
         var range = _session.RangeOf(unitId);
         _map.Range.ShowRange(range, range.CanStopAt, State.Map.Width, State.Map.Height);
         Enter(BattleStep.Looking, Release);
@@ -564,6 +575,8 @@ public partial class BattleControl : Node
         }
 
         _map.Range.ShowRange(_choices.Range, _choices.CanEndAt, State.Map.Width, State.Map.Height);
+        // Wherever it goes, it no longer closes the way where it is now.
+        _danger = State.WithAllUnits(State.AllUnits.Where(unit => unit.Id != unitId));
         _routeEnd = null;
         Enter(BattleStep.Moving, IsInCanto ? StayInPlace : LeaveUnit);
     }
@@ -645,6 +658,7 @@ public partial class BattleControl : Node
     private void OpenUnitMenu()
     {
         this.Sound("menu-open");
+        _danger = _session.With(_unitId, _destination);
         var attacks = _choices!.AttacksFrom(_destination);
         List<Choice> choices = [];
         var talks = _session.TalkTargetsFrom(_choices, _destination);
@@ -898,6 +912,7 @@ public partial class BattleControl : Node
     {
         var post = gate with { Y = gate.Y - BattleState.GateDistance };
         _map.Units.Of(_unitId).PlaceAt(VectorOf(post));
+        _danger = _session.With(_unitId, post);
         List<Choice> choices = [new Choice("Wait", Confirm)];
         AddEquip(choices, post, () => ConfirmGuard(order, gate, goBack));
         OpenMenu(new ChoiceMenu(choices), VectorOf(post), goBack);
@@ -924,7 +939,7 @@ public partial class BattleControl : Node
         var first = Math.Max(
             0,
             Array.FindIndex(inside, guest => selected is { } id ? guest.Unit.Id == id : Castles.CanActInside(State, guest.Unit)));
-        _choices = null;
+        (_choices, _danger) = (null, null);
         this.Audio()?.Courtyard();
         if (_settings.CastleView == CastleView.Window)
         {
@@ -1447,6 +1462,7 @@ public partial class BattleControl : Node
     private void EndTurn() => Run(async () =>
     {
         this.Audio()?.EndTurn();
+        HideDanger();
         Order order = new EndPhaseOrder();
         while (true)
         {
@@ -1470,6 +1486,7 @@ public partial class BattleControl : Node
     private void Send(Order order, Action next) => Run(async () =>
     {
         _hasGivenOrder = true;
+        HideDanger();
         var before = State;
         await ShowEvents(_session.Execute(order), before, next);
     });
@@ -1597,10 +1614,44 @@ public partial class BattleControl : Node
         _map.Cursor.Visible = step != BattleStep.Busy;
         _map.Cursor.IsSelecting = step is BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast && _choices is not null;
         _map.Panel.IsHeld = !isOnMap;
+        ShowDanger();
         if (isOnMap || step is BattleStep.EndingTurn or BattleStep.Over)
         {
             // Not while something is shown, because whoever acted inside the castle is still there.
             this.Audio()?.LeaveCastle();
+        }
+    }
+
+    /// <summary>Whether the map is in sight with a danger zone that the player can hide or show again.</summary>
+    private bool HasDanger => _settings.ShowsDanger && _danger is not null
+        && Step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast;
+
+    private void SwitchDanger()
+    {
+        if (HasDanger)
+        {
+            _hidesDanger = !_hidesDanger;
+            this.Sound("menu-switch");
+            ShowDanger();
+        }
+    }
+
+    /// <summary>Until the player is given something to do on the map again.</summary>
+    private void HideDanger()
+    {
+        _danger = null;
+        ShowDanger();
+    }
+
+    private void ShowDanger()
+    {
+        // Turning the option on again always shows it.
+        _hidesDanger &= _settings.ShowsDanger;
+        _map.Danger.IsShown = _settings.ShowsDanger && !_hidesDanger && _danger is not null;
+        if (_map.Danger.IsShown && !ReferenceEquals(_danger, _measuredDanger))
+        {
+            _measuredDanger = _danger;
+            _map.Danger.ShowTiles(_session.DangerIn(_danger!));
         }
     }
 

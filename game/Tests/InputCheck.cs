@@ -2827,6 +2827,7 @@ public partial class InputCheck : Node
 
         public override async Task ChooseInTitle(string text)
         {
+            await Game.WheelTo(text);
             var place = LabelsIn(Game.Screens.Title!.Menu).Single(label => label.Text == text).GetGlobalRect().GetCenter();
             await Game.MoveMouse(place, Vector2.One);
             await Click(place, MouseButton.Left);

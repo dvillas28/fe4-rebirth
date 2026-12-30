@@ -17,6 +17,7 @@ public partial class InputCheck
         ("castle", CheckCastlePart),
         ("units", CheckUnitsPart),
         ("auto-end-turn", CheckAutoEndTurnPart),
+        ("danger-zone", CheckDangerZonePart),
         ("events", CheckEventsPart),
         ("fight-notices", CheckFightNoticesPart),
         ("map", CheckMapPart),
@@ -92,6 +93,19 @@ public partial class InputCheck
         await Run(CheckAutoEndTurnInCastle);
         await Run(CheckAutoEndTurnAfterEvent);
         await Run(CheckAutoEndTurnWithoutOrders);
+    }
+
+    /// <summary>The option that shows where the enemies can attack.</summary>
+    private async Task CheckDangerZonePart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckDangerZone(device));
+        }
+
+        await Run(CheckDangerZoneElsewhere);
+        await Run(CheckDangerZoneChangesNothing);
+        await Run(CheckDangerZoneWithDrags);
     }
 
     /// <summary>The conversations and the events of the prologue.</summary>
@@ -283,6 +297,7 @@ public partial class InputCheck
     {
         await Run(CheckTitleTimes);
         await Run(CheckTitleFits);
+        await Run(CheckTitleList);
         await Run(CheckTitleMusic);
         await Run(CheckTitleWithoutEnglish);
     }
