@@ -21,8 +21,6 @@ public partial class GameScreens : Node
 
     private string _dataFolder = "";
 
-    private string OpeningFolder => Path.Combine(_dataFolder, "opening");
-
     /// <summary>The title could not open after a battle, because its files are no longer usable. Nothing is left to play on.</summary>
     public event Action<Exception>? TitleFailed;
 
@@ -50,7 +48,7 @@ public partial class GameScreens : Node
         settings.Apply();
         // The title does not need most of the files, but whoever opens the game has to know now that they are damaged.
         MapScreen.CheckFiles(dataFolder, FirstChapter);
-        ChapterOpening.CheckFiles(OpeningFolder, FirstChapterNumber);
+        ChapterOpening.CheckFiles(dataFolder, FirstChapter, FirstChapterNumber);
         Sound.Open(dataFolder);
         Style = new WindowStyle(dataFolder);
         Style.UseLetters(settings.Letters);
@@ -96,7 +94,7 @@ public partial class GameScreens : Node
             {
                 Opening = new ChapterOpening();
                 AddChild(Opening);
-                Opening.Open(OpeningFolder, FirstChapterNumber, hasHistory: true);
+                Opening.Open(_dataFolder, FirstChapter, FirstChapterNumber, hasHistory: true);
             }
         }
         catch (Exception error)

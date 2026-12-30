@@ -66,7 +66,7 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
             };
             string[] effects =
             [
-                "text", "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
+                "text", "narration-text", "map-cursor", "menu-cursor", "confirm", "cancel", "exp-tick", "stat-gain",
                 "menu-switch", "menu-open", "accept", "save-write", "invalid", "status-down", "status-up",
                 "minimap-open", "minimap-close", "title-fade", "title-flash", "title-intro", "jugdral-history", "title-weapons", "title-name",
                 "unit-previous", "unit-next", "transaction",
@@ -137,6 +137,13 @@ public sealed class AudioExtractorTests(ExtractedDataFixture fixture) : IClassFi
             folder.Delete(true);
         }
     }
+
+    [Theory]
+    [InlineData(0x8B9203)] // Which sound the narration asks for.
+    [InlineData(0x9189D7)] // Where what that sound does is.
+    [InlineData(0x9189F2)] // What it plays.
+    public void UnknownSoundsOfTheNarratorStopTheExtraction(int address) =>
+        Assert.Throws<RomException>(() => new AudioExtractor(fixture.Damaged(address, 0x7D)).CheckNarrationText());
 
     [Theory]
     [InlineData(0xF795EA)] // What the first song of the title does.
