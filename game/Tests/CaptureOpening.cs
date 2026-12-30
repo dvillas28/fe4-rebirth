@@ -80,10 +80,10 @@ public partial class CaptureOpening : Node
         GetWindow().Size = window;
         await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
         var folder = ProjectSettings.GlobalizePath("res://../extracted/world-map");
-        var (data, letters) = (WorldMapData.Load(folder), NarrationLetterData.Load(folder));
+        var data = WorldMapData.Load(folder);
         var narration = NarrationData.Load(ProjectSettings.GlobalizePath("res://../extracted/chapters/prologue-narration.json"));
         var screen = new NarrationScreen(
-            new NarrationTimeline(narration, data, isEnglish), data, isEnglish ? data.EnglishMap! : data.Map, isEnglish ? letters.English! : letters.Japanese);
+            new NarrationTimeline(narration, data, isEnglish), data, isEnglish ? data.EnglishMap! : data.Map);
         screen.Load(folder);
         AddChild(screen);
         screen.SetProcess(false);

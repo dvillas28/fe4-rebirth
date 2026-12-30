@@ -13,7 +13,9 @@ the memory of the console adds to it in eight lines.
 
 The narration depends on when the player goes on, so with each picture the game says what there is in it: where the map is, how far everything
 has appeared, and the text. That is put together here again with the extracted pictures, with the map on both sides of the original's screen.
-When each thing happens is not checked here, but in tests/Fe4.Game.Tests.
+When each thing happens is not checked here, but in tests/Fe4.Game.Tests. The letters of the narration are the game's own, which cannot be put
+together here, so each of those pictures comes twice, without them and with them: the first is compared pixel by pixel, and in the second, only
+what is inside the box, away from its edges and from the arrow, can be different.
 
 Needs Pillow, the data of both ROMs, and the game built with 'dotnet build'.
 """
@@ -113,14 +115,8 @@ def leveled(picture, change):
 class NarrationView:
     """Puts together the narration, from what the game says that there is in it."""
 
-    SPACES = {"\u200a": 1, "\u2005": 4}
-
     def __init__(self):
         self.narrations = {language: world_map.Narration(language == "english") for language in LANGUAGES}
-        text = self.narrations["english"].data["box"]["text"]
-        colors = [world_map.color(text[name]) for name in ("soft", "stroke", "outline")]
-        self.letters = {language: world_map.Letters(language, colors) for language in LANGUAGES}
-        self.colors = [None, *colors]
 
     def draw(self, shot, width):
         """As many columns as are asked for, with the original's screen in the middle."""
@@ -174,23 +170,46 @@ class NarrationView:
                 picture, mask = (layer.crop((0, 0, 48, 64)) for layer in world_map.five_bits(file))
             yield leveled(picture, lambda value: max(value, portrait["Floor"])), mask, portrait["X"], portrait["Y"]
 
-    def panel(self, shot, narration):
+    def place_of_text(self, shot):
+        """Where there can be letters, in the original's screen: as far from the right edge of the box as from the left one, and before the arrow."""
+        narration = self.narrations[shot["language"]]
+        box = narration.data["box"]
+        left, top = box["textX"], box["textY"]
+        right = 2 * box["x"] + narration.pictures[box["picture"]][0].width - left
+        # What surrounds the letters takes one pixel more at each side.
+        lines = (left - 1, top, right + 1, top + 2 * box["lineHeight"])
+        return lines, (box["next"]["x"], box["next"]["y"], right + 1, lines[3])
+
+    @staticmethod
+    def panel(shot, narration):
         box = narration.data["box"]
         picture, mask = narration.pictures[box["picture"]]
         panel = plain((0, 0, 0), picture.size)
         panel.paste(picture, (0, 0), mask)
         panel.paste((0, 0, 0), (0, 0, picture.width, box["hiddenRows"]))
-        left, top = box["textX"] - box["x"], box["textY"] - box["y"]
-        for i, text in enumerate(shot["lines"]):
-            pixels, _ = self.letters[shot["language"]].line([self.SPACES.get(letter, letter) for letter in text])
-            for (x, y), number in pixels.items():
-                down = i * box["lineHeight"] + y - shot["scrolled"]
-                if down >= 0:
-                    panel.putpixel((left + x, top + down), self.colors[number])
         if shot["arrow"]:
             arrow, arrow_mask = narration.pictures[box["next"][shot["arrow"]]]
             panel.paste(arrow, (box["next"]["x"] - box["x"], box["next"]["y"] - box["y"]), arrow_mask)
         return panel
+
+
+def check_letters(folder, shot, without, narration, corner):
+    """What is wrong with the letters of a picture of the narration, or None."""
+    with Image.open(folder / shot["text"]) as picture:
+        change = ImageChops.difference(picture.convert("RGB"), without)
+    lines, arrow = ([corner[i % 2] + value * shot["scale"] for i, value in enumerate(place)] for place in narration.place_of_text(shot))
+    # While they go up, a line can be hidden, or have only its lowest pixels left.
+    is_seen = shot["brightness"] > 0 and not shot["scrolled"] and any(line.strip() for line in shot["lines"])
+    box = change.getbbox()
+    if box is None:
+        return "it has no letters" if is_seen else None
+    if not any(line.strip() for line in shot["lines"]):
+        return "it has letters, and nothing to say"
+    if box[0] < lines[0] or box[1] < lines[1] or box[2] > lines[2] or box[3] > lines[3]:
+        return f"the letters take {box}, and their place is {tuple(lines)}"
+    if shot["arrow"] and change.crop(arrow).getbbox():
+        return "the letters reach the arrow"
+    return None
 
 
 def check_narration(shots):
@@ -205,7 +224,7 @@ def check_narration(shots):
 
 
 def wanted():
-    """Every picture that there has to be: its language, its size, its part and its frame."""
+    """Every picture that there has to be, but for those of the narration: its language, its size, its part and its frame."""
     for language in LANGUAGES:
         for size, history, card in [(WINDOW, HISTORY, CARD), *((other, OTHER_HISTORY, OTHER_CARD) for other in OTHER_WINDOWS)]:
             yield from ((language, *size, part, tick) for part, ticks in (("history", history), ("card", card)) for tick in ticks)
@@ -254,9 +273,12 @@ def check(folder):
         whole = plain(around, (width, height))
         whole.paste(large(screen, scale), ((int((across - WIDTH) // 2) - (screen.width - WIDTH) // 2) * scale, top))
         box = ImageChops.difference(actual, whole).getbbox()
-        if box:
+        problem = f"it differs in {box}" if box else None
+        if not problem and shot["part"] == "narration":
+            problem = check_letters(folder, shot, actual, narration, (int((across - WIDTH) // 2) * scale, top))
+        if problem:
             failures += 1
-            print(f"{shot['file']}, {shot['part']} in {shot['language']}, frame {shot['tick']}, {width}x{height}: it differs in {box}")
+            print(f"{shot['file']}, {shot['part']} in {shot['language']}, frame {shot['tick']}, {width}x{height}: {problem}")
     sizes = {(shot["width"], shot["height"]) for shot in shots}
     print(f"{len(shots)} pictures compared, {len(sizes)} sizes, {failures} failures.")
     return 1 if failures else 0

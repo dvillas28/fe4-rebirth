@@ -81,7 +81,7 @@ public sealed class NarrationTextTests
         var text = Open(new DialogueText("a"), new DialogueCommand(DialogueAction.SpaceOnePixel), new DialogueText("b"), Wait);
 
         Assert.Equal([4, 7, 10], Ticks(text, 12, () => text.IsLetterHeard));
-        Assert.Equal($"a{NarrationText.OnePixel}b", text.Lines[0]);
+        Assert.Equal("ab", text.Lines[0]);
     }
 
     [Fact]
