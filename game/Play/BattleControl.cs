@@ -140,6 +140,8 @@ public partial class BattleControl : Node
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
         _map.Camera.WheelClicked += SwitchDanger;
+        _map.Panel.TalksOf = unit => !_map.Talks.IsShown ? []
+            : [.. _session.Talks.Where(talk => talk.TalkerId == unit.Id).Select(talk => Names.Of(State.Unit(talk.ListenerId)))];
     }
 
     /// <summary>Starts the chapter, or goes on with the saved game.</summary>
@@ -242,6 +244,7 @@ public partial class BattleControl : Node
             return;
         }
 
+        _map.Talks.Focus = FocusedUnit;
         var x = Pressed("cursor_left", "cursor_right");
         var y = Pressed("cursor_up", "cursor_down");
         var jump = Pressed("previous_unit", "next_unit");
@@ -1645,6 +1648,12 @@ public partial class BattleControl : Node
 
     private void ShowDanger()
     {
+        _map.Talks.IsShown = _settings.ShowsTalks && _danger is not null;
+        if (_map.Talks.IsShown)
+        {
+            _map.Talks.ShowTalks(State, _session.Talks);
+        }
+
         // Turning the option on again always shows it.
         _hidesDanger &= _settings.ShowsDanger;
         _map.Danger.IsShown = _settings.ShowsDanger && !_hidesDanger && _danger is not null;
@@ -1654,6 +1663,15 @@ public partial class BattleControl : Node
             _map.Danger.ShowTiles(_session.DangerIn(_danger!));
         }
     }
+
+    /// <summary>The unit to which the player is paying attention: the one chosen, or the one under the cursor.</summary>
+    private int? FocusedUnit => Step switch
+    {
+        BattleStep.Free => State.UnitAt(CursorTile)?.Id,
+        BattleStep.Looking or BattleStep.Moving or BattleStep.Forecast => _unitId,
+        BattleStep.Menu when _choices is not null => _unitId,
+        _ => null,
+    };
 
     private static Tile TileOf(Vector2I tile) => new(tile.X, tile.Y);
 

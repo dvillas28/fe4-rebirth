@@ -17,6 +17,8 @@ public partial class UnitPanel : GameWindow
     private readonly Label _level = Text("", WindowStyle.SmallText);
     private readonly Label _hp = Text("", WindowStyle.SmallText);
 
+    private readonly Label _talk = Text("", WindowStyle.SmallText);
+
     private MapUnits _units = null!;
     private MapCursor _cursor = null!;
     private MapCamera _camera = null!;
@@ -35,12 +37,17 @@ public partial class UnitPanel : GameWindow
             Lines.AddChild(line);
         }
 
+        Lines.AddChild(_talk);
+
         // The map goes on having the mouse.
         MouseFilter = Lines.MouseFilter = MouseFilterEnum.Ignore;
     }
 
     /// <summary>Hidden while something else needs the screen.</summary>
     public bool IsHeld { get; set; }
+
+    /// <summary>With whom each unit can talk, while the map marks it.</summary>
+    public Func<BattleUnit, IReadOnlyList<string>> TalksOf { get; set; } = _ => [];
 
     /// <param name="sideOf">Tells the side of a unit.</param>
     public void Start(MapUnits units, MapCursor cursor, MapCamera camera, Func<BattleUnit, Allegiance> sideOf) =>
@@ -67,6 +74,13 @@ public partial class UnitPanel : GameWindow
             Write(unit);
             SetLook(WindowLook.Unit, shown.Item2);
             _shown = shown;
+        }
+
+        var talks = TalksOf(unit);
+        _talk.Visible = talks.Count > 0;
+        if (talks.Count > 0)
+        {
+            _talk.SetGameText($"Can talk to {string.Join(", ", talks)}");
         }
 
         var corner = _camera.Frame.IsOnLeft(_cursor.Tile.X) ? LayoutPreset.BottomRight : LayoutPreset.BottomLeft;
