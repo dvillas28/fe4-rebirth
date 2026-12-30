@@ -618,6 +618,101 @@ public sealed class EventRunnerTests
         Assert.True(offered > 2);
     }
 
+    /// <summary>With each one next to every other, the rules take the conversations that are possible and no more.</summary>
+    [Fact]
+    public void PossibleTalksAreThoseThatTheRulesTake()
+    {
+        // The hero and the brigand can only start with each other from one side.
+        var script = new ChapterEvents([], [], [], [new TalkPair(19, Hero, Brigand), new TalkPair(20, Knight, Hero)], []);
+        BattleUnit[] units =
+        [
+            .. Units(), Unit(Knight, Player, new Tile(10, 7)), Unit(Lady, Friends, new Tile(12, 7)),
+            Unit(Guest, Player, new Tile(6, 7)) with { TalkTargetId = Hero },
+        ];
+        var runner = Runner(script);
+        foreach (var state in new[]
+        {
+            Started(units),
+            Started(units).WithPastEvent(19),
+            Started(units).WithPastEvent(20),
+            // Who wants to talk only does it with the player's.
+            Started([.. units.Select(unit => unit.Id == Guest ? unit with { TalkTargetId = Lady } : unit)]),
+            Started([.. units.Select(unit => unit.Id == Guest ? unit with { Army = Foes } : unit)]),
+            Started([.. units.Where(unit => unit.Id != Hero)]),
+        })
+        {
+            var expected =
+                from talker in state.Units
+                where talker.Army == Player
+                from listener in state.Units
+                where listener.Id != talker.Id
+                let near = Around(listener.Position).First(tile => state.UnitAt(tile) is null)
+                let error = Record.Exception(() => runner.Execute(
+                    state.With(talker with { Position = near }), new TalkOrder(talker.Id, near, listener.Id)))
+                where error is null
+                select (talker.Id, listener.Id);
+
+            Assert.Equal(expected, PossibleTalks.Of(state, EventsOf(script)).Select(talk => (talk.TalkerId, talk.ListenerId)));
+        }
+
+        Assert.Equal(
+            [new(Hero, Brigand, true), new(Knight, Hero, true), new(Guest, Hero, false)],
+            PossibleTalks.Of(Started(units), EventsOf(script)));
+
+        static IEnumerable<Tile> Around(Tile tile) =>
+            [tile with { Y = tile.Y + 1 }, tile with { Y = tile.Y - 1 }, tile with { X = tile.X + 1 }, tile with { X = tile.X - 1 }];
+    }
+
+    [Fact]
+    public void PossibleTalkEndsWithTheConversationOrWithEither()
+    {
+        var script = Script(On(new CharactersTalked(Hero, Brigand), new Speak(5)) with { Once = 19 })
+            with
+        { Talks = [new TalkPair(19, Hero, Brigand)] };
+        var guest = Unit(Guest, Player, new Tile(2, 6)) with { TalkTargetId = Hero };
+        var runner = Runner(script);
+        var start = Started([.. Units(), guest]);
+
+        var talked = runner.Execute(start, new TalkOrder(Guest, guest.Position, Hero)).State;
+        Assert.Equal([new(Hero, Brigand, true)], Of(talked));
+        Assert.Empty(Of(runner.Execute(talked, new TalkOrder(Hero, HeroTile, Brigand)).State));
+
+        Assert.Equal([new(Guest, Hero, false)], Of(start.WithUnits(start.Units.Where(unit => unit.Id != Brigand))));
+        Assert.Empty(Of(start.WithUnits(start.Units.Where(unit => unit.Id != Hero))));
+        Assert.Empty(Of(start.WithOutcome(BattleOutcome.Won)));
+
+        IEnumerable<PossibleTalk> Of(BattleState state) => PossibleTalks.Of(state, EventsOf(script));
+    }
+
+    /// <summary>What passes by itself does not end it. Being locked up does, until someone frees who is.</summary>
+    [Fact]
+    public void PossibleTalkWaitsForWhoCannotHaveItNow()
+    {
+        var guest = Unit(Guest, Player, new Tile(6, 7)) with { TalkTargetId = Hero };
+        var hero = Unit(Hero, Player, HeroTile);
+        foreach (var change in new Func<BattleUnit, BattleUnit>[]
+        {
+            unit => unit with { HasActed = true },
+            unit => unit with { Status = UnitStatus.Sleep, StatusTurnsLeft = 2 },
+            unit => unit with { InsideCastle = HomeCastle, Position = new Tile(2, 3) },
+        })
+        {
+            Assert.Single(Of([hero, change(guest)]));
+            Assert.Single(Of([change(hero), guest]));
+        }
+
+        foreach (var status in new[] { UnitStatus.Captive, UnitStatus.Healthy })
+        {
+            Assert.Empty(Of([hero, LockUp(guest, status)]));
+            Assert.Empty(Of([LockUp(hero, status), guest]));
+        }
+
+        static BattleUnit LockUp(BattleUnit unit, UnitStatus status) =>
+            unit with { InsideCastle = FoesCastle, Position = new Tile(6, 3), Status = status };
+
+        static IEnumerable<PossibleTalk> Of(BattleUnit[] units) => PossibleTalks.Of(Started(units), EventsOf(Script()));
+    }
+
     /// <summary>What an event of the chapter shows, with where it starts and ends.</summary>
     private static BattleEvent[] Event(params BattleEvent[] shown) => [new ChapterEventStarted(), .. shown, new ChapterEventEnded()];
 
