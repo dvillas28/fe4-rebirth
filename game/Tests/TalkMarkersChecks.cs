@@ -100,8 +100,7 @@ public partial class InputCheck
         CheckMarks("14 17 > ", "without Azel");
 
         await device.OpenMapMenu();
-        await device.ChooseOption("End turn");
-        await UntilReadyWithoutMarks();
+        await CheckWithoutMarks(() => device.ChooseOption("End turn"), "The turn of the others");
         Check(Marks.IsShown);
         await device.OpenMapMenu();
         await device.ChooseOption("Options");
@@ -110,19 +109,48 @@ public partial class InputCheck
         DeleteSettings();
     }
 
-    /// <summary>Waits as <see cref="UntilReady"/> does, and checks that the marks go away at once and do not come back meanwhile.</summary>
-    private async Task UntilReadyWithoutMarks()
+    /// <summary>
+    /// Does something and waits until the player can go on, looking at every frame meanwhile in which the game is busy, from the
+    /// first one.
+    /// </summary>
+    /// <returns>How many frames it saw.</returns>
+    private async Task<int> WatchWhileBusy(Func<Task> action, Action look)
     {
-        // They take a moment to go.
-        var (fading, isGone) = (0, false);
-        await UntilReadyWithout(
-            () =>
+        var frames = 0;
+        GetTree().ProcessFrame += Look;
+        try
+        {
+            await action();
+            await UntilReady();
+        }
+        finally
+        {
+            GetTree().ProcessFrame -= Look;
+        }
+
+        return frames;
+
+        void Look()
+        {
+            if (_map.Battle.Step == BattleStep.Busy)
             {
-                isGone |= !Marks.Visible;
-                return Marks.IsShown || (Marks.Visible && (isGone || ++fading > 10));
-            },
-            "A mark");
-        Check(isGone);
+                frames++;
+                look();
+            }
+        }
+    }
+
+    /// <summary>Checks that the marks go away as soon as an order is given, and do not come back until the player can go on.</summary>
+    private async Task CheckWithoutMarks(Func<Task> order, string what)
+    {
+        var (fading, isGone, seen) = (0, false, 0);
+        var frames = await WatchWhileBusy(order, () =>
+        {
+            isGone |= !Marks.Visible;
+            // They take a moment to go, but only once.
+            seen += Marks.IsShown || (Marks.Visible && (isGone || ++fading > 10)) ? 1 : 0;
+        });
+        Check(frames > 5 && isGone && seen == 0, $"{what} has marks in {seen} frames of {frames}");
     }
 
     private async Task CheckTalkMarkersInAFight()
@@ -136,18 +164,11 @@ public partial class InputCheck
 
         // Whoever walks to where its menu opens is still the one chosen.
         await keyboard.Choose(NoishStart);
-        // Slowly, to see it.
-        var speed = Engine.TimeScale;
-        Engine.TimeScale = 0.5;
-        await keyboard.Choose(new Vector2I(54, 13));
-        var frames = 0;
-        for (; _map.Battle.Step == BattleStep.Busy; frames++)
+        var frames = await WatchWhileBusy(() => keyboard.Choose(new Vector2I(54, 13)), () =>
         {
+            Check(Marks.Visible);
             CheckMarks("2* > 1", "while who is chosen walks");
-            await Frames(1);
-        }
-
-        Engine.TimeScale = speed;
+        });
         Check(frames > 5, $"The walk was seen in {frames} frames");
         await keyboard.Back();
         await keyboard.Back();
@@ -155,8 +176,7 @@ public partial class InputCheck
         await keyboard.Choose(Barbarian);
         Check(_map.Battle.Step == BattleStep.Forecast);
         CheckMarks("2* > ", "with the forecast");
-        await keyboard.Confirm(Barbarian);
-        await UntilReadyWithoutMarks();
+        await CheckWithoutMarks(() => keyboard.Confirm(Barbarian), "The fight");
         CheckMarks("2* > ", "in the second move");
         DeleteSettings();
     }
