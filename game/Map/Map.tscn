@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://Map/MapScreen.cs" id="1"]
 [ext_resource type="Script" path="res://Map/MapCamera.cs" id="2"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://Map/RangeOverlay.cs" id="7"]
 [ext_resource type="Script" path="res://Play/BattleControl.cs" id="8"]
 [ext_resource type="Script" path="res://Map/MapBars.cs" id="9"]
+[ext_resource type="Script" path="res://Map/DangerOverlay.cs" id="10"]
 
 [node name="Map" type="Node"]
 script = ExtResource("1")
@@ -18,6 +19,9 @@ script = ExtResource("2")
 
 [node name="View" type="TileMapLayer" parent="."]
 script = ExtResource("3")
+
+[node name="Danger" type="Node2D" parent="View"]
+script = ExtResource("10")
 
 [node name="Range" type="Node2D" parent="View"]
 script = ExtResource("7")

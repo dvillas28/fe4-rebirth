@@ -9,6 +9,9 @@ public partial class TitleScreen : Control
 {
     public const string Notice = "A fan project, not affiliated with Nintendo or Intelligent Systems.";
 
+    // As many as fit without making the emblem smaller. The rest are seen by going down.
+    private const int OptionRows = 8;
+
     private const int MessageWidth = 900;
     private const int NoticeText = 18;
 
@@ -210,15 +213,13 @@ public partial class TitleScreen : Control
         _content.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_content);
         _menuPlace.SetAnchorsPreset(LayoutPreset.BottomWide);
-        _menuPlace.OffsetBottom = -TitleStage.NoticeHeight;
-        // Also when the window of the game changes, because the borders do too.
-        _menuPlace.MinimumSizeChanged += MakeRoom;
+        (_menuPlace.OffsetTop, _menuPlace.OffsetBottom) = (-TitleStage.NoticeHeight - TitleStage.MenuHeight, -TitleStage.NoticeHeight);
         _content.AddChild(_menuPlace);
         // Over the emblem, right above the menu.
         _message.SetAnchorsPreset(LayoutPreset.CenterBottom);
         (_message.GrowHorizontal, _message.GrowVertical) = (GrowDirection.Both, GrowDirection.Begin);
+        _message.OffsetTop = _message.OffsetBottom = -TitleStage.NoticeHeight - TitleStage.MenuHeight;
         _content.AddChild(_message);
-        MakeRoom();
         AddNotice(Notice, HorizontalAlignment.Center, 0);
         AddNotice(About.Version, HorizontalAlignment.Right, 16);
     }
@@ -267,12 +268,17 @@ public partial class TitleScreen : Control
 
     private void Play(SaveSlot? saved) => _message.Say(_play(saved) ?? "");
 
-    private void OpenOptions(int selected) =>
-        Open(OptionsMenu.Create(_settings, this.Style(), selected, OpenOptions), () =>
+    /// <param name="scrolled">Where the list was, so that what is under the mouse stays there.</param>
+    private void OpenOptions(int selected, int scrolled = 0)
+    {
+        ChoiceMenu options = null!;
+        options = OptionsMenu.Create(_settings, this.Style(), selected, place => OpenOptions(place, options.Scrolled), OptionRows, scrolled);
+        Open(options, () =>
         {
             this.Sound("cancel");
             OpenMainMenu(4);
         });
+    }
 
     private void OpenControls()
     {
@@ -309,14 +315,6 @@ public partial class TitleScreen : Control
         (_menu, _goBack) = (menu, goBack);
         menu.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         _menuPlace.AddChild(menu);
-        MakeRoom();
-    }
-
-    /// <summary>The options are taller than the main menu, and the emblem leaves them the place they need.</summary>
-    private void MakeRoom()
-    {
-        _stage.MenuRoom = Math.Max(TitleStage.MenuHeight, _menuPlace.GetCombinedMinimumSize().Y);
-        _menuPlace.OffsetTop = _message.OffsetTop = _message.OffsetBottom = -TitleStage.NoticeHeight - _stage.MenuRoom;
     }
 
     /// <param name="purpose">To load or to delete.</param>

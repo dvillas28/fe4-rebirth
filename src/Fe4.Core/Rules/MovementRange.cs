@@ -16,23 +16,28 @@ public sealed class MovementRange
     private readonly BattleState _state;
     private readonly BattleUnit _unit;
     private readonly ImmutableDictionary<Tile, int> _movementLeft;
-    private readonly ImmutableHashSet<Tile> _attacks;
+
+    // Only when somebody asks, because not everyone who asks where a unit goes does.
+    private readonly Lazy<ImmutableHashSet<Tile>> _attacks;
 
     private MovementRange(
         BattleState state, BattleUnit unit, ImmutableDictionary<Tile, int> movementLeft, IReadOnlySet<int> weaponRanges)
     {
         (_state, _unit, _movementLeft) = (state, unit, movementLeft);
-        _attacks = AttacksFromStops(weaponRanges);
+        _attacks = new(() => AttacksFromStops(weaponRanges));
     }
 
     private MovementRange(BattleState state, BattleUnit unit, ImmutableHashSet<Tile> attacks)
     {
-        (_state, _unit, _attacks) = (state, unit, attacks);
+        (_state, _unit, _attacks) = (state, unit, new(attacks));
         _movementLeft = ImmutableDictionary<Tile, int>.Empty.Add(unit.Position, 0);
     }
 
     /// <summary>Whether the unit can enter a tile next to its own. As in the original, one with an ally on it counts.</summary>
     public bool CanMove => Neighbors(_unit.Position).Any(tile => _movementLeft.ContainsKey(tile) && !IsClosed(tile));
+
+    /// <summary>The tiles from which the unit can attack.</summary>
+    internal IEnumerable<Tile> Stops => _movementLeft.Keys.Where(tile => CanStopAt(tile) && !IsEdge(_state.Map, tile));
 
     /// <summary>Returns the range of a unit that has not moved yet this turn.</summary>
     public static MovementRange Of(BattleState state, int unitId, TerrainData terrain, HolyBloodData holyBlood)
@@ -76,7 +81,7 @@ public sealed class MovementRange
     /// Whether the original marks a tile as one to attack. It leaves out those the unit can enter, and those two tiles
     /// away from a unit whose only weapon reaches from 1 to 10, although it can attack them.
     /// </summary>
-    public bool CanAttack(Tile tile) => _attacks.Contains(tile);
+    public bool CanAttack(Tile tile) => _attacks.Value.Contains(tile);
 
     /// <summary>Returns the tiles of the cheapest path, without the unit's own.</summary>
     public ImmutableArray<Tile> PathTo(Tile destination)
@@ -106,7 +111,7 @@ public sealed class MovementRange
     private ImmutableHashSet<Tile> AttacksFromStops(IReadOnlySet<int> weaponRanges)
     {
         var attacks = ImmutableHashSet.CreateBuilder<Tile>();
-        foreach (var stop in _movementLeft.Keys.Where(tile => CanStopAt(tile) && !IsEdge(_state.Map, tile)))
+        foreach (var stop in Stops)
         {
             for (var y = -2; y <= 2; y++)
             {

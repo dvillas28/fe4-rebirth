@@ -15,7 +15,10 @@ public static class OptionsMenu
     /// <param name="selected">The option marked at first.</param>
     /// <param name="style">What changes at once with the color of the letters.</param>
     /// <param name="reopen">Shows the menu again with the option at this place marked, because its texts have changed.</param>
-    public static ChoiceMenu Create(GameSettings settings, WindowStyle? style, int selected, Action<int> reopen)
+    /// <param name="visibleRows">See <see cref="ChoiceMenu"/>.</param>
+    /// <param name="scrolled">See <see cref="ChoiceMenu"/>.</param>
+    public static ChoiceMenu Create(
+        GameSettings settings, WindowStyle? style, int selected, Action<int> reopen, int visibleRows = ChoiceMenu.MostRows, int scrolled = 0)
     {
         List<Choice> choices = [];
         // First what changes the battle, then the texts, the sound and the screen.
@@ -25,6 +28,7 @@ public static class OptionsMenu
         Add("Castle", settings.CastleView == CastleView.Full ? "Full screen" : "Over the map",
             step => settings.CastleView = Next(settings.CastleView, step));
         Add("Auto end turn", settings.EndsTurnAlone ? "On" : "Off", _ => settings.EndsTurnAlone = !settings.EndsTurnAlone);
+        Add("Danger zone", settings.ShowsDanger ? "On" : "Off", _ => settings.ShowsDanger = !settings.ShowsDanger);
         Add("Text speed", settings.TextSpeed.ToString(), step => settings.TextSpeed = Next(settings.TextSpeed, step));
         Add("Text color", settings.Letters.ToString(), step =>
         {
@@ -39,7 +43,7 @@ public static class OptionsMenu
             // Only here: the player may have changed the window in another way.
             settings.ApplyDisplay();
         });
-        return new ChoiceMenu(choices, selected) { SelectionSound = "menu-switch" };
+        return new ChoiceMenu(choices, selected, visibleRows: visibleRows, scrolled: scrolled) { SelectionSound = "menu-switch" };
 
         void AddVolume(string name, int volume, Action<int> change) => Add(
             name,
