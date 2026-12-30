@@ -18,7 +18,7 @@ public partial class TitleStage : Control
     /// <summary>How much the notice of the project takes at the bottom of the screen.</summary>
     public const int NoticeHeight = 38;
 
-    /// <summary>How much the menu takes over the notice. It is as tall as the options, which are the tallest.</summary>
+    /// <summary>How much the menu takes over the notice, at least. The main menu fits here.</summary>
     public const int MenuHeight = 372;
 
     private const float TicksPerSecond = 60;
@@ -84,6 +84,20 @@ public partial class TitleStage : Control
 
     /// <summary>Whether the emblem goes to where it leaves room for the menu, or is already there.</summary>
     public bool IsRising => _rise is not null;
+
+    /// <summary>How much the menu that is open takes over the notice. The emblem gets smaller if it needs more than <see cref="MenuHeight"/>.</summary>
+    public float MenuRoom
+    {
+        get;
+        set
+        {
+            if (value != field)
+            {
+                field = value;
+                Arrange();
+            }
+        }
+    } = MenuHeight;
 
     /// <summary>Whether the emblem is where the menu can be seen.</summary>
     public bool IsRisen => Risen >= 1;
@@ -295,7 +309,7 @@ public partial class TitleStage : Control
         var side = Math.Min(EmblemSize * unit, lowest - Edge);
         var center = grid.ToItem * (OriginOf(grid) + EmblemCenter);
         center.Y = Math.Min(center.Y, lowest - side / 2);
-        var room = Size.Y - NoticeHeight - MenuHeight - 2 * Edge;
+        var room = Size.Y - NoticeHeight - MenuRoom - 2 * Edge;
         var inMenu = Math.Min(EmblemSizeInMenu * unit, room);
         side = Mathf.Lerp(side, inMenu, Risen);
         center = center.Lerp(new Vector2(center.X, Edge + room / 2), Risen);

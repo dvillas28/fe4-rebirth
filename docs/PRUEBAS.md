@@ -2,6 +2,26 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-29: el turno termina solo, como opción (DAN-160)
+
+**Caso:** con *Auto end turn* encendida, el turno termina solo cuando nadie más puede actuar, y el aviso se ve bien.
+
+**Pasos**
+
+1. Con una escena temporal que usa el teclado simulado, dejar a Noish como el único que no ha actuado, además de Arden, que está de guardia. Mover a Noish y elegir *Wait*. Capturar el aviso en 1280 × 720, 1680 × 720 y 844 × 390.
+2. Con un prototipo anterior, capturar *Options* y dejar pasar los 2 segundos.
+3. Sin ventana, `tools/check_game.py auto-end-turn settings`.
+
+**Esperado:** aparece *Ending turn…* con *Cancel*, sin que Arden lo impida, y el turno pasa.
+
+**Obtenido:** lo esperado. El autor vio la opción y el aviso del prototipo, y pidió el texto y el clic que cancela, que son los de ahora.
+
+`tools/check.sh` encontró que la fila nueva de *Options* tapaba el aviso del proyecto en la pantalla de título. Corregido, se capturó en 1280 × 720: el emblema se achica un poco y nada se tapa.
+
+La parte automática `auto-end-turn` prueba con mouse, teclado y control: apagada, encendida a mitad del turno, cancelar, adelantar, esperar y pulsar muchas veces seguidas. También las dos formas de atacar con `Canto`, el castillo en sus dos vistas, una aldea con evento, y un turno y una partida cargada donde todos duermen. El turno siguiente, con sus números aleatorios, es igual si lo termina la opción o el menú.
+
+**Sin probar:** un teléfono real, y una partida completa con la opción encendida.
+
 ## 2026-12-29: el pronóstico no tapa a quienes pelean (DAN-191)
 
 **Caso:** al elegir un enemigo, se ven enteros él y quien ataca, con las dos posiciones del pronóstico.
