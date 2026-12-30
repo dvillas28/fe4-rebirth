@@ -486,8 +486,12 @@ public partial class InputCheck
         CheckDangerIs(without, "before going out");
         Check(!DangerIn(without).SetEquals(DangerIn(start.With(start.Unit(0) with { InsideCastle = null }))), "The gate changes nothing");
         await keyboard.Choose(new Vector2I(57, 13));
+        // Slowly, because the way is so short that it would end before looking at it.
+        Engine.TimeScale = 0.5;
         await keyboard.Accept();
+        Check(_map.Units.Of(0).IsWalking);
         await WatchZone(start);
+        Engine.TimeScale = 4;
         Check(_map.Battle.State.Unit(0).InsideCastle is null);
         DeleteSettings();
     }
