@@ -158,7 +158,7 @@ function parts.hiding()
   end
   note("in-enemy-phase", shown)
   -- The new turn begins with a conversation.
-  for i = 1, 2400 do
+  for i = 1, 5000 do
     if hasWindow() then break end
     press({a = i % 40 < 4})
     pause(1)
