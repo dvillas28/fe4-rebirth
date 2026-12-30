@@ -64,7 +64,7 @@ public partial class InputCheck
         }
 
         // As the ones above, all that the windows have is known before the title. A file of another version may lack some.
-        foreach (var missing in new[] { "audio/prologue.wav", "audio/title.wav", "title/title.json", "title/background.png", "audio/jugdral-history.wav", "opening/opening.json", "opening/history-paper.png", "opening/card-0-english.png", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png", "screens/screens.json", "screens/sheet-body.png" })
+        foreach (var missing in new[] { "audio/prologue.wav", "audio/title.wav", "title/title.json", "title/background.png", "audio/jugdral-history.wav", "opening/opening.json", "opening/history-paper.png", "opening/card-0-english.png", "audio/world-map.wav", "chapters/prologue-narration.json", "world-map/world-map.json", "world-map/map-english.png", "world-map/region-verdane.png", "world-map/letters.json", "world-map/letters-english.png", "world-map/portraits/77.png", "windows/windows.json", "windows/menu-plain.png", "windows/unit-enemy.png", "icons/hand.png", "screens/screens.json", "screens/sheet-body.png" })
         {
             CheckThatItFails(new GameScreens(), screens => screens.Open(DataWithout(missing)));
         }
@@ -133,7 +133,7 @@ public partial class InputCheck
     /// <summary>A file of what comes before the map goes missing with the title open. The title stays, and says which.</summary>
     private void CheckFailedNewGame()
     {
-        foreach (var missing in new[] { "audio/jugdral-history.wav", "audio/chapter-intro.wav", "opening/history-paper.png", "opening/card-texture.png" })
+        foreach (var missing in new[] { "audio/jugdral-history.wav", "audio/chapter-intro.wav", "opening/history-paper.png", "opening/card-texture.png", "audio/world-map.wav", "world-map/lines.png" })
         {
             var folder = CopyOfData();
             var screens = new GameScreens();
@@ -198,6 +198,13 @@ public partial class InputCheck
             await Frames(3);
             CheckThatItGoesWith(screen, "_image", "_texture");
         }
+
+        var map = Path.Combine(DataFolder, "world-map");
+        var narration = NarrationScreen.Open(PrologueNarration, map);
+        narration.Load(map);
+        AddChild(narration);
+        await Frames(3);
+        CheckThatItGoesWith(narration, "_image", "_texture");
 
         void CheckThatItGoesWith(Node node, params string[] resources)
         {

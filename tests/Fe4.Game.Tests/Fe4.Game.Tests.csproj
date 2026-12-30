@@ -15,6 +15,11 @@
     <Compile Include="../../game/Opening/ConsolePicture.cs" />
     <Compile Include="../../game/Opening/HistoryPainter.cs" />
     <Compile Include="../../game/Opening/HistoryTimeline.cs" />
+    <Compile Include="../../game/Opening/NarrationLetters.cs" />
+    <Compile Include="../../game/Opening/NarrationPainter.cs" />
+    <Compile Include="../../game/Opening/NarrationText.cs" />
+    <Compile Include="../../game/Opening/NarrationTimeline.cs" />
+    <Compile Include="../../game/Opening/WorldMapStage.cs" />
     <Compile Include="../../game/Play/DialogueScript.cs" />
     <Compile Include="../../game/Play/SceneWalk.cs" />
   </ItemGroup>

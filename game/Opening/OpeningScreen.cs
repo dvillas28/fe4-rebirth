@@ -39,8 +39,13 @@ public abstract partial class OpeningScreen : Control
     public abstract bool CanSkip { get; }
 
     /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the pictures are not usable.</summary>
-    /// <param name="folder">Where the extractor left the opening.</param>
+    /// <param name="folder">Where the extractor left what it shows.</param>
     public abstract void Load(string folder);
+
+    /// <summary>The player goes on with what it says, if it waits for that.</summary>
+    public virtual void Accept()
+    {
+    }
 
     /// <summary>Starts to leave, if <see cref="CanSkip"/>.</summary>
     public abstract void Skip();
@@ -121,9 +126,12 @@ public abstract partial class OpeningScreen : Control
     /// <summary>Throws an <see cref="IOException"/> or <see cref="InvalidDataException"/> if the file is not usable.</summary>
     /// <param name="folder">Where the extractor left the pictures of the opening.</param>
     /// <param name="size">What it has to measure, or null if it can be any.</param>
-    protected static ConsolePicture LoadPicture(string folder, string name, Vector2I? size = null)
+    protected static ConsolePicture LoadPicture(string folder, string name, Vector2I? size = null) =>
+        LoadPictureAt(OpeningData.PictureFile(folder, name), size);
+
+    /// <summary>The same for a picture that is somewhere else.</summary>
+    protected static ConsolePicture LoadPictureAt(string path, Vector2I? size = null)
     {
-        var path = OpeningData.PictureFile(folder, name);
         using var image = size is { } expected ? PictureFile.LoadImage(path, expected) : PictureFile.LoadImage(path);
         image.Convert(Image.Format.Rgba8);
         return new ConsolePicture(image.GetWidth(), image.GetData());

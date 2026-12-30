@@ -76,14 +76,19 @@ class Letters:
             i += 1
         return False
 
+    def tiles_of(self, number):
+        """The four of a letter: the two of above and the two of below."""
+        first = number // 8 * 32 + number % 8 * 2
+        return [self.tiles[first + i] for i in (0, 1, 16, 17)]
+
     def draw(self, text):
         numbers = [self.numbers[letter] for letter in text]
         pixels, left = {}, 0
         for number, following in zip(numbers, [*numbers[1:], None]):
-            first = number // 8 * 32 + number % 8 * 2
+            tiles = self.tiles_of(number)
             for y in range(ROW):
                 for x in range(ROW):
-                    value = self.tiles[first + y // 8 * 16 + x // 8][y % 8][x % 8]
+                    value = tiles[y // 8 * 2 + x // 8][y % 8][x % 8]
                     pixels[left + x, y] = pixels.get((left + x, y), 0) | value
             left += self.widths[number] - self.gets_closer(number, following)
         return {place: value for place, value in pixels.items() if value}

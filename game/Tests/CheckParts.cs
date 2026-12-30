@@ -34,6 +34,7 @@ public partial class InputCheck
         ("title", CheckTitlePart),
         ("title-buttons", CheckTitleButtonsPart),
         ("opening", CheckOpeningPart),
+        ("narration", CheckNarrationPart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -277,6 +278,17 @@ public partial class InputCheck
         await Run(CheckOpeningFits);
         await Run(CheckOpeningOfSavedGame);
         await Run(CheckOpeningWithoutEnglish);
+    }
+
+    /// <summary>The narration over the map of the continent, which is one of those screens.</summary>
+    private async Task CheckNarrationPart()
+    {
+        await Run(CheckNarrationButtons);
+        await Run(CheckNarrationSkipButton);
+        await Run(CheckNarrationHurry);
+        await Run(CheckNarrationFits);
+        await Run(CheckNarrationSpeed);
+        await Run(CheckNarrationWithoutEnglish);
     }
 
     /// <summary>Losing and winning the prologue.</summary>

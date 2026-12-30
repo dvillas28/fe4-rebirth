@@ -14,7 +14,7 @@ public partial class GameAudio : Node
         text map-cursor menu-cursor menu-switch confirm menu-open accept save-write cancel invalid unit-previous unit-next
         exp-start exp-tick stat-gain level-up obtained loss village-gold castle-taken transaction sortie walk march ride gallop flight
         hit ranged fatal no-damage dodge critical skill raid destroyed fire-launch fire-impact valflame-orb valflame-impact
-        heal recover edain-event evans-event title title-intro-end title-name title-fade jugdral-history
+        heal recover edain-event evans-event title title-intro-end title-name title-fade jugdral-history world-map
         """;
 
     // In seconds. Measured in the original's sound driver, whose volume changes in even steps, one in each of 60 frames.
@@ -231,6 +231,14 @@ public partial class GameAudio : Node
         null => null,
         0x6B => "chapter-intro",
         _ => throw new InvalidDataException($"Unknown song {song} for the card of a chapter. Check the extracted opening."),
+    };
+
+    /// <summary>The same for the narration before a chapter.</summary>
+    internal static string? SongOfNarration(int? song) => song switch
+    {
+        null => null,
+        0x5E => "world-map",
+        _ => throw new InvalidDataException($"Unknown song {song} for the narration of a chapter. Check the extracted narration."),
     };
 
     private void PrepareTitle()

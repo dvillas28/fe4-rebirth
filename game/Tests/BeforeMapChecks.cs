@@ -7,12 +7,13 @@ using Godot;
 
 namespace Fe4.Game.Tests;
 
-/// <summary>The history of Jugdral and the card of the chapter, which come before the map of a new game.</summary>
+/// <summary>The history of Jugdral, the narration and the card of the chapter, which come before the map of a new game.</summary>
 public partial class InputCheck
 {
     // In frames of the original.
     private const int HistoryTicks = 16 + 1728 + 128 + 13 + 15;
-    private const int BlackTicks = 21;
+    private const int BlackBeforeNarration = 75;
+    private const int BlackBeforeCard = 21;
     private const int CardTicks = 142 + 200 + 105;
 
     private ChapterOpening Before => Screens.Opening!;
@@ -44,7 +45,38 @@ public partial class InputCheck
             await Frames(1);
         }
 
-        Check(Math.Abs(ticks - HistoryTicks - BlackTicks) <= 1, $"The history takes {ticks} frames until the card");
+        Check(Math.Abs(ticks - HistoryTicks - BlackBeforeNarration) <= 1, $"The history takes {ticks} frames until the narration");
+        await Frames(1);
+        var narration = (NarrationScreen)Before.Current!;
+        Check(audio.Song == "world-map" && audio.Music.Playing && IsVolume(1) && audio.Music.Stream is AudioStreamWav { LoopMode: not AudioStreamWav.LoopModeEnum.Disabled });
+        for (ticks = narration.Timeline.Ticks; !narration.IsOver; ticks++)
+        {
+            Check(
+                narration.Timeline.Ticks == ticks && Before.Current == narration && Before.SkipButton!.Visible == narration.CanSkip,
+                $"The narration is in the frame {narration.Timeline.Ticks}, and not in {ticks}");
+            Check(map.Battle.State.Turn == 0 && !map.CanProcess(), "The battle has started behind the narration");
+            // It would take three minutes, so it does not wait for all the letters.
+            if (narration.Timeline.IsWaiting || (narration.Timeline.IsLetterHeard && ticks % 10 == 0))
+            {
+                narration.Accept();
+            }
+
+            if (ticks > 6000)
+            {
+                throw new InvalidOperationException("The narration does not end.");
+            }
+
+            await Frames(1);
+        }
+
+        // The music goes away with the narration, as its last order says, and the screen stays black until the card.
+        Check(audio.Song is null && audio.Music.VolumeLinear < 0.7f);
+        for (ticks = 0; Before.Current == narration; ticks++)
+        {
+            await Frames(1);
+        }
+
+        Check(Math.Abs(ticks - BlackBeforeCard) <= 1, $"It is black for {ticks} frames before the card");
         await Frames(1);
         var card = (CardScreen)Before.Current!;
         Check(audio.Song == "chapter-intro" && audio.Music.Playing && IsVolume(1));
@@ -63,7 +95,7 @@ public partial class InputCheck
         // As a player skips it, and not with what the other checks use.
         await OpenOpening();
         await Frames(20);
-        foreach (var key in new[] { Key.M, Key.F })
+        foreach (var key in new[] { Key.M, Key.F, Key.M })
         {
             var skipped = Before.Current!;
             await Send(PhysicalKey(key), true);
@@ -71,7 +103,7 @@ public partial class InputCheck
             Check(!skipped.CanSkip);
             for (var i = 0; Screens.Opening?.Current == skipped; i++)
             {
-                Check(i < 100);
+                Check(i < 150);
                 await Frames(1);
             }
 
@@ -83,7 +115,7 @@ public partial class InputCheck
         Check(watched == await PlayedFromHere(), "Skipping the opening does not leave the same game");
     }
 
-    /// <summary>Each device skips the history and the card, and what is pressed in a hurry does nothing in what comes next.</summary>
+    /// <summary>Each device skips the three screens, and what is pressed in a hurry does nothing in what comes next.</summary>
     private async Task CheckSkippedOpening()
     {
         Engine.TimeScale = 1;
@@ -107,17 +139,15 @@ public partial class InputCheck
             Check(Before.Current is HistoryScreen { CanSkip: true } && audio.Song == "jugdral-history" && IsVolume(1), "Something that does not skip skips");
             await Press(skip);
             Check(Before.Current is HistoryScreen { CanSkip: false } && audio.Song is null && audio.Music.VolumeLinear < 1, $"{skip.AsText()} does not skip the history");
-            await PressWhile(() => Before.Current is HistoryScreen, 60);
-            Check(audio.Song == "chapter-intro" && audio.Music.Playing && IsVolume(1));
+            await PressWhile(() => Before.Current is HistoryScreen, 120);
+            var narration = (NarrationScreen)Before.Current!;
+            await CheckThatItStays(narration, "world-map");
+            await Press(skip);
+            // As in the original, the song goes on until that of the card.
+            Check(!narration.CanSkip && audio.Song == "world-map" && IsVolume(1), $"{skip.AsText()} does not skip the narration");
+            await PressWhile(() => Before.Current == narration, 60);
             var card = (CardScreen)Before.Current!;
-            // Whoever goes on pressing does nothing in the next screen until they stop, however long that is.
-            for (var i = 0; i < 40; i++)
-            {
-                await Press(skip);
-                Check(card.CanSkip, $"{skip.AsText()} in a hurry skips the card");
-            }
-
-            await Seconds(0.5);
+            await CheckThatItStays(card, "chapter-intro");
             await Press(skip);
             Check(!card.CanSkip && audio.Song == "chapter-intro" && IsVolume(1), $"{skip.AsText()} does not skip the card");
             await PressWhile(() => Screens.Opening is not null, 30);
@@ -137,6 +167,19 @@ public partial class InputCheck
             var talk = Scene.Conversation;
             await Press(skip);
             Check(talk?.IsOver == true || Scene.IsSkipping, $"After a pause, {skip.AsText()} does not skip anything of the map");
+
+            // Whoever goes on pressing does nothing in the next screen until they stop, however long that is.
+            async Task CheckThatItStays(OpeningScreen screen, string song)
+            {
+                Check(audio.Song == song && audio.Music.Playing && IsVolume(1), $"{song} is not heard");
+                for (var i = 0; i < 40; i++)
+                {
+                    await Press(skip);
+                    Check(screen.CanSkip, $"{skip.AsText()} in a hurry skips the next screen");
+                }
+
+                await Seconds(0.5);
+            }
 
             async Task PressWhile(Func<bool> isWaiting, int frames)
             {
@@ -201,7 +244,8 @@ public partial class InputCheck
     private async Task CheckOpeningWithoutEnglish()
     {
         await OpenTitle();
-        var folder = Path.Combine(CopyOfData(), "opening");
+        var all = CopyOfData();
+        var folder = Path.Combine(all, "opening");
         var data = OpeningData.Load(folder);
         foreach (var file in Directory.EnumerateFiles(folder, "*-english.png").ToArray())
         {
@@ -214,10 +258,10 @@ public partial class InputCheck
             History = data.History with { English = null },
             Card = data.Card with { Chapters = [.. data.Card.Chapters.Select(card => card with { English = null })] },
         }).Save(folder);
-        ChapterOpening.CheckFiles(folder, 0);
+        ChapterOpening.CheckFiles(all, "prologue", 0);
         try
         {
-            ChapterOpening.CheckFiles(folder, 1);
+            ChapterOpening.CheckFiles(all, "prologue", 1);
             Check(false, "There is no card of the first chapter, and nothing says so");
         }
         catch (InvalidDataException error)
