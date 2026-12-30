@@ -7,6 +7,12 @@ public static class Extraction
         progress?.Report(0);
         var japanese = SupportedRoms.OpenJapanese(japanesePath);
         var english = englishPath is not null ? SupportedRoms.OpenEnglish(englishPath) : null;
+        return Run(japanese, folder, english, progress);
+    }
+
+    /// <summary>The same with ROMs that are already open and are the supported ones.</summary>
+    public static string Run(Rom japanese, string folder, Rom? english, IProgress<int>? progress = null)
+    {
         progress?.Report(10);
         var data = new TableExtractor(japanese, english).Extract();
         data.Save(folder);

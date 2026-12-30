@@ -221,7 +221,7 @@ public sealed class AudioExtractor(Rom rom)
         }
         catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
         {
-            throw new RomException("Missing or incompatible fe4spc library. Rebuild the extractor for Linux or Windows x64.");
+            throw new RomException("Missing or incompatible fe4spc library. It exists for Linux and Windows x64 and for Android arm64: build again for one of them.");
         }
 
         // A song that ends is no longer playing.

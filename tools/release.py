@@ -113,9 +113,12 @@ def verify(path, target):
         required.update(folder + n for n in [*native, "Fe4.Game.dll", "Fe4.Core.dll",
                         "Fe4.Extraction.dll", "GodotSharp.dll", "Fe4.Game.runtimeconfig.json",
                         "Fe4.Game.deps.json"])
+        others = {names[-1] for other, names in TARGETS.items() if other != target}
         for entry in archive.infolist():
             name = entry.filename
             inspect_name(name)
+            if name.rsplit("/", 1)[-1] in others:
+                raise ValueError(f"{name} is for another platform. Check src/Fe4.Extraction/Fe4.Extraction.csproj.")
             data = archive.read(entry)
             inspect_bytes(name, data)
             if data:

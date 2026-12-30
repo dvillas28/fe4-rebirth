@@ -22,7 +22,7 @@ A debug export includes paths of the computer where it was built, so it is not m
 
 ## Try it on Android
 
-This is an experiment, not a version to distribute: Godot 4.8 calls its C# support on Android experimental, and the game cannot extract its data there yet. The preset `Android arm64` makes a debug APK for 64-bit phones, without Gradle or the NDK, and with the same `net10.0` as the other platforms.
+This is an experiment, not a version to distribute: Godot 4.8 calls its C# support on Android experimental, and the controls are not made for a touch screen yet. The preset `Android arm64` makes a debug APK for 64-bit phones, without Gradle or the NDK, and with the same `net10.0` as the other platforms.
 
 You need, besides the development setup:
 
@@ -39,7 +39,7 @@ tools/heavy.py godot --headless --path game --export-debug "Android arm64" "$PWD
 
 `tools/heavy.py` waits if another worktree is running something heavy.
 
-One `ERROR` is expected, `No project icon specified`: the project has no icon, so the app gets the one of Godot. Any other means that the export failed.
+One `ERROR` is expected, `No project icon specified`: the project has no icon, so the app gets the one of Godot. Any other means that the export failed. To see that the APK has the right audio library, compare the checksum of its `lib/arm64-v8a/libfe4spc.so` with the one in `native/spc/android-arm64`.
 
 To try it on a phone with *USB debugging* turned on:
 
@@ -47,7 +47,9 @@ To try it on a phone with *USB debugging* turned on:
 adb install build/android/FE4.apk
 ```
 
-The app opens on the screen that asks for the ROMs. On the phone it was tried on, a Galaxy S23 with Android 16, the prologue also ran once the extracted data was copied by hand to its private folder. The test is in [PRUEBAS.md](../PRUEBAS.md), with what is still missing to play on a phone. `adb uninstall io.github.dvillas28.fe4rebirth` removes the app with its data and its saved games.
+The app opens on the screen that asks for the ROMs. *Browse…* opens the file picker of Android, which needs no permission, so the ROMs have to be in a folder of the phone first. The game keeps no copy of them. It extracts the data to its private folder, and if Android closes it halfway, it asks for the ROMs again the next time and deletes what was left. The tests on a phone are in [PRUEBAS.md](../PRUEBAS.md).
+
+`adb uninstall io.github.dvillas28.fe4rebirth` removes the app with its data and its saved games.
 
 Keep `runnable=false` in this preset. With `true`, Godot looks for phones in the background and prints an `ERROR` on closing, and `tools/release.py` then refuses to build the Linux and Windows packages.
 

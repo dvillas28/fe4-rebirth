@@ -67,9 +67,10 @@ public static class SetupStyle
     {
         const string field = nameof(LineEdit);
         theme.SetStylebox("normal", field, Box(Field, Ink));
+        theme.SetStylebox("read_only", field, Box(Field, Ink));
         // It goes over the other one.
         theme.SetStylebox("focus", field, Box(Colors.Transparent, Gold));
-        foreach (var name in new[] { "font_color", "caret_color", "clear_button_color", "clear_button_color_pressed" })
+        foreach (var name in new[] { "font_color", "font_uneditable_color", "caret_color", "clear_button_color", "clear_button_color_pressed" })
         {
             theme.SetColor(name, field, Ink);
         }

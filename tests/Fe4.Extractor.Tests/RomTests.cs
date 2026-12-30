@@ -64,6 +64,36 @@ public class RomTests
         WithZip(["game.smc"], path => Assert.Throws<RomException>(() => SupportedRoms.OpenJapanese(path)));
     }
 
+    [Fact]
+    public void FilesWithoutANameAreReadByWhatTheyHave()
+    {
+        Assert.Equal(new Rom(Image()).Sha1, Rom.Read(Image()).Sha1);
+        WithZip(["readme.txt", "game.smc"], path => Assert.Equal(new Rom(Image()).Sha1, Rom.Read(File.ReadAllBytes(path)).Sha1));
+        WithZip(["one.smc", "two.sfc"], path => Assert.Throws<RomException>(() => Rom.Read(File.ReadAllBytes(path))));
+    }
+
+    [Fact]
+    public void DamagedZipSaysWhatToDo()
+    {
+        WithZip(["game.smc"], path =>
+        {
+            var whole = File.ReadAllBytes(path);
+            Assert.Contains("copy it again", Assert.Throws<RomException>(() => Rom.Read(whole[..(whole.Length / 2)])).Message, StringComparison.OrdinalIgnoreCase);
+            File.WriteAllBytes(path, whole[..(whole.Length / 2)]);
+            Assert.Contains(path, Assert.Throws<RomException>(() => Rom.Open(path)).Message);
+        });
+    }
+
+    [Fact]
+    public void WrongRomSaysWhatWasExpected()
+    {
+        var rom = new Rom(Image());
+        var japanese = Assert.Throws<RomException>(() => SupportedRoms.Japanese(rom, "This file"));
+        Assert.Contains("This file is not the Japanese 1.0 ROM", japanese.Message);
+        Assert.Contains(SupportedRoms.JapaneseSha1, japanese.Message);
+        Assert.Contains(SupportedRoms.ProjectNagaSha1, Assert.Throws<RomException>(() => SupportedRoms.English(rom, "This file")).Message);
+    }
+
     private static byte[] Image()
     {
         var image = new byte[BankSize];
