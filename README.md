@@ -15,16 +15,20 @@ You need your own ROM: the game takes its graphics, music and data from it, on y
     <td align="center" colspan="2"><img src="docs/images/title.png" alt="The title screen of the original, with its knights in the background and the emblem of FE4 Rebirth"><br><sub>The title screen</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/map-far.png" alt="The map of the prologue from afar, with both armies"><br><sub>The map, zoomed out</sub></td>
-    <td align="center"><img src="docs/images/map-near.png" alt="Sigurd in front of Chalphy castle, seen up close"><br><sub>The same map, zoomed in</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/images/movement.png" alt="The tiles that Sigurd can reach, in blue, and attack, in red"><br><sub>Movement and attack range</sub></td>
-    <td align="center"><img src="docs/images/forecast.png" alt="The forecast of a fight between Sigurd and a barbarian, with arrows to change the weapon"><br><sub>Forecast of a fight</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/images/fight.png" alt="Sigurd loses 10 HP in a fight on the map"><br><sub>A fight on the map</sub></td>
+    <td align="center"><img src="docs/images/narration.png" alt="The map of the continent, with the portraits of Gandolf and Sigurd and the way of each to Jungby"><br><sub>The narration before the prologue</sub></td>
     <td align="center"><img src="docs/images/conversation.png" alt="Sigurd and Noish talk in the castle"><br><sub>A conversation, with the text of Project Naga</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/map-far.png" alt="The map of the prologue from afar, with both armies, and the window of the terrain under the cursor"><br><sub>The map, zoomed out</sub></td>
+    <td align="center"><img src="docs/images/movement.png" alt="The tiles that Sigurd can reach, in blue, and attack, in red"><br><sub>Movement and attack range</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/danger-zone.png" alt="Purple stripes over every tile that an enemy can attack, up to the gate of Chalphy castle"><br><sub>Danger zone: where the enemies can attack (optional)</sub></td>
+    <td align="center"><img src="docs/images/talk-markers.png" alt="A gold balloon over Quan and a gold arrow over Sigurd. The window says that Quan can talk to Sigurd"><br><sub>Talk markers: who can talk with whom (optional)</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/forecast.png" alt="The forecast of a fight between Sigurd and a barbarian, with arrows to change the weapon"><br><sub>Forecast of a fight</sub></td>
+    <td align="center"><img src="docs/images/fight.png" alt="Sigurd loses 10 HP in a fight on the map"><br><sub>A fight on the map</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/unit-sheet.png" alt="The sheet of Sigurd, with his portrait, stats, weapons and skills"><br><sub>The sheet of a unit</sub></td>
@@ -42,7 +46,8 @@ You need your own ROM: the game takes its graphics, music and data from it, on y
 - **Battle:** move, attack, heal with staves, change weapons, and see the forecast before each fight. Enemies act and reinforcements arrive as in the original.
 - **Explore:** visit villages, talk, and seize and defend castles.
 - **Manage your army:** use the services of the town, give gold, and see the sheet of each unit, with its portrait.
-- **Follow the story:** conversations and events in English or Japanese. You can skip them.
+- **Follow the story:** the history of Jugdral, the narration, conversations and events, in English or Japanese. You can skip them.
+- **See what matters:** the terrain under the cursor and, if you turn them on, where the enemies can attack and who can talk with whom. The turn can also end by itself.
 - **Play your way:** mouse, keyboard or controller, two ways to attack, white or black letters, and four slots for saved games.
 
 ## Play

@@ -2,6 +2,24 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-30: la versión v0.3.2 y las imágenes del README (DAN-199)
+
+**Caso:** quien viene de `v0.3.1` tiene que extraer los datos una vez y conserva sus partidas y sus ajustes. Las imágenes del README muestran el juego tal como es.
+
+**Pasos**
+
+1. Con el código del tag `v0.3.1`, una carpeta de usuario propia y una escena temporal: extraer los datos desde la pantalla de las ROMs, cambiar cuatro ajustes en *Options*, terminar un turno y guardar en el espacio 2.
+2. Armar los paquetes con `tools/release.py`. Abrir el de Linux con una copia de esa carpeta y jugarlo con teclas y clics enviados solo a su ventana: escribir las rutas de las dos ROMs, *Extract data* y *Continue*. Comparar los ajustes y la partida, antes y después, y los datos con los de `src/Fe4.Extractor`.
+3. En ese mismo paquete, mirar qué biblioteca de audio carga y si el sistema recibe su sonido.
+4. Buscar en los dos ZIP el nombre de usuario y la carpeta del equipo, y archivos de ROMs, partidas o datos extraídos.
+5. Con otra escena temporal que envía teclas al juego y partidas hechas para esto, capturar las 10 escenas del README y tres nuevas: la narración, la zona de peligro y las marcas de conversación. Comparar cada una con la imagen anterior. Mirar en *Options* los nombres y los valores iniciales.
+
+**Esperado:** el paquete pide las ROMs, extrae y abre la partida con los ajustes elegidos, sin cambiar los dos archivos. Cada ZIP lleva solo la biblioteca de audio de su sistema y nada de la máquina ni de la ROM.
+
+**Obtenido:** lo esperado. La extracción toma 8,7 s y sus archivos son idénticos a los del extractor. *Continue* abre el turno 2 guardado, y los menús siguen con la letra negra. Los datos de `v0.3.1` quedan en la carpeta y ocupan 127 MB. *Auto end turn*, *Danger zone* y *Talk markers* empiezan en *Off*, y *Terrain window* en *On*. De las 10 imágenes anteriores, en la conversación, el combate, la ficha y el guardado solo cambian el cuadro de una animación, dos píxeles de la cámara o la fecha, así que se dejan.
+
+**Sin probar:** elegir las ROMs con *Browse…*, cómo se oye, y el paquete de Windows en un equipo real. Ese lo abre *Release* en GitHub.
+
 ## 2026-12-30: la zona de peligro empieza escondida y sigue a los enemigos (DAN-197)
 
 **Caso:** con *Danger zone* encendida, la zona no se ve hasta apretar su botón. Si está visible, sigue visible y al día mientras se muestran las órdenes del jugador y la fase enemiga, sin frenar el juego.
