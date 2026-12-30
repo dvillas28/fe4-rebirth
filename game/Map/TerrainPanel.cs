@@ -35,6 +35,9 @@ public partial class TerrainPanel : GameWindow
         CustomMinimumSize = new Vector2(Width, 0);
         _avoid.CustomMinimumSize = new Vector2(AvoidWidth, 0);
         _avoid.HorizontalAlignment = HorizontalAlignment.Right;
+        // Everything is inside from the beginning, because a map that fails to open only frees what is in it.
+        _values.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        _values.AddChild(_avoid);
         Lines.AddThemeConstantOverride("separation", 0);
         Lines.AddChild(_name);
         Lines.AddChild(_values);
@@ -57,10 +60,11 @@ public partial class TerrainPanel : GameWindow
 
         _recoveryIcon = new PixelPicture(style.Recovery);
         _avoidIcon = new PixelPicture(style.Avoid);
+        // One at each end of the empty space, before the avoid.
         _values.AddChild(_recoveryIcon);
-        _values.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        _values.MoveChild(_recoveryIcon, 0);
         _values.AddChild(_avoidIcon);
-        _values.AddChild(_avoid);
+        _values.MoveChild(_avoidIcon, 2);
     }
 
     public override void _Process(double delta)
