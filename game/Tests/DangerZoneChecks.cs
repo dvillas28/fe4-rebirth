@@ -138,7 +138,11 @@ public partial class InputCheck
         // The option turns it off, and turning it on again leaves it hidden.
         await device.OpenMapMenu();
         await device.ChooseOption("Options");
+        var fading = 0;
+        _afterFrame = () => fading += Danger.Visible && !Danger.IsShown ? 1 : 0;
         await device.ChooseOption("Danger zone");
+        _afterFrame = null;
+        Check(fading == 0, $"Turning the option off leaves the zone for {fading} frames");
         Check(!Danger.IsShown && !Danger.Visible && !GameSettings.Load().ShowsDanger);
         await device.ChooseOption("Danger zone");
         Check(!Danger.IsShown && GameSettings.Load().ShowsDanger);
