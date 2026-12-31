@@ -132,11 +132,33 @@ public partial class MapCamera : Node
             direction = EdgeDirection();
         }
 
-        if (direction != Vector2.Zero)
+        var distance = direction * PanSpeed * (float)delta;
+        if (distance.Y == 0)
         {
-            Pan(direction * PanSpeed * (float)delta);
+            distance.Y = Math.Min(BehindTaken(), PanSpeed * (float)delta);
+        }
+
+        if (distance != Vector2.Zero)
+        {
+            Pan(distance);
         }
     }
+
+    /// <summary>
+    /// How much of the tile that the mouse points at is behind what is at the bottom of the screen, in pixels of the map. Bringing
+    /// the map that far leaves the same tile under the mouse, and all of it is seen.
+    /// </summary>
+    private float BehindTaken()
+    {
+        if (_taken == 0 || !IsMouseFree || TileUnder(Mouse!.Value) is not { } tile)
+        {
+            return 0;
+        }
+
+        return Math.Max(0, (float)((tile.Y + 1) * MapFrame.TileSize - (Frame.Top + Frame.Height)));
+    }
+
+    private bool IsMouseFree => Mouse is not null && _isMouseInside && !_isPressed && GetWindow().HasFocus();
 
     /// <summary>The keyboard or a gamepad takes over until the mouse moves again.</summary>
     public void ReleaseMouse() => Mouse = null;
@@ -238,10 +260,12 @@ public partial class MapCamera : Node
 
     private Vector2 EdgeDirection()
     {
-        if (Mouse is not { } mouse || !_isMouseInside || _isPressed || !GetWindow().HasFocus())
+        if (!IsMouseFree)
         {
             return Vector2.Zero;
         }
+
+        var mouse = Mouse!.Value;
 
         // What is at the bottom of the screen counts as its edge. Otherwise the last row that is seen could stay half behind it.
         var size = GetViewport().GetVisibleRect().Size - new Vector2(0, _taken / WindowScale.Y);

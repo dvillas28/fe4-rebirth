@@ -258,6 +258,7 @@ public partial class InputCheck
         await Run(CheckClicksOnStrip);
         await Run(CheckMapAboveStrip);
         await Run(CheckStripInEnemyTurn);
+        await Run(CheckHurryingWhoLeaves);
         await Run(CheckStripGoesAway);
     }
 

@@ -16,7 +16,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Obtenido:** lo esperado. El autor eligió la franja abajo con las teclas dibujadas, solo con los botones de acción, y el nombre *On-screen controls*.
 
-- En 29 momentos del juego se aprieta cada botón que la franja nombra, con mouse, teclado y control, y todos cambian algo. Con teclado y control se aprietan también los demás botones de acción, que no hacen nada. Las excepciones son repetidos de uno nombrado: aceptar y R también vuelven al mirar un alcance o una ficha, y Q va a la unidad anterior donde se nombra E. Los clics que la franja no nombra no se prueban.
+- En 30 momentos del juego se aprieta cada botón que la franja nombra, con mouse, teclado y control, y todos cambian algo. Con teclado y control se aprietan también los demás botones de acción, que no hacen nada. Las excepciones son repetidos de uno nombrado: aceptar también vuelve al mirar un alcance, el botón de la ficha también la cierra, y Q va a la unidad anterior donde se nombra E. No se prueban los clics que la franja no nombra, ni las direcciones que solo mueven el cursor o la marca de una lista.
 - Las pruebas de tamaño de las ventanas, el castillo lleno, la ciudad, la ficha y el guardado se repiten con la franja, en 7 tamaños, o 9 con la letra original.
 - En el primer turno enemigo la franja no cambia ni una vez. Decidir qué muestra tarda unos 10 µs por cuadro en este equipo.
 
@@ -26,7 +26,7 @@ Las pruebas y las capturas encontraron tres problemas, ya corregidos:
 - Con la letra original y una ventana chica, el texto de la franja perdía filas de píxeles: *See* se leía *Gcc*.
 - *Options* tiene 15 filas y se ve entero sin la franja. Con ella muestra 14 y se desplaza.
 
-La revisión encontró siete más, también corregidos: el mouse podía dejar la última fila medio tapada; *Options* abierta con el dedo quedaba bajo la franja al volver al teclado; encender y apagar la opción podía quitar un nivel de zoom; decía *Next unit* sin otra unidad, y *Left, right* con un volumen en su extremo; faltaba *Other unit* en el castillo sobre el mapa; y un primer movimiento largo del mouse no contaba.
+La revisión encontró ocho más, también corregidos: el mouse podía dejar una casilla medio tapada; *Options* abierta con el dedo quedaba bajo la franja al volver al teclado; encender y apagar la opción podía quitar un nivel de zoom; decía *Next unit* sin otra unidad, y *Left, right* con un volumen en su extremo; faltaba *Other unit* en el castillo sobre el mapa; un primer movimiento largo del mouse no contaba; y decía *Speed up* mientras se desvanecen los que caen o se retiran, que nada apura.
 
 Con la opción apagada, `tools/check_map_view.py` compara 226 capturas del mapa con los datos extraídos, sin ninguna diferencia.
 

@@ -62,8 +62,8 @@ public partial class BattlePlayback : Node
     private bool _isHurried;
     // Hurrying a notice does not cut its sound.
     private bool _isInNotice;
-    // Nothing hurries it. See LetRead.
-    private bool _isBeingRead;
+    // Nothing hurries what is shown. See LetRead and FadeAway.
+    private bool _isSteady;
     // As in the original, the music goes down once for all that a fight leaves.
     private bool _isMusicLowered;
     private BattleForecast? _fight;
@@ -105,8 +105,9 @@ public partial class BattlePlayback : Node
     /// <summary>Whether what is shown is a notice that the original hurries, with A, B, X, Y or Start.</summary>
     public bool IsInHurriableNotice { get; private set; }
 
-    /// <summary>Whether hurrying what is shown changes something. Those of a fight cannot be hurried, and the rest only once.</summary>
-    public bool CanHurry => !_isBeingRead && (!_isInNotice || (IsInHurriableNotice && !_isHurried));
+    /// <summary>Whether hurrying what is shown changes something. A notice of a fight or a unit that goes away cannot be hurried, and
+    /// the other notices only once.</summary>
+    public bool CanHurry => !_isSteady && (!_isInNotice || (IsInHurriableNotice && !_isHurried));
 
     /// <summary>
     /// Tells how the battle is now on the map, each time that it changes there. Null while something else is shown: an event of the
@@ -858,11 +859,13 @@ public partial class BattlePlayback : Node
     private async Task FadeAway(int unitId)
     {
         var node = _map.Units.Of(unitId);
+        _isSteady = true;
         for (var left = FadeTime; left > 0; left -= await NextFrame())
         {
             node.Modulate = new Color(1, 1, 1, (float)(left / FadeTime));
         }
 
+        _isSteady = false;
         _map.Units.Remove(unitId);
     }
 
@@ -872,13 +875,13 @@ public partial class BattlePlayback : Node
     /// </summary>
     public async Task LetRead()
     {
-        _isBeingRead = true;
+        _isSteady = true;
         for (var left = EndTime; left > 0;)
         {
             left -= await NextFrame();
         }
 
-        _isBeingRead = false;
+        _isSteady = false;
     }
 
     /// <summary>It stays on the screen until the player leaves.</summary>

@@ -83,11 +83,33 @@ public partial class InputCheck
     {
         UseControls(true);
         await OpenGame();
-        await MoveMouse(new Vector2(500, 300), new Vector2(0, 50));
-        await MoveMouse(new Vector2(500, ScreenNow.End.Y - 1), new Vector2(0, 50));
-        await Seconds(3);
-        var place = _map.PlaceOf(_map.Cursor.Tile);
-        Check(_map.Cursor.Tile.Y == 31 && ScreenNow.Grow(0.1f).Encloses(place), $"The cursor is on {_map.Cursor.Tile}, at {place} of {ScreenNow}");
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            foreach (var zoom in new[] { Frame.MinZoom, 4, Frame.MaxZoom })
+            {
+                Frame.ZoomBy(zoom - Frame.Zoom, 0, 0);
+                foreach (var distance in new[] { 1, 11, 13, 22, 40, 60 })
+                {
+                    _map.Camera.CenterOn(500, 0);
+                    var place = new Vector2(500, ScreenNow.End.Y - distance);
+                    await MoveMouse(new Vector2(500, 300), new Vector2(0, 50));
+                    await MoveMouse(place, new Vector2(0, 50));
+                    await Seconds(distance <= 12 ? 4 : 0.5);
+                    var tile = _map.Cursor.Tile;
+                    Check(
+                        ScreenNow.Grow(0.1f).Encloses(_map.PlaceOf(tile)) && _map.PlaceOf(tile).HasPoint(place),
+                        $"With the mouse at {place}, the cursor is on {tile}, at {_map.PlaceOf(tile)} of {ScreenNow}");
+                    Check(distance > 12 || tile.Y == 31, $"The map stopped at {tile} with the mouse at the edge");
+                    var top = Frame.Top;
+                    await Seconds(0.3);
+                    Check(Frame.Top == top, "The map goes on moving");
+                }
+            }
+        }
+
+        GetWindow().Size = new Vector2I(1280, 720);
     }
 
     /// <summary>With the mouse on the strip, or a click there, nothing of what is behind is used.</summary>
@@ -185,6 +207,27 @@ public partial class InputCheck
         var each = (Time.GetTicksUsec() - start) / 500.0;
         GD.Print($"The controls take {each:0} µs in each frame.");
         Check(each < 1000, $"It takes {each} µs in each frame");
+    }
+
+    /// <summary>Those who leave with their castle go away one after another, and nothing hurries that.</summary>
+    private async Task CheckHurryingWhoLeaves()
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        var playback = _map.Battle.Playback;
+        var leaving = state.Units.Where(unit => unit.Army != 0).Take(4).ToArray();
+        Check(playback.CanHurry);
+        var shown = playback.Show([.. leaving.Select(unit => new UnitLeft(unit.Id))], state, state.WithUnits(state.Units.Except(leaving)));
+        var frames = 0;
+        for (; !shown.IsCompleted && frames < 1000; frames++)
+        {
+            Check(!playback.CanHurry, $"It says that it can be hurried in the frame {frames}");
+            playback.Hurry();
+            await Frames(1);
+        }
+
+        await shown;
+        Check(frames > 10 && playback.CanHurry && leaving.All(unit => !_map.Units.Has(unit.Id)), $"It took {frames} frames");
     }
 
     /// <summary>An event has the whole screen, and so does who plays with a finger.</summary>

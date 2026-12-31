@@ -109,6 +109,14 @@ public partial class InputCheck
             Restart(_map.Battle.State.WithUnits(_map.Battle.State.Units.Select(unit => unit with { HasActed = unit.Id != 0 && unit.Army == 0 })));
             await keys.Point(Sigurd);
         }, "Enter Choose|M Menu|F Danger zone|R See unit"),
+        new("the last one left at the gate, for who is inside", async keys =>
+        {
+            var state = _map.Battle.State;
+            Restart(state.WithUnits(state.AllUnits.Select(unit => unit.Id == 1 ? Home(unit) : unit with { HasActed = unit.Id != 0 && unit.Army == 0 })));
+            await keys.Choose(Sigurd);
+            await keys.Back();
+            await keys.Point(HomeGate);
+        }, "Enter Castle|M Menu|F Danger zone"),
         new("nobody left to act", async keys =>
         {
             Restart(_map.Battle.State.WithUnits(_map.Battle.State.Units.Select(unit => unit with { HasActed = true })));
@@ -322,12 +330,14 @@ public partial class InputCheck
         }
 
         var named = _map.Battle.HintsFor(device).Where(hint => hint.IsAvailable && hint.ButtonOf(device) is not null)
-            .SelectMany(hint => hint.Row.Actions).Where(action => action != "cycle_units").Select(ButtonOf).ToHashSet();
-        foreach (var action in new[] { "accept", "cancel", "open_menu", "unit_sheet", "conversation_log", "danger_zone", "skip_event", "next_unit", "previous_unit", "cursor_fast" })
+            .SelectMany(hint => ActionsOf(hint, device)).Select(ButtonOf).ToHashSet();
+        foreach (var action in (string[])["accept", "cancel", "open_menu", "unit_sheet", "conversation_log", "danger_zone", "skip_event", "next_unit", "previous_unit", "cursor_fast", .. DirectionsIn(_map.Battle.Step)])
         {
-            // The first two go back, which is named. The last one goes to the unit before, where the next one is named.
-            var isTheSame = (_map.Battle.Step, action) is (BattleStep.Looking, "accept") or (BattleStep.Sheet, "unit_sheet" or "conversation_log")
-                or (BattleStep.Free, "previous_unit");
+            // The first two go back, which is named. The gamepad has the same button for the sheet and the log. The last one goes to the
+            // unit before, where the next one is named.
+            var isTheSame = (_map.Battle.Step, action) is (BattleStep.Looking, "accept") or (BattleStep.Sheet, "unit_sheet")
+                || (_map.Battle.Step == BattleStep.Sheet && ButtonOf(action) == ButtonOf("unit_sheet"))
+                || (action == "previous_unit" && named.Contains(ButtonOf("next_unit")));
             if (named.Contains(ButtonOf(action)) || isTheSame)
             {
                 continue;
@@ -368,19 +378,28 @@ public partial class InputCheck
                     _ => "",
                 }))));
 
+    /// <summary>What the named buttons of a hint do. At the end of an option, only one of its two is named.</summary>
+    private static string[] ActionsOf(ControlHint hint, InputDevice device) => hint.ButtonOf(device) switch
+    {
+        "Left" => ["cursor_left"],
+        "Right" => ["cursor_right"],
+        _ => [.. hint.Row.Actions.Where(action => action != "cycle_units")],
+    };
+
+    /// <summary>The directions that do something else than marking the next one, where they do.</summary>
+    private static string[] DirectionsIn(BattleStep step) => step switch
+    {
+        BattleStep.Menu => ["cursor_left", "cursor_right"],
+        BattleStep.Forecast => ["cursor_left", "cursor_right", "cursor_up", "cursor_down"],
+        _ => [],
+    };
+
     /// <summary>The ways to press what a hint names.</summary>
     private IEnumerable<Func<Task>> PressesOf(ControlHint hint, InputDevice device)
     {
         if (device != InputDevice.Mouse)
         {
-            // At the end of an option, only one of them is named.
-            string[] named = hint.ButtonOf(device) switch
-            {
-                "Left" => ["cursor_left"],
-                "Right" => ["cursor_right"],
-                _ => [.. hint.Row.Actions.Where(action => action != "cycle_units")],
-            };
-            foreach (var action in named)
+            foreach (var action in ActionsOf(hint, device))
             {
                 yield return () => Tap(InputMap.ActionGetEvents(action).First(input => device == InputDevice.Keyboard
                     ? input is InputEventKey
@@ -392,6 +411,17 @@ public partial class InputCheck
 
         var mouse = new Mouse(this);
         var pointed = ScreenPosition(_map.Cursor.Tile);
+        if (hint is { IsAvailable: true } && hint.ButtonOf(device) == "Click ‹ or ›")
+        {
+            // Both of them.
+            foreach (var isNext in new[] { true, false })
+            {
+                yield return () => _map.Battle.Step == BattleStep.Menu ? mouse.Change(OpenedMenu, isNext) : mouse.ChangeWeapon(isNext);
+            }
+
+            yield break;
+        }
+
         yield return () => hint.ButtonOf(device) switch
         {
             "Left click" when _map.Battle.Step == BattleStep.Menu => mouse.Click(
@@ -403,9 +433,8 @@ public partial class InputCheck
             "Right click" => mouse.Click(pointed, MouseButton.Right),
             "Wheel click" => mouse.Click(_map.Battle.Step == BattleStep.Menu ? new Vector2(4, 4) : pointed, MouseButton.Middle),
             "Click the enemy" => mouse.Click(pointed, MouseButton.Left),
-            "Click ‹ or ›" or "Click ›" when _map.Battle.Step == BattleStep.Menu => mouse.Change(OpenedMenu, isNext: true),
+            "Click ›" => mouse.Change(OpenedMenu, isNext: true),
             "Click ‹" => mouse.Change(OpenedMenu, isNext: false),
-            "Click ‹ or ›" when hint.IsAvailable => mouse.ChangeWeapon(isNext: true),
             // The arrows are not there, and there is no other enemy.
             "Click ‹ or ›" or "Click another" when !hint.IsAvailable => Frames(1),
             var other => throw new NotSupportedException($"The checks do not know how to do \"{other}\"."),
