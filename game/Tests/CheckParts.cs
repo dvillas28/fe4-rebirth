@@ -24,6 +24,9 @@ public partial class InputCheck
         ("talk-markers", CheckTalkMarkersPart),
         ("terrain", CheckTerrainPart),
         ("terrain-places", CheckTerrainPlacesPart),
+        ("hints-mouse", CheckHintsOfMousePart),
+        ("hints-keyboard", CheckHintsOfKeyboardPart),
+        ("hints-gamepad", CheckHintsOfGamepadPart),
         ("events", CheckEventsPart),
         ("conversation-log", CheckConversationLogPart),
         ("fight-notices", CheckFightNoticesPart),
@@ -215,6 +218,18 @@ public partial class InputCheck
 
     /// <summary>That it covers nothing, in every size.</summary>
     private async Task CheckTerrainPlacesPart() => await Run(CheckTerrainInPlace);
+
+    /// <summary>What the game says that each button does, with each device.</summary>
+    private async Task CheckHintsOfMousePart()
+    {
+        await Run(CheckShortNames);
+        await Run(CheckLastDevice);
+        await Run(() => CheckHints(InputDevice.Mouse));
+    }
+
+    private async Task CheckHintsOfKeyboardPart() => await Run(() => CheckHints(InputDevice.Keyboard));
+
+    private async Task CheckHintsOfGamepadPart() => await Run(() => CheckHints(InputDevice.Gamepad));
 
     /// <summary>The conversations and the events of the prologue.</summary>
     private async Task CheckEventsPart()
