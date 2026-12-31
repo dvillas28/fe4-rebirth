@@ -2,6 +2,36 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-31: marcar enemigos sueltos en la zona de peligro (DAN-194)
+
+**Caso:** con *Danger zone* encendida, el botón de la zona marca al enemigo bajo el cursor y muestra solo lo que alcanzan los marcados. Las marcas siguen en la fase enemiga y en el turno siguiente, sin frenar el juego.
+
+**Pasos**
+
+1. Con una escena temporal que envía teclas, en 1280 × 720, marcar dos enemigos del prólogo, mostrar también la zona de todos, mirar el alcance de un marcado y de otro enemigo, elegir adónde va Sigurd, abrir el menú y grabar la fase enemiga. Mostrárselo al autor.
+2. Capturar *Controls*, *Options* en el título y en el mapa, y el menú con *Clear marks*, con las ventanas del juego.
+3. Sin límite de velocidad, medir cada cuadro de la primera fase enemiga sin nada a la vista, y con todos los enemigos marcados más la zona de todos. Dos veces cada una, y otra vez apurando todo lo que se muestra.
+4. Sin ventana, `tools/check_game.py marked-enemies danger-zone settings title`.
+
+**Esperado:** los marcados y su zona se distinguen de la de todos, del alcance, de la ruta y del cursor. La zona cambia cuando un marcado llega o cae.
+
+**Obtenido:** lo esperado. El autor eligió lo que mostraba el prototipo.
+
+| Primera fase enemiga, en el mismo notebook | Sin nada a la vista | Todos marcados y la zona de todos |
+| --- | --- | --- |
+| Duración | 8,37 y 8,38 s | 8,40 y 8,38 s |
+| Un cuadro, mediana | 1,75 y 1,69 ms | 2,05 y 2,07 ms |
+| Cuadro más lento | 107,2 y 99,7 ms | 101,1 y 98,7 ms |
+| Duración apurando todo | 0,22 y 0,24 s | 0,42 y 0,39 s |
+
+Apurando todo, casi cada cuadro calcula las dos zonas completas, y la fase dura unas dos décimas más. Es el caso extremo: con todos los enemigos marcados.
+
+En las capturas, una esquina del cursor tapaba la señal del marcado: ahora la señal va encima. La línea de ayuda ensanchaba *Options*, y se acortó después de las capturas. `settings` encontró que un texto de *Controls* no cabía en su columna. Corregido.
+
+La parte `marked-enemies` prueba con mouse, teclado y control: marcar y desmarcar con el cursor libre, mirando un alcance y eligiendo adónde ir, derrotar a un marcado, pasar la fase enemiga, *Clear marks* y apagar la opción. En cada cuadro compara la zona con la que da la posición de los sprites. Solo con teclado: el castillo, un marcado que se duerme o cambia de bando, y guardar y cargar.
+
+**Sin probar:** un teléfono real, un control real, un enemigo que cambie de bando durante una partida y una marca junto a la flecha de *Talk markers*.
+
 ## 2026-12-30: la versión v0.3.2 y las imágenes del README (DAN-199)
 
 **Caso:** quien viene de `v0.3.1` tiene que extraer los datos una vez y conserva sus partidas y sus ajustes. Las imágenes del README muestran el juego tal como es.

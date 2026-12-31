@@ -88,14 +88,21 @@ Se toma de ellos: que cada marca se ponga y se quite con el mismo botón, una se
 
 ### Decisiones del autor
 
+Tomadas el 30 y el 31 de diciembre de 2026. Las tres últimas, sobre un prototipo.
+
 | Tema | Decisión |
 | --- | --- |
 | Cómo empieza | Sin ninguna zona a la vista |
 | Fase enemiga | La zona de los marcados sigue visible y al día |
 | De un turno a otro | Las marcas se conservan |
-| Con qué botón | PENDIENTE |
-| Cómo se distinguen | PENDIENTE |
-| Con la zona de todos, y quitarlas | PENDIENTE |
+| Con qué botón | El mismo de la zona: F, Back o clic con la rueda. Con el cursor sobre un enemigo lo marca o desmarca; en otro lugar muestra u oculta la zona de todos. Elegir a un enemigo muestra su alcance, sin marcarlo |
+| Cómo se distinguen | Un círculo naranja con "!" sobre el enemigo, y su zona naranja con rayas en el otro sentido |
+| Con la zona de todos | Se ven las dos, y lo que alcanzan los marcados queda naranja. Ocultar la de todos no quita las marcas |
+| Quitarlas todas | *Clear marks*, en el menú del mapa, que aparece solo si hay alguna |
+
+Se descartó marcar al elegir al enemigo, como en Three Houses: funciona con un dedo, pero mirar un alcance dejaría una marca. En un teléfono hará falta un botón en pantalla, que queda para DAN-77.
+
+Se marca con el cursor libre, mirando un alcance o eligiendo adónde va una unidad. En los menús, el pronóstico y la fase enemiga no hay cursor sobre el mapa, y el botón es siempre el de la zona de todos.
 
 ### Quién puede tener una marca
 
