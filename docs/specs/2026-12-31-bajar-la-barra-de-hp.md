@@ -20,6 +20,13 @@ Leído en el desensamblado (6d88911, `engine/battle/map_battle_hud.asm`, `$85/CF
 
 El juego no espera a que la barra termine, porque siempre alcanza. Los HP avanzan un punto por cuadro, pero la pantalla se actualiza cada 2 cuadros, así que se ven bajar de a 2.
 
+## Decisiones del autor
+
+Tomadas el 31 de diciembre de 2026, con un video del original y de las dos formas.
+
+- **Golpes de más de 30 HP:** el golpe espera a que la barra termine de bajar, aunque dure más que antes.
+- **De a 1 punto:** es más suave, y así sube ya la curación. Se aparta de lo que se ve en el original, que baja de a 2.
+
 ## Qué se eligió
 
 | Enfoque | Por qué |
@@ -34,6 +41,6 @@ El juego no espera a que la barra termine, porque siempre alcanza. Los HP avanza
 
 ## Diferencias con el original
 
-- Se ve bajar de a un punto, no de a 2. Dura lo mismo.
+- Se ve bajar de a un punto, no de a 2. Dura lo mismo. Lo decidió el autor.
 - Los HP que cura un golpe suben después de que baja la otra barra, no a la vez. Ya era así.
 - La ventana de quien cae se va cuando termina de desvanecerse. En el original se cierran las dos antes. Ya era así.

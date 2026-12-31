@@ -19,7 +19,8 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 - En el original el primer punto baja 2 cuadros después del sonido, y luego uno por cuadro. Cada una de las 319 capturas es igual a la barra armada con lo extraído, con esos HP. La pantalla los muestra de a 2 cada 2 cuadros.
 - En el juego no hay píxeles distintos en las 12 barras.
-- `units` prueba golpes de 1, 12, 30, 45 y 60 HP, crítico, mortal, daño 0, fallo, bloqueo, tres golpes seguidos con caída, un golpe que cura, y apurar en tres momentos.
+- `units` prueba golpes de 1, 12, 30, 45 y 60 HP, crítico, mortal, daño 0, fallo, bloqueo, tres golpes seguidos con caída, un golpe que cura, y apurar en tres momentos, también el último golpe.
+- El autor vio un video con el original y las dos formas de bajar, y eligió de a 1 punto.
 
 **Sin probar:** cómo se siente jugando, un teléfono real, y en Mesen un crítico, un golpe con magia y uno que cura, que solo se leyeron en el desensamblado.
 
