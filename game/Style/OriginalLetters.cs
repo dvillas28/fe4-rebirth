@@ -14,6 +14,8 @@ public sealed class OriginalLetters : IDisposable
     /// <summary>From this size of the game's own letters on, those of the original are the large ones.</summary>
     private const int LargeText = 30;
 
+    private const int JapaneseTop = 2;
+
     private readonly OriginalFont[] _small;
     private readonly OriginalFont[] _large;
 
@@ -22,9 +24,11 @@ public sealed class OriginalLetters : IDisposable
     public OriginalLetters(string folder)
     {
         var data = LetterData.Load(folder);
+        // Without it, the Japanese ones would stand lower than the rest.
+        int TopOf(LetterSheet sheet) => sheet == data.Japanese ? JapaneseTop : 0;
         LetterSheet[] sheets = data.English is { } english ? [english, data.Japanese] : [data.Japanese];
-        _small = [.. sheets.Select(sheet => new OriginalFont(sheet, folder, OS.GetEnvironment("FE4_BIG") == "" ? Small : Large))];
-        _large = [.. sheets.Select(sheet => new OriginalFont(sheet, folder, Large))];
+        _small = [.. sheets.Select(sheet => new OriginalFont(sheet, folder, Small, TopOf(sheet)))];
+        _large = [.. sheets.Select(sheet => new OriginalFont(sheet, folder, Large, TopOf(sheet)))];
     }
 
     /// <summary>The font with all the letters of a text, or null if none has them.</summary>

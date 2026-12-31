@@ -110,7 +110,7 @@ public partial class NarrationLines : Control
         DrawSetTransform(Vector2.Zero, 0, Vector2.One * (_unit / pixel));
         for (var i = 0; i < NarrationText.LineCount; i++)
         {
-            letters.Draw(this, text.Lines[i], new Vector2(EdgeSize, i * _box.LineHeight - text.Scrolled + OriginalFont.Baseline) * pixel);
+            letters.Draw(this, text.Lines[i], new Vector2(EdgeSize, i * _box.LineHeight - text.Scrolled + OriginalFont.BaselineOf(Font)) * pixel);
         }
 
         DrawSetTransform(Vector2.Zero);

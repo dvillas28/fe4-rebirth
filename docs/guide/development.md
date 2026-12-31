@@ -25,6 +25,14 @@ A new check is a private method, and goes in the part it is about. If no part ru
 
 The game uses [Noto Sans JP Regular 2.004](https://github.com/notofonts/noto-cjk/blob/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf) as a fallback for Japanese. It is distributed with its [SIL Open Font License 1.1](../../game/Fonts/OFL.txt). The `--import` step prepares the font after cloning or updating the project.
 
+Every text goes through `LabelText`, which chooses between the game's letters and the original's, as *Font* in *Options* says:
+
+- A label gets its text from `SetGameText`, never from `Text`. If it has a font size of its own, set it before.
+- What draws its own text asks for `LabelText.FontFor(text, size)` and `LabelText.FilterFor(font)`, and measures with that font.
+- The letters of the original have two sizes: two units for each pixel, or three from a font size of 30 on. A text that they cannot write whole keeps the game's letters. A new sign goes in `SignLetters`.
+
+The parts `letters…` of the checks run those of the windows again with the original letters, and fail if a text lacks one.
+
 The extractor writes to `extracted/audio` the map music of the prologue and the effects of the map cursor (`map-cursor`), the menu cursor (`menu-cursor`), confirming and canceling. They are 16-bit stereo WAV files at 32 kHz. The `smpl` block marks the loop of the music, with an inclusive end. The conversion uses the [SPC libraries](../../native/spc/README.md) included for Linux and Windows x64 and for Android arm64.
 
 To compare the game with the original, see [Comparisons](comparisons.md). To export it or prepare a release, see [Exports and releases](releases.md).

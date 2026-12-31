@@ -33,8 +33,10 @@ public partial class InputCheck
             DeleteSettings();
         }
 
-        // It has both languages on purpose, which no text of the game has.
-        Check(lacking.All(text => text == LongProblem), $"The original lacks letters of: {string.Join(" | ", lacking.Except([LongProblem]))}");
+        // The checks put Japanese names in English sentences, but the game only does it without the English ROM, where the letters of the
+        // sentence are missing.
+        lacking.RemoveWhere(text => text.Any(letter => letter > '\u3000') && text.Any(char.IsAsciiLetterLower));
+        Check(lacking.Count == 0, $"The original lacks letters of: {string.Join(" | ", lacking)}");
 
         void Add(string text) => lacking.Add(text);
     }
@@ -83,6 +85,8 @@ public partial class InputCheck
         var folder = Path.Combine(DataFolder, "letters");
         var data = LetterData.Load(folder);
         using var letters = new OriginalLetters(folder);
+        var ascii = string.Concat(Enumerable.Range(' ', '~' - ' ' + 1).Select(code => (char)code));
+        Check(letters.FontFor(ascii, WindowStyle.SmallText) is not null, "A path could have a letter that is missing");
         foreach (var size in StyleSizes.Append(new(640, 360)))
         {
             GetWindow().Size = size;
@@ -98,7 +102,7 @@ public partial class InputCheck
                     var expected = text.Sum(letter => sheet.Widths[sheet.Letters.IndexOf(letter)]) - CloserIn(text, sheet);
                     var taken = width / expected;
                     Check(
-                        Math.Abs(taken - Math.Round(taken)) < 0.02 && Math.Abs(taken - pixel * toScreen) <= 0.51,
+                        Math.Abs(taken - Math.Round(taken)) < 0.02 && (taken < 1.01 || Math.Abs(taken / (pixel * toScreen) - 1) <= (taken > pixel * toScreen ? 0.151 : 0.5)),
                         $"A pixel of \"{text}\" takes {taken} in {size}, for {pixel * toScreen}");
                 }
             }

@@ -9,6 +9,9 @@ namespace Fe4.Game.Tests;
 /// <summary>The narration over the map of the continent, between the history and the card of the chapter.</summary>
 public partial class InputCheck
 {
+    // How many pixels of the original's Japanese stop have something.
+    private const int StopWidth = 5;
+
     private static string PrologueNarration => Path.Combine(DataFolder, "chapters", "prologue-narration.json");
 
     /// <summary>What goes on with a conversation goes on with the narration, and completes what is still being written.</summary>
@@ -154,7 +157,10 @@ public partial class InputCheck
                     if (timeline.IsWaiting)
                     {
                         waits++;
-                        var width = WidthOf(timeline.Text!.Lines[1], letters.Size);
+                        var line = timeline.Text!.Lines[1];
+                        // In the original, only the empty half of the last stop gets there.
+                        var isShort = LabelText.IsOriginal(letters.Font) && line.EndsWith('｡');
+                        var width = isShort ? WidthOf(line[..^1], letters.Size) + StopWidth * unit : WidthOf(line, letters.Size);
                         Check(width < arrow, $"\"{timeline.Text.Lines[1]}\" reaches the arrow in {size}");
                         timeline.Accept();
                     }
