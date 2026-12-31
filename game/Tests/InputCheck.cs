@@ -2076,7 +2076,7 @@ public partial class InputCheck : Node
             + " village-gold heal exp-tick cry-1");
         // Nothing is left on the screen but the last message.
         Check(TextOf<MessageWindow>() == "Chapter complete");
-        Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child == _map.Terrain || child is MessageWindow));
+        Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child == _map.Terrain || child == _map.Strip || child is MessageWindow));
     }
 
     /// <summary>The experience and the stats go up with their sounds, and hurrying them shows how they end.</summary>

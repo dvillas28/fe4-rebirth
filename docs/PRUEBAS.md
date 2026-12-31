@@ -2,6 +2,32 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-31: los controles a la vista mientras se juega (DAN-174)
+
+**Caso:** con *On-screen controls* encendida, una franja abajo dice qué hace cada botón en ese momento y no tapa nada. Apagada, nada cambia.
+
+**Pasos**
+
+1. Con una escena temporal que envía teclas, capturar tres lugares y dos aspectos de la franja, y mostrárselos al autor.
+2. Con lo elegido, capturar el mapa sobre un enemigo, una unidad elegida, el pronóstico, *Options*, *Controls*, el guardado, la ficha con todo lo que puede tener una unidad, el castillo lleno y la ciudad. En 1280 × 720, 1680 × 720, 844 × 390 y 640 × 360, con la letra moderna y la original, blanca y negra.
+3. Sin ventana, `tools/check_game.py strip hints-mouse hints-keyboard hints-gamepad strip-windows strip-fights strip-forecast strip-castle strip-screens strip-letters strip-letters-sheet strip-letters-castle`.
+
+**Esperado:** el autor elige. Cada botón nombrado hace algo en ese momento, todo se lee y nada queda debajo de la franja.
+
+**Obtenido:** lo esperado. El autor eligió la franja abajo con las teclas dibujadas, solo con los botones de acción, y el nombre *On-screen controls*.
+
+- En 24 momentos del juego se aprieta cada botón que la franja nombra, con mouse, teclado y control. Todos cambian algo, y los que se callan no hacen nada.
+- Las pruebas de tamaño de las ventanas, el castillo lleno, la ciudad, la ficha y el guardado se repiten con la franja, en 7 tamaños, o 9 con la letra original.
+- En el primer turno enemigo la franja no cambia ni una vez. Decidir qué muestra tarda unos 10 µs por cuadro en este equipo.
+
+Las pruebas y las capturas encontraron tres problemas, ya corregidos:
+
+- La ficha, el guardado y *Controls* no cabían sobre la franja en algunas ventanas. Ahora juntan sus líneas. En las más chicas, las filas de la ficha usan una letra menor.
+- Con la letra original y una ventana chica, el texto de la franja perdía filas de píxeles: *See* se leía *Gcc*.
+- *Options* tiene 15 filas y se ve entero sin la franja. Con ella muestra 14 y se desplaza.
+
+**Sin probar:** un control real y una pantalla táctil real.
+
 ## 2026-12-31: el bastón que se rompe y el sonido de subir de nivel (DAN-177)
 
 **Caso:** al subir de nivel, la música baja y el sonido llega 16 cuadros después de abrirse la ventana. Al romperse un bastón, el aviso sale en el mismo orden y dura lo mismo que en el original.
