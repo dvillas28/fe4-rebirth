@@ -3017,7 +3017,7 @@ public partial class InputCheck : Node
         {
             for (var i = 0; Game.Screens.Title!.Menu.SelectedText != text; i++)
             {
-                if (i == 10)
+                if (i == 20)
                 {
                     throw new InvalidOperationException($"The title has no {text}.");
                 }

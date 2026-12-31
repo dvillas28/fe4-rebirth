@@ -14,6 +14,9 @@ public partial class ForecastWindow : Control
     // Enough for any name and any number, so that nothing moves when the weapon or the target changes. With more at the side, there
     // would be less room between them for those who fight.
     private const int SideWidth = 288;
+
+    // The letters of the original are wider in Japanese.
+    private const int OriginalSideWidth = 300;
     private const int NameWidth = 206;
     private const int WeaponWidth = 246;
     private const int WeaponHeight = 44;
@@ -153,7 +156,7 @@ public partial class ForecastWindow : Control
 
     private Panel SideOf(Fighter fighter, bool isAttacker, bool showsOutcome, bool canChangeWeapon)
     {
-        var window = new Panel { CustomMinimumSize = new Vector2(SideWidth, 0) };
+        var window = new Panel { CustomMinimumSize = new Vector2(LabelText.Original is null ? SideWidth : OriginalSideWidth, 0) };
         window.Add(Panel.Name(fighter.Name, fighter.Unit.Army));
         if (!isAttacker)
         {
@@ -201,7 +204,7 @@ public partial class ForecastWindow : Control
             {
                 var label = Panel.Title(value);
                 label.HorizontalAlignment = HorizontalAlignment.Right;
-                label.CustomMinimumSize = LabelText.FontFor(widest, WindowStyle.LargeText).GetStringSize(widest, fontSize: WindowStyle.LargeText) with { Y = 0 };
+                label.CustomMinimumSize = new Vector2(LabelText.WidestOf(widest, WindowStyle.LargeText), 0);
                 table.AddChild(label);
             }
         }

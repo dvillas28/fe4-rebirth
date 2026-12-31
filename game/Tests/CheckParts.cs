@@ -44,9 +44,11 @@ public partial class InputCheck
         ("letters-windows", CheckLettersInWindowsPart),
         ("letters-fights", CheckLettersInFightsPart),
         ("letters-forecast", CheckLettersInForecastPart),
+        ("letters-forecast-below", CheckLettersInForecastBelowPart),
         ("letters-sheet", CheckLettersInSheetPart),
         ("letters-castle", CheckLettersInCastlePart),
         ("letters-screens", CheckLettersInScreensPart),
+        ("letters-ending", CheckLettersInEndingPart),
         ("sample", SamplePart),
     ];
 
@@ -300,7 +302,7 @@ public partial class InputCheck
     }
 
     /// <summary>The same for the forecast, in its two places.</summary>
-    private async Task CheckForecastStylePart() => await Run(CheckForecastInPlace);
+    private async Task CheckForecastStylePart() => await Run(() => CheckForecastInPlace());
 
     /// <summary>That the forecast covers nobody who fights.</summary>
     private async Task CheckForecastAttacksPart()
@@ -395,7 +397,14 @@ public partial class InputCheck
         CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckDialogueBoxes, Conversations, CheckNarrationLetters, CheckTerrainInPlace);
 
     /// <summary>The same for the forecast.</summary>
-    private Task CheckLettersInForecastPart() => WithOriginalLetters(CheckForecastInPlace);
+    private Task CheckLettersInForecastPart() => WithOriginalLetters(CheckForecastAtTheSide);
+
+    /// <summary>The same for the forecast in its other place, which would take too long in the same part.</summary>
+    private Task CheckLettersInForecastBelowPart() => WithOriginalLetters(CheckForecastBelow);
+
+    private Task CheckForecastAtTheSide() => CheckForecastInPlace(ForecastPlace.Side);
+
+    private Task CheckForecastBelow() => CheckForecastInPlace(ForecastPlace.Bottom);
 
     /// <summary>The same for the sheet of a unit.</summary>
     private Task CheckLettersInSheetPart() => WithOriginalLetters(CheckSheetFits, CheckItemValuesInPlace);
@@ -403,8 +412,11 @@ public partial class InputCheck
     /// <summary>The same for the castle and the town.</summary>
     private Task CheckLettersInCastlePart() => WithOriginalLetters(CheckCastleFits, CheckTownFits, CheckTownInAnotherSize);
 
-    /// <summary>The same for the saved games and the ends of the game.</summary>
-    private Task CheckLettersInScreensPart() => WithOriginalLetters(CheckSavesFit, CheckGameOver, CheckDefeat, CheckVictory);
+    /// <summary>The same for the saved games and the end of the game.</summary>
+    private Task CheckLettersInScreensPart() => WithOriginalLetters(CheckSavesFit, CheckGameOver);
+
+    /// <summary>The same for losing and winning.</summary>
+    private Task CheckLettersInEndingPart() => WithOriginalLetters(CheckDefeat, CheckVictory);
 
     private async Task Conversations()
     {

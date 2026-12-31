@@ -72,7 +72,7 @@ public partial class InputCheck
     /// The forecast fits with the longest names, and each value stays where it was with another weapon or another enemy, in its two
     /// places. It also fits if the screen changes its size.
     /// </summary>
-    private async Task CheckForecastInPlace()
+    private async Task CheckForecastInPlace(ForecastPlace? only = null)
     {
         var data = GameData.Load(DataFolder);
         var keyboard = new Keyboard(this);
@@ -80,7 +80,7 @@ public partial class InputCheck
         {
             GetWindow().Size = size;
             foreach (var (place, isJapanese) in new[]
-                { (ForecastPlace.Side, false), (ForecastPlace.Side, true), (ForecastPlace.Bottom, false), (ForecastPlace.Bottom, true) })
+                { (ForecastPlace.Side, false), (ForecastPlace.Side, true), (ForecastPlace.Bottom, false), (ForecastPlace.Bottom, true) }.Where(each => only is null || each.Item1 == only))
             {
                 foreach (var showsOutcome in new[] { false, true })
                 {

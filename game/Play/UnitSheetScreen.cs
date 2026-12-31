@@ -689,8 +689,7 @@ public partial class UnitSheetScreen : GameWindow
             line.AddChild(field);
         }
 
-        static float WidthOf(string text) =>
-            Mathf.Ceil(LabelText.FontFor(text).GetStringSize(text, fontSize: WindowStyle.SmallText).X);
+        static float WidthOf(string text) => Mathf.Ceil(LabelText.WidestOf(text));
     }
 
     private static VBoxContainer Column(int width)

@@ -121,6 +121,7 @@ public partial class InputCheck
                     "[display]\nfull_screen=\"false\"\n[forecast]\noutcome=\"false\"\n", "[display]\nfull_screen=7\n[forecast]\noutcome=[1]\n",
                     "[sound]\nmusic=-1\neffects=101\n[forecast]\nplace=7\noutcome={}\n[text]\nspeed=null\n",
                     "[sound]\nmusic=nan\neffects=1e99\n", "[text]\ncolor=\"Green\"\n", "[text]\ncolor=\"White, Black\"\nspeed=\"1, 2\"\n", "[turn]\nauto_end=\"true\"\n", "[turn]\nauto_end=1\n", "[map]\ndanger_zone=\"true\"\n", "[map]\ndanger_zone=1\n", "[map]\ntalk_marks=\"true\"\n", "[map]\ntalk_marks=1\n", "[map]\nterrain_window=\"false\"\n", "[map]\nterrain_window=0\n", "[text]\ncolor=1\nspeed=\"0\"\n[castle]\nview=1\n",
+                    "[text]\nfont=\"Gothic\"\n", "[text]\nfont=1\n",
                 })
             {
                 await File.WriteAllTextAsync(ProjectSettings.GlobalizePath(SettingsFile), text);
@@ -129,7 +130,7 @@ public partial class InputCheck
                 Check(
                     GameSettings.Load() is
                     {
-                        MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, Letters: LetterColor.White, ForecastPlace: ForecastPlace.Side, CastleView: CastleView.Full,
+                        MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, Letters: LetterColor.White, Font: TextFont.Modern, ForecastPlace: ForecastPlace.Side, CastleView: CastleView.Full,
                         ShowsOutcome: false, EndsTurnAlone: false, ShowsDanger: false, ShowsTalks: false, ShowsTerrain: true, IsFullScreen: false,
                     },
                     $"The options {text}");
@@ -145,7 +146,7 @@ public partial class InputCheck
             Check(GameSettings.Load() is
             {
                 ForecastPlace: ForecastPlace.Bottom, ShowsOutcome: true, TextSpeed: TextSpeed.Fast, MusicVolume: 30, EndsTurnAlone: true, ShowsDanger: true, ShowsTalks: false,
-                ShowsTerrain: true,
+                ShowsTerrain: true, Font: TextFont.Modern,
             });
         }
         finally

@@ -101,8 +101,10 @@ public partial class InputCheck
                     var width = font.GetStringSize(text, fontSize: textSize).X * toScreen;
                     var expected = text.Sum(letter => sheet.Widths[sheet.Letters.IndexOf(letter)]) - CloserIn(text, sheet);
                     var taken = width / expected;
+                    var whole = Math.Round(taken);
                     Check(
-                        Math.Abs(taken - Math.Round(taken)) < 0.02 && (taken < 1.01 || Math.Abs(taken / (pixel * toScreen) - 1) <= (taken > pixel * toScreen ? 0.151 : 0.5)),
+                        // Godot rounds the size of a text up, and each letter to a part of a unit.
+                        width - expected * whole >= -0.3 && width - expected * whole <= toScreen + 0.01 && (whole == 1 || (whole <= pixel * toScreen * 1.15 && whole > pixel * toScreen - 1)),
                         $"A pixel of \"{text}\" takes {taken} in {size}, for {pixel * toScreen}");
                 }
             }

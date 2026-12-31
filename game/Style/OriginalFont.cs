@@ -95,8 +95,10 @@ public sealed class OriginalFont : IDisposable
         }
 
         _unit = unit;
-        Font.SetCacheAscent(0, LetterSheet.Size, Baseline * unit);
-        Font.SetCacheDescent(0, LetterSheet.Size, (LineHeight - Baseline) * unit);
+        // Whole numbers, because the windows add up the lines as if they were.
+        var ascent = Mathf.RoundToInt(Baseline * unit);
+        Font.SetCacheAscent(0, LetterSheet.Size, ascent);
+        Font.SetCacheDescent(0, LetterSheet.Size, Mathf.FloorToInt(LineHeight * unit) - ascent);
         foreach (var (letter, index) in _places)
         {
             Add(letter, index);

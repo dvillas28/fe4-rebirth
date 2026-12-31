@@ -37,6 +37,11 @@ public static class LabelText
     /// <summary>For the checks: tells each text that has the game's own letters because the original lacks some.</summary>
     internal static event Action<string>? Lacking;
 
+    /// <summary>How long a text can be with any number in it, because not all the digits of the original are as wide.</summary>
+    /// <param name="text">With an 8 in the place of each digit.</param>
+    public static float WidestOf(string text, int size = WindowStyle.SmallText) =>
+        "0123456789".Select(digit => text.Replace('8', digit)).Max(each => FontFor(each, size).GetStringSize(each, fontSize: size).X);
+
     /// <summary>How the letters of a font have to be drawn: the pixels of the original, without smoothing them.</summary>
     public static CanvasItem.TextureFilterEnum FilterFor(Font font) =>
         IsOriginal(font) ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear;
