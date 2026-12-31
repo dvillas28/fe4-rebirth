@@ -150,7 +150,7 @@ public partial class InputCheck
         using var letters = new OriginalLetters(folder);
         var ascii = string.Concat(Enumerable.Range(' ', '~' - ' ' + 1).Select(code => (char)code));
         Check(letters.FontFor(ascii, WindowStyle.SmallText) is not null, "A path could have a letter that is missing");
-        foreach (var size in StyleSizes.Append(new(640, 360)))
+        foreach (var size in StyleSizes.Concat([new(640, 360), new(1120, 630), new(1470, 630)]))
         {
             GetWindow().Size = size;
             await Frames(2);
