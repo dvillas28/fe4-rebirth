@@ -455,7 +455,7 @@ public partial class InputCheck
             ([begun, gained, level, broke], 1, [FightLossFrames - LowerMusicFrames]),
             ([healed, gained, level, broke], 1, [FightLossFrames - LowerMusicFrames]),
             // Several in an enemy phase, each in its fight.
-            ([attacked, gained, level, attacked, broke, gained, level, attacked, lost], 2, [FightLossFrames - LowerMusicFrames, FightLossFrames]),
+            ([new PhaseStarted(1, IsAnnounced: true), attacked, gained, level, attacked, broke, gained, level, attacked, lost], 2, [FightLossFrames - LowerMusicFrames, FightLossFrames]),
         ];
         foreach (var (events, levels, lasts) in cases)
         {
@@ -466,16 +466,21 @@ public partial class InputCheck
         await Watch(cases[2].Events, cases[2].Levels, cases[2].Notices, isHurried: true);
         foreach (var bus in new[] { "Music", "Effects" })
         {
-            AudioServer.SetBusVolumeLinear(AudioServer.GetBusIndex(bus), 0);
-            await Watch(cases[2].Events, cases[2].Levels, cases[2].Notices);
+            await Watch(cases[2].Events, cases[2].Levels, cases[2].Notices, silent: bus);
             AudioServer.SetBusVolumeLinear(AudioServer.GetBusIndex(bus), 1);
         }
 
         FighterForecast FighterOf(int id) => new(id, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
 
-        async Task Watch(BattleEvent[] events, int levels, int[] lasts, bool isHurried = false)
+        async Task Watch(BattleEvent[] events, int levels, int[] lasts, bool isHurried = false, string? silent = null)
         {
             await OpenGame();
+            // Opening the game puts the volumes of the settings.
+            if (silent is not null)
+            {
+                AudioServer.SetBusVolumeLinear(AudioServer.GetBusIndex(silent), 0);
+            }
+
             var scale = Engine.TimeScale;
             Engine.TimeScale = 1;
             var playback = _map.Battle.Playback;
@@ -518,6 +523,7 @@ public partial class InputCheck
             }
 
             await show;
+            Check(silent is null || VolumeOf(silent) == 0, $"{silent} is heard");
             GetTree().ProcessFrame -= Look;
             Screens.Sound.Began -= Hear;
             Engine.TimeScale = scale;
@@ -540,7 +546,7 @@ public partial class InputCheck
             }
 
             CheckThatNothingIsLeft();
-            await CheckThatTheMusicReturns(isWaiting: false);
+            await CheckThatTheMusicReturns(isWaiting: false, events[0] is PhaseStarted ? "verdane" : "prologue");
         }
     }
 
@@ -754,7 +760,8 @@ public partial class InputCheck
 
     /// <summary>The sound of the last notice goes on, and then the music has its volume again.</summary>
     /// <param name="isWaiting">Whether to wait for that sound, which takes as long as when somebody plays.</param>
-    private async Task CheckThatTheMusicReturns(bool isWaiting)
+    /// <param name="song">That of the phase.</param>
+    private async Task CheckThatTheMusicReturns(bool isWaiting, string song = "prologue")
     {
         if (!isWaiting)
         {
@@ -768,7 +775,7 @@ public partial class InputCheck
         }
 
         await Seconds(0.6);
-        Check(Screens.Sound.Song == "prologue" && !Screens.Sound.IsQuiet && IsVolume(1));
+        Check(Screens.Sound.Song == song && !Screens.Sound.IsQuiet && IsVolume(1));
     }
 
     // The frame in which it opens or closes may count or not.
