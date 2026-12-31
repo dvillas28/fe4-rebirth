@@ -60,13 +60,17 @@ public partial class LogWindow : GameWindow
     private const int Line = 40;
 
     // Enough for the longest line that fits in a conversation, next to the face.
-    private const int Width = 1040;
+    private const int Width = 1024;
+
+    // So that a second click on the button that closes it does not fall on one that skips the event.
+    private const int BackDistance = 32;
 
     // In units of the interface in each second, and how long to hold the button to get there.
     private const float Speed = 900;
     private const double TimeToHold = 0.25;
 
     private readonly ScrollContainer _scroll = null!;
+    private readonly List<(Label Label, string Text)> _texts = [];
     private bool _isAtEnd = true;
     private double _held;
     private float _rest;
@@ -88,7 +92,10 @@ public partial class LogWindow : GameWindow
         top.AddChild(title);
         var back = StyledButton("Back", close);
         back.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-        top.AddChild(back);
+        var place = new MarginContainer();
+        place.AddThemeConstantOverride("margin_right", BackDistance);
+        place.AddChild(back);
+        top.AddChild(place);
         Lines.AddChild(top);
         var list = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         list.AddThemeConstantOverride("separation", 14);
@@ -131,8 +138,13 @@ public partial class LogWindow : GameWindow
 
     public override void _Ready()
     {
-        // Not before. This measures the texts, and a label only knows its font in the tree: with another one, Godot looks for each
-        // Japanese letter in the fonts of the system, which takes more than a second.
+        // Not before. A label only takes its font at once in the tree. With another one, Godot looks for each Japanese letter in the fonts
+        // of the system, which takes more than a second.
+        foreach (var (label, text) in _texts)
+        {
+            label.SetGameText(text);
+        }
+
         SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
         (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
         Fit();
@@ -178,15 +190,15 @@ public partial class LogWindow : GameWindow
 
     private void Fit() => CustomMinimumSize = new Vector2(Width, GetViewportRect().Size.Y - 2 * Edge);
 
-    private static HBoxContainer RowOf(DialogueTurn turn, string? name, string folder)
+    private HBoxContainer RowOf(DialogueTurn turn, string? name, string folder)
     {
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         row.AddThemeConstantOverride("separation", 16);
-        var who = Styled(name ?? "", WindowStyle.SmallText, WindowStyle.Problem);
+        var who = Styled("", WindowStyle.SmallText, WindowStyle.Problem);
         var text = Text("", DialogueSide.FontSize);
         // The adjustments between letters are only for those of the original.
         var lines = string.Join("\n", turn.Lines);
-        text.SetGameText(LabelText.LineFor(LabelText.FontFor(lines, DialogueSide.FontSize), lines));
+        _texts.AddRange([(who, name ?? ""), (text, LabelText.LineFor(LabelText.FontFor(lines, DialogueSide.FontSize), lines))]);
         var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         words.AddThemeConstantOverride("separation", 0);
         words.AddChild(who);

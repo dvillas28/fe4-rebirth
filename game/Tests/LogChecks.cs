@@ -140,6 +140,8 @@ public partial class InputCheck
         await OpenGameToWatch();
         var script = await UntilTalking(null);
         await UntilWaiting(script, isWaiting: true);
+        // The mouth goes on for a moment.
+        await Seconds(1);
         var before = DescribeEvent();
         Check(!HasLogButton && !Scene.CanOpenLog && EventButtons.Count(button => button.IsVisibleInTree()) == 2);
         await input.Open();
@@ -270,7 +272,7 @@ public partial class InputCheck
         await UntilWaiting(script, isWaiting: true);
         await Tap(PhysicalKey(Key.H));
         // Only this event, and not the one that began the chapter.
-        Check(Scene.Log is not null && Log.List.FindChildren("*", nameof(LogFace), true, false).Count == script.Said.Count(turn => turn.Lines.Any()));
+        Check(Scene.Log is not null && Log.List.GetChild(0).GetChildCount() == script.Said.Count(turn => turn.Lines.Any()));
         await Tap(PhysicalKey(Key.H));
         Scene.SkipEvent();
         await UntilReady();

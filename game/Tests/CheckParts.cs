@@ -47,6 +47,7 @@ public partial class InputCheck
         ("letters", CheckLettersPart),
         ("letters-windows", CheckLettersInWindowsPart),
         ("letters-fights", CheckLettersInFightsPart),
+        ("letters-log", CheckLettersInLogPart),
         ("letters-forecast", CheckLettersInForecastPart),
         ("letters-forecast-below", CheckLettersInForecastBelowPart),
         ("letters-sheet", CheckLettersInSheetPart),
@@ -467,7 +468,10 @@ public partial class InputCheck
 
     /// <summary>The same for the conversations and what a fight shows.</summary>
     private Task CheckLettersInFightsPart() => WithOriginalLetters(
-        CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckDialogueBoxes, Conversations, CheckNarrationLetters, CheckTerrainInPlace, CheckLogFits);
+        CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckDialogueBoxes, Conversations, CheckNarrationLetters, CheckTerrainInPlace);
+
+    /// <summary>The same for what was said in an event.</summary>
+    private Task CheckLettersInLogPart() => WithOriginalLetters(CheckLogFits);
 
     /// <summary>The same for the forecast.</summary>
     private Task CheckLettersInForecastPart() => WithOriginalLetters(CheckForecastAtTheSide);
