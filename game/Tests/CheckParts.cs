@@ -292,6 +292,7 @@ public partial class InputCheck
         await Run(CheckSheetKeys);
         await Run(CheckEquippingElsewhere);
         await Run(CheckExperience);
+        await Run(CheckDrainingHp);
     }
 
     /// <summary>The title, the saves and the data that does not open.</summary>

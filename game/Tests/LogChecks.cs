@@ -487,7 +487,7 @@ public partial class InputCheck
         Engine.TimeScale = scale;
         Check(times > 20 && fights > 0, $"It was opened {times} times, {fights} of them in a fight");
 
-        string Describe() => $"{DescribeEvent()} {Scene.Conversation?.GetHashCode()} {_map.Interface.GetChildCount()}";
+        string Describe() => $"{DescribeEvent()} {Scene.Conversation?.GetHashCode()} {_map.Interface.GetChildCount()} {string.Join('|', _map.Interface.GetChildren().OfType<HpWindow>().Select(TextIn))}";
     }
 
     /// <summary>Before anybody speaks, it says so. The button is already there, so that it does not move the others later.</summary>

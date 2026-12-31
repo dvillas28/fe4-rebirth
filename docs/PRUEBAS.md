@@ -35,6 +35,28 @@ La revisión encontró dos más, también corregidos: *Log* se escondía con la 
 
 **Sin probar:** un control real, un teléfono real y arrastrar la lista con el dedo.
 
+## 2026-12-31: la barra de HP baja de a poco en el combate (DAN-188)
+
+**Caso:** con cada golpe, la barra y el número bajan un punto por cuadro, con los colores del original.
+
+**Pasos**
+
+1. En Mesen, con la ROM japonesa y un script temporal, jugar el primer ataque de Sigurd con las animaciones en el mapa. Anotar el cuadro de cada sonido, orden y dibujo de la barra, y capturar cada cuadro de los tres golpes. Repetirlo con el enemigo en 3 HP, para un golpe mortal, y con 80 HP y más fuerza, para golpes de 35.
+2. Armar la barra con los gráficos extraídos y compararla con las dos ventanas en las 319 capturas.
+3. En el juego, con una escena temporal, capturar un golpe de 19 HP y la respuesta de 10, en 1280 × 720 y 844 × 390, con *Font* en *Modern* y *Original* y *Text color* en *White* y *Black*. Comparar 12 barras de 1280 × 720 con los gráficos extraídos.
+4. Sin ventana, `tools/check_game.py units`.
+
+**Esperado:** los tiempos y colores del original, y lo mismo en el juego. Apurar deja los HP finales.
+
+**Obtenido:** lo esperado.
+
+- En el original el primer punto baja 2 cuadros después del sonido, y luego uno por cuadro. Cada una de las 319 capturas es igual a la barra armada con lo extraído, con esos HP. La pantalla los muestra de a 2 cada 2 cuadros.
+- En el juego no hay píxeles distintos en las 12 barras.
+- `units` prueba golpes de 1, 12, 30, 45 y 60 HP, crítico, mortal, daño 0, fallo, bloqueo, tres golpes seguidos con caída, un golpe que cura, y apurar en tres momentos, también el último golpe.
+- El autor vio un video con el original y las dos formas de bajar, y eligió de a 1 punto.
+
+**Sin probar:** cómo se siente jugando, un teléfono real, y en Mesen un crítico, un golpe con magia y uno que cura, que solo se leyeron en el desensamblado.
+
 ## 2026-12-31: elegir cuánto espera el fin de turno automático (DAN-201)
 
 **Caso:** *Auto end turn* deja elegir cuánto dura el aviso, y sin espera el turno termina sin mostrarlo.

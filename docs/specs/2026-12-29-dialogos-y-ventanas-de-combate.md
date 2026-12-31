@@ -27,7 +27,7 @@ Aprobó una muestra dentro del juego, en 1280 × 720 y en 844 × 390, y eligió 
 | Castillo tomado y fin del capítulo | marco de menú | En el color del bando, para no perder ese dato |
 | Cambio de fase | franja a media transparencia desde la línea 88, con el emblema | Igual, con el turno y el nombre de la fase. El emblema no se mezcla con el mapa, para que se distinga |
 
-**Barra al bajar.** El original la vacía de a poco, con los colores `falling`. El juego cambia los HP de una vez, y esta tarea no toca las animaciones.
+**Barra al bajar.** Se vacía de a poco, con los colores `falling`, como en el original. Lo agregó [DAN-188](2026-12-31-bajar-la-barra-de-hp.md).
 
 **Bandos.** Antes cada ventana llevaba el color del bando en el borde. Ahora lo dicen el color del ejército en el combate y el pronóstico, y el del bando en la fase y los castillos. La experiencia y el nivel no llevan ninguno, porque solo los gana el jugador.
 
