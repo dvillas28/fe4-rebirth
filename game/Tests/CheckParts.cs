@@ -39,6 +39,7 @@ public partial class InputCheck
         ("events", CheckEventsPart),
         ("conversation-log", CheckConversationLogPart),
         ("fight-notices", CheckFightNoticesPart),
+        ("level-sound", CheckLevelSoundPart),
         ("map", CheckMapPart),
         ("ending", CheckEndingPart),
         ("saves", CheckSavesPart),
@@ -396,6 +397,12 @@ public partial class InputCheck
 
     /// <summary>The same for those of a fight.</summary>
     private async Task CheckFightNoticesPart() => await Run(CheckFightNotices);
+
+    private async Task CheckLevelSoundPart()
+    {
+        await Run(CheckLevelSound);
+        await Run(CheckBrokenStaff);
+    }
 
     /// <summary>The music and the effects.</summary>
     private async Task CheckSoundPart()

@@ -2,6 +2,40 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-31: el bastón que se rompe y el sonido de subir de nivel (DAN-177)
+
+**Caso:** al subir de nivel, la música baja y el sonido llega 16 cuadros después de abrirse la ventana. Al romperse un bastón, el aviso sale en el mismo orden y dura lo mismo que en el original.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa y las animaciones de combate apagadas, terminar dos turnos sin mover a nadie. En el turno 3, curar a Finn con Ethlyn desde los menús. En la memoria se cambian el HP de Finn, los usos del bastón (50 o 1) y la experiencia de Ethlyn (0 o 90). Con un script temporal, anotar el cuadro de cada ventana y de cada sonido.
+2. Repetir el bastón que se rompe pulsando sin parar A, B, X, Y, Start o Select.
+3. Entrar con los dos a Chalphy y, en el turno 4, romper el bastón curándolo, con 0 y con 90 de experiencia.
+4. Atacar con Ethlyn y 90 de experiencia, para comparar la subida de nivel tras un combate.
+5. `tools/check_game.py level-sound units`. `CheckLevelSound` mide la subida de nivel tras un combate, al curar, dos veces en una fase enemiga, con un aviso después, al apurarla y con la música o los efectos en 0 %. `CheckBrokenStaff` rompe un bastón de verdad en el mapa y en el castillo. `CheckExperience` apura la subida de nivel mientras baja la música, cuando suena y con el primer aumento.
+
+**Esperado:** los mismos cuadros en los dos, con dos de margen, y ningún sonido suelto.
+
+**Obtenido:** lo esperado. En el original:
+
+| Caso | Cuadros |
+| --- | --- |
+| Subir de nivel, tras un combate o al curar: desde que baja la música hasta el sonido | 16 |
+| Desde ese sonido hasta el primer aumento | 107 |
+| Bastón roto, sin subir de nivel: ventana abierta | 150, los primeros 16 sin sonido, con un cuadro de margen |
+| Bastón roto, tras subir de nivel | 134, con sonido desde el principio |
+| Bastón roto con A, B, X, Y, Start o Select | 150 |
+| Dentro del castillo | Lo mismo que en el mapa |
+
+El orden es experiencia, subida de nivel y bastón roto. El texto es el del arma rota: 「ライブの杖は こわれてしまった」. La música baja una sola vez y vuelve 8 cuadros después de cerrarse el aviso.
+
+**Límites**
+
+- El aviso del bastón roto ya era igual al original: solo faltaba medirlo.
+- Aquí la música vuelve cuando termina cada sonido, no al final de todo, como antes de este cambio.
+- Con las animaciones de combate encendidas, el original lo muestra en su escena de combate, que el juego no tiene. No se comparó.
+- No se escuchó el resultado: la prueba revisa qué suena, cuándo y el volumen de la música.
+
 ## 2026-12-31: releer lo que se dijo en un evento (DAN-159)
 
 **Caso:** con *Conversation log* encendida, un evento se puede detener para leer lo que ya se dijo, y sigue donde estaba. Apagada, nada cambia.
