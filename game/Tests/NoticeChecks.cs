@@ -611,9 +611,11 @@ public partial class InputCheck
             }
 
             Engine.TimeScale = scale;
-            Check(notices.Seen.Select(notice => notice.Text).SequenceEqual(["Heal broke"]), string.Join("|", notices.Seen.Select(notice => notice.Text)));
-            CheckFrames("Heal broke", notices.Seen[0].Frames, lasts);
-            CheckFrames("Heal broke, until its sound,", notices.Seen[0].SoundAt, lasts == FightLossFrames ? LowerMusicFrames : 0);
+            // The HP of who is inside a castle are told with a message.
+            string[] told = isInside ? ["Noish recovered 28 HP", "Heal broke"] : ["Heal broke"];
+            Check(notices.Seen.Select(notice => notice.Text).SequenceEqual(told), string.Join("|", notices.Seen.Select(notice => notice.Text)));
+            CheckFrames("Heal broke", notices.Seen[^1].Frames, lasts);
+            CheckFrames("Heal broke, until its sound,", notices.Seen[^1].SoundAt, lasts == FightLossFrames ? LowerMusicFrames : 0);
             CheckSounds(heard.Where(name => name is "exp-start" or "level-up" or "loss"), sounds);
             Check(_map.Battle.State.Unit(2).Inventory[0].UsesLeft == 0 && _map.Battle.Step == (isInside ? BattleStep.Castle : BattleStep.Moving));
         }
