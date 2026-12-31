@@ -177,6 +177,9 @@ public partial class UnitSheetScreen : GameWindow
         }
     }
 
+    /// <summary>Whether <see cref="Jump"/> goes to another unit.</summary>
+    public bool CanJump => UnitSheet.NextTo(_session.State, UnitId, 1) is { } next && next != UnitId;
+
     /// <summary>Shows the next unit of the player, or the one before with -1. Does nothing for those of other armies.</summary>
     public void Jump(int step)
     {

@@ -81,6 +81,15 @@ public partial class CastleScreen : GameWindow
     /// <summary>The command marked, or null if a seat is being chosen.</summary>
     public string? SelectedCommand => IsChoosingCommand ? Guest!.Commands[_command].Text : null;
 
+    /// <summary>Whether someone sits in the seat marked.</summary>
+    public bool HasGuest => Guest is not null;
+
+    /// <summary>Whether <see cref="Accept"/> does something now.</summary>
+    public bool CanAccept => Guest is { } guest && (!IsChoosingCommand || guest.Commands[_command].IsEnabled);
+
+    /// <summary>Whether <see cref="Jump"/> goes to someone else.</summary>
+    public bool CanJump => _guests.Keys.Any(seat => seat != Seat);
+
     /// <summary>What it says of whoever is marked, or of why something cannot be done.</summary>
     public string Message => _message.Text;
 

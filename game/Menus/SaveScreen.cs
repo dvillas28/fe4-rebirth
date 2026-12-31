@@ -90,6 +90,9 @@ public partial class SaveScreen : GameWindow
     /// <summary>The answer marked.</summary>
     public bool IsYes { get; private set; }
 
+    /// <summary>Whether <see cref="Accept"/> does something now.</summary>
+    public bool CanAccept => IsAsking || CanChoose(Slot) || (_purpose != SavePurpose.Load && !Slot.IsEmpty);
+
     /// <summary>What it says of the slot marked.</summary>
     public string Message => _message.Text;
 

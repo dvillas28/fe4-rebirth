@@ -62,6 +62,8 @@ public partial class BattlePlayback : Node
     private bool _isHurried;
     // Hurrying a notice does not cut its sound.
     private bool _isInNotice;
+    // Nothing hurries it. See LetRead.
+    private bool _isBeingRead;
     // As in the original, the music goes down once for all that a fight leaves.
     private bool _isMusicLowered;
     private BattleForecast? _fight;
@@ -102,6 +104,9 @@ public partial class BattlePlayback : Node
 
     /// <summary>Whether what is shown is a notice that the original hurries, with A, B, X, Y or Start.</summary>
     public bool IsInHurriableNotice { get; private set; }
+
+    /// <summary>Whether hurrying what is shown changes something. Those of a fight cannot be hurried, and the rest only once.</summary>
+    public bool CanHurry => !_isBeingRead && (!_isInNotice || (IsInHurriableNotice && !_isHurried));
 
     /// <summary>
     /// Tells how the battle is now on the map, each time that it changes there. Null while something else is shown: an event of the
@@ -866,10 +871,13 @@ public partial class BattlePlayback : Node
     /// </summary>
     public async Task LetRead()
     {
+        _isBeingRead = true;
         for (var left = EndTime; left > 0;)
         {
             left -= await NextFrame();
         }
+
+        _isBeingRead = false;
     }
 
     /// <summary>It stays on the screen until the player leaves.</summary>

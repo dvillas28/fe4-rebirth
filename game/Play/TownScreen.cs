@@ -111,6 +111,9 @@ public partial class TownScreen : GameWindow
     /// <summary>The answer marked.</summary>
     public bool IsYes { get; private set; }
 
+    /// <summary>Whether <see cref="Accept"/> does something now.</summary>
+    public bool CanAccept => Offer is { Problem: null };
+
     /// <summary>Why nothing can be done with what is marked, if there is a reason.</summary>
     public string Message => _message.Text;
 
@@ -186,7 +189,7 @@ public partial class TownScreen : GameWindow
 
     public void Accept()
     {
-        if (Offer is not { Problem: null })
+        if (!CanAccept)
         {
             if (Offer?.Problem is { } problem)
             {

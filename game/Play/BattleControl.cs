@@ -551,12 +551,14 @@ public partial class BattleControl : Node
             this.Sound("confirm");
             StartMoving(unit.Id);
         }
-        else if (unit.Army != State.ActiveArmy && unit.Status != UnitStatus.Sleep)
+        else if (CanLookAt(unit))
         {
             this.Sound("confirm");
             LookAt(unit.Id);
         }
     }
+
+    private bool CanLookAt(BattleUnit unit) => unit.Army != State.ActiveArmy && unit.Status != UnitStatus.Sleep;
 
     /// <summary>Takes the cursor to the next unit that can still act, or to the one before with -1. See <see cref="ReadyStops"/>.</summary>
     private void JumpToUnit(int step)
@@ -1206,6 +1208,9 @@ public partial class BattleControl : Node
             LeaveUnit();
         }
     }
+
+    /// <summary>After attacking, a unit that cannot move has to choose something. See <see cref="UndoMove"/>.</summary>
+    private bool CanGoBackFromMenu => _goBack != UndoMove || _choices!.Range.CanMove || !IsInCanto;
 
     /// <summary>Asks with which weapon to attack.</summary>
     private void OpenWeapons(IReadOnlyList<AttackChoice> attacks) => OpenWeapons(

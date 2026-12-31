@@ -7,7 +7,23 @@ namespace Fe4.Game.Menus;
 
 /// <summary>Something the player can do, and how to do it with each device.</summary>
 /// <param name="Actions">Those of the project's input map that do it, in the order in which their buttons are named.</param>
-public sealed record ControlRow(string Name, string Mouse, string Keyboard, string Gamepad, params ImmutableArray<string> Actions);
+public sealed record ControlRow(string Name, string Mouse, string Keyboard, string Gamepad, params ImmutableArray<string> Actions)
+{
+    /// <summary>One button of each device, for where there is only room for that. Null if the row has none.</summary>
+    public ShortNames Short { get; init; } = new(null, null, null);
+}
+
+public sealed record ShortNames(string? Mouse, string? Keyboard, string? Gamepad)
+{
+    /// <summary>Null if that device has none.</summary>
+    public string? For(InputDevice device) => device switch
+    {
+        InputDevice.Mouse => Mouse,
+        InputDevice.Keyboard => Keyboard,
+        InputDevice.Gamepad => Gamepad,
+        _ => null,
+    };
+}
 
 /// <param name="Notes">What to say above the rows: a title and a text for each one.</param>
 public sealed record ControlPage(string Name, ImmutableArray<ControlRow> Rows, params ImmutableArray<(string Title, string Text)> Notes)
@@ -21,32 +37,113 @@ public sealed record ControlPage(string Name, ImmutableArray<ControlRow> Rows, p
 /// but not what is clicked nor what the names of the rows say.</remarks>
 public partial class ControlsScreen : GameWindow
 {
+    // Those that are also named elsewhere.
+    public static readonly ControlRow ChooseOnMap = new("Choose a unit or a tile", "Left click", "Enter, Space or Z", "A", "accept")
+    {
+        Short = new("Left click", "Enter", "A"),
+    };
+
+    public static readonly ControlRow GoBack = new("Go back", "Right click", "Esc, Backspace or X", "B", "cancel")
+    {
+        Short = new("Right click", "Esc", "B"),
+    };
+
+    public static readonly ControlRow OpenMenu = new("Open the menu", "Click an empty tile", "M, or an empty tile", "Start, or an empty tile", "open_menu")
+    {
+        Short = new(null, "M", "Start"),
+    };
+
+    public static readonly ControlRow SeeUnit = new("See everything about a unit", "Right click it", "R", "Y", "unit_sheet")
+    {
+        Short = new("Right click", "R", "Y"),
+    };
+
+    public static readonly ControlRow NextUnit = new("Next unit that can act", "—", "E or Tab", "RB", "next_unit", "cycle_units")
+    {
+        Short = new(null, "E", "RB"),
+    };
+
+    public static readonly ControlRow SwitchDanger = new("Show or hide the danger zone", "Click the wheel", "F", "Back", "danger_zone")
+    {
+        Short = new("Wheel click", "F", "Back"),
+    };
+
+    public static readonly ControlRow MarkEnemy = new("Mark an enemy, or unmark it", "Click it with the wheel", "F on it", "Back on it", "danger_zone")
+    {
+        Short = new("Wheel click", "F", "Back"),
+    };
+
+    public static readonly ControlRow Attack = new("Attack", "Click Attack or the enemy", "Enter, Space or Z", "A", "accept")
+    {
+        Short = new("Click the enemy", "Enter", "A"),
+    };
+
+    public static readonly ControlRow ChangeWeaponInClassic = new("Change the weapon (classic)", "Click ‹ or ›", "Left and right", "D-pad or left stick", "cursor_left", "cursor_right")
+    {
+        Short = new("Click ‹ or ›", "Left, right", "Left, right"),
+    };
+
+    public static readonly ControlRow ChangeEnemyInClassic = new("Change the enemy (classic)", "Click another enemy", "Up and down", "D-pad or left stick", "cursor_up", "cursor_down")
+    {
+        Short = new("Click another", "Up, down", "Up, down"),
+    };
+
+    public static readonly ControlRow ChangeWeaponInModern = new("Change the weapon (modern)", "Click ‹ or ›", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down")
+    {
+        Short = new("Click ‹ or ›", "Arrows", "D-pad"),
+    };
+
+    public static readonly ControlRow ChooseInMenu = new("Choose", "Left click", "Enter, Space or Z", "A", "accept")
+    {
+        Short = new("Left click", "Enter", "A"),
+    };
+
+    public static readonly ControlRow ChangeOption = new("Change an option", "Click ‹ or ›", "Left and right", "D-pad or left stick", "cursor_left", "cursor_right")
+    {
+        Short = new("Click ‹ or ›", "Left, right", "Left, right"),
+    };
+
+    public static readonly ControlRow ChangeTab = new("Change the tab or the unit", "Click the tab, < or >", "Q and E", "LB and RB", "previous_unit", "next_unit")
+    {
+        Short = new(null, "Q, E", "LB, RB"),
+    };
+
+    public static readonly ControlRow SeeUnitInCastle = new("See a unit in the castle", "Choose Status", "R", "Y", "unit_sheet")
+    {
+        Short = new(null, "R", "Y"),
+    };
+
+    public static readonly ControlRow Hurry = new("Go on, or hurry what is shown", "Left click", "Enter, Space or Z", "A", "accept")
+    {
+        Short = new("Left click", "Enter", "A"),
+    };
+
     public static readonly ImmutableArray<ControlPage> Pages =
     [
         new(
             "Map",
             [
-                new("Choose a unit or a tile", "Left click", "Enter, Space or Z", "A", "accept"),
-                new("Go back", "Right click", "Esc, Backspace or X", "B", "cancel"),
-                new("Open the menu", "Click an empty tile", "M, or an empty tile", "Start, or an empty tile", "open_menu"),
+                ChooseOnMap,
+                GoBack,
+                OpenMenu,
                 new("Open your castle", "Click its walls", "Choose its walls", "Choose its walls"),
-                new("See everything about a unit", "Right click it", "R", "Y", "unit_sheet"),
-                new("Next unit that can act", "—", "E or Tab", "RB", "next_unit", "cycle_units"),
+                SeeUnit,
+                NextUnit,
                 new("Previous unit that can act", "—", "Q or Shift+Tab", "LB", "previous_unit", "cycle_units"),
                 new("Move the cursor", "Point", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
                 new("Move the cursor faster", "—", "Hold Shift", "Hold X", "cursor_fast"),
                 new("Move the camera", "Drag, or go to the edge", "W, A, S and D", "Right stick", "camera_up", "camera_left", "camera_down", "camera_right", "camera_drag"),
                 new("Zoom in and out", "Wheel", "+ and -", "RT and LT", "zoom_in", "zoom_out"),
-                new("Show or hide the danger zone", "Click the wheel", "F", "Back", "danger_zone"),
-                new("Mark an enemy, or unmark it", "Click it with the wheel", "F on it", "Back on it", "danger_zone"),
+                SwitchDanger,
+                MarkEnemy,
             ]),
         new(
             "Attacking",
             [
-                new("Attack", "Click Attack or the enemy", "Enter, Space or Z", "A", "accept"),
-                new("Change the weapon (classic)", "Click ‹ or ›", "Left and right", "D-pad or left stick", "cursor_left", "cursor_right"),
-                new("Change the enemy (classic)", "Click another enemy", "Up and down", "D-pad or left stick", "cursor_up", "cursor_down"),
-                new("Change the weapon (modern)", "Click ‹ or ›", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
+                Attack,
+                ChangeWeaponInClassic,
+                ChangeEnemyInClassic,
+                ChangeWeaponInModern,
                 new("Go back", "Right click or Back", "Esc, Backspace or X", "B", "cancel"),
             ],
             ("Classic", "Choose the unit and the tile where it goes. Then choose Attack, the weapon and the enemy. In the forecast, left and right change the weapon, and up and down change the enemy."),
@@ -58,12 +155,12 @@ public partial class ControlsScreen : GameWindow
         new(
             "Menus and conversations",
             [
-                new("Choose", "Left click", "Enter, Space or Z", "A", "accept"),
-                new("Go back", "Right click", "Esc, Backspace or X", "B", "cancel"),
-                new("Change an option", "Click ‹ or ›", "Left and right", "D-pad or left stick", "cursor_left", "cursor_right"),
-                new("Change the tab or the unit", "Click the tab, < or >", "Q and E", "LB and RB", "previous_unit", "next_unit"),
-                new("See a unit in the castle", "Choose Status", "R", "Y", "unit_sheet"),
-                new("Go on, or hurry what is shown", "Left click", "Enter, Space or Z", "A", "accept"),
+                ChooseInMenu,
+                GoBack,
+                ChangeOption,
+                ChangeTab,
+                SeeUnitInCastle,
+                Hurry,
                 new("Open or close the log", "Click Log or Back", "H", "Y", "conversation_log"),
                 new("Move the log", "Wheel", "Up and down", "D-pad or left stick", "cursor_up", "cursor_down"),
                 new("Move the log a page", "—", "Q and E", "LB and RB", "previous_unit", "next_unit"),

@@ -36,13 +36,16 @@ public partial class EndTurnNotice : GameWindow
         Lines.AddChild(line);
     }
 
+    /// <summary>Whether a button pressed now would be an answer. See <see cref="TakesButton"/>.</summary>
+    public bool IsAnswered => _sinceButton >= Hurry;
+
     /// <summary>
     /// Whether a button that has just been pressed is an answer. It is not until the first pause, because whoever was hurrying what the
     /// last order did has not seen the notice.
     /// </summary>
     public bool TakesButton()
     {
-        var isAnswer = _sinceButton >= Hurry;
+        var isAnswer = IsAnswered;
         _sinceButton = 0;
         return isAnswer;
     }
