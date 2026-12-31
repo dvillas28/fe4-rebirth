@@ -59,6 +59,9 @@ public partial class LogWindow : GameWindow
     private const int Edge = 40;
     private const int Line = 40;
 
+    // Enough for the longest line that fits in a conversation, next to the face.
+    private const int Width = 1040;
+
     // In units of the interface in each second, and how long to hold the button to get there.
     private const float Speed = 900;
     private const double TimeToHold = 0.25;
@@ -88,7 +91,7 @@ public partial class LogWindow : GameWindow
         top.AddChild(back);
         Lines.AddChild(top);
         var list = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
-        list.AddThemeConstantOverride("separation", Variant == "B" ? 8 : 14);
+        list.AddThemeConstantOverride("separation", 14);
         foreach (var conversation in conversations.Where(turns => turns.Any(turn => turn.Lines.Any())))
         {
             if (list.GetChildCount() > 0)
@@ -119,11 +122,7 @@ public partial class LogWindow : GameWindow
             }
         };
         _scroll.GetVScrollBar().ValueChanged += _ => _isAtEnd = _scroll.ScrollVertical >= LastPlace;
-        SetAnchorsPreset(LayoutPreset.Center);
-        (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
     }
-
-    internal static string Variant => System.Environment.GetEnvironmentVariable("FE4_LOG") ?? "A";
 
     internal ScrollContainer List => _scroll;
 
@@ -132,6 +131,10 @@ public partial class LogWindow : GameWindow
 
     public override void _Ready()
     {
+        // Not before. This measures the texts, and a label only knows its font in the tree: with another one, Godot looks for each
+        // Japanese letter in the fonts of the system, which takes more than a second.
+        SetAnchorsAndOffsetsPreset(LayoutPreset.Center);
+        (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
         Fit();
         GetViewport().SizeChanged += Fit;
     }
@@ -173,45 +176,23 @@ public partial class LogWindow : GameWindow
         _held += delta;
     }
 
-    private void Fit() => CustomMinimumSize = Variant switch
-    {
-        "C" => GetViewportRect().Size - new Vector2(24, 24),
-        "B" => new Vector2(980, GetViewportRect().Size.Y - 2 * 110),
-        _ => new Vector2(1040, GetViewportRect().Size.Y - 2 * Edge),
-    };
+    private void Fit() => CustomMinimumSize = new Vector2(Width, GetViewportRect().Size.Y - 2 * Edge);
 
     private static HBoxContainer RowOf(DialogueTurn turn, string? name, string folder)
     {
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         row.AddThemeConstantOverride("separation", 16);
         var who = Styled(name ?? "", WindowStyle.SmallText, WindowStyle.Problem);
-        var size = Variant == "B" ? WindowStyle.LargeText : DialogueSide.FontSize;
-        var text = Text("", size);
+        var text = Text("", DialogueSide.FontSize);
         // The adjustments between letters are only for those of the original.
         var lines = string.Join("\n", turn.Lines);
-        text.SetGameText(LabelText.LineFor(LabelText.FontFor(lines, size), lines));
-        if (Variant == "B")
-        {
-            who.CustomMinimumSize = new Vector2(150, 0);
-            who.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-            row.AddChild(who);
-            row.AddChild(text);
-            return row;
-        }
-
+        text.SetGameText(LabelText.LineFor(LabelText.FontFor(lines, DialogueSide.FontSize), lines));
         var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         words.AddThemeConstantOverride("separation", 0);
         words.AddChild(who);
         words.AddChild(text);
-        var face = new LogFace(turn.Portrait, folder, isMirrored: turn.IsLeft);
-        row.AddChild(face);
+        row.AddChild(new LogFace(turn.Portrait, folder, isMirrored: turn.IsLeft));
         row.AddChild(words);
-        if (Variant == "C" && !turn.IsLeft)
-        {
-            row.MoveChild(face, 1);
-            row.Alignment = BoxContainer.AlignmentMode.End;
-        }
-
         return row;
     }
 }

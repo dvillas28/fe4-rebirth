@@ -1506,14 +1506,8 @@ public partial class BattleControl : Node
         }
     }
 
-    /// <param name="scrolled">Where the list was, so that what is under the mouse stays there.</param>
-    private void OpenOptions(Vector2I tile, int selected, Action goBack, int scrolled = 0)
-    {
-        ChoiceMenu options = null!;
-        options = OptionsMenu.Create(
-            _settings, this.Style(), selected, place => OpenOptions(tile, place, goBack, options.Scrolled), scrolled: scrolled);
-        OpenMenu(options, tile, goBack);
-    }
+    private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
+        OpenMenu(OptionsMenu.Create(_settings, this.Style(), selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
 
     private void EndTurn() => Run(async () =>
     {

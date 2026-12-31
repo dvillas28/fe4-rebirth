@@ -103,11 +103,23 @@ public partial class ScenePlayer : Node
     }
 
     /// <summary>As in the original, the event goes on with what comes after the conversation.</summary>
-    public void SkipConversation() => Conversation?.Skip();
+    public void SkipConversation()
+    {
+        // Nothing goes on while the player reads what was said.
+        if (_log is null)
+        {
+            Conversation?.Skip();
+        }
+    }
 
     /// <summary>Goes to the end of the event. The original cannot do it.</summary>
     public void SkipEvent()
     {
+        if (_log is not null)
+        {
+            return;
+        }
+
         IsSkipping = IsInEvent;
         if (IsSkipping)
         {
@@ -145,7 +157,7 @@ public partial class ScenePlayer : Node
         _buttons.Show();
     }
 
-    private string? NameOf(int portrait) => _session.SpeakerOf(portrait) is { } speaker ? Names.Of(speaker) : Names.OfPortrait(portrait);
+    internal string? NameOf(int portrait) => _session.SpeakerOf(portrait) is { } speaker ? Names.Of(speaker) : Names.OfPortrait(portrait);
 
     /// <summary>Gets ready for an event.</summary>
     /// <param name="steps">All that it shows.</param>

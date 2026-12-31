@@ -23,6 +23,7 @@ public partial class InputCheck
         ("terrain", CheckTerrainPart),
         ("terrain-places", CheckTerrainPlacesPart),
         ("events", CheckEventsPart),
+        ("conversation-log", CheckConversationLogPart),
         ("fight-notices", CheckFightNoticesPart),
         ("map", CheckMapPart),
         ("ending", CheckEndingPart),
@@ -204,6 +205,25 @@ public partial class InputCheck
         }
 
         await Run(CheckEveryEvent);
+    }
+
+    /// <summary>The option to read again what was said in an event.</summary>
+    private async Task CheckConversationLogPart()
+    {
+        await Run(CheckLogSaysAll);
+        foreach (var input in LogInputs())
+        {
+            await Run(() => CheckLogOff(input));
+            await Run(() => CheckLog(input));
+        }
+
+        await Run(CheckLogOption);
+        await Run(CheckLogStopsTheEvent);
+        await Run(CheckLogStopsTheSound);
+        await Run(CheckLogWithoutWords);
+        await Run(CheckLogFits);
+        // It has to be the last, because what it checks is how the game closes.
+        await Run(CheckLogGoesAway);
     }
 
     /// <summary>The castles, the town and the villages.</summary>
@@ -416,7 +436,7 @@ public partial class InputCheck
 
     /// <summary>The same for the conversations and what a fight shows.</summary>
     private Task CheckLettersInFightsPart() => WithOriginalLetters(
-        CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckDialogueBoxes, Conversations, CheckNarrationLetters, CheckTerrainInPlace);
+        CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckDialogueBoxes, Conversations, CheckNarrationLetters, CheckTerrainInPlace, CheckLogFits);
 
     /// <summary>The same for the forecast.</summary>
     private Task CheckLettersInForecastPart() => WithOriginalLetters(CheckForecastAtTheSide);

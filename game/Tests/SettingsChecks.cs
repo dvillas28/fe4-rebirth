@@ -22,8 +22,9 @@ public partial class InputCheck
         string danger = "Off",
         string talks = "Off",
         string terrain = "On",
+        string log = "Off",
         string hint = " ") =>
-        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Terrain window|‹|{terrain}|›|Text speed|‹|{speed}|›|Font|‹|{font}|›|Text color|‹|{letters}|›"
+        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Terrain window|‹|{terrain}|›|Text speed|‹|{speed}|›|Font|‹|{font}|›|Text color|‹|{letters}|›|Conversation log|‹|{log}|›"
         + $"|Music|‹|{music}%|›|Sound effects|‹|{effects}%|›|Display|‹|{display}|›|{hint}";
 
     private static Color LetterColorIn(Node window) => LabelsIn(window).First().GetThemeColor("font_color");
@@ -122,6 +123,7 @@ public partial class InputCheck
                     "[sound]\nmusic=-1\neffects=101\n[forecast]\nplace=7\noutcome={}\n[text]\nspeed=null\n",
                     "[sound]\nmusic=nan\neffects=1e99\n", "[text]\ncolor=\"Green\"\n", "[text]\ncolor=\"White, Black\"\nspeed=\"1, 2\"\n", "[turn]\nauto_end=\"true\"\n", "[turn]\nauto_end=1\n", "[map]\ndanger_zone=\"true\"\n", "[map]\ndanger_zone=1\n", "[map]\ntalk_marks=\"true\"\n", "[map]\ntalk_marks=1\n", "[map]\nterrain_window=\"false\"\n", "[map]\nterrain_window=0\n", "[text]\ncolor=1\nspeed=\"0\"\n[castle]\nview=1\n",
                     "[text]\nfont=\"Gothic\"\n", "[text]\nfont=1\n",
+                    "[text]\nconversation_log=\"true\"\n", "[text]\nconversation_log=1\n",
                 })
             {
                 await File.WriteAllTextAsync(ProjectSettings.GlobalizePath(SettingsFile), text);
@@ -131,7 +133,7 @@ public partial class InputCheck
                     GameSettings.Load() is
                     {
                         MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, Letters: LetterColor.White, Font: TextFont.Modern, ForecastPlace: ForecastPlace.Side, CastleView: CastleView.Full,
-                        ShowsOutcome: false, EndsTurnAlone: false, ShowsDanger: false, ShowsTalks: false, ShowsTerrain: true, IsFullScreen: false,
+                        ShowsOutcome: false, EndsTurnAlone: false, ShowsDanger: false, ShowsTalks: false, ShowsTerrain: true, HasConversationLog: false, IsFullScreen: false,
                     },
                     $"The options {text}");
                 var keyboard = new Keyboard(this);
@@ -146,7 +148,7 @@ public partial class InputCheck
             Check(GameSettings.Load() is
             {
                 ForecastPlace: ForecastPlace.Bottom, ShowsOutcome: true, TextSpeed: TextSpeed.Fast, MusicVolume: 30, EndsTurnAlone: true, ShowsDanger: true, ShowsTalks: false,
-                ShowsTerrain: true, Font: TextFont.Modern,
+                ShowsTerrain: true, Font: TextFont.Modern, HasConversationLog: false,
             });
         }
         finally

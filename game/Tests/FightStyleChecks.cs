@@ -501,6 +501,7 @@ public partial class InputCheck
                     Check(!face.Intersects(text), $"The face is at {face}, and the text at {text}, in {where}");
                     foreach (var button in buttons.FindChildren("*", "PanelContainer", true, false).Cast<Control>())
                     {
+                        Check(!button.GetGlobalRect().Intersects(face), $"\"{LabelsIn(button).Single().Text}\" covers the face in {where}");
                         Check(!button.GetGlobalRect().Intersects(text), $"\"{LabelsIn(button).Single().Text}\" covers the text in {where}");
                         Check(screen.Encloses(button.GetGlobalRect()), $"\"{LabelsIn(button).Single().Text}\" is not on the screen in {where}");
                     }

@@ -8,6 +8,9 @@ public static class OptionsMenu
 {
     private const int VolumeStep = 10;
 
+    // All of them, which still fit in the lowest screen because nothing is above them.
+    private const int Rows = 14;
+
     /// <summary>Turning it on shows nothing by itself.</summary>
     internal const string DangerHint = "F, Back or a wheel click shows it or marks an enemy";
 
@@ -24,7 +27,7 @@ public static class OptionsMenu
     /// <param name="visibleRows">See <see cref="ChoiceMenu"/>.</param>
     /// <param name="scrolled">See <see cref="ChoiceMenu"/>.</param>
     public static ChoiceMenu Create(
-        GameSettings settings, WindowStyle? style, int selected, Action<int> reopen, int visibleRows = ChoiceMenu.MostRows, int scrolled = 0)
+        GameSettings settings, WindowStyle? style, int selected, Action<int> reopen, int visibleRows = Rows, int scrolled = 0)
     {
         List<Choice> choices = [];
         // First what changes the battle, then the texts, the sound and the screen.
