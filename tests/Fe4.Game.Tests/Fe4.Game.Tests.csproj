@@ -20,6 +20,7 @@
     <Compile Include="../../game/Opening/NarrationTimeline.cs" />
     <Compile Include="../../game/Opening/WorldMapStage.cs" />
     <Compile Include="../../game/Play/DialogueScript.cs" />
+    <Compile Include="../../game/Play/LetterGaps.cs" />
     <Compile Include="../../game/Play/SceneWalk.cs" />
   </ItemGroup>
 

@@ -13,8 +13,12 @@ namespace Fe4.Game.Tests;
 public partial class InputCheck
 {
     // 16:9, 21:9, a phone's, one with less room at the sides, and some that Godot must scale by a fraction.
-    private static readonly Vector2I[] StyleSizes =
-        [new(1280, 720), new(1680, 720), new(844, 390), new(1024, 768), new(1366, 768), new(1511, 647), new(2400, 1080)];
+    private Vector2I[] StyleSizes =>
+    [
+        new(1280, 720), new(1680, 720), new(844, 390), new(1024, 768), new(1366, 768), new(1511, 647), new(2400, 1080),
+        // Where the letters of the original are the largest for the window.
+        .. _font == TextFont.Original ? new Vector2I[] { new(1120, 630), new(1470, 630) } : [],
+    ];
 
     /// <summary>Each pixel of the pictures takes a whole number of the screen's, and starts on one, wherever the window is.</summary>
     private async Task CheckPixels()

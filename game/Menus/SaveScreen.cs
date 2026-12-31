@@ -288,9 +288,10 @@ public partial class SaveScreen : GameWindow
         return line;
     }
 
-    private static float MessageHeight => MessageLines * LineHeight + 8;
+    private float MessageHeight => MessageLines * LineHeight + 8;
 
-    private static float LineHeight => LabelText.FontFor("").GetHeight(WindowStyle.SmallText);
+    // Of what it says, which can lack letters of the original.
+    private float LineHeight => _message.GetThemeFont("font").GetHeight(WindowStyle.SmallText);
 
     private void AddMessage()
     {

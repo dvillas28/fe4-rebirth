@@ -49,6 +49,9 @@ public static class LabelText
     public static CanvasItem.TextureFilterEnum FilterFor(Font font) =>
         IsOriginal(font) ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear;
 
+    /// <summary>A line of the original as a font has to write it: only its own letters are adjusted with <see cref="LetterGaps"/>.</summary>
+    public static string LineFor(Font font, string line) => IsOriginal(font) ? line : LetterGaps.Without(line);
+
     public static bool IsOriginal(Font font) => font is FontFile { FixedSize: > 0 };
 
     public static void SetGameText(this Label label, string text)
@@ -89,7 +92,7 @@ public static class LabelText
     private static Font OwnFontFor(string text)
     {
         var primary = ThemeDB.FallbackFont;
-        return text.EnumerateRunes().Any(rune => !Rune.IsControl(rune) && !primary.HasChar(rune.Value))
+        return LetterGaps.Without(text).EnumerateRunes().Any(rune => !Rune.IsControl(rune) && !primary.HasChar(rune.Value))
             ? GD.Load<FontVariation>("res://Fonts/WithJapanese.tres")
             : primary;
     }

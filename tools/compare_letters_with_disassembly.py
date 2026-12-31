@@ -5,7 +5,8 @@ Usage: compare_letters_with_disassembly.py <disassembly folder>
 
 Compares every pixel, every width and which letters get closer. It also compares what each Japanese
 letter is with the reading of the disassembly, except for the ones in MISREAD, where it calls
-another letter by the picture of this one. The disassembly draws its own English letters, so the
+another letter by the picture of this one. The disassembly also says which letters there have to be:
+all of its readings but those in UNREAD. It draws its own English letters, so the
 ones of Project Naga are read here again from the English ROM of the repository's root.
 Exits with 1 if anything differs.
 
@@ -37,6 +38,11 @@ MISREAD = {
     722: ("拐", "棒"), 800: ("勉", "比"), 813: ("溶", "閑"), 820: ("凍", "料"), 821: ("肌", "拝"), 849: ("複", "魅"), 873: ("貯", "射"),
     989: ("歯", "貌"), 1133: ("舌", "角"),
 }
+# The original has these glyphs. The disassembly adds others after them.
+GLYPHS = 1218
+# Those that the game does not read either: another set of capitals in bold, fractions and other blanks, kanji in bold, and four
+# kanji whose picture is not enough to tell them apart from others. None of the texts has them.
+UNREAD = {*range(219, 249), *range(251, 256), 841, 1009, 1010, 923, 959, 971, 992}
 # The font of the menus: the two tiles of each sign, one above the other. It stands two pixels lower.
 MENU_FONT = "gfx/build/C00A2B/gcHiraganaFont.2bpp.png"
 SIGNS, DROP = {"％": (0xFF, 0x107), "＋": (0xFF, 0x11A), "／": (0xCD, 0xDD), "－": (0xFF, 0x109)}, 2
@@ -57,6 +63,8 @@ class Comparison:
         picture = Image.open(FOLDER / f"{sheet['picture']}.png").convert("RGBA")
         self.value(f"The size of {name}", picture.size, (COLUMNS * SIZE, -(-len(expected) // COLUMNS) * SIZE))
         for i, letter in enumerate(sheet["letters"]):
+            if letter not in expected:
+                continue
             left, top = i % COLUMNS * SIZE, i // COLUMNS * SIZE
             numbers, width = expected[letter]
             self.value(f"The width of {letter} in {name}", sheet["widths"][i], width)
@@ -89,20 +97,18 @@ def japanese(source, sheet, comparison):
     font = Letters(source)
     readings = (source.folder / "text/dialogue/DialogueFont.txt").read_text(encoding="utf-8").replace("\n", "\t").split("\t")
     signs, places = source.tiles(MENU_FONT), {}
-    for i, reading in enumerate(readings):
+    for i, reading in enumerate(readings[:GLYPHS]):
+        if i in UNREAD:
+            continue
         letter, other = MISREAD.get(i, (reading, reading))
         comparison.value(f"The reading of the glyph {i}", reading, other)
         # The disassembly calls some of the thin capitals by the letters of mathematics.
         places.setdefault(unwritten(letter), i)
-    expected = {}
-    for letter in sheet["letters"]:
-        if letter in SIGNS:
-            tiles = [signs[tile] for tile in SIGNS[letter]]
-            rows = [row + [0] * 8 for tile in tiles for row in tile]
-            expected[letter] = [number for row in rows[DROP:] + [[0] * SIZE] * DROP for number in row], 8
-        elif letter in places:
-            expected[letter] = numbers_of(glyph(font.tiles, places[letter])), font.widths[places[letter]]
-    first = [letter for letter in expected if letter not in SIGNS and places[letter] < 240]
+    expected = {letter: (numbers_of(glyph(font.tiles, i)), font.widths[i]) for letter, i in places.items()}
+    for letter, numbers in SIGNS.items():
+        rows = [row + [0] * 8 for tile in numbers for row in signs[tile]]
+        expected[letter] = [number for row in rows[DROP:] + [[0] * SIZE] * DROP for number in row], 8
+    first = [letter for letter, i in places.items() if i < 240]
     closer = {a + b for a in first for b in first if font.gets_closer(places[a], places[b])}
     return comparison.sheet("Japanese", sheet, expected, closer)
 

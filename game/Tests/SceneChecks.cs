@@ -51,12 +51,12 @@ public partial class InputCheck
                     Check(
                         WidthOf(font, widest) <= DialogueSide.TextWidth,
                         $"conversation {number} does not fit: \"{widest}\" takes {WidthOf(font, widest)}");
-                    Check(lines.All(line => line.All(letter => font.HasChar(letter))), $"conversation {number} has unknown letters");
+                    Check(lines.All(line => LabelText.LineFor(font, line).All(letter => font.HasChar(letter))), $"conversation {number} has unknown letters");
                 }
             }
         }
 
-        static float WidthOf(Font font, string line) => font.GetStringSize(line, fontSize: DialogueSide.FontSize).X;
+        static float WidthOf(Font font, string line) => font.GetStringSize(LabelText.LineFor(font, line), fontSize: DialogueSide.FontSize).X;
 
         // What both boxes have each time that it waits for the player.
         static List<IReadOnlyList<string>> PagesOf(DialogueScript script, bool isHurried)
@@ -93,7 +93,11 @@ public partial class InputCheck
                 {
                     lines[^1] += text.Text;
                 }
-                else if (cue is not (DialoguePause or DialogueCommand { Action: DialogueAction.SpaceOnePixel }))
+                else if (cue is DialogueCommand command && LetterGaps.Of(command.Action) is { } gap)
+                {
+                    lines[^1] += gap;
+                }
+                else if (cue is not DialoguePause)
                 {
                     lines.Add("");
                 }

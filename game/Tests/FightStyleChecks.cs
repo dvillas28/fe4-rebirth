@@ -108,7 +108,7 @@ public partial class InputCheck
                         await Frames(2);
                         var now = Values();
                         // With another enemy, only if they would cover someone.
-                        Check(!isWeapon || PlacesOfForecast.SequenceEqual(start), $"The forecast moved in {where}");
+                        Check(!isWeapon || PlacesOfForecast.SequenceEqual(start), $"The forecast moved from {string.Join(" ", start)} to {string.Join(" ", PlacesOfForecast)} in {where}");
                         Check(
                             RectsOfForecast.SequenceEqual(last) || WhatForecastHides(_map.Cursor.Tile, AttackerTile, last) is not null,
                             $"The forecast moved with the enemy in {where}");

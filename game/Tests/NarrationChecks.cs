@@ -140,7 +140,13 @@ public partial class InputCheck
                 var unit = narration.Grid().ToItem.Scale.X;
                 var texts = timeline.Lines.Where(line => line.Length > 0).ToArray();
                 Check(texts.Length > 40, $"The narration only says {texts.Length} lines");
-                Check(string.Concat(texts).All(letter => letters.Font.HasChar(letter)), "The font lacks a letter of the narration");
+                Check(string.Concat(texts.Select(text => LabelText.LineFor(letters.Font, text))).All(letter => letters.Font.HasChar(letter)), "The font lacks a letter of the narration");
+                if (LabelText.IsOriginal(letters.Font))
+                {
+                    var pixel = OriginalFont.PixelOf(letters.Font) * lines.Stretch * GetViewport().GetFinalTransform().Scale.X;
+                    Check(Math.Abs(pixel - narration.Grid().Scale) < 0.001f, $"A pixel of the letters takes {pixel} in {size}, and one of the box {narration.Grid().Scale}");
+                }
+
                 var longest = texts.Max(text => WidthOf(text, letters.Size));
                 Check(longest <= lines.Room * unit, $"A line of {longest} does not fit in {lines.Room * unit} in {size}");
                 // The usual ones have three units in each pixel of the original.
@@ -171,8 +177,8 @@ public partial class InputCheck
                 narration.Free();
 
                 // Those of the original are drawn with the pixels of the box.
-                float WidthOf(string text, int letterSize) => letters.Font.GetStringSize(text, fontSize: letterSize).X
-                    * (LabelText.IsOriginal(letters.Font) ? unit / PixelGrid.UnitOf(narration) : 1);
+                float WidthOf(string text, int letterSize) => letters.Font.GetStringSize(LabelText.LineFor(letters.Font, text), fontSize: letterSize).X
+                    * (LabelText.IsOriginal(letters.Font) ? lines.Stretch : 1);
             }
         }
     }

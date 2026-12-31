@@ -18,7 +18,7 @@ public partial class DialogueSide : Control
     private const float LineHeight = 40;
 
     // Those of the original are taller, and take the lines a little closer to the edges.
-    private const float OriginalLineHeight = 45;
+    internal const float OriginalLineHeight = 45;
     private const int TicksToOpen = 8;
 
     // The original's faces come in 16 steps and go in 8.
@@ -86,6 +86,19 @@ public partial class DialogueSide : Control
     {
         _style = this.Style();
         Theme = _style?.ThemeOf(WindowLook.Dialogue, side: null);
+    }
+
+    /// <summary>
+    /// How far down the first line stands and how far the next one is, so that no letter of the original is cut. In some windows each of
+    /// their pixels is larger, and then the lines get closer to each other.
+    /// </summary>
+    internal static (float First, float Height) OriginalLines(Font font)
+    {
+        const float Room = OriginalLineHeight * DialogueBox.LineCount;
+        const int Gaps = DialogueBox.LineCount - 1;
+        var (up, down) = OriginalFont.ReachOf(font);
+        var height = Math.Min(OriginalLineHeight, (Room - up - down) / Gaps);
+        return (up + (Room - up - down - height * Gaps) / 2, height);
     }
 
     // On a screen of 1280 x 720.
@@ -224,13 +237,14 @@ public partial class DialogueSide : Control
 
         public override void _Draw()
         {
-            var y = -_box.Scrolled * _lineHeight / DialogueBox.LineHeight;
             var letters = new TextLetters(
                 _font, FontSize, GetThemeColor("font_color", nameof(Label)), GetThemeColor("font_outline_color", nameof(Label)), GetThemeConstant("outline_size", nameof(Label)));
+            var (y, height) = LabelText.IsOriginal(_font) ? OriginalLines(_font) : (letters.BaselineIn(_lineHeight), _lineHeight);
+            y -= _box.Scrolled * height / DialogueBox.LineHeight;
             foreach (var line in _box.Lines)
             {
-                letters.Draw(this, line, new Vector2(EdgeRoom, y + letters.BaselineIn(_lineHeight)));
-                y += _lineHeight;
+                letters.Draw(this, line, new Vector2(EdgeRoom, y));
+                y += height;
             }
         }
     }

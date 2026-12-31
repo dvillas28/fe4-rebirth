@@ -35,6 +35,10 @@ Tomadas el 31 de diciembre de 2026, sobre un prototipo en el juego.
 - **Una sola letra en japonés, la de los diálogos.** La de los menús es más angosta y casi no tiene kanji. De ella salen solo los cuatro signos que le faltan a la otra. **Se aparta del original**, que en los menús japoneses usa la chica.
 - **Un texto nunca mezcla dos letras.** Si falta una, el texto entero queda con la actual.
 - **Píxeles enteros.** Cada píxel ocupa un número entero de los de la pantalla, sin suavizar. Se redondea al más cercano, y hacia abajo si eso la agranda más de un 15 %, porque no cabría. Por eso en una ventana de 1024 × 768 la letra de los menús se ve más chica que la actual. En las ventanas cuya escala no es exacta, como 1366 × 768, el espacio entre dos letras puede variar en un píxel de la pantalla.
+- **Líneas de un diálogo.** Van a 45 unidades. Si el redondeo agranda los píxeles, se acercan lo justo para que ninguna letra se corte, y nunca tanto como para que un trazo tape a otro.
+- **Ventanas donde la letra queda más grande.** En tamaños como 1120 × 630 cada píxel mide un 14 % más. Ahí la ficha junta las líneas de habilidades y armas, y el pronóstico de abajo, sus columnas.
+- **Números japoneses.** Son más anchos que los actuales. Donde no caben, la ficha junta los valores del arma, y el castillo muestra `35/35` sin `HP`.
+- **Espacios de ajuste.** Los textos del original piden a veces un espacio de 1 o 4 píxeles entre dos letras: 30 en los diálogos del prólogo y 2 en la narración. Con la letra original se respetan. Con la actual no se ven, como antes.
 - **Borde.** Como el de la ROM. En la letra inglesa rellena también los huecos, y con letra blanca el 3 se parece al 8. Se probó uno más fino, que no se lee mejor.
 - **Pronóstico.** Con la letra original sus ventanas son un poco más anchas, para que quepan los nombres en japonés sin que nada se mueva al cambiar de arma.
 - **Cuatro kanji sin leer.** Su dibujo no alcanza para distinguirlos de otros y ningún texto del desensamblado los usa. Se tratan como letras que faltan.
@@ -50,7 +54,8 @@ Tomadas el 31 de diciembre de 2026, sobre un prototipo en el juego.
 - `OriginalFont` convierte los dibujos en una fuente de Godot. Los menús, las medidas y los saltos de línea la usan como cualquier otra, y el color del texto y el de su borde siguen saliendo de `WindowStyle`.
 - **`LabelText` es la única forma de escribir texto.** `SetGameText` para un `Label`, y `FontFor` y `FilterFor` para lo que dibuja su propio texto. Lo que se agregue después (historial, controles en pantalla, lista de unidades) debe usarla, y así respeta la opción.
 - `LabelText.Use` cambia la letra de todo lo que está en pantalla, sin reiniciar.
-- En la narración, la letra original va en las mismas líneas que en el original, con los píxeles de su caja.
+- En la narración, la letra original va en las mismas líneas que en el original, con los píxeles de su caja, aunque los de la letra tengan otro tamaño.
+- `LetterGaps` pone los espacios de ajuste en el texto como caracteres propios. Quien dibuja o mide una línea de un diálogo o de la narración la pasa antes por `LabelText.LineFor`, que los quita para la letra actual.
 - La ventana que pide las ROMs usa siempre la letra actual, porque todavía no hay datos.
 
 ## Enfoques

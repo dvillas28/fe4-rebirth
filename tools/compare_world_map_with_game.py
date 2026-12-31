@@ -144,22 +144,25 @@ class Letters:
             left += width - (isinstance(following, str) and letter + following in self.closer)
         return {place: number for place, number in pixels.items() if number}, left
 
-    def compare(self, number, picture, text):
-        """The original does not send the last column of a line if it is the first one of a tile, and it only has the edge of a letter."""
+    def compare(self, number, picture, background, text):
+        """
+        The original does not send the last column of a line if it is the first one of a tile, and it only has the edge of a letter. There
+        the box has to be seen as if it had no text.
+        """
         left, top, right, _ = text
         compared = 0
         for i, line in enumerate(self.texts.pop(0)):
             pixels, end = self.line(line)
             if out := [place for place in pixels if place[0] >= right - left]:
                 sys.exit(f"Frame {number}: the line {i} goes out of the box, at {out[0]}.")
+            pixels = {place: number for place, number in pixels.items() if not (place[0] == end and end % 8 == 0 and number == 3)}
             for y in range(self.size):
                 # Also where there are no letters, so that none of their pixels can be missing from the extracted ones.
                 for x in range(right - left):
-                    color, actual = pixels.get((x, y), 0), picture.getpixel((left + x, top + i * self.size + y))
-                    if not color and actual in self.colors[1:]:
-                        sys.exit(f"Frame {number}: the text has {actual} at ({x}, {y}) of the line {i}, where the extracted letters have nothing.")
-                    if color and actual != self.colors[color] and not (x == end and x % 8 == 0 and color == 3):
-                        sys.exit(f"Frame {number}: the text has {actual} at ({x}, {y}) of the line {i} instead of {self.colors[color]}.")
+                    place, color = (left + x, top + i * self.size + y), pixels.get((x, y), 0)
+                    actual, expected = picture.getpixel(place), self.colors[color] if color else background.getpixel(place)
+                    if actual != expected:
+                        sys.exit(f"Frame {number}: the text has {actual} at ({x}, {y}) of the line {i} instead of {expected}.")
             compared += len(pixels)
         return compared
 
@@ -419,11 +422,12 @@ class Comparison:
             counter = counters[-1] if counters else before[2] if before else 0
             if is_open:
                 old_place = before[0]
-                self.check(number, self.narration.draw(old_place, level), picture, level)
+                expected = self.narration.draw(old_place, level)
+                self.check(number, expected, picture, level)
                 # The last letter takes a moment to be seen.
                 self.waited = self.waited + 1 if before[1] & WAITS else 0
                 if self.waited == SEEN:
-                    self.said += self.says.compare(number, picture, self.text)
+                    self.said += self.says.compare(number, picture, expected, self.text)
                 if levels:
                     self.check_place(number, old_place, place, target, since)
                 if not levels or levels[-1][0] != level:

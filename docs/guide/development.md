@@ -31,7 +31,7 @@ Every text goes through `LabelText`, which chooses between the game's letters an
 - What draws its own text asks for `LabelText.FontFor(text, size)` and `LabelText.FilterFor(font)`, and measures with that font.
 - The letters of the original have two sizes: two units for each pixel, or three from a font size of 30 on. A text that they cannot write whole keeps the game's letters. A new sign goes in `SignLetters`.
 
-The parts `letters…` of the checks run those of the windows again with the original letters, and fail if a text lacks one.
+The parts `letters…` of the checks run those of the windows again with the original letters, and fail if a text lacks one. The parts `japanese-…` do it as without the English ROM.
 
 The extractor writes to `extracted/audio` the map music of the prologue and the effects of the map cursor (`map-cursor`), the menu cursor (`menu-cursor`), confirming and canceling. They are 16-bit stereo WAV files at 32 kHz. The `smpl` block marks the loop of the music, with an inclusive end. The conversion uses the [SPC libraries](../../native/spc/README.md) included for Linux and Windows x64 and for Android arm64.
 

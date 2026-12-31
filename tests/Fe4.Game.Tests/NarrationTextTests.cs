@@ -1,5 +1,6 @@
 using Fe4.Core.Data;
 using Fe4.Game.Opening;
+using Fe4.Game.Play;
 using static Fe4.Game.Tests.NarrationExample;
 
 namespace Fe4.Game.Tests;
@@ -81,7 +82,8 @@ public sealed class NarrationTextTests
         var text = Open(new DialogueText("a"), new DialogueCommand(DialogueAction.SpaceOnePixel), new DialogueText("b"), Wait);
 
         Assert.Equal([4, 7, 10], Ticks(text, 12, () => text.IsLetterHeard));
-        Assert.Equal("ab", text.Lines[0]);
+        Assert.Equal("a\u200Ab", text.Lines[0]);
+        Assert.Equal("ab", LetterGaps.Without(text.Lines[0]));
     }
 
     [Fact]

@@ -50,6 +50,13 @@ public partial class InputCheck
         ("letters-castle", CheckLettersInCastlePart),
         ("letters-screens", CheckLettersInScreensPart),
         ("letters-ending", CheckLettersInEndingPart),
+        ("japanese-windows", CheckJapaneseInWindowsPart),
+        ("japanese-fights", CheckJapaneseInFightsPart),
+        ("japanese-forecast", CheckJapaneseInForecastPart),
+        ("japanese-forecast-below", CheckJapaneseInForecastBelowPart),
+        ("japanese-sheet", CheckJapaneseInSheetPart),
+        ("japanese-castle", CheckJapaneseInCastlePart),
+        ("japanese-screens", CheckJapaneseInScreensPart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -400,6 +407,7 @@ public partial class InputCheck
     {
         await Run(CheckFontOption);
         await Run(CheckLetterPixels);
+        await Run(CheckDialogueLines);
     }
 
     /// <summary>With them, everything fits as with the game's own.</summary>
@@ -431,6 +439,27 @@ public partial class InputCheck
 
     /// <summary>The same for losing and winning.</summary>
     private Task CheckLettersInEndingPart() => WithOriginalLetters(CheckDefeat, CheckVictory);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInWindowsPart() => WithJapaneseLetters(CheckStyledWindows, CheckWindowsInAnotherSize, CheckControlsFit, CheckTitleFits);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInScreensPart() => WithJapaneseLetters(CheckSavesFit);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInFightsPart() => WithJapaneseLetters(CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckTerrainInPlace);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInForecastPart() => WithJapaneseLetters(CheckForecastAtTheSide);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInForecastBelowPart() => WithJapaneseLetters(CheckForecastBelow);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInSheetPart() => WithJapaneseLetters(CheckSheetFits, CheckItemValuesInPlace);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInCastlePart() => WithJapaneseLetters(CheckCastleFits, CheckTownFits, CheckTownInAnotherSize);
 
     private async Task Conversations()
     {
