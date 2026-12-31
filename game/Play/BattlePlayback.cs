@@ -46,6 +46,12 @@ public partial class BattlePlayback : Node
     private const double FirstGainTime = 107.0 / 60;
     private const double GainTime = 40.0 / 60;
 
+    // From the sound of a strike to the first point that it takes off, in the original.
+    private const int FramesUntilDrain = 2;
+
+    // How long the HP left are seen when the player hurries a strike before they are all gone. What follows may close their window.
+    private const double HurriedDrainTime = 6.0 / 60;
+
     private static readonly Color Healed = new(0.48f, 0.88f, 0.54f);
 
     private MapScreen _map = null!;
@@ -727,6 +733,28 @@ public partial class BattlePlayback : Node
         }
     }
 
+    /// <summary>
+    /// Returns what makes the HP go down and tells whether they still have to, and how many seconds the whole takes. As in the original, a
+    /// point goes in each frame, and the gauge has its own colors again one frame after the last one.
+    /// </summary>
+    /// <param name="target">As it was before the strike.</param>
+    private (Func<double, bool> Show, double Seconds) DrainHp(BattleUnit target, int lost)
+    {
+        var end = FramesUntilDrain + lost;
+        // Its usual colors are seen for a frame, even if the window closes next.
+        var seconds = Math.Max(StrikeTime, (end + 1) / 60.0);
+        var window = _hpWindows.GetValueOrDefault(target.Id);
+        return (Show, seconds);
+
+        bool Show(double progress)
+        {
+            var frame = (int)Math.Round(progress * seconds * 60);
+            var gone = Math.Clamp(frame - FramesUntilDrain + 1, 0, lost);
+            window?.Set(target.Hp - gone, isFalling: gone > 0 && frame < end);
+            return lost > 0 && frame < end;
+        }
+    }
+
     private async Task ShowStrike(Struck struck, Dictionary<int, BattleUnit> units)
     {
         var target = units[struck.TargetId];
@@ -767,8 +795,7 @@ public partial class BattlePlayback : Node
             Audio?.Play(sound);
         }
 
-        units[struck.TargetId] = target = target with { Hp = target.Hp - struck.HpLost };
-        _hpWindows.GetValueOrDefault(struck.TargetId)?.Set(target.Hp);
+        units[struck.TargetId] = target with { Hp = target.Hp - struck.HpLost };
         var (text, color) = struck.Result switch
         {
             StrikeResult.Missed => ("Miss", Colors.White),
@@ -776,7 +803,23 @@ public partial class BattlePlayback : Node
             StrikeResult.Critical => ($"−{struck.HpLost}!", new Color(1, 0.55f, 0.25f)),
             _ => ($"−{struck.HpLost}", new Color(1, 0.85f, 0.29f)),
         };
-        await ShowOver(struck.TargetId, text, color);
+        var (drain, seconds) = DrainHp(target, struck.HpLost);
+        var isDraining = false;
+        await ShowOver(
+            struck.TargetId,
+            text,
+            color,
+            progress =>
+            {
+                // The last call always has the HP left, also if it comes early because the player hurries.
+                var isHalfway = drain(progress);
+                isDraining = progress < 1 ? isHalfway : isDraining;
+            },
+            seconds);
+        if (_isHurried && isDraining)
+        {
+            await Wait(HurriedDrainTime);
+        }
     }
 
     private async Task ShowDefeat(UnitDefeated defeated, Dictionary<int, BattleUnit> units)
