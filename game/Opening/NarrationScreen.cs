@@ -60,7 +60,7 @@ public partial class NarrationScreen : OpeningScreen
             others,
             _timeline.Cues.OfType<LoadMapPortrait>().Select(cue => cue.Id).Distinct()
                 .ToDictionary(id => id, id => LoadPictureAt(Path.Combine(folder, "portraits", $"{id}.png"), PortraitSize))));
-        _lines = new NarrationLines(_timeline, _data.Box, others[_data.Box.Picture].Width, LabelText.FontFor(string.Concat(_timeline.Lines)));
+        _lines = new NarrationLines(_timeline, _data.Box, others[_data.Box.Picture].Width, LabelText.FontFor(string.Concat(_timeline.Lines), DialogueSide.FontSize));
         AddChild(_lines);
     }
 

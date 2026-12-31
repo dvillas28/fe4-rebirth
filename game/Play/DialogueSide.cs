@@ -16,6 +16,9 @@ public partial class DialogueSide : Control
     private const float EdgeRoom = 4;
 
     private const float LineHeight = 40;
+
+    // Those of the original are taller, and take the lines a little closer to the edges.
+    private const float OriginalLineHeight = 45;
     private const int TicksToOpen = 8;
 
     // The original's faces come in 16 steps and go in 8.
@@ -59,12 +62,13 @@ public partial class DialogueSide : Control
         // One that is there from the start does not have to open.
         _opened = box.IsOpen ? TicksToOpen : 0;
         MouseFilter = MouseFilterEnum.Ignore;
-        _text = new TextLines(box, font)
+        var lineHeight = LabelText.IsOriginal(font) ? OriginalLineHeight : LineHeight;
+        _text = new TextLines(box, font, lineHeight)
         {
             ClipContents = true,
             MouseFilter = MouseFilterEnum.Ignore,
-            TextureFilter = TextureFilterEnum.Linear,
-            Size = new Vector2(TextWidth + 2 * EdgeRoom, LineHeight * DialogueBox.LineCount),
+            TextureFilter = LabelText.FilterFor(font),
+            Size = new Vector2(TextWidth + 2 * EdgeRoom, lineHeight * DialogueBox.LineCount),
             Position = (isOverMap, isLeft) switch
             {
                 (true, true) => new Vector2(248, 68),
@@ -73,7 +77,8 @@ public partial class DialogueSide : Control
                 (false, false) => new Vector2(60, 590),
             },
         };
-        _text.Position -= new Vector2(EdgeRoom, 0);
+        // In the same middle.
+        _text.Position -= new Vector2(EdgeRoom, (lineHeight - LineHeight) * DialogueBox.LineCount / 2);
         AddChild(_text);
     }
 
@@ -209,22 +214,23 @@ public partial class DialogueSide : Control
     {
         private readonly DialogueBox _box = null!;
         private readonly Font _font = null!;
+        private readonly float _lineHeight;
 
         private TextLines()
         {
         }
 
-        public TextLines(DialogueBox box, Font font) => (_box, _font) = (box, font);
+        public TextLines(DialogueBox box, Font font, float lineHeight) => (_box, _font, _lineHeight) = (box, font, lineHeight);
 
         public override void _Draw()
         {
-            var y = -_box.Scrolled * LineHeight / DialogueBox.LineHeight;
+            var y = -_box.Scrolled * _lineHeight / DialogueBox.LineHeight;
             var letters = new TextLetters(
                 _font, FontSize, GetThemeColor("font_color", nameof(Label)), GetThemeColor("font_outline_color", nameof(Label)), GetThemeConstant("outline_size", nameof(Label)));
             foreach (var line in _box.Lines)
             {
-                letters.Draw(this, line, new Vector2(EdgeRoom, y + letters.BaselineIn(LineHeight)));
-                y += LineHeight;
+                letters.Draw(this, line, new Vector2(EdgeRoom, y + letters.BaselineIn(_lineHeight)));
+                y += _lineHeight;
             }
         }
     }

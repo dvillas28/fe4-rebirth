@@ -587,7 +587,12 @@ public partial class UnitSheetScreen : GameWindow
 
     private static void Put(PixelPanel row, Control content)
     {
-        content.TextureFilter = TextureFilterEnum.Linear;
+        // A text already says it by itself.
+        if (content is not Label)
+        {
+            content.TextureFilter = TextureFilterEnum.Linear;
+        }
+
         row.AddChild(content);
     }
 

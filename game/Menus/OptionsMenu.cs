@@ -16,7 +16,7 @@ public static class OptionsMenu
     /// go to the one before or after. Each change is applied and saved at once.
     /// </summary>
     /// <param name="selected">The option marked at first.</param>
-    /// <param name="style">What changes at once with the color of the letters.</param>
+    /// <param name="style">What changes at once with the letters and their color.</param>
     /// <param name="reopen">Shows the menu again with the option at this place marked, because its texts have changed.</param>
     /// <param name="visibleRows">See <see cref="ChoiceMenu"/>.</param>
     /// <param name="scrolled">See <see cref="ChoiceMenu"/>.</param>
@@ -35,6 +35,11 @@ public static class OptionsMenu
         Add("Talk markers", settings.ShowsTalks ? "On" : "Off", _ => settings.ShowsTalks = !settings.ShowsTalks);
         Add("Terrain window", settings.ShowsTerrain ? "On" : "Off", _ => settings.ShowsTerrain = !settings.ShowsTerrain);
         Add("Text speed", settings.TextSpeed.ToString(), step => settings.TextSpeed = Next(settings.TextSpeed, step));
+        Add("Font", settings.Font.ToString(), step =>
+        {
+            settings.Font = Next(settings.Font, step);
+            style?.UseFont(settings.Font);
+        });
         Add("Text color", settings.Letters.ToString(), step =>
         {
             settings.Letters = Next(settings.Letters, step);

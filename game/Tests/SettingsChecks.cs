@@ -17,12 +17,13 @@ public partial class InputCheck
         int effects = 100,
         string display = "Window",
         string letters = "White",
+        string font = "Modern",
         string autoEnd = "Off",
         string danger = "Off",
         string talks = "Off",
         string terrain = "On",
         string hint = " ") =>
-        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Terrain window|‹|{terrain}|›|Text speed|‹|{speed}|›|Text color|‹|{letters}|›"
+        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Terrain window|‹|{terrain}|›|Text speed|‹|{speed}|›|Font|‹|{font}|›|Text color|‹|{letters}|›"
         + $"|Music|‹|{music}%|›|Sound effects|‹|{effects}%|›|Display|‹|{display}|›|{hint}";
 
     private static Color LetterColorIn(Node window) => LabelsIn(window).First().GetThemeColor("font_color");

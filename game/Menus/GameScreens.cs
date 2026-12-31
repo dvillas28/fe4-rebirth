@@ -52,8 +52,23 @@ public partial class GameScreens : Node
         Sound.Open(dataFolder);
         Style = new WindowStyle(dataFolder);
         Style.UseLetters(settings.Letters);
+        FitLetters();
+        GetViewport().SizeChanged += FitLetters;
+        Style.UseFont(settings.Font);
         ShowTitle(isFirst: true);
     }
+
+    /// <summary>What is written after this has other letters again.</summary>
+    public override void _ExitTree()
+    {
+        if (Style is not null)
+        {
+            GetViewport().SizeChanged -= FitLetters;
+            LabelText.Use(null);
+        }
+    }
+
+    private void FitLetters() => Style!.FitLetters(GetViewport().GetFinalTransform().Scale.X);
 
     /// <param name="isFirst">Whether the game has just opened. After a battle, the menu is there at once.</param>
     private void ShowTitle(bool isFirst)

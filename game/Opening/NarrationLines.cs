@@ -1,4 +1,5 @@
 using Fe4.Core.Data;
+using Fe4.Game.Play;
 using Fe4.Game.Style;
 using Godot;
 
@@ -43,7 +44,7 @@ public partial class NarrationLines : Control
         _texts = [.. narration.Lines.Distinct()];
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Ignore;
-        TextureFilter = TextureFilterEnum.Linear;
+        TextureFilter = LabelText.FilterFor(font);
     }
 
     internal Font Font { get; } = null!;
@@ -87,12 +88,32 @@ public partial class NarrationLines : Control
         }
 
         var letters = Letters;
+        if (LabelText.IsOriginal(Font))
+        {
+            DrawOriginal(letters, text);
+            return;
+        }
+
         for (var i = 0; i < NarrationText.LineCount; i++)
         {
             var y = (i * _box.LineHeight - text.Scrolled) * _unit + letters.BaselineIn(_box.LineHeight * _unit);
             // On a whole pixel of the screen, so that they are sharp.
             letters.Draw(this, text.Lines[i], new Vector2(EdgeSize * _unit, Mathf.Round(y * _scale / _unit) * _unit / _scale));
         }
+    }
+
+    /// <summary>On the pixels of the box and in the lines of the original, where its letters always fit.</summary>
+    private void DrawOriginal(TextLetters letters, NarrationText text)
+    {
+        // The box can have smaller pixels than the rest of the interface, for which the letters are made.
+        var pixel = PixelGrid.UnitOf(this);
+        DrawSetTransform(Vector2.Zero, 0, Vector2.One * (_unit / pixel));
+        for (var i = 0; i < NarrationText.LineCount; i++)
+        {
+            letters.Draw(this, text.Lines[i], new Vector2(EdgeSize, i * _box.LineHeight - text.Scrolled + OriginalFont.Baseline) * pixel);
+        }
+
+        DrawSetTransform(Vector2.Zero);
     }
 
     /// <summary>The same for all the texts, so that it does not change from one to the next. The original's letters are narrower.</summary>

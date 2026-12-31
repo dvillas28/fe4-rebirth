@@ -570,7 +570,6 @@ public partial class TownScreen : GameWindow
                 TextureFilter = TextureFilterEnum.Nearest,
             };
             var label = Text(text, WindowStyle.SmallText);
-            label.TextureFilter = TextureFilterEnum.Linear;
             answer.AddChild(label);
             answer.GuiInput += input =>
             {

@@ -37,6 +37,15 @@ public enum LetterColor
     Black,
 }
 
+/// <summary>With which letters the game writes.</summary>
+public enum TextFont
+{
+    /// <summary>The game's own.</summary>
+    Modern,
+
+    Original,
+}
+
 /// <summary>What the player chose in the options. Whatever the original does not have starts off.</summary>
 public sealed class GameSettings
 {
@@ -54,6 +63,7 @@ public sealed class GameSettings
     private const string TextSection = "text";
     private const string SpeedKey = "speed";
     private const string LettersKey = "color";
+    private const string FontKey = "font";
     private const string SoundSection = "sound";
     private const string MusicKey = "music";
     private const string EffectsKey = "effects";
@@ -93,6 +103,9 @@ public sealed class GameSettings
 
     public LetterColor Letters { get; set; } = LetterColor.White;
 
+    /// <summary>The history of Jugdral and the card of the chapter always have those of the original.</summary>
+    public TextFont Font { get; set; } = TextFont.Modern;
+
     /// <summary>From 0 to <see cref="FullVolume"/>.</summary>
     public int MusicVolume { get; set; } = FullVolume;
 
@@ -123,6 +136,7 @@ public sealed class GameSettings
         settings.CastleView = ChoiceIn(file, CastleSection, ViewKey, settings.CastleView);
         settings.TextSpeed = ChoiceIn(file, TextSection, SpeedKey, settings.TextSpeed);
         settings.Letters = ChoiceIn(file, TextSection, LettersKey, settings.Letters);
+        settings.Font = ChoiceIn(file, TextSection, FontKey, settings.Font);
         settings.ShowsOutcome = IsOn(file, Section, OutcomeKey);
         settings.EndsTurnAlone = IsOn(file, TurnSection, AutoEndKey);
         settings.ShowsDanger = IsOn(file, MapSection, DangerKey);
@@ -191,6 +205,7 @@ public sealed class GameSettings
         file.SetValue(MapSection, TerrainKey, ShowsTerrain);
         file.SetValue(TextSection, SpeedKey, TextSpeed.ToString());
         file.SetValue(TextSection, LettersKey, Letters.ToString());
+        file.SetValue(TextSection, FontKey, Font.ToString());
         file.SetValue(SoundSection, MusicKey, MusicVolume);
         file.SetValue(SoundSection, EffectsKey, EffectsVolume);
         file.SetValue(DisplaySection, FullScreenKey, IsFullScreen);

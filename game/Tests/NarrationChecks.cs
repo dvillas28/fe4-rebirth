@@ -142,7 +142,7 @@ public partial class InputCheck
                 // The usual ones have three units in each pixel of the original.
                 var asInConversations = (int)(DialogueSide.FontSize * unit / PixelGrid.PixelSize + 0.01f);
                 Check(
-                    letters.Size == asInConversations || (letters.Size < asInConversations && texts.Any(text => WidthOf(text, letters.Size + 1) > lines.Room * unit)),
+                    LabelText.IsOriginal(letters.Font) || letters.Size == asInConversations || (letters.Size < asInConversations && texts.Any(text => WidthOf(text, letters.Size + 1) > lines.Room * unit)),
                     $"The letters measure {letters.Size} in {size}, and there is room for {asInConversations}");
 
                 // Of the same narration, but without waiting for the screen.
@@ -163,7 +163,9 @@ public partial class InputCheck
                 Check(waits > 40, $"The narration only waits {waits} times");
                 narration.Free();
 
-                float WidthOf(string text, int letterSize) => letters.Font.GetStringSize(text, fontSize: letterSize).X;
+                // Those of the original are drawn with the pixels of the box.
+                float WidthOf(string text, int letterSize) => letters.Font.GetStringSize(text, fontSize: letterSize).X
+                    * (LabelText.IsOriginal(letters.Font) ? unit / PixelGrid.UnitOf(narration) : 1);
             }
         }
     }

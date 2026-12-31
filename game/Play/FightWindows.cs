@@ -53,7 +53,7 @@ public partial class HpWindow : GameWindow
     public void Set(int hp)
     {
         _gauge.Value = hp;
-        _numbers.Text = $"{hp}/{_maxHp}";
+        _numbers.SetGameText($"{hp}/{_maxHp}");
     }
 
     protected override void FitPixels(float pixel)
@@ -153,8 +153,8 @@ public partial class LevelWindow : GameWindow
     public void ShowGain(int index)
     {
         var (value, gain, newValue, points) = _gains[index];
-        value.Text = $"{newValue}";
-        gain.Text = $"+{points}";
+        value.SetGameText($"{newValue}");
+        gain.SetGameText($"+{points}");
         value.ThemeTypeVariation = gain.ThemeTypeVariation = WindowStyle.Gain;
     }
 }

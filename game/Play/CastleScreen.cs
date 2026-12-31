@@ -360,7 +360,6 @@ public partial class CastleScreen : GameWindow
                 TextureFilter = TextureFilterEnum.Nearest,
             };
             var text = Text(commands[i].Text, WindowStyle.LargeText);
-            text.TextureFilter = TextureFilterEnum.Linear;
             text.Modulate = commands[i].IsEnabled ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow);
             button.AddChild(text);
             button.GuiInput += input =>

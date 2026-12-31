@@ -1,5 +1,6 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
+using Fe4.Game.Play;
 using Fe4.Game.Style;
 using Godot;
 
@@ -52,7 +53,7 @@ public partial class TitleStage : Control
     private static readonly Vector2I ScreenSize = new(ScreenData.Width, ScreenData.Height);
     private static readonly Vector2I CopyrightSize = new(104, 8);
 
-    private readonly Label _prompt = new() { Text = "Press any button", HorizontalAlignment = HorizontalAlignment.Center, Visible = false };
+    private readonly Label _prompt = new() { HorizontalAlignment = HorizontalAlignment.Center, Visible = false };
     private readonly TitleEmblem _emblem = new();
 
     // Only C# has them. See _ExitTree.
@@ -75,7 +76,7 @@ public partial class TitleStage : Control
         TextureFilter = TextureFilterEnum.Nearest;
         AddChild(_emblem);
         _prompt.AddThemeFontSizeOverride("font_size", WindowStyle.TitleText);
-        _prompt.TextureFilter = TextureFilterEnum.Linear;
+        _prompt.SetGameText("Press any button");
         AddChild(_prompt);
     }
 

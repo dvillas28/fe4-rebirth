@@ -2615,7 +2615,17 @@ public partial class InputCheck : Node
 
     private string ForecastText => TextOf<ForecastWindow>();
 
-    private static void DeleteSettings() => File.Delete(ProjectSettings.GlobalizePath(SettingsFile));
+    private void DeleteSettings()
+    {
+        File.Delete(ProjectSettings.GlobalizePath(SettingsFile));
+        // See WithOriginalLetters.
+        if (_font != TextFont.Modern)
+        {
+            var settings = GameSettings.Load();
+            settings.Font = _font;
+            settings.Save();
+        }
+    }
 
     /// <summary>Opens the whole game again, because what surrounds the map could keep the input from it.</summary>
     private async Task OpenGame()

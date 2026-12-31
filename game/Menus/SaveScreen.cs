@@ -239,7 +239,6 @@ public partial class SaveScreen : GameWindow
         var frame = Frame(WindowStyle.SaveTitle);
         var title = Text($"{_purpose} game", WindowStyle.TitleText);
         title.HorizontalAlignment = HorizontalAlignment.Center;
-        title.TextureFilter = TextureFilterEnum.Linear;
         frame.AddChild(title);
         line.AddChild(frame);
         var back = StyledButton("Back", Leave);
@@ -358,7 +357,6 @@ public partial class SaveScreen : GameWindow
             var button = Frame(answer == isYes ? WindowStyle.MarkedRow : WindowStyle.Row);
             button.CustomMinimumSize = new Vector2(AnswerWidth, 0);
             var label = Text(text, WindowStyle.LargeText);
-            label.TextureFilter = TextureFilterEnum.Linear;
             button.AddChild(label);
             button.GuiInput += input =>
             {

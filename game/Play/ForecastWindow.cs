@@ -201,7 +201,7 @@ public partial class ForecastWindow : Control
             {
                 var label = Panel.Title(value);
                 label.HorizontalAlignment = HorizontalAlignment.Right;
-                label.CustomMinimumSize = LabelText.FontFor(widest).GetStringSize(widest, fontSize: WindowStyle.LargeText) with { Y = 0 };
+                label.CustomMinimumSize = LabelText.FontFor(widest, WindowStyle.LargeText).GetStringSize(widest, fontSize: WindowStyle.LargeText) with { Y = 0 };
                 table.AddChild(label);
             }
         }

@@ -40,7 +40,7 @@ public partial class InputCheck
         {
             foreach (var cues in new[] { conversation.Japanese, conversation.English! })
             {
-                var font = LabelText.FontFor(string.Concat(cues.OfType<DialogueText>().Select(text => text.Text)));
+                var font = LabelText.FontFor(string.Concat(cues.OfType<DialogueText>().Select(text => text.Text)), DialogueSide.FontSize);
                 foreach (var isHurried in new[] { false, true })
                 {
                     var pages = PagesOf(new DialogueScript(cues, 3), isHurried);
