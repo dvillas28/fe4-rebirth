@@ -37,7 +37,7 @@ The game shows them in *Controls*, on the title screen and in the map menu. To o
 
 The buttons are those of an Xbox controller.
 
-As in the original, those notices get one second shorter, only once, and those of a fight (an item, stolen gold or a broken weapon) cannot be shortened.
+As in the original, those notices get one second shorter, only once, and those of a fight (an item, stolen gold, or a weapon or staff that breaks) cannot be shortened.
 
 There are two ways to attack, both always available:
 

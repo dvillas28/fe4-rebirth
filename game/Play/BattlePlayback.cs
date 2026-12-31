@@ -130,6 +130,7 @@ public partial class BattlePlayback : Node
         // By thief: all that each one takes in the fight is told at once.
         Dictionary<int, (string Name, int Amount)> stolenGold = [];
         var isLeaving = false;
+        _isMusicLowered = false;
         for (var i = 0; i < events.Count; i++)
         {
             var happened = events[i];
@@ -918,11 +919,20 @@ public partial class BattlePlayback : Node
     private async Task ShowLevel(LevelGained level, BattleState after)
     {
         var unit = after.Unit(level.UnitId);
-        Audio?.Jingle("level-up");
-        _isMusicLowered = true;
         var window = new LevelWindow(Names.Of(unit), level.Level, _session.StatsOf(unit, level.Gains));
         _map.Interface.AddChild(window);
         _isHurried = false;
+        if (LowersMusic())
+        {
+            await Wait(LowerMusicTime);
+        }
+
+        // Whoever hurried that wait sees how it ends, and a sound that began now would be left over.
+        if (!IsCut)
+        {
+            Audio?.Jingle("level-up");
+        }
+
         for (var i = 0; i < window.Gains; i++)
         {
             if (!IsCut)
@@ -982,10 +992,8 @@ public partial class BattlePlayback : Node
     {
         var window = AddMessage(text, WindowLook.FightNotice);
         _isInNotice = true;
-        if (!_isMusicLowered)
+        if (LowersMusic())
         {
-            _isMusicLowered = true;
-            Audio?.LowerForJingle();
             await WaitAll(LowerMusicTime);
         }
 
@@ -1002,6 +1010,19 @@ public partial class BattlePlayback : Node
                 passed += await NextFrame();
             }
         }
+    }
+
+    /// <summary>Lowers the music for what a fight leaves, only once in each. Returns whether it did, because the original then waits.</summary>
+    private bool LowersMusic()
+    {
+        if (_isMusicLowered)
+        {
+            return false;
+        }
+
+        _isMusicLowered = true;
+        Audio?.LowerForJingle();
+        return true;
     }
 
     private MessageWindow AddMessage(string text, Allegiance? side) => AddMessage(text, WindowLook.Menu, side);
