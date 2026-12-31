@@ -21,13 +21,13 @@ La parte `conversation-log` prueba con mouse, teclado y control: abrirla a mitad
 
 - 1500 cuadros de un evento son iguales al abrir la lista 41 veces o ninguna. La lista se cierra por turnos con H, Esc, Retroceso, X, Y, B, clic derecho, *Back* y *Log*.
 - Lo que se apuró justo antes de abrirla espera a que se cierre, también en el combate del primer turno enemigo.
-- La música, las letras, los pasos y un efecto se detienen y siguen desde el mismo punto.
+- La música y un efecto se detienen y siguen desde el mismo punto. Las letras y los pasos se detienen, pero una letra dura menos que la precisión de la medida, así que no se compara su punto.
 - Las 36 conversaciones del prólogo, en los dos idiomas, aparecen letra por letra junto con su caja, y completas al final. Los dos encuentros en casa cuentan como una cada uno, y los dos nombres de castillos no son conversaciones.
 - El juego se cierra bien con la lista abierta.
 
 Las pruebas encontraron tres problemas, ya corregidos:
 
-- En japonés y con la letra moderna, el evento más largo tardaba 1,5 s en abrirse, porque Godot buscaba cada letra en las fuentes del sistema. Las 151 intervenciones del prólogo en ese idioma, todas en una lista, pasaron de unos 7,5 s a 0,07 s.
+- En japonés y con la letra moderna, el evento más largo tardaba 1,5 s en abrirse, porque Godot buscaba cada letra en las fuentes del sistema. Las 149 intervenciones del prólogo en ese idioma y los dos nombres de castillos, todo en una lista, pasaron de unos 7,5 s a 0,07 s.
 - *Back* quedaba encima de *Skip event*, y un doble clic habría saltado el evento. La ventana ya no pasa sobre los botones.
 - La fila nueva hacía que *Options* se desplazara en el mapa.
 

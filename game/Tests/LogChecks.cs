@@ -81,12 +81,14 @@ public partial class InputCheck
 
                     var said = TextOf(script.Said.SelectMany(turn => turn.Lines));
                     Check(all.StartsWith(said, StringComparison.Ordinal), $"{name} does not say it in order: {said}");
-                    if (said != before)
+                    // The script tells when it writes a letter in a box, and the log has to have it in the same frame.
+                    Check(isHurried || said != before == script.IsLetterHeard, $"{name} has \"{said}\", but a letter {(script.IsLetterHeard ? "was" : "was not")} written");
+                    if (said != before || script.IsWaiting)
                     {
                         // It ends where the box of who speaks ends, neither before nor after, and gets there letter by letter.
                         var written = TextOf([script.Active.Lines.Last(line => !string.IsNullOrWhiteSpace(line))]);
                         Check(TextOf([script.Said[^1].Lines.Last()]) == written, $"{name} ends in {script.Said[^1].Lines.Last()}, and its box in {written}");
-                        Check(isHurried || said.Length == before.Length + 1, $"{name} says more than one letter at once: {said}");
+                        Check(isHurried || said.Length <= before.Length + 1, $"{name} says more than one letter at once: {said}");
                     }
 
                     before = said;
@@ -394,6 +396,8 @@ public partial class InputCheck
 
         await CheckSilence("a walk", () => Screens.Sound.IsWalking);
         Screens.Sound.Play("edain-event");
+        // So that it would be known if it started again.
+        await RealTime(450);
         await CheckSilence("an effect", () => Screens.Sound.IsHeard("edain-event"));
         Engine.TimeScale = scale;
         Scene.SkipEvent();
@@ -416,10 +420,11 @@ public partial class InputCheck
             await RealTime(1000);
             Check(voices.All(voice => !voice.Playing), $"The sounds go on under {what}");
             GetViewport().PushInput(new InputEventAction { Action = "conversation_log", Pressed = true });
-            // At once, and only what was already in the mixer has gone.
+            // At once, and only what was already in the mixer has gone. That can be all of a letter, so they are not compared.
             var after = PlacesOf(voices);
             Check(
-                voices.All(voice => voice.Playing) && after.Zip(places).All(pair => Math.Abs(pair.First - pair.Second) < 0.3f),
+                Enumerable.Range(0, voices.Length).Where(i => voices[i].Stream.GetLength() > 0.3)
+                    .All(i => voices[i].Playing && Math.Abs(after[i] - places[i]) < 0.3f),
                 $"With {what}, the sounds were at {string.Join(' ', places)}, and are at {string.Join(' ', after)}");
             CheckSounds(began, "menu-open cancel");
             Screens.Sound.Began -= began.Add;
@@ -427,6 +432,8 @@ public partial class InputCheck
             var place = music.GetPlaybackPosition();
             await RealTime(400);
             Check(music.Playing && music.GetPlaybackPosition() > place + 0.1f, $"The music stays at {place} after {what}");
+            // A short one may have ended.
+            Check(voices.Zip(after).All(pair => !pair.First.Playing || pair.First.GetPlaybackPosition() != pair.Second), $"A sound stays stopped after {what}");
         }
 
         static float[] PlacesOf(AudioStreamPlayer[] voices) => [.. voices.Select(voice => voice.GetPlaybackPosition())];
