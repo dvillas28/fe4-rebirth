@@ -500,7 +500,15 @@ public partial class BattleControl : Node
         if (_settings.EndsTurnAlone && _hasGivenOrder && !_keepsTurn
             && State.Outcome == BattleOutcome.Undecided && !TurnEnd.IsAnyoneLeft(State))
         {
-            OpenEndTurnNotice();
+            if (_settings.EndDelay == 0)
+            {
+                EndTurn();
+            }
+            else
+            {
+                OpenEndTurnNotice();
+            }
+
             return;
         }
 
@@ -510,7 +518,7 @@ public partial class BattleControl : Node
     /// <summary>Tells that the turn is about to end. If the player cancels that, only the menu ends it.</summary>
     private void OpenEndTurnNotice()
     {
-        _endTurnNotice = new EndTurnNotice(KeepTurn);
+        _endTurnNotice = new EndTurnNotice(_settings.EndDelay, KeepTurn);
         _map.Interface.AddChild(_endTurnNotice);
         Enter(BattleStep.EndingTurn, KeepTurn);
     }

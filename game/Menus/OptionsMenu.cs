@@ -30,7 +30,12 @@ public static class OptionsMenu
         Add("Damage and HP left", settings.ShowsOutcome ? "On" : "Off", _ => settings.ShowsOutcome = !settings.ShowsOutcome);
         Add("Castle", settings.CastleView == CastleView.Full ? "Full screen" : "Over the map",
             step => settings.CastleView = Next(settings.CastleView, step));
-        Add("Auto end turn", settings.EndsTurnAlone ? "On" : "Off", _ => settings.EndsTurnAlone = !settings.EndsTurnAlone);
+        Add("Auto end turn", settings switch
+        {
+            { EndsTurnAlone: false } => "Off",
+            { EndDelay: 0 } => "At once",
+            _ => $"After {settings.EndDelay} s",
+        }, step => ChangeEndOfTurn(settings, step));
         Add("Danger zone", settings.ShowsDanger ? "On" : "Off", _ => settings.ShowsDanger = !settings.ShowsDanger, hint: DangerHint);
         Add("Talk markers", settings.ShowsTalks ? "On" : "Off", _ => settings.ShowsTalks = !settings.ShowsTalks);
         Add("Terrain window", settings.ShowsTerrain ? "On" : "Off", _ => settings.ShowsTerrain = !settings.ShowsTerrain);
@@ -77,6 +82,18 @@ public static class OptionsMenu
                 settings.Save();
                 reopen(place);
             }
+        }
+    }
+
+    /// <summary>Goes through never, at once, and after each number of seconds.</summary>
+    private static void ChangeEndOfTurn(GameSettings settings, int step)
+    {
+        const int values = GameSettings.LongestEndDelay + 2;
+        var value = ((settings.EndsTurnAlone ? settings.EndDelay + 1 : 0) + step + values) % values;
+        settings.EndsTurnAlone = value > 0;
+        if (settings.EndsTurnAlone)
+        {
+            settings.EndDelay = value - 1;
         }
     }
 
