@@ -31,6 +31,9 @@ public partial class MapScreen : Node
 
     public TerrainPanel Terrain => GetNode<TerrainPanel>("Interface/TerrainPanel");
 
+    /// <summary>What each button does now, if the player wants to see it.</summary>
+    public ControlStrip Strip => GetNode<ControlStrip>("Interface/Strip");
+
     public CanvasLayer Interface => GetNode<CanvasLayer>("Interface");
 
     public BattleControl Battle => GetNode<BattleControl>("Battle");
@@ -84,6 +87,7 @@ public partial class MapScreen : Node
             View.ShowBanner(place, session.State);
         }
 
+        Camera.Taken = () => Strip.PixelHeight;
         Camera.Start(View, map.Width, map.Height);
         GetNode<MapBars>("View/Bars").Start(map.Width, map.Height);
         Units.Show(session.State, sprites, spriteFolder);
@@ -96,6 +100,7 @@ public partial class MapScreen : Node
         Terrain.Start(session, settings, Cursor, Camera);
         GD.Print($"Map {name}: {map.Width}x{map.Height} tiles, {session.State.AllUnits.Count()} units, turn {session.State.Turn}.");
         Battle.Start(this, session, settings, dataFolder);
+        Strip.Start(this, settings);
         if (isWaiting)
         {
             ProcessMode = ProcessModeEnum.Disabled;

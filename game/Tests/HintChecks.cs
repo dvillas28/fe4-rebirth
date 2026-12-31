@@ -9,6 +9,81 @@ namespace Fe4.Game.Tests;
 /// <summary>What the game says that each button does.</summary>
 public partial class InputCheck
 {
+    // Whether the checks run with the controls on the screen.
+    private bool _hasControls;
+    private bool _hasSeenStrip;
+
+    /// <summary>What there is of the screen for the windows, as they should know it.</summary>
+    private Rect2 ScreenNow
+    {
+        get
+        {
+            var screen = GetViewport().GetVisibleRect();
+            if (!IsInstanceValid(_map) || !_map.IsInsideTree() || !_map.Strip.Visible)
+            {
+                return screen;
+            }
+
+            CheckStripFits();
+            return screen.GrowSide(Side.Bottom, -_map.Strip.Height);
+        }
+    }
+
+    /// <summary>All that it says is seen whole, from side to side.</summary>
+    private void CheckStripFits()
+    {
+        var place = _map.Strip.GetGlobalRect();
+        var content = _map.Strip.Content;
+        var where = $"{string.Join("|", _map.Strip.Texts)} in {GetWindow().Size}";
+        Check(!content.HasArea() || place.Grow(0.5f).Encloses(content.Grow(-0.01f)), $"The controls take {content} of {place} with {where}");
+        Check(Math.Abs(place.End.Y - GetViewport().GetVisibleRect().End.Y) < 0.01, $"The controls end at {place.End.Y} with {where}");
+        foreach (var label in LabelsIn(_map.Strip))
+        {
+            Check(label.Size.X >= label.GetMinimumSize().X && place.Grow(0.5f).Encloses(label.GetGlobalRect()), $"\"{label.Text}\" of the controls takes {label.GetGlobalRect()} of {place} with {where}");
+        }
+    }
+
+    /// <summary>The window of the controls also fits above the strip.</summary>
+    private async Task CheckControlsOverMap()
+    {
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("Controls");
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            for (var page = 0; page < ControlsScreen.Pages.Length; page++)
+            {
+                Controls.Jump(1);
+                await Frames(3);
+                CheckStyled(Controls, $"page {page} of the controls over the map, {size}");
+            }
+        }
+    }
+
+    /// <summary>Runs the checks of other parts with the controls on the screen, which leaves less for all the rest.</summary>
+    private async Task WithControls(params Func<Task>[] checks)
+    {
+        _hasControls = true;
+        DeleteSettings();
+        try
+        {
+            foreach (var check in checks)
+            {
+                _hasSeenStrip = false;
+                await Run(check, check.Method.Name);
+                Check(_hasSeenStrip, $"{check.Method.Name} did not have the controls on the screen");
+            }
+        }
+        finally
+        {
+            _hasControls = false;
+            DeleteSettings();
+        }
+    }
+
     private static readonly Vector2I EmptyTile = new(56, 15);
 
     /// <summary>The ways to get to each thing that the game can expect from the player, with what the hints have to say there.</summary>
@@ -65,7 +140,7 @@ public partial class InputCheck
         {
             await keys.OpenMapMenu();
             await keys.ChooseOption("Options");
-        }, "Enter Change|Esc Back|Left, right Other value|F Danger zone"),
+        }, "Enter Next value|Esc Back|Left, right Change value|F Danger zone"),
         new("the forecast of the modern way", async keys =>
         {
             await keys.Choose(Sigurd);
@@ -130,6 +205,7 @@ public partial class InputCheck
     private async Task CheckHints(InputDevice device)
     {
         UseDangerZone(true);
+        UseControls(true);
         foreach (var moment in Moments)
         {
             await OpenGame();
@@ -178,6 +254,23 @@ public partial class InputCheck
                 if (device == InputDevice.Mouse && _map.Battle.Step is BattleStep.Free or BattleStep.Moving or BattleStep.Looking)
                 {
                     await MoveMouse(ScreenPosition(_map.Cursor.Tile), Vector2.One);
+                }
+
+                // Something that does nothing, to tell the game with what the player is now.
+                if (device == InputDevice.Gamepad)
+                {
+                    await Send(new InputEventJoypadButton { ButtonIndex = JoyButton.Guide }, true);
+                    await Send(new InputEventJoypadButton { ButtonIndex = JoyButton.Guide }, false);
+                }
+
+                if (Screens.Device.Current == device)
+                {
+                    Check(StripText == TextOf(_map.Battle.HintsFor(device), device), $"With {moment.Name}, the screen says {StripText}");
+                    CheckStripFits();
+                }
+                else
+                {
+                    Check(device == InputDevice.Mouse && _map.Battle.Step is not (BattleStep.Free or BattleStep.Moving or BattleStep.Looking));
                 }
 
                 return _map.Battle.HintsFor(device).Count;

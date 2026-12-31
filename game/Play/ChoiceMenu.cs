@@ -1,3 +1,4 @@
+using Fe4.Game.Menus;
 using Fe4.Game.Style;
 using Godot;
 
@@ -26,7 +27,7 @@ public sealed record Choice(
 }
 
 /// <summary>A list to choose from, with the buttons or the mouse.</summary>
-public partial class ChoiceMenu : GameWindow
+public partial class ChoiceMenu : GameWindow, IHinted
 {
     /// <summary>How many rows fit in the lowest screen, with room for the reason.</summary>
     public const int MostRows = 13;
@@ -129,17 +130,17 @@ public partial class ChoiceMenu : GameWindow
     /// <summary>Whether the marked one is a unit, and not something to do.</summary>
     public bool IsOfUnits => _choices[Selected].OpenSheet is not null;
 
-    /// <summary>Whether <see cref="Choose"/> does something with the marked one.</summary>
-    public bool CanChoose => _choices[Selected].IsEnabled;
+    private bool CanChoose => _choices[Selected].IsEnabled;
 
-    /// <summary>Whether <see cref="Change"/> does something with the marked one.</summary>
-    public bool CanChange => _choices[Selected] is { IsEnabled: true, Change: not null };
+    private bool CanChange => _choices[Selected] is { IsEnabled: true, Change: not null };
 
-    /// <summary>Whether any of them is something to change.</summary>
-    public bool HasChanges => _choices.Any(choice => choice.Change is not null);
-
-    /// <summary>Whether any of them is a unit.</summary>
-    public bool HasUnits => _choices.Any(choice => choice.OpenSheet is not null);
+    public IReadOnlyList<ControlHint> Hints =>
+    [
+        new(ControlsScreen.ChooseInMenu, CanChange ? "Next value" : "Choose", CanChoose),
+        new(ControlsScreen.GoBack, "Back"),
+        .. _choices.Any(choice => choice.Change is not null) ? [new ControlHint(ControlsScreen.ChangeOption, "Change value", CanChange)] : Array.Empty<ControlHint>(),
+        .. _choices.Any(choice => choice.OpenSheet is not null) ? [new ControlHint(ControlsScreen.SeeUnitInCastle, "See unit", IsOfUnits)] : Array.Empty<ControlHint>(),
+    ];
 
     /// <summary>How far down the list is, or 0 if all of it is seen.</summary>
     public int Scrolled => _scroll?.ScrollVertical ?? 0;

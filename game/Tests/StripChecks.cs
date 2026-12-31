@@ -1,0 +1,172 @@
+using Fe4.Core.Battle;
+using Fe4.Core.Data;
+using Fe4.Game.Map;
+using Fe4.Game.Menus;
+using Fe4.Game.Play;
+using Godot;
+
+namespace Fe4.Game.Tests;
+
+/// <summary>The controls at the bottom of the screen.</summary>
+public partial class InputCheck
+{
+    private string StripText => string.Join("|", _map.Strip.Texts.Select(hint => $"{hint.Button} {hint.Text}"));
+
+    private static void UseControls(bool isOn)
+    {
+        var settings = GameSettings.Load();
+        settings.ShowsControls = isOn;
+        settings.Save();
+    }
+
+    /// <summary>What the map shows: where it starts, how much of it, and how close.</summary>
+    private (double, double, double, double, int) Shown => (Frame.Left, Frame.Top, Frame.Width, Frame.Height, Frame.Zoom);
+
+    /// <summary>It is off until the player turns it on, and off again it leaves everything as it was.</summary>
+    private async Task CheckStripOption(Device device)
+    {
+        DeleteSettings();
+        await OpenGame();
+        await PointAt(device, EmptyTile);
+        var before = Shown;
+        Check(!GameSettings.Load().ShowsControls && !_map.Strip.Visible && _map.Strip.Height == 0);
+        await Toggle("On");
+        Check(GameSettings.Load().ShowsControls && _map.Strip.Visible);
+        // The one below, which could not get there otherwise.
+        Check(Math.Abs(Shown.Item2 - before.Item2) < 0.01 && Shown.Item4 < before.Item4, $"The map went from {before} to {Shown}");
+        Check(StripText == (device switch
+        {
+            Mouse => "Left click Menu",
+            Keyboard => "Enter Menu|M Menu|E Next unit",
+            _ => "A Menu|Start Menu|RB Next unit",
+        }), StripText);
+        await Toggle("Off");
+        Check(!GameSettings.Load().ShowsControls && !_map.Strip.Visible && Shown == before, $"The map went from {before} to {Shown}");
+
+        async Task Toggle(string value)
+        {
+            await device.OpenMapMenu();
+            await device.ChooseOption("Options");
+            await device.ChooseOption("On-screen controls");
+            Check(MenuText.Contains($"On-screen controls|‹|{value}|›"), MenuText);
+            CheckStyled(OpenedMenu, $"options with the controls {value}");
+            await device.Back();
+            await device.Back();
+            await Frames(2);
+        }
+    }
+
+    /// <summary>With the mouse on the strip, or a click there, nothing of what is behind is used.</summary>
+    private async Task CheckClicksOnStrip()
+    {
+        UseControls(true);
+        await OpenGame();
+        var mouse = new Mouse(this);
+        await mouse.Point(EmptyTile);
+        var place = new Vector2(500, ScreenNow.End.Y + 10);
+        await MoveMouse(place, Vector2.One);
+        var (_, last) = Frame.TileAt(0, (ScreenNow.End.Y - 1) * GetViewport().GetFinalTransform().Scale.Y);
+        Check(_map.Cursor.Tile.Y == last, $"The cursor is at {_map.Cursor.Tile}, and the last row that is seen is {last}");
+        Check(StripText == "", $"There is nothing under the mouse, and it says {StripText}");
+        foreach (var button in new[] { MouseButton.Left, MouseButton.Right })
+        {
+            await mouse.Click(place, button);
+            Check(_map.Battle.Step == BattleStep.Free, $"A click with {button} on the controls gets to the map");
+        }
+
+        // As out of the map, it leaves a menu.
+        await mouse.Point(EmptyTile);
+        await mouse.OpenMapMenu();
+        await mouse.Click(place, MouseButton.Left);
+        Check(_map.Battle.Step == BattleStep.Free);
+    }
+
+    /// <summary>The last rows of the map can be seen whole above it, and so can the windows of the map.</summary>
+    private async Task CheckMapAboveStrip()
+    {
+        UseControls(true);
+        await OpenGame();
+        var state = _map.Battle.State;
+        Restart(state.With(state.Unit(0) with { Position = new Tile(30, 31) }));
+        foreach (var size in StyleSizes)
+        {
+            GetWindow().Size = size;
+            await Frames(3);
+            foreach (var zoom in new[] { Frame.MinZoom, 3, Frame.MaxZoom })
+            {
+                Frame.ZoomBy(zoom - Frame.Zoom, 0, 0);
+                foreach (var tile in new Vector2I[] { new(0, 31), new(30, 31), new(63, 31), new(0, 0), new(63, 0) })
+                {
+                    _map.Cursor.PlaceAt(tile);
+                    await Frames(2);
+                    var place = _map.PlaceOf(tile);
+                    Check(ScreenNow.Grow(0.1f).Encloses(place), $"The tile {tile} is at {place}, out of {ScreenNow}, in {size} at {Frame.Zoom}");
+                    Check(
+                        !_map.Panel.Visible || (ScreenNow.Encloses(_map.Panel.GetGlobalRect()) && !_map.Panel.GetGlobalRect().Intersects(place)),
+                        $"The unit is at {_map.Panel.GetGlobalRect()} in {size}");
+                }
+            }
+        }
+    }
+
+    /// <summary>During the turn of the enemies it is always there and hardly changes. It takes almost no time.</summary>
+    private async Task CheckStripInEnemyTurn()
+    {
+        UseControls(true);
+        UseDangerZone(true);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("End turn");
+        var (changes, frames, last) = (0, 0, StripText);
+        while (_map.Battle.Step == BattleStep.Busy && !Scene.IsInEvent && frames++ < 20_000)
+        {
+            Check(_map.Strip.Visible);
+            Check(StripText is "" or "Enter Speed up" or "Enter Speed up|F Danger zone" or "F Danger zone", StripText);
+            changes += StripText == last ? 0 : 1;
+            last = StripText;
+            await Frames(1);
+        }
+
+        Check(frames > 100 && changes <= 6, $"It changed {changes} times in {frames} frames");
+
+        await UntilReady();
+        await keyboard.Choose(Sigurd);
+        await keyboard.Point(Barbarian);
+        var start = Time.GetTicksUsec();
+        for (var i = 0; i < 500; i++)
+        {
+            _map.Strip.Refresh();
+        }
+
+        var each = (Time.GetTicksUsec() - start) / 500.0;
+        GD.Print($"The controls take {each:0} µs in each frame.");
+        Check(each < 1000, $"It takes {each} µs in each frame");
+    }
+
+    /// <summary>An event has the whole screen, and so does who plays with a finger.</summary>
+    private async Task CheckStripGoesAway()
+    {
+        UseControls(true);
+        await OpenGameToWatch();
+        Check(Scene.IsInEvent && !_map.Strip.Visible && ScreenNow == GetViewport().GetVisibleRect());
+        await UntilReady();
+        Check(_map.Strip.Visible);
+        await new Keyboard(this).OpenMapMenu();
+        var menu = OpenedMenu.GetGlobalRect();
+        var top = Frame.Top;
+        await Touch();
+        Check(!_map.Strip.Visible && Frame.Top == top && Math.Abs(Frame.Height * Frame.Zoom - GetWindow().Size.Y) < 0.01);
+        Check(ScreenNow.Encloses(OpenedMenu.GetGlobalRect()));
+        await Tap(PhysicalKey(Key.Down));
+        Check(_map.Strip.Visible && OpenedMenu.GetGlobalRect() == menu);
+        await Tap(PhysicalKey(Key.Escape));
+
+        async Task Touch()
+        {
+            Input.ParseInputEvent(new InputEventScreenTouch { Position = new Vector2(600, 300), Pressed = true });
+            Input.ParseInputEvent(new InputEventScreenTouch { Position = new Vector2(600, 300), Pressed = false });
+            await Frames(3);
+        }
+    }
+}

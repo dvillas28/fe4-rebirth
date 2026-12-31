@@ -78,6 +78,8 @@ public partial class UnitPanel : GameWindow
 
         var corner = _camera.Frame.IsOnLeft(_cursor.Tile.X) ? LayoutPreset.BottomRight : LayoutPreset.BottomLeft;
         SetAnchorsAndOffsetsPreset(corner, LayoutPresetMode.Minsize, EdgeDistance);
+        // The strip at the bottom may not be there.
+        Position -= new Vector2(0, GetViewportRect().Size.Y - this.Room().Y);
     }
 
     private void Write(BattleUnit unit, string talk)

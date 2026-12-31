@@ -2,6 +2,7 @@ using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Menus;
 using Fe4.Game.Style;
 using Godot;
 
@@ -22,7 +23,7 @@ public enum TownTab
 /// The original goes through a menu for the service, another for what to do, and the item. Here it is all in one screen, and
 /// what costs or gives gold is asked again, as there.
 /// </remarks>
-public partial class TownScreen : GameWindow
+public partial class TownScreen : GameWindow, IHinted
 {
     private const string TownPicture = "town";
 
@@ -93,7 +94,7 @@ public partial class TownScreen : GameWindow
     {
         (_session, _unitId, _picture, _frame, _send, _close) = (session, unitId, picture, frame, send, close);
         SetLook(WindowLook.DarkScreen);
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        FillRoom();
         _scroll = Scrolling(_list);
         Lines.AddThemeConstantOverride("separation", 0);
         AddHeader();
@@ -111,8 +112,14 @@ public partial class TownScreen : GameWindow
     /// <summary>The answer marked.</summary>
     public bool IsYes { get; private set; }
 
-    /// <summary>Whether <see cref="Accept"/> does something now.</summary>
-    public bool CanAccept => Offer is { Problem: null };
+    private bool CanAccept => Offer is { Problem: null };
+
+    public IReadOnlyList<ControlHint> Hints =>
+    [
+        new(ControlsScreen.ChooseInMenu, "Choose", CanAccept),
+        new(ControlsScreen.GoBack, IsAsking ? "Back" : "Leave", true, "Leave"),
+        new(ControlsScreen.ChangeTab, "Other service"),
+    ];
 
     /// <summary>Why nothing can be done with what is marked, if there is a reason.</summary>
     public string Message => _message.Text;

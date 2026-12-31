@@ -47,7 +47,7 @@ public partial class InputCheck
                     CheckHeight(window, what);
                     if (window is PhaseWindow)
                     {
-                        Check(window.Size.X == GetViewport().GetVisibleRect().Size.X, $"The band is {window.Size.X} wide in {what}");
+                        Check(window.Size.X == ScreenNow.Size.X, $"The band is {window.Size.X} wide in {what}");
                     }
 
                     window.Free();
@@ -266,7 +266,7 @@ public partial class InputCheck
             await mouse.Choose(left);
             await Frames(1);
             var start = PlacesOfForecast;
-            var middle = GetViewport().GetVisibleRect().GetCenter().X;
+            var middle = ScreenNow.GetCenter().X;
             Check(_map.PlaceOf(left).End.X < middle && _map.PlaceOf(right).Position.X > middle);
             foreach (var target in new[] { right, left })
             {
@@ -423,7 +423,7 @@ public partial class InputCheck
     {
         var wrong = WhatForecastHides(target, attacker);
         Check(wrong is null, $"{wrong}, in {where}");
-        var screen = GetViewport().GetVisibleRect();
+        var screen = ScreenNow;
         Check(new[] { target, attacker }.All(tile => screen.Encloses(_map.BodyOf(tile))), $"{target} or {attacker} is out of the screen in {where}");
     }
 
@@ -433,7 +433,7 @@ public partial class InputCheck
     /// <param name="places">Where the windows are, or null for where they are now.</param>
     private string? WhatForecastHides(Vector2I target, Vector2I attacker, Rect2[]? places = null)
     {
-        var screen = GetViewport().GetVisibleRect();
+        var screen = ScreenNow;
         var windows = places ?? RectsOfForecast;
         var (one, other) = (_map.PlaceOf(target), _map.PlaceOf(attacker));
         // The corners of the cursor take 3 pixels around the tile, and the head of a rider 4 of the tile above.
@@ -492,7 +492,7 @@ public partial class InputCheck
                 view.Refresh();
                 buttons.Refresh(isTalking: true, hasLog: true);
                 await Frames(2);
-                var screen = GetViewport().GetVisibleRect();
+                var screen = ScreenNow;
                 foreach (var side in view.GetChildren().OfType<DialogueSide>())
                 {
                     var text = side.GetChild<Control>(0).GetGlobalRect();

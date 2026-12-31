@@ -21,6 +21,9 @@ public partial class MapCamera : Node
     private bool _hasMoved;
     private bool _isMouseInside;
 
+    // See Taken. It is what the map leaves now.
+    private int _taken;
+
     /// <summary>A click or a tap that did not drag the map, on this tile, or on none if it was on a bar.</summary>
     public event Action<Vector2I?>? Clicked;
 
@@ -41,6 +44,9 @@ public partial class MapCamera : Node
     /// <summary>Where zooming aims without a mouse, in pixels of the map.</summary>
     public Vector2 Focus { get; set; }
 
+    /// <summary>How much of the bottom of the screen the map leaves to something else, in the screen's pixels.</summary>
+    public Func<int> Taken { get; set; } = () => 0;
+
     /// <summary>How many screen pixels Godot draws for each unit of the window. The axes may differ slightly.</summary>
     private Vector2 WindowScale => GetViewport().GetFinalTransform().Scale;
 
@@ -48,7 +54,8 @@ public partial class MapCamera : Node
     {
         _map = map;
         var screen = GetWindow().Size;
-        Frame = new MapFrame(width, height, screen.X, screen.Y);
+        _taken = Taken();
+        Frame = new MapFrame(width, height, screen.X, screen.Y - _taken);
         Apply();
     }
 
@@ -155,14 +162,22 @@ public partial class MapCamera : Node
 
     /// <summary>The tile under a point of the window, or null on a bar.</summary>
     public Vector2I? TileUnder(Vector2 position) =>
-        Frame.IsOnMap(position.X * WindowScale.X, position.Y * WindowScale.Y) ? TileAt(position) : null;
+        !IsOnTaken(position) && Frame.IsOnMap(position.X * WindowScale.X, position.Y * WindowScale.Y) ? TileAt(position) : null;
 
     /// <summary>The tile under a point of the window, or the nearest one.</summary>
     public Vector2I TileAt(Vector2 position)
     {
-        var (x, y) = Frame.TileAt(position.X * WindowScale.X, position.Y * WindowScale.Y);
+        var height = position.Y * WindowScale.Y;
+        if (IsOnTaken(position))
+        {
+            height = GetWindow().Size.Y - _taken - 1;
+        }
+
+        var (x, y) = Frame.TileAt(position.X * WindowScale.X, height);
         return new Vector2I(x, y);
     }
+
+    private bool IsOnTaken(Vector2 position) => _taken > 0 && position.Y * WindowScale.Y >= GetWindow().Size.Y - _taken;
 
     private void MoveMouse(InputEventMouseMotion motion)
     {
@@ -242,7 +257,10 @@ public partial class MapCamera : Node
         }
 
         var screen = GetWindow().Size;
-        Frame.Resize(screen.X, screen.Y);
+        var taken = Taken();
+        // What is taken or given back is only at the bottom, so the rest of the map stays where it is.
+        Frame.Resize(screen.X, screen.Y - taken, keepsTop: taken != _taken);
+        _taken = taken;
         Apply();
     }
 

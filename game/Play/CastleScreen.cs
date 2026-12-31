@@ -1,6 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Menus;
 using Fe4.Game.Style;
 using Godot;
 
@@ -16,7 +17,7 @@ public sealed record CastleGuest(
 
 /// <summary>The inside of the home castle, over the whole screen: a seat for each character, and below, what it can do.</summary>
 /// <remarks>As in the original, the player first chooses the seat and then the command. The mouse can do both at once.</remarks>
-public partial class CastleScreen : GameWindow
+public partial class CastleScreen : GameWindow, IHinted
 {
     private const int EdgeSeparation = 8;
     private const int SeatHeight = 80;
@@ -60,7 +61,7 @@ public partial class CastleScreen : GameWindow
         }
 
         SetLook(WindowLook.DarkScreen);
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        FillRoom();
         Lines.AddThemeConstantOverride("separation", 0);
         AddTitle();
         AddSeats();
@@ -81,14 +82,15 @@ public partial class CastleScreen : GameWindow
     /// <summary>The command marked, or null if a seat is being chosen.</summary>
     public string? SelectedCommand => IsChoosingCommand ? Guest!.Commands[_command].Text : null;
 
-    /// <summary>Whether someone sits in the seat marked.</summary>
-    public bool HasGuest => Guest is not null;
-
-    /// <summary>Whether <see cref="Accept"/> does something now.</summary>
-    public bool CanAccept => Guest is { } guest && (!IsChoosingCommand || guest.Commands[_command].IsEnabled);
-
-    /// <summary>Whether <see cref="Jump"/> goes to someone else.</summary>
-    public bool CanJump => _guests.Keys.Any(seat => seat != Seat);
+    public IReadOnlyList<ControlHint> Hints =>
+    [
+        new(ControlsScreen.ChooseInMenu, "Choose", Guest is { } guest && (!IsChoosingCommand || guest.Commands[_command].IsEnabled)),
+        new(ControlsScreen.GoBack, "Back"),
+        // See BattleControl.OpenMapMenuOrSkip.
+        new(ControlsScreen.OpenMenu, "Menu", !IsChoosingCommand),
+        new(ControlsScreen.ChangeTab, "Other unit", _guests.Keys.Any(seat => seat != Seat)),
+        new(ControlsScreen.SeeUnitInCastle, "See unit", Guest is not null),
+    ];
 
     /// <summary>What it says of whoever is marked, or of why something cannot be done.</summary>
     public string Message => _message.Text;

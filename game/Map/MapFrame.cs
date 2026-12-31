@@ -60,12 +60,18 @@ public sealed class MapFrame
     public void CenterOn(double x, double y) => MoveTo(x - Width / 2, y - Height / 2);
 
     /// <summary>Keeps the same center after the window changes.</summary>
-    public void Resize(int screenWidth, int screenHeight)
+    /// <param name="keepsTop">Whether it keeps the same top instead, because only the bottom has changed.</param>
+    public void Resize(int screenWidth, int screenHeight, bool keepsTop = false)
     {
         var (x, y) = Center;
+        var top = _top;
         SetScreen(screenWidth, screenHeight);
         Zoom = Math.Clamp(Zoom, MinZoom, MaxZoom);
         CenterOn(x, y);
+        if (keepsTop)
+        {
+            MoveTo(_left, top);
+        }
     }
 
     /// <summary>Moves by a distance on the map.</summary>

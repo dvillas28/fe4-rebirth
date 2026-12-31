@@ -184,6 +184,8 @@ public partial class ScenePlayer : Node
         (_skippedMusic, _footsteps) = (null, []);
         _said.Clear();
         (IsInEvent, IsSkipping, _shown, _units) = (true, false, shown, units);
+        // It takes the whole screen, and that moves what is in the middle.
+        _map.Strip.Refresh();
         var (x, y) = _map.Camera.Frame.Center;
         _camera = new Vector2((float)x, (float)y) - OriginalScreen / 2;
         if (steps.OfType<ShowUnit>().Any())

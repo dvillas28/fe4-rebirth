@@ -1250,7 +1250,7 @@ public partial class BattleControl : Node
         {
             var below = menu.Position + new Vector2(0, menu.Size.Y + 8);
             var height = window.GetCombinedMinimumSize().Y;
-            var fits = below.Y + height + GameWindow.EdgeDistance <= window.GetViewportRect().Size.Y;
+            var fits = below.Y + height + GameWindow.EdgeDistance <= window.Room().Y;
             window.PlaceAt(fits ? below : menu.Position - new Vector2(0, height + 8));
         }
 
@@ -1447,7 +1447,7 @@ public partial class BattleControl : Node
             CloseWindows();
             _menu = menu;
             _map.Interface.AddChild(menu);
-            Place(menu, menu => menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) * new Vector2(0.5f, height)));
+            Place(menu, menu => menu.PlaceAt((menu.Room() - menu.GetCombinedMinimumSize()) * new Vector2(0.5f, height)));
             Enter(BattleStep.Menu, Release);
         }
     }
@@ -1519,8 +1519,20 @@ public partial class BattleControl : Node
         }
     }
 
-    private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
-        OpenMenu(OptionsMenu.Create(_settings, this.Style(), selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
+    private void OpenOptions(Vector2I tile, int selected, Action goBack, int scrolled = 0)
+    {
+        // It may have just been turned on or off here.
+        _map.Strip.Refresh();
+        ChoiceMenu options = null!;
+        options = OptionsMenu.Create(
+            _settings,
+            this.Style(),
+            selected,
+            place => OpenOptions(tile, place, goBack, options.Scrolled),
+            _map.Strip.Visible ? OptionsMenu.RowsAboveStrip : OptionsMenu.Rows,
+            scrolled);
+        OpenMenu(options, tile, goBack);
+    }
 
     private void EndTurn() => Run(async () =>
     {

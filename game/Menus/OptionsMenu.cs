@@ -8,8 +8,9 @@ public static class OptionsMenu
 {
     private const int VolumeStep = 10;
 
-    // All of them, which still fit in the lowest screen because nothing is above them.
-    private const int Rows = 14;
+    // All of them, which still fit in the lowest screen because nothing is above them. They do not if it has the strip of the controls.
+    internal const int Rows = 15;
+    internal const int RowsAboveStrip = 14;
 
     /// <summary>Turning it on shows nothing by itself.</summary>
     internal const string DangerHint = "F, Back or a wheel click shows it or marks an enemy";
@@ -45,6 +46,7 @@ public static class OptionsMenu
         Add("Danger zone", settings.ShowsDanger ? "On" : "Off", _ => settings.ShowsDanger = !settings.ShowsDanger, hint: DangerHint);
         Add("Talk markers", settings.ShowsTalks ? "On" : "Off", _ => settings.ShowsTalks = !settings.ShowsTalks);
         Add("Terrain window", settings.ShowsTerrain ? "On" : "Off", _ => settings.ShowsTerrain = !settings.ShowsTerrain);
+        Add("On-screen controls", settings.ShowsControls ? "On" : "Off", _ => settings.ShowsControls = !settings.ShowsControls);
         Add("Text speed", settings.TextSpeed.ToString(), step => settings.TextSpeed = Next(settings.TextSpeed, step));
         Add("Font", settings.Font.ToString(), step =>
         {

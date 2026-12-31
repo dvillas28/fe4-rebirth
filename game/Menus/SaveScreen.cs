@@ -1,4 +1,5 @@
 using System.Globalization;
+using Fe4.Game.Map;
 using Fe4.Game.Play;
 using Fe4.Game.Style;
 using Godot;
@@ -18,7 +19,7 @@ public enum SavePurpose
 /// As in the original, there are four, each one in its frame, over a drawing that takes the whole screen. Only what loses one is
 /// asked again.
 /// </remarks>
-public partial class SaveScreen : GameWindow
+public partial class SaveScreen : GameWindow, IHinted
 {
     private const int Width = 760;
     private const int TitleWidth = 336;
@@ -31,6 +32,10 @@ public partial class SaveScreen : GameWindow
 
     // Enough for almost every reason. Those with a long path can be moved to read the rest.
     private const int MessageLines = 3;
+
+    // Where the controls are also on the screen, the lowest ones have no room for the last one.
+    private const int LeastMessageLines = 2;
+    private int _messageLines = MessageLines;
 
     private readonly SavePurpose _purpose;
     private readonly Func<SaveSlot, string?> _choose = _ => null;
@@ -62,7 +67,7 @@ public partial class SaveScreen : GameWindow
     {
         (_slots, _purpose, _choose, _close) = (slots, purpose, choose, close);
         SetLook(WindowLook.Saves);
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        FillRoom();
         Lines.CustomMinimumSize = new Vector2(Width, 0);
         Lines.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         Lines.Alignment = BoxContainer.AlignmentMode.Center;
@@ -90,8 +95,11 @@ public partial class SaveScreen : GameWindow
     /// <summary>The answer marked.</summary>
     public bool IsYes { get; private set; }
 
-    /// <summary>Whether <see cref="Accept"/> does something now.</summary>
-    public bool CanAccept => IsAsking || CanChoose(Slot) || (_purpose != SavePurpose.Load && !Slot.IsEmpty);
+    public IReadOnlyList<ControlHint> Hints =>
+    [
+        new(ControlsScreen.ChooseInMenu, "Choose", IsAsking || CanChoose(Slot) || (_purpose != SavePurpose.Load && !Slot.IsEmpty)),
+        new(ControlsScreen.GoBack, "Back"),
+    ];
 
     /// <summary>What it says of the slot marked.</summary>
     public string Message => _message.Text;
@@ -227,13 +235,21 @@ public partial class SaveScreen : GameWindow
             row.CustomMinimumSize = new Vector2(0, height);
         }
 
+        _messageLines = MessageLines;
+        if (RoomBetween() < LeastSeparation * pixel * (_rows.Count + 1))
+        {
+            _messageLines = LeastMessageLines;
+        }
+
         _messageBox.CustomMinimumSize = new Vector2(0, MessageHeight);
         FitMessage();
-        var room = GetViewportRect().Size.Y - 2 * Edge - MessageHeight - (_rows.Count + 1) * height;
+        var room = RoomBetween();
         var separation = Mathf.FloorToInt(Math.Clamp(room / (_rows.Count + 1), LeastSeparation * pixel, MostSeparation * pixel));
         Lines.AddThemeConstantOverride("separation", separation);
         _list.AddThemeConstantOverride("separation", separation);
         _sword.QueueRedraw();
+
+        float RoomBetween() => this.Room().Y - 2 * Edge - MessageHeight - (_rows.Count + 1) * height;
     }
 
     private PixelPanel AddTitle()
@@ -294,7 +310,7 @@ public partial class SaveScreen : GameWindow
         return line;
     }
 
-    private static float MessageHeight => MessageLines * LineHeight + 8;
+    private float MessageHeight => _messageLines * LineHeight + 8;
 
     // Without the English ROM, what it says has the game's own letters, but not the blank that there is when it says nothing. The slots do
     // not move from one to the other.

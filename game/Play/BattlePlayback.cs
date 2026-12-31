@@ -1025,7 +1025,7 @@ public partial class BattlePlayback : Node
     {
         _map.Interface.AddChild(window);
         var size = window.GetCombinedMinimumSize();
-        var screen = window.GetViewportRect().Size;
+        var screen = window.Room();
         window.PlaceAt(new Vector2((screen.X - size.X) / 2, screen.Y - size.Y - 60));
     }
 

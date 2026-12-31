@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Fe4.Game.Map;
 using Fe4.Game.Play;
 using Fe4.Game.Style;
 using Godot;
@@ -35,7 +36,7 @@ public sealed record ControlPage(string Name, ImmutableArray<ControlRow> Rows, p
 /// <summary>How the game is played with the mouse, the keyboard and a gamepad.</summary>
 /// <remarks>docs/guide/playing.md has the same. The tests compare the buttons with the project's input map,
 /// but not what is clicked nor what the names of the rows say.</remarks>
-public partial class ControlsScreen : GameWindow
+public partial class ControlsScreen : GameWindow, IHinted
 {
     // Those that are also named elsewhere.
     public static readonly ControlRow ChooseOnMap = new("Choose a unit or a tile", "Left click", "Enter, Space or Z", "A", "accept")
@@ -171,14 +172,18 @@ public partial class ControlsScreen : GameWindow
 
     private const int RowHeight = 36;
 
-    // Enough for the page with the most, so that the window stays as it is.
-    private const int PageHeight = 504;
+    // The same with the controls also at the bottom of the screen. The letters still have room.
+    private const int LowRowHeight = 33;
+
+    // Of the page with the most, so that the window stays as it is.
+    private const int MostRows = 14;
 
     // Those of the action, the mouse, the keyboard and the gamepad. With them the window fits in the narrowest screen.
     private static readonly ImmutableArray<int> ColumnWidths = [340, 292, 288, 254];
 
     private readonly PixelPanel[] _tabs = new PixelPanel[Pages.Length];
-    private readonly VBoxContainer _page = new() { CustomMinimumSize = new Vector2(0, PageHeight) };
+    private readonly VBoxContainer _page = new() { CustomMinimumSize = new Vector2(0, MostRows * RowHeight) };
+    private int _rowHeight = RowHeight;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private ControlsScreen()
@@ -189,6 +194,7 @@ public partial class ControlsScreen : GameWindow
     public ControlsScreen(Action close)
     {
         SetLook(WindowLook.Menu);
+        IsInMiddle = true;
         Lines.AddThemeConstantOverride("separation", 10);
         var top = new HBoxContainer();
         var title = Text("Controls", WindowStyle.TitleText);
@@ -217,6 +223,40 @@ public partial class ControlsScreen : GameWindow
         Show(0);
         SetAnchorsPreset(LayoutPreset.Center);
         (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
+    }
+
+    public IReadOnlyList<ControlHint> Hints => [new(GoBack, "Back"), new(ChangeTab, "Other page")];
+
+    public override void _EnterTree()
+    {
+        base._EnterTree();
+        GetViewport().SizeChanged += Fit;
+        Fit();
+    }
+
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= Fit;
+        base._ExitTree();
+    }
+
+    private void Fit()
+    {
+        var height = this.Room().Y < GetViewportRect().Size.Y ? LowRowHeight : RowHeight;
+        if (height == _rowHeight)
+        {
+            return;
+        }
+
+        _rowHeight = height;
+        _page.CustomMinimumSize = new Vector2(0, MostRows * _rowHeight);
+        foreach (var row in _page.GetChildren().OfType<PanelContainer>())
+        {
+            row.CustomMinimumSize = new Vector2(0, _rowHeight);
+        }
+
+        // Godot only makes it higher by itself.
+        ResetSize();
     }
 
     /// <summary>The place of the page shown.</summary>
@@ -276,7 +316,7 @@ public partial class ControlsScreen : GameWindow
     /// <param name="style">Of all its texts, or null for the one of each column.</param>
     private void AddRow(ReadOnlySpan<string> texts, bool isStriped, string? style = null)
     {
-        var row = new PanelContainer { CustomMinimumSize = new Vector2(0, RowHeight), ThemeTypeVariation = WindowStyle.Stripe };
+        var row = new PanelContainer { CustomMinimumSize = new Vector2(0, _rowHeight), ThemeTypeVariation = WindowStyle.Stripe };
         if (!isStriped)
         {
             // It takes the same room, but nothing is seen.

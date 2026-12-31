@@ -27,6 +27,15 @@ public partial class InputCheck
         ("hints-mouse", CheckHintsOfMousePart),
         ("hints-keyboard", CheckHintsOfKeyboardPart),
         ("hints-gamepad", CheckHintsOfGamepadPart),
+        ("strip", CheckStripPart),
+        ("strip-windows", CheckStripWithWindowsPart),
+        ("strip-fights", CheckStripWithFightsPart),
+        ("strip-forecast", CheckStripWithForecastPart),
+        ("strip-castle", CheckStripWithCastlePart),
+        ("strip-screens", CheckStripWithScreensPart),
+        ("strip-letters", CheckStripWithLettersPart),
+        ("strip-letters-sheet", CheckStripWithLettersInSheetPart),
+        ("strip-letters-castle", CheckStripWithLettersInCastlePart),
         ("events", CheckEventsPart),
         ("conversation-log", CheckConversationLogPart),
         ("fight-notices", CheckFightNoticesPart),
@@ -230,6 +239,39 @@ public partial class InputCheck
     private async Task CheckHintsOfKeyboardPart() => await Run(() => CheckHints(InputDevice.Keyboard));
 
     private async Task CheckHintsOfGamepadPart() => await Run(() => CheckHints(InputDevice.Gamepad));
+
+    /// <summary>The option that shows them, and what it does to the map.</summary>
+    private async Task CheckStripPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckStripOption(device));
+        }
+
+        await Run(CheckClicksOnStrip);
+        await Run(CheckMapAboveStrip);
+        await Run(CheckStripInEnemyTurn);
+        await Run(CheckStripGoesAway);
+    }
+
+    /// <summary>With the controls on the screen, everything fits in what they leave.</summary>
+    private Task CheckStripWithWindowsPart() => WithControls(CheckStyledWindows, CheckControlsOverMap, CheckOptionsInAnotherSize);
+
+    private Task CheckStripWithFightsPart() => WithControls(CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckTerrainInPlace);
+
+    private Task CheckStripWithForecastPart() => WithControls(CheckForecastAtTheSide);
+
+    private Task CheckStripWithCastlePart() => WithControls(CheckCastleFits, CheckTownFits, CheckTownInAnotherSize);
+
+    private Task CheckStripWithScreensPart() => WithControls(CheckSheetFits, CheckItemValuesInPlace, CheckSavesFit);
+
+    /// <summary>The same with the letters of the original.</summary>
+    private Task CheckStripWithLettersPart() => WithOriginalLetters(
+        () => WithControls(CheckStyledWindows, CheckControlsOverMap, CheckHpWindowsInPlace, CheckSavesFit));
+
+    private Task CheckStripWithLettersInSheetPart() => WithOriginalLetters(() => WithControls(CheckSheetFits, CheckItemValuesInPlace));
+
+    private Task CheckStripWithLettersInCastlePart() => WithOriginalLetters(() => WithControls(CheckCastleFits, CheckTownFits));
 
     /// <summary>The conversations and the events of the prologue.</summary>
     private async Task CheckEventsPart()

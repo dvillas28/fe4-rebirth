@@ -1,4 +1,5 @@
 using Fe4.Core.Data;
+using Fe4.Game.Map;
 using Godot;
 
 namespace Fe4.Game.Style;
@@ -50,8 +51,8 @@ public partial class ScreenBackdrop : Control
                 return null;
             }
 
-            // The place is the whole screen. The hundredth is for the rounding of its size.
-            var screen = GetViewport().GetFinalTransform().Scale * GetViewportRect().Size + new Vector2(0.01f, 0.01f);
+            // The place is all the room of the screen. The hundredth is for the rounding of its size.
+            var screen = GetViewport().GetFinalTransform().Scale * this.Room() + new Vector2(0.01f, 0.01f);
             return Math.Max(1, (int)Math.Min(screen.X / ScreenData.Width, screen.Y / lines));
         }
     }

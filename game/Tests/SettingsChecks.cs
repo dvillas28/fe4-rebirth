@@ -22,9 +22,10 @@ public partial class InputCheck
         string danger = "Off",
         string talks = "Off",
         string terrain = "On",
+        string controls = "Off",
         string log = "Off",
         string hint = " ") =>
-        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Terrain window|‹|{terrain}|›|Text speed|‹|{speed}|›|Font|‹|{font}|›|Text color|‹|{letters}|›|Conversation log|‹|{log}|›"
+        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Terrain window|‹|{terrain}|›|On-screen controls|‹|{controls}|›|Text speed|‹|{speed}|›|Font|‹|{font}|›|Text color|‹|{letters}|›|Conversation log|‹|{log}|›"
         + $"|Music|‹|{music}%|›|Sound effects|‹|{effects}%|›|Display|‹|{display}|›|{hint}";
 
     private static Color LetterColorIn(Node window) => LabelsIn(window).First().GetThemeColor("font_color");
@@ -102,7 +103,7 @@ public partial class InputCheck
         var before = OpenedMenu.GetGlobalRect();
         GetWindow().Size = new Vector2I(1280, 720);
         await Frames(2);
-        var screen = GetViewport().GetVisibleRect();
+        var screen = ScreenNow;
         Check(!screen.Encloses(before), "The menu was in a place that this size does not have");
         Check(screen.Encloses(OpenedMenu.GetGlobalRect()), $"The options at {OpenedMenu.GetGlobalRect()} in {screen}");
         await keyboard.Back();

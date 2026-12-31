@@ -61,6 +61,7 @@ public sealed class GameSettings
     private const string DangerKey = "danger_zone";
     private const string TalksKey = "talk_marks";
     private const string TerrainKey = "terrain_window";
+    private const string ControlsKey = "on_screen_controls";
     private const string TextSection = "text";
     private const string SpeedKey = "speed";
     private const string LettersKey = "color";
@@ -112,6 +113,9 @@ public sealed class GameSettings
     /// <summary>Whether the map tells the terrain under the cursor. The original does, and can stop too.</summary>
     public bool ShowsTerrain { get; set; } = true;
 
+    /// <summary>Whether what each button does is always in sight. The original does not tell it.</summary>
+    public bool ShowsControls { get; set; }
+
     public TextSpeed TextSpeed { get; set; } = TextSpeed.Normal;
 
     public LetterColor Letters { get; set; } = LetterColor.White;
@@ -160,6 +164,7 @@ public sealed class GameSettings
         settings.ShowsDanger = IsOn(file, MapSection, DangerKey);
         settings.ShowsTalks = IsOn(file, MapSection, TalksKey);
         settings.ShowsTerrain = IsOn(file, MapSection, TerrainKey, settings.ShowsTerrain);
+        settings.ShowsControls = IsOn(file, MapSection, ControlsKey);
         settings.MusicVolume = NumberIn(file, SoundSection, MusicKey, FullVolume, settings.MusicVolume);
         settings.EffectsVolume = NumberIn(file, SoundSection, EffectsKey, FullVolume, settings.EffectsVolume);
         settings.IsFullScreen = IsOn(file, DisplaySection, FullScreenKey);
@@ -223,6 +228,7 @@ public sealed class GameSettings
         file.SetValue(MapSection, DangerKey, ShowsDanger);
         file.SetValue(MapSection, TalksKey, ShowsTalks);
         file.SetValue(MapSection, TerrainKey, ShowsTerrain);
+        file.SetValue(MapSection, ControlsKey, ShowsControls);
         file.SetValue(TextSection, SpeedKey, TextSpeed.ToString());
         file.SetValue(TextSection, LettersKey, Letters.ToString());
         file.SetValue(TextSection, FontKey, Font.ToString());

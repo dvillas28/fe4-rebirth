@@ -274,7 +274,7 @@ public partial class InputCheck
         var message = labels.Single(label => label.Text == Screens.Title!.Message);
         Check(message.Text.Contains("does not have the chapter") && message.GetLineCount() == 2);
         Check(message.GetGlobalRect().End.Y <= labels.Single(label => label.Text == TitleScreen.Notice).GetGlobalRect().Position.Y);
-        Check(labels.All(label => GetViewport().GetVisibleRect().Encloses(label.GetGlobalRect())));
+        Check(labels.All(label => ScreenNow.Encloses(label.GetGlobalRect())));
         File.SetLastWriteTime(FileOf(3), DateTime.Now.AddMinutes(-1));
         await OpenTitle();
         await keyboard.ChooseInTitle("Load game");
@@ -282,7 +282,7 @@ public partial class InputCheck
         Check(Screens.Map is null && Saves.Message.Contains("does not have the chapter"));
         await keyboard.ChooseSlot(4);
         Check(Screens.Map is null && Saves.Message.StartsWith("The saved game does not fit the data"));
-        Check(Saves.GetGlobalRect().End.Y <= GetViewport().GetVisibleRect().Size.Y);
+        Check(Saves.GetGlobalRect().End.Y <= ScreenNow.Size.Y);
         await keyboard.LeaveSaves();
         // It is whole, but nobody of the player's is there.
         SaveFile.Write(FileOf(4), game with { Units = [.. game.Units.Where(unit => unit.Army != ChapterData.PlayerArmy)] });
@@ -364,7 +364,7 @@ public partial class InputCheck
         await keyboard.ChooseSlot(1);
         await keyboard.AnswerInSaves(true);
         Check(Saves.Message.StartsWith("The game could not be deleted.") && Directory.Exists(FileOf(1)));
-        Check(Saves.GetGlobalRect().End.Y <= GetViewport().GetVisibleRect().Size.Y);
+        Check(Saves.GetGlobalRect().End.Y <= ScreenNow.Size.Y);
         await keyboard.LeaveSaves();
         await keyboard.ChooseInTitle("New game");
         await GoToBattle();
