@@ -17,8 +17,30 @@ public partial class InputCheck
 
     private int LogPlace => Log.List.ScrollVertical;
 
-    private static Dictionary<int, Conversation> TextsOfEvents =>
-        DialogueData.Load(Path.Combine(DataFolder, "chapters", "prologue-dialogue.json")).Conversations.ToDictionary();
+    /// <summary>Every conversation of the prologue as the events show it, in both languages, with the faces that are there from the start, if any.</summary>
+    private static List<(string Name, IReadOnlyList<DialogueCue> Cues, (int Left, int Right)? Present)> TextsOfEvents(params ReadOnlySpan<bool> languages)
+    {
+        var texts = DialogueData.Load(Path.Combine(DataFolder, "chapters", "prologue-dialogue.json")).Conversations;
+        var events = ChapterEvents.Load(
+            Path.Combine(DataFolder, "chapters", "prologue-events.json"), ChapterData.Load(Path.Combine(DataFolder, "chapters", "prologue.json")));
+        var castles = events.Opening.OfType<ShowCastleName>().Select(name => name.Text);
+        var atHome = events.HomeLines.SelectMany(lines => new[] { lines.Greeting, lines.Reply });
+        var alone = texts.Keys.Except(castles).Except(atHome).ToArray();
+        var all = new List<(string, IReadOnlyList<DialogueCue>, (int, int)?)>();
+        foreach (var isJapanese in languages)
+        {
+            all.AddRange(alone.Select(number => ($"{number}", CuesOf(number), ((int, int)?)null)));
+            // Who arrives greets, and who waits replies.
+            all.AddRange(events.HomeLines.Zip(events.HomeLines.Reverse()).Select(pair => (
+                $"{pair.First.CharacterId} at home",
+                (IReadOnlyList<DialogueCue>)[.. CuesOf(pair.First.Greeting), .. CuesOf(pair.Second.Reply)],
+                ((int, int)?)(pair.First.CharacterId, pair.Second.CharacterId))));
+
+            IReadOnlyList<DialogueCue> CuesOf(int number) => isJapanese ? texts[number].Japanese : texts[number].English!;
+        }
+
+        return all;
+    }
 
     private IEnumerable<PixelPanel> EventButtons =>
         Scene.Layer.GetChildren().OfType<SkipButtons>().Single().FindChildren("*", "PanelContainer", true, false).Cast<PixelPanel>();
@@ -38,49 +60,56 @@ public partial class InputCheck
     private void CheckLogSaysAll()
     {
         var turns = 0;
-        foreach (var (number, conversation) in TextsOfEvents)
+        foreach (var (name, cues, present) in TextsOfEvents(false, true))
         {
-            foreach (var cues in new[] { conversation.Japanese, conversation.English! })
+            var expected = TurnsOf(cues, present);
+            var all = TextOf(expected.SelectMany(turn => turn.Lines));
+            foreach (var isHurried in new[] { false, true })
             {
-                var expected = TurnsOf(cues);
-                foreach (var isHurried in new[] { false, true })
+                var script = new DialogueScript(cues, 2, present);
+                var before = "";
+                while (!script.IsOver)
                 {
-                    var script = new DialogueScript(cues, 2);
-                    var all = string.Concat(expected.SelectMany(turn => turn.Lines).Select(LetterGaps.Without));
-                    while (!script.IsOver)
+                    if (isHurried || script.IsWaiting)
                     {
-                        if (isHurried || script.IsWaiting)
-                        {
-                            script.Accept();
-                        }
-
+                        script.Accept();
+                    }
+                    else
+                    {
                         script.Tick();
-                        // What is on the screen was said, and what was said is the beginning of all.
-                        var said = string.Concat(script.Said.SelectMany(turn => turn.Lines).Select(LetterGaps.Without));
-                        Check(all.StartsWith(said, StringComparison.Ordinal), $"{number} says what is still to come: {said}");
-                        var written = script.Active.Lines.LastOrDefault(line => !string.IsNullOrWhiteSpace(line));
-                        Check(
-                            written is null || script.Said.Any(turn => turn.Lines.Contains(written)),
-                            $"{number} does not have \"{written}\", which is on the screen");
                     }
 
-                    var found = script.Said.Where(turn => turn.Lines.Any()).ToArray();
-                    Check(
-                        found.Length == expected.Count && found.Zip(expected).All(pair =>
-                            pair.First.Portrait == pair.Second.Portrait && pair.First.Lines.SequenceEqual(pair.Second.Lines)),
-                        $"{number} is not whole");
-                    turns += found.Length;
+                    var said = TextOf(script.Said.SelectMany(turn => turn.Lines));
+                    Check(all.StartsWith(said, StringComparison.Ordinal), $"{name} does not say it in order: {said}");
+                    if (said != before)
+                    {
+                        // It ends where the box of who speaks ends, neither before nor after, and gets there letter by letter.
+                        var written = TextOf([script.Active.Lines.Last(line => !string.IsNullOrWhiteSpace(line))]);
+                        Check(TextOf([script.Said[^1].Lines.Last()]) == written, $"{name} ends in {script.Said[^1].Lines.Last()}, and its box in {written}");
+                        Check(isHurried || said.Length == before.Length + 1, $"{name} says more than one letter at once: {said}");
+                    }
+
+                    before = said;
                 }
+
+                var found = script.Said.Where(turn => turn.Lines.Any()).ToArray();
+                Check(
+                    found.Length == expected.Count && found.Zip(expected).All(pair =>
+                        pair.First.Portrait == pair.Second.Portrait && pair.First.Lines.SequenceEqual(pair.Second.Lines)),
+                    $"{name} is not whole");
+                turns += found.Length;
             }
         }
 
         Check(turns > 200, $"There are only {turns} turns");
 
+        static string TextOf(IEnumerable<string> lines) => string.Concat(lines.Select(LetterGaps.Without));
+
         // Read apart from the script of the game.
-        static List<(int? Portrait, List<string> Lines)> TurnsOf(IEnumerable<DialogueCue> cues)
+        static List<(int? Portrait, List<string> Lines)> TurnsOf(IEnumerable<DialogueCue> cues, (int Left, int Right)? present)
         {
             var turns = new List<(int? Portrait, bool IsLeft, List<string> Lines)>();
-            var faces = new Dictionary<bool, int?> { [true] = null, [false] = null };
+            var faces = new Dictionary<bool, int?> { [true] = present?.Left, [false] = present?.Right };
             var (isLeft, line) = (true, "");
             foreach (var cue in cues)
             {
@@ -177,7 +206,7 @@ public partial class InputCheck
         {
             // The mouse and the keys take some frames, in which the event goes on.
             await input.Open();
-            Check(Scene.Log is not null && GetTree().Paused && !HasLogButton);
+            Check(Scene.Log is not null && GetTree().Paused && HasLogButton && EventButtons.Count(button => button.IsVisibleInTree()) == 1);
             var before = DescribeEvent();
             var said = TextIn(Log);
             Check(said.StartsWith("Conversation log|Back|") && said.Contains("|Sigurd|") && said.Contains("|Noish|"));
@@ -281,6 +310,15 @@ public partial class InputCheck
     /// <summary>Frame by frame, an event is the same if the player opens it many times and if they do not.</summary>
     private async Task CheckLogStopsTheEvent()
     {
+        // All the ways that there are.
+        Action[] closings =
+        [
+            .. new[] { Key.H, Key.Escape, Key.Backspace, Key.X }.Select(key => (Action)(() => Push(PhysicalKey(key)))),
+            .. new[] { JoyButton.Y, JoyButton.B }.Select(button => (Action)(() => Push(new InputEventJoypadButton { ButtonIndex = button }))),
+            () => Push(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Position = new Vector2(640, 360) }),
+            () => Click("Back"),
+            () => Click("Log"),
+        ];
         var scale = Engine.TimeScale;
         Engine.TimeScale = 1;
         var whole = await Watch(isReading: false);
@@ -295,6 +333,7 @@ public partial class InputCheck
             UseLog();
             await OpenGameToWatch();
             var frames = new List<string>();
+            var times = 0;
             for (var i = 0; frames.Count < FramesOfEvent; i++)
             {
                 if (isReading && i % 37 == 0)
@@ -304,8 +343,8 @@ public partial class InputCheck
                     var before = DescribeEvent();
                     await Frames(i % 5 * 20 + 1);
                     Check(before == DescribeEvent(), "The event goes on with it open");
-                    PressLog();
-                    Check(Scene.Log is null);
+                    closings[times++ % closings.Length]();
+                    Check(Scene.Log is null && before == DescribeEvent(), "Closing it changes the event");
                 }
 
                 await Frames(1);
@@ -321,47 +360,125 @@ public partial class InputCheck
             return frames;
         }
 
-        // At once, without the frames that a made-up key takes.
-        void PressLog() => GetViewport().PushInput(new InputEventAction { Action = "conversation_log", Pressed = true });
+        // At once, without the frames that a made-up key takes, so that whatever it did to the event would be seen in the next one.
+        void Push(InputEvent input)
+        {
+            foreach (var isPressed in new[] { true, false })
+            {
+                var copy = (InputEvent)input.Duplicate();
+                copy.Set("pressed", isPressed);
+                GetViewport().PushInput(copy, inLocalCoords: true);
+            }
+        }
+
+        void Click(string text) => Push(new InputEventMouseButton
+        {
+            ButtonIndex = MouseButton.Left,
+            Position = LabelsIn(Scene.Layer).Single(label => label.Text == text && label.IsVisibleInTree()).GetGlobalRect().GetCenter(),
+        });
     }
 
-    /// <summary>The music, the letters and the steps stop, and go on from the same place. Only the menus are heard.</summary>
+    /// <summary>The music, the letters, the steps and the effects stop, and go on from the same place. Only the menus are heard.</summary>
     private async Task CheckLogStopsTheSound()
     {
+        var scale = Engine.TimeScale;
+        Engine.TimeScale = 1;
         UseLog();
         await OpenGameToWatch();
-        await UntilTalking(null);
-        var music = Screens.Sound.Music;
-        await UntilHeard(() => music.Playing && music.GetPlaybackPosition() > 0);
-        var began = Listen();
-        await Tap(PhysicalKey(Key.H));
-        CheckSounds(began, "menu-open");
-        // Those already in the mixer may still go.
-        OS.DelayMsec(200);
-        await Frames(2);
-        var place = music.GetPlaybackPosition();
-        for (var i = 0; i < 10; i++)
+        await CheckSilence("a letter", () => Screens.Sound.Letters.Playing);
+        for (var i = 0; !Screens.Sound.IsWalking && i < 20_000; i++)
         {
-            OS.DelayMsec(50);
+            Scene.Accept();
             await Frames(1);
         }
 
-        Check(Mathf.IsEqualApprox(music.GetPlaybackPosition(), place, 0.02f), $"The music goes on from {place} to {music.GetPlaybackPosition()}");
-        await Tap(PhysicalKey(Key.H));
-        Check(began.SequenceEqual(["menu-open", "cancel"]));
-        await UntilHeard(() => music.GetPlaybackPosition() > place + 0.1f);
-        Check(music.Playing && music.GetPlaybackPosition() < place + 5, "The music does not go on from where it was");
+        await CheckSilence("a walk", () => Screens.Sound.IsWalking);
+        Screens.Sound.Play("edain-event");
+        await CheckSilence("an effect", () => Screens.Sound.IsHeard("edain-event"));
+        Engine.TimeScale = scale;
         Scene.SkipEvent();
         await UntilReady();
 
-        async Task UntilHeard(Func<bool> isHeard)
+        async Task CheckSilence(string what, Func<bool> isHeard)
         {
-            for (var i = 0; i < 200 && !isHeard(); i++)
+            for (var i = 0; !isHeard() && i < 3000; i++)
+            {
+                await Frames(1);
+            }
+
+            Check(isHeard(), $"{what} is not heard");
+            var voices = Screens.Sound.GetChildren().OfType<AudioStreamPlayer>().Where(voice => voice.Playing && voice != Screens.Sound.Menus).ToArray();
+            Check(voices.Length >= 2 && voices.Contains(Screens.Sound.Music), $"With {what} there are only {voices.Length} sounds");
+            var began = Listen();
+            var places = PlacesOf(voices);
+            Scene.OpenLog();
+            // Longer than a letter or a step. Godot says that a stopped voice does not play.
+            await RealTime(1000);
+            Check(voices.All(voice => !voice.Playing), $"The sounds go on under {what}");
+            GetViewport().PushInput(new InputEventAction { Action = "conversation_log", Pressed = true });
+            // At once, and only what was already in the mixer has gone.
+            var after = PlacesOf(voices);
+            Check(
+                voices.All(voice => voice.Playing) && after.Zip(places).All(pair => Math.Abs(pair.First - pair.Second) < 0.3f),
+                $"With {what}, the sounds were at {string.Join(' ', places)}, and are at {string.Join(' ', after)}");
+            CheckSounds(began, "menu-open cancel");
+            Screens.Sound.Began -= began.Add;
+            var music = Screens.Sound.Music;
+            var place = music.GetPlaybackPosition();
+            await RealTime(400);
+            Check(music.Playing && music.GetPlaybackPosition() > place + 0.1f, $"The music stays at {place} after {what}");
+        }
+
+        static float[] PlacesOf(AudioStreamPlayer[] voices) => [.. voices.Select(voice => voice.GetPlaybackPosition())];
+
+        // The mixer does not know of the frames.
+        async Task RealTime(ulong milliseconds)
+        {
+            for (var end = Time.GetTicksMsec() + milliseconds; Time.GetTicksMsec() < end;)
             {
                 OS.DelayMsec(10);
                 await Frames(1);
             }
         }
+    }
+
+    /// <summary>What was hurried just before opening it does not go on until it closes, also in a fight of the event.</summary>
+    private async Task CheckLogAfterHurrying()
+    {
+        UseLog();
+        await OpenGameToWatch();
+        while (Scene.IsInEvent || _map.Battle.Step == BattleStep.Busy)
+        {
+            Scene.SkipEvent();
+            await Frames(1);
+        }
+
+        await Tap(PhysicalKey(Key.M));
+        await new Keyboard(this).ChooseOption("End turn");
+        var scale = Engine.TimeScale;
+        Engine.TimeScale = 1;
+        var (times, fights) = (0, 0);
+        for (var i = 0; _map.Battle.Step == BattleStep.Busy; i++)
+        {
+            if (Scene.CanOpenLog && i % 7 == 0)
+            {
+                _map.Battle.Playback.Hurry();
+                Scene.OpenLog();
+                var before = Describe();
+                await Frames(5);
+                Check(before == Describe(), $"The event goes on after hurrying: {before} / {Describe()}");
+                await Tap(PhysicalKey(Key.H));
+                times++;
+                fights += _map.Interface.GetChildren().OfType<HpWindow>().Any() ? 1 : 0;
+            }
+
+            await Frames(1);
+        }
+
+        Engine.TimeScale = scale;
+        Check(times > 20 && fights > 0, $"It was opened {times} times, {fights} of them in a fight");
+
+        string Describe() => $"{DescribeEvent()} {Scene.Conversation?.GetHashCode()} {_map.Interface.GetChildCount()}";
     }
 
     /// <summary>Before anybody speaks, it says so. The button is already there, so that it does not move the others later.</summary>
@@ -379,7 +496,7 @@ public partial class InputCheck
         await UntilReady();
     }
 
-    /// <summary>In every size, language and color, each conversation is inside the window, and its button is not over those of the event.</summary>
+    /// <summary>In every size, language and color, each conversation is inside the window, and does not cover the buttons of the event.</summary>
     private async Task CheckLogFits()
     {
         var names = new HashSet<string>();
@@ -394,9 +511,9 @@ public partial class InputCheck
                 var buttons = EventButtons.Select(button => button.GetGlobalRect()).ToArray();
                 foreach (var isJapanese in new[] { false, true })
                 {
-                    var said = TextsOfEvents.Values.Select(talk =>
+                    var said = TextsOfEvents(isJapanese).Select(talk =>
                     {
-                        var script = new DialogueScript(isJapanese ? talk.Japanese : talk.English!, 1);
+                        var script = new DialogueScript(talk.Cues, 1, talk.Present);
                         while (!script.IsOver)
                         {
                             script.Accept();
@@ -408,7 +525,7 @@ public partial class InputCheck
                     var log = new ConversationLog(said, NameOf, Path.Combine(DataFolder, "portraits"), () => { });
                     Scene.Layer.AddChild(log);
                     await Frames(3);
-                    // Two hundred turns. It took 8 seconds while it measured them with another font.
+                    // All of the prologue. It took 8 seconds while it measured them with another font.
                     Check(Time.GetTicksMsec() - start < 3000, $"It takes {Time.GetTicksMsec() - start} ms to open with {(isJapanese ? "Japanese" : "English")}");
                     var where = $"{size}, {letters}, {(isJapanese ? "Japanese" : "English")}";
                     // As CheckStyled, which would take too long with all of them.
@@ -424,8 +541,7 @@ public partial class InputCheck
                     }
 
                     CheckFonts(log, where);
-                    var back = LabelsIn(log).Single(label => label.Text == "Back").GetParent<Control>().GetGlobalRect();
-                    Check(buttons.Length == 3 && !buttons.Any(button => back.Intersects(button)), $"Back is over a button of the event in {where}");
+                    Check(buttons.Length == 3 && !buttons.Any(button => paper.Intersects(button)), $"The window is over a button of the event in {where}");
                     Check(log.Window.List.ScrollVertical == log.Window.LastPlace && log.Window.LastPlace > 0, $"It is not at the end in {where}");
                     Check(log.Window.List.GetHScrollBar().MaxValue <= log.Window.List.Size.X, $"A line is too long in {where}");
                     names.UnionWith(said.SelectMany(turns => turns).Select(turn => turn.Portrait).OfType<int>().Select(NameOf).OfType<string>());
@@ -496,6 +612,7 @@ public partial class InputCheck
                 step => mouse.Click(middle, step < 0 ? MouseButton.WheelUp : MouseButton.WheelDown),
                 Page: null,
                 () => Click("Back"),
+                () => Click("Log"),
                 () => mouse.Click(middle, MouseButton.Right)),
             new LogInput(
                 scenes[1],
@@ -503,7 +620,9 @@ public partial class InputCheck
                 step => Hold(PhysicalKey(step < 0 ? Key.Up : Key.Down), 0.5),
                 step => Tap(PhysicalKey(step < 0 ? Key.Q : Key.E)),
                 () => Tap(PhysicalKey(Key.H)),
-                () => Tap(PhysicalKey(Key.Escape))),
+                () => Tap(PhysicalKey(Key.Escape)),
+                () => Tap(PhysicalKey(Key.Backspace)),
+                () => Tap(PhysicalKey(Key.X))),
             new LogInput(
                 scenes[2],
                 () => Tap(new InputEventJoypadButton { ButtonIndex = JoyButton.Y }),

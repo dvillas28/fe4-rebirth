@@ -17,7 +17,7 @@ The game shows them in *Controls*, on the title screen and in the map menu. To o
 | Continue a conversation or the narration, or show the rest of the text at once | Left or right click | Enter, Space, Z, Esc, Backspace or X | A or B |
 | Skip the conversation, the history, the narration or the name of the chapter | *Skip* | M or, only before the map, F | Start or, only before the map, Back |
 | Skip the whole event | *Skip event* | F | Back |
-| Open or close the conversation log during an event, if it is on in *Options* | *Log*; *Back* or right click to close | H; also Esc, Backspace or X to close | Y; also B to close |
+| Open or close the conversation log during an event, if it is on in *Options* | *Log*; also *Back* or right click to close | H; also Esc, Backspace or X to close | Y; also B to close |
 | Move the conversation log | Wheel, or drag its bar | Up and down; Q and E for a page | D-pad or left stick, up and down; LB and RB for a page |
 | Go back one step | Right click, *Back* or *Leave* if the window has it, or click outside of the menu if it is over the map | Esc, Backspace or X | B |
 | Open the map menu | Click on an empty tile | M, or accept on an empty tile | Start, or accept on an empty tile |

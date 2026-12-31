@@ -17,13 +17,21 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Obtenido:** lo esperado. El autor eligió la ventana con retratos, y pidió *Log* debajo de *Skip event* y *Skip*.
 
-La parte `conversation-log` prueba con mouse, teclado y control: abrirla a mitad de una línea, recorrerla hasta los dos extremos, que *Skip*, *Skip event* y aceptar no hagan nada, y cerrarla de cada forma. Solo con teclado: 1500 cuadros de un evento, iguales al abrir la lista 41 veces o ninguna; que la música no avance; y cerrar el juego con la lista abierta. Además revisa las 40 conversaciones del prólogo en los dos idiomas.
+La parte `conversation-log` prueba con mouse, teclado y control: abrirla a mitad de una línea, recorrerla hasta los dos extremos, que *Skip*, *Skip event* y aceptar no hagan nada, y cerrarla. Además:
+
+- 1500 cuadros de un evento son iguales al abrir la lista 41 veces o ninguna. La lista se cierra por turnos con H, Esc, Retroceso, X, Y, B, clic derecho, *Back* y *Log*.
+- Lo que se apuró justo antes de abrirla espera a que se cierre, también en el combate del primer turno enemigo.
+- La música, las letras, los pasos y un efecto se detienen y siguen desde el mismo punto.
+- Las 36 conversaciones del prólogo, en los dos idiomas, aparecen letra por letra junto con su caja, y completas al final. Los dos encuentros en casa cuentan como una cada uno, y los dos nombres de castillos no son conversaciones.
+- El juego se cierra bien con la lista abierta.
 
 Las pruebas encontraron tres problemas, ya corregidos:
 
-- En japonés y con la letra moderna, el evento más largo tardaba 1,5 s en abrirse, porque Godot buscaba cada letra en las fuentes del sistema. Las 200 intervenciones del prólogo juntas pasaron de unos 7,5 s a 0,07 s.
-- *Back* quedaba encima de *Skip event*, y un doble clic habría saltado el evento.
+- En japonés y con la letra moderna, el evento más largo tardaba 1,5 s en abrirse, porque Godot buscaba cada letra en las fuentes del sistema. Las 151 intervenciones del prólogo en ese idioma, todas en una lista, pasaron de unos 7,5 s a 0,07 s.
+- *Back* quedaba encima de *Skip event*, y un doble clic habría saltado el evento. La ventana ya no pasa sobre los botones.
 - La fila nueva hacía que *Options* se desplazara en el mapa.
+
+La revisión encontró dos más, también corregidos: *Log* se escondía con la lista abierta y no servía para cerrarla, y apurar un combate de un evento justo antes de abrirla lo dejaba seguir por detrás.
 
 **Sin probar:** un control real, un teléfono real y arrastrar la lista con el dedo.
 

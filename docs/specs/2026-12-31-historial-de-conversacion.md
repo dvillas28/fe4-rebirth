@@ -26,7 +26,7 @@ Se descartaron una lista más baja, solo con nombres, y una de casi toda la pant
 - **Qué se lee:** cada vez que alguien toma la palabra hay un retrato, un nombre y sus líneas, cortadas como en su caja. Una raya separa las conversaciones de un mismo evento.
 - **Lo que aún se escribe** aparece a medias, igual que en su caja. La lista guarda cada letra cuando se escribe, así que no puede adelantar nada. Lo que se salta con *Skip* no se dijo, y no aparece.
 - **Se abre** en lo último que se dijo. Si nadie ha hablado, lo dice.
-- **El botón** está durante todo el evento. Cuando no hay conversación, el lugar de *Skip* queda vacío, para que *Log* no se mueva y nadie salte un diálogo sin querer.
+- **El botón** está durante todo el evento. Cuando no hay conversación, el lugar de *Skip* queda vacío, para que *Log* no se mueva y nadie salte un diálogo sin querer. Con la lista abierta sigue ahí, solo, para cerrarla. La ventana queda un poco a la izquierda si hace falta para no taparlo.
 - **La pausa** es la de Godot: se detienen el texto, los movimientos, la cámara, las esperas, la música y los efectos, y siguen desde el mismo punto. Solo se oyen los sonidos de la lista. *Skip*, *Skip event* y el botón de aceptar no hacen nada mientras está abierta, y el botón que la cierra no llega al diálogo.
 - **No se guarda** con la partida, y `FormatVersion` no cambia.
 

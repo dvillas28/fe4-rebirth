@@ -62,9 +62,6 @@ public partial class LogWindow : GameWindow
     // Enough for the longest line that fits in a conversation, next to the face.
     private const int Width = 1024;
 
-    // So that a second click on the button that closes it does not fall on one that skips the event.
-    private const int BackDistance = 32;
-
     // In units of the interface in each second, and how long to hold the button to get there.
     private const float Speed = 900;
     private const double TimeToHold = 0.25;
@@ -92,10 +89,7 @@ public partial class LogWindow : GameWindow
         top.AddChild(title);
         var back = StyledButton("Back", close);
         back.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-        var place = new MarginContainer();
-        place.AddThemeConstantOverride("margin_right", BackDistance);
-        place.AddChild(back);
-        top.AddChild(place);
+        top.AddChild(back);
         Lines.AddChild(top);
         var list = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
         list.AddThemeConstantOverride("separation", 14);
@@ -188,7 +182,14 @@ public partial class LogWindow : GameWindow
         _held += delta;
     }
 
-    private void Fit() => CustomMinimumSize = new Vector2(Width, GetViewportRect().Size.Y - 2 * Edge);
+    private void Fit()
+    {
+        var screen = GetViewportRect().Size;
+        CustomMinimumSize = new Vector2(Width, screen.Y - 2 * Edge);
+        // In the middle, or as far to the left as the buttons of the event need. They are still there, and a second click on the one that
+        // closes this should not fall on one that skips something.
+        OffsetLeft = OffsetRight = Math.Min(0, screen.X / 2 - SkipButtons.Room - Width / 2);
+    }
 
     private HBoxContainer RowOf(DialogueTurn turn, string? name, string folder)
     {

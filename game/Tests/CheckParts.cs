@@ -251,6 +251,7 @@ public partial class InputCheck
 
         await Run(CheckLogOption);
         await Run(CheckLogStopsTheEvent);
+        await Run(CheckLogAfterHurrying);
         await Run(CheckLogStopsTheSound);
         await Run(CheckLogWithoutWords);
         await Run(CheckLogFits);

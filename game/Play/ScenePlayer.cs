@@ -86,7 +86,7 @@ public partial class ScenePlayer : Node
         (_map, _session, _settings, _dataFolder) = (map, session, settings, dataFolder);
         // A saved game goes on without the event that begins the chapter.
         _shown = session.State;
-        _buttons = new SkipButtons(SkipConversation, SkipEvent, OpenLog) { Visible = false };
+        _buttons = new SkipButtons(SkipConversation, SkipEvent, SwitchLog) { Visible = false };
         _layer.AddChild(_buttons);
     }
 
@@ -143,8 +143,23 @@ public partial class ScenePlayer : Node
 
         _log = new ConversationLog([.. _said.Select(script => script.Said)], NameOf, Path.Combine(_dataFolder, "portraits"), CloseLog);
         _layer.AddChild(_log);
-        _buttons.Hide();
+        // Its button closes it too, so it stays in front and goes on.
+        _layer.MoveChild(_buttons, -1);
+        _buttons.ProcessMode = ProcessModeEnum.Always;
+        RefreshButtons();
         this.Sound("menu-open");
+    }
+
+    private void SwitchLog()
+    {
+        if (_log is null)
+        {
+            OpenLog();
+        }
+        else
+        {
+            CloseLog();
+        }
     }
 
     private void CloseLog()
@@ -154,7 +169,8 @@ public partial class ScenePlayer : Node
         _layer.RemoveChild(_log);
         _log!.QueueFree();
         _log = null;
-        _buttons.Show();
+        _buttons.ProcessMode = ProcessModeEnum.Inherit;
+        RefreshButtons();
     }
 
     internal string? NameOf(int portrait) => _session.SpeakerOf(portrait) is { } speaker ? Names.Of(speaker) : Names.OfPortrait(portrait);
@@ -455,8 +471,10 @@ public partial class ScenePlayer : Node
         }
 
         _view?.Refresh();
-        _buttons.Refresh(Conversation is not null, _settings.HasConversationLog);
+        RefreshButtons();
     }
+
+    private void RefreshButtons() => _buttons.Refresh(Conversation is not null, _settings.HasConversationLog, _log is not null);
 
     private static Vector2 OriginalScreen => new(OriginalWidth * MapFrame.TileSize, OriginalHeight * MapFrame.TileSize);
 
