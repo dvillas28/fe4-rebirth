@@ -737,7 +737,22 @@ public partial class InputCheck
             CheckDrain(false, 20, 5, heard[^1].Frame, $"after hurrying at {from}");
         }
 
-        // The same with the last strike, although its window closes next.
+        // Hurried once the gauge has its usual colors again, the next one comes at once.
+        foreach (var lost in new[] { 1, 12, 29, 0 })
+        {
+            var show = Show(new Struck(1, foe.Id, StrikeResult.Hit, lost), new Struck(foe.Id, 1, StrikeResult.Hit, 5));
+            while (heard.Count == 0 || ShownOf(true)[^1] != ($"{60 - lost}/60", 60 - lost, false))
+            {
+                await Frames(1);
+            }
+
+            var hurried = Engine.GetProcessFrames();
+            playback.Hurry();
+            await show;
+            Check(heard[^1].Frame - hurried <= 2, $"hurried after losing {lost}, the next strike comes {heard[^1].Frame - hurried} frames later");
+        }
+
+        // What the last strike leaves is seen, although its window closes next.
         foreach (var from in new[] { 60, 45, 31 })
         {
             var show = Show(new Struck(1, foe.Id, StrikeResult.Hit, 30), new ExperienceGained(1, 10));
@@ -752,6 +767,7 @@ public partial class InputCheck
                 await Frames(1);
             }
 
+            await show;
             var left = ShownOf(true).Count(shown => shown == ("30/60", 30, false));
             Check(left is >= 5 and <= 8, $"the last strike, hurried at {from}, shows what is left in {left} frames");
         }

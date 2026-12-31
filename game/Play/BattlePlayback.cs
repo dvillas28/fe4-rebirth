@@ -734,11 +734,11 @@ public partial class BattlePlayback : Node
     }
 
     /// <summary>
-    /// Returns what makes the HP go down, for <see cref="ShowOver"/>, and how many seconds the whole takes. As in the original, a
+    /// Returns what makes the HP go down and tells whether they still have to, and how many seconds the whole takes. As in the original, a
     /// point goes in each frame, and the gauge has its own colors again one frame after the last one.
     /// </summary>
     /// <param name="target">As it was before the strike.</param>
-    private (Action<double> Show, double Seconds) DrainHp(BattleUnit target, int lost)
+    private (Func<double, bool> Show, double Seconds) DrainHp(BattleUnit target, int lost)
     {
         var end = FramesUntilDrain + lost;
         // Its usual colors are seen for a frame, even if the window closes next.
@@ -746,11 +746,12 @@ public partial class BattlePlayback : Node
         var window = _hpWindows.GetValueOrDefault(target.Id);
         return (Show, seconds);
 
-        void Show(double progress)
+        bool Show(double progress)
         {
             var frame = (int)Math.Round(progress * seconds * 60);
             var gone = Math.Clamp(frame - FramesUntilDrain + 1, 0, lost);
             window?.Set(target.Hp - gone, isFalling: gone > 0 && frame < end);
+            return lost > 0 && frame < end;
         }
     }
 
@@ -803,19 +804,19 @@ public partial class BattlePlayback : Node
             _ => ($"−{struck.HpLost}", new Color(1, 0.85f, 0.29f)),
         };
         var (drain, seconds) = DrainHp(target, struck.HpLost);
-        // The last call, which has the HP left, does not count.
-        var framesShown = 0.0;
+        var isDraining = false;
         await ShowOver(
             struck.TargetId,
             text,
             color,
             progress =>
             {
-                framesShown = progress < 1 ? progress * seconds * 60 : framesShown;
-                drain(progress);
+                // The last call always has the HP left, also if it comes early because the player hurries.
+                var isHalfway = drain(progress);
+                isDraining = progress < 1 ? isHalfway : isDraining;
             },
             seconds);
-        if (_isHurried && struck.HpLost > 0 && framesShown < FramesUntilDrain + struck.HpLost)
+        if (_isHurried && isDraining)
         {
             await Wait(HurriedDrainTime);
         }
