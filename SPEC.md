@@ -29,6 +29,7 @@ Este documento dice **qué** es el producto. El avance vive en [Linear](https://
 | 2026-12-29 | En la narración sobre el mapa del continente, aceptar mientras se escribe completa el texto, como en los diálogos. En el original no hace nada hasta que aparece la flecha. La partida no cambia. |
 | 2026-12-30 | La narración usa la letra del juego, siempre blanca con borde, como los diálogos. La historia de Jugdral y la tarjeta del capítulo siguen con la original. |
 | 2026-12-30 | La ventana de terreno viene encendida, como en el original, y se puede apagar. También se ve al elegir adónde mover y al mirar el alcance de un enemigo, donde el original la esconde. Ninguna regla cambia. |
+| 2026-12-31 | El juego se puede escribir con su letra o con la del original, con una sola opción. Viene con la suya. La narración también la sigue, y reemplaza en eso la decisión del día anterior. La historia de Jugdral y la tarjeta del capítulo usan siempre la original. Los signos que el original no tiene los dibuja el proyecto. Con solo la ROM japonesa, que no tiene minúsculas, los textos en inglés quedan con la letra del juego. |
 
 ## Fidelidad
 

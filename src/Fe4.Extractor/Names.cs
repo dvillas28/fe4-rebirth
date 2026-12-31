@@ -27,7 +27,7 @@ internal static class Names
     private static readonly Dictionary<int, char> LettersByCode =
         EnglishLetters.ToDictionary(letter => letter.Code, letter => letter.Letter);
 
-    private static readonly Encoding ShiftJis = CodePagesEncodingProvider.Instance.GetEncoding(
+    internal static readonly Encoding ShiftJis = CodePagesEncodingProvider.Instance.GetEncoding(
         932, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!;
 
     /// <summary>Reads two-byte Shift-JIS characters up to a zero word.</summary>

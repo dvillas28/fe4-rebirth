@@ -982,8 +982,9 @@ public partial class BattlePlayback : Node
     /// <param name="showProgress">Takes how much of the time has passed, from 0 to 1, which is always the last one.</param>
     private async Task ShowOver(int unitId, string text, Color color, Action<double>? showProgress = null, double seconds = StrikeTime)
     {
-        var label = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 1 };
+        var label = new Label { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 1 };
         label.AddThemeFontSizeOverride("font_size", 34);
+        label.SetGameText(text);
         label.AddThemeColorOverride("font_color", color);
         label.AddThemeColorOverride("font_outline_color", Colors.Black);
         label.AddThemeConstantOverride("outline_size", 10);

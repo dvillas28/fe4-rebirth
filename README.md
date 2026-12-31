@@ -48,7 +48,7 @@ You need your own ROM: the game takes its graphics, music and data from it, on y
 - **Manage your army:** use the services of the town, give gold, and see the sheet of each unit, with its portrait.
 - **Follow the story:** the history of Jugdral, the narration, conversations and events, in English or Japanese. You can skip them.
 - **See what matters:** the terrain under the cursor and, if you turn them on, where the enemies can attack and who can talk with whom. The turn can also end by itself.
-- **Play your way:** mouse, keyboard or controller, two ways to attack, white or black letters, and four slots for saved games.
+- **Play your way:** mouse, keyboard or controller, two ways to attack, white or black letters, modern or original, and four slots for saved games.
 
 ## Play
 

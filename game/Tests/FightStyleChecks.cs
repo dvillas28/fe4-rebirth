@@ -72,18 +72,18 @@ public partial class InputCheck
     /// The forecast fits with the longest names, and each value stays where it was with another weapon or another enemy, in its two
     /// places. It also fits if the screen changes its size.
     /// </summary>
-    private async Task CheckForecastInPlace()
+    private async Task CheckForecastInPlace(ForecastPlace? only = null)
     {
         var data = GameData.Load(DataFolder);
         var keyboard = new Keyboard(this);
         foreach (var size in StyleSizes)
         {
-            GetWindow().Size = size;
             foreach (var (place, isJapanese) in new[]
-                { (ForecastPlace.Side, false), (ForecastPlace.Side, true), (ForecastPlace.Bottom, false), (ForecastPlace.Bottom, true) })
+                { (ForecastPlace.Side, false), (ForecastPlace.Side, true), (ForecastPlace.Bottom, false), (ForecastPlace.Bottom, true) }.Where(each => only is null || each.Item1 == only))
             {
                 foreach (var showsOutcome in new[] { false, true })
                 {
+                    GetWindow().Size = size;
                     UseForecast(place, showsOutcome);
                     await OpenGame();
                     PlaceEnemies();
@@ -108,7 +108,7 @@ public partial class InputCheck
                         await Frames(2);
                         var now = Values();
                         // With another enemy, only if they would cover someone.
-                        Check(!isWeapon || PlacesOfForecast.SequenceEqual(start), $"The forecast moved in {where}");
+                        Check(!isWeapon || PlacesOfForecast.SequenceEqual(start), $"The forecast moved from {string.Join(" ", start)} to {string.Join(" ", PlacesOfForecast)} in {where}");
                         Check(
                             RectsOfForecast.SequenceEqual(last) || WhatForecastHides(_map.Cursor.Tile, AttackerTile, last) is not null,
                             $"The forecast moved with the enemy in {where}");
@@ -124,11 +124,31 @@ public partial class InputCheck
                     GetWindow().Size = size;
                     await Frames(3);
                     CheckForecast($"{where}, and back");
+                    if (_font == TextFont.Original)
+                    {
+                        await CheckForecastAfter(size == new Vector2I(1120, 630) ? new(1280, 720) : new(1120, 630), $"{where}, then");
+                    }
                 }
             }
         }
 
         DeleteSettings();
+
+        // The letters have another size there, and the forecast is still in its place with another weapon.
+        async Task CheckForecastAfter(Vector2I other, string where)
+        {
+            GetWindow().Size = other;
+            await Frames(3);
+            CheckForecast($"{where} {other}");
+            var (places, values) = (RectsOfForecast, Values());
+            for (var i = 0; i < 2; i++)
+            {
+                await keyboard.ChangeWeapon(true);
+                await Frames(2);
+                Check(RectsOfForecast.SequenceEqual(places), $"The forecast moved from {string.Join(" ", places)} to {string.Join(" ", RectsOfForecast)} in {where} {other}");
+                Check(Values().SequenceEqual(values), $"The values moved in {where} {other}");
+            }
+        }
 
         // In each window, because the two may be together or apart.
         Vector2[] Values() =>

@@ -7,7 +7,7 @@ Una partida nueva muestra la historia de Jugdral, la narración sobre el mapa de
 Aprobó una muestra dentro del juego, en inglés y en japonés, en 16:9, 21:9 y una ventana pequeña:
 
 1. El mapa llena el ancho de la ventana y conserva la altura del original. Las regiones se ven como las trae el original.
-2. La caja es la del original. La letra es la del juego, la de los diálogos ([DAN-196](https://linear.app/daniel-villasenor/issue/DAN-196)). Al principio era la original, y el autor la cambió al verla en el juego. La historia y la tarjeta siguen con la original.
+2. La caja es la del original. La letra es la del juego, la de los diálogos ([DAN-196](https://linear.app/daniel-villasenor/issue/DAN-196)). Al principio era la original, y el autor la cambió al verla en el juego. La historia y la tarjeta siguen con la original. Desde [DAN-200](2026-12-31-letra-original.md), también puede ser la original, si el jugador la elige en *Options*.
 3. Se ve toda la pantalla del original, con píxeles del mismo tamaño que en el resto del juego. Si no cabe, se achican.
 4. Pulsar mientras se escribe completa el texto, como en los diálogos del juego. **Es distinto del original**, donde A y B no hacen nada hasta que aparece la flecha. Ver abajo qué pasa si no cabe.
 5. La velocidad del texto de *Options* no se aplica, como en el original: siempre son 3 cuadros por letra.
@@ -46,11 +46,11 @@ Ver la narración o saltarla deja la misma partida, con los mismos números alea
 - **Nitidez.** Se escribe a la resolución de la pantalla, sobre el dibujo ya ampliado.
 - **Tamaño.** El de los diálogos, 10 píxeles del original, si caben todas las líneas de la narración. Si no, el mayor con el que caben, el mismo para todos los textos. A 1280 × 720 es 30 en japonés y 27 en inglés, porque la línea más larga en inglés mediría 247 píxeles y la caja tiene lugar para 224.
 - **Líneas.** Son las de la ROM. Los dos textos en inglés que no caben de una vez siguen igual: tienen más de dos líneas antes de la flecha, con cualquier letra.
-- **Espacios de ajuste.** El guion en japonés tiene dos espacios, de uno y de cuatro píxeles, que acomodan la letra original. No se ven, como en los diálogos, pero tardan y suenan como una letra.
+- **Espacios de ajuste.** El guion en japonés tiene dos espacios, de uno y de cuatro píxeles, que acomodan la letra original. Con la letra actual no se ven, como en los diálogos, y con la [original](2026-12-31-letra-original.md) sí. Con las dos tardan y suenan como una letra.
 
 **Alternativas descartadas:** usar siempre 30 y cortar las líneas en otros lugares, que cambia el ritmo y agrega pausas. Achicar solo las líneas largas, que hace saltar el tamaño entre un texto y otro.
 
-La letra original ya no se extrae, porque nadie más la usaba. `FormatVersion` no sube por eso: en una instalación anterior solo sobran tres archivos.
+La letra original no se extrajo entre DAN-196 y [DAN-200](2026-12-31-letra-original.md), que la usa en todo el juego si el jugador la elige.
 
 ## Enfoques
 

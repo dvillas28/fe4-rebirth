@@ -23,15 +23,16 @@ public static class EndingMenu
 
         Label Add(string text, int size, string? style = null)
         {
-            var label = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center };
+            var label = new Label { HorizontalAlignment = HorizontalAlignment.Center };
             label.AddThemeFontSizeOverride("font_size", size);
+            label.SetGameText(text);
             label.ThemeTypeVariation = style ?? "";
             lines.AddChild(label);
             return label;
         }
 
-        void OpenPage() => status.Text = About.OpenPage(About.FeedbackPage) == Error.Ok
+        void OpenPage() => status.SetGameText(About.OpenPage(About.FeedbackPage) == Error.Ok
             ? "The page opens in your browser."
-            : "The browser could not be opened. Write the address in it yourself.";
+            : "The browser could not be opened. Write the address in it yourself.");
     }
 }

@@ -37,6 +37,8 @@ public partial class UnitSheetScreen : GameWindow
 
     private const int LineHeight = 34;
     private const int BoxHeight = 37;
+    private const int CloseBoxHeight = 32;
+    private const int BoxSeparation = 8;
     private const int CrestSize = 48;
     private const int MostRowHeight = 40;
     private const int ColumnSeparation = 20;
@@ -64,6 +66,9 @@ public partial class UnitSheetScreen : GameWindow
     private const string WidestRange = "8–88";
     private const int FieldSeparation = 20;
     private const int ValueSeparation = 8;
+
+    // With wider numbers, as the Japanese ones of the original, the values go closer together.
+    private const int CloseFieldSeparation = 10;
 
     private readonly BattleSession _session = null!;
     private readonly MapUnits _units = null!;
@@ -269,6 +274,17 @@ public partial class UnitSheetScreen : GameWindow
         var screen = GetViewportRect().Size;
         var height = screen.Y - _header.GetCombinedMinimumSize().Y - _body.GetThemeConstant("margin_top") - _body.GetThemeConstant("margin_bottom")
             - details;
+        // With larger letters, what a unit can have takes more lines.
+        var isClose = LabelText.Original?.IsLarger == true;
+        _others.AddThemeConstantOverride("separation", isClose ? 0 : BoxSeparation);
+        foreach (var box in _others.FindChildren("*", nameof(HFlowContainer), true, false).SelectMany(flow => flow.GetChildren()).Cast<Control>())
+        {
+            if (box.CustomMinimumSize.Y < CrestSize)
+            {
+                box.CustomMinimumSize = box.CustomMinimumSize with { Y = isClose ? CloseBoxHeight : BoxHeight };
+            }
+        }
+
         // The rows can go a little over one another, because at their edges there is nothing.
         var rows = _marks.Take(_sheet.Items.Length).ToArray();
         foreach (var row in rows)
@@ -479,7 +495,6 @@ public partial class UnitSheetScreen : GameWindow
     {
         var column = Column(OtherWidth);
         column.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        column.AddThemeConstantOverride("separation", 8);
         var items = _sheet.Items.Length;
         AddBoxes(column, "Skills", _sheet.Skills.Select((skill, i) =>
         {
@@ -587,7 +602,12 @@ public partial class UnitSheetScreen : GameWindow
 
     private static void Put(PixelPanel row, Control content)
     {
-        content.TextureFilter = TextureFilterEnum.Linear;
+        // A text already says it by itself.
+        if (content is not Label)
+        {
+            content.TextureFilter = TextureFilterEnum.Linear;
+        }
+
         row.AddChild(content);
     }
 
@@ -641,10 +661,11 @@ public partial class UnitSheetScreen : GameWindow
     {
         var item = shown.Carried.Item;
         var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", FieldSeparation);
+        var isClose = !AreFieldsFar();
+        line.AddThemeConstantOverride("separation", isClose ? CloseFieldSeparation : FieldSeparation);
         var isWeapon = item.EquipmentType == EquipmentType.Weapon;
         var (type, rank) = item.Weapon is { } used ? ($"{used.Type}", RankInLine(item.Rank)) : ("", null);
-        Add(type, rank, StarRow.WidthOf(1) * PixelGrid.UnitOf(this), Enum.GetValues<WeaponType>().Max(name => WidthOf($"{name}")));
+        Add(type, rank, StarRow.WidthOf(1) * PixelGrid.UnitOf(this), WidestType);
         AddText("Might", isWeapon ? $"{item.Weapon!.Might}" : null, WidestCount);
         AddText("Hit", isWeapon ? $"{item.Weapon!.Accuracy}" : null, WidestCount);
         AddText("Range", isWeapon ? RangeOf(item.Weapon!) : null, WidestRange);
@@ -666,6 +687,12 @@ public partial class UnitSheetScreen : GameWindow
         {
             if (value is null)
             {
+                // A ring has none of them.
+                if (isClose && item.Weapon is null)
+                {
+                    return;
+                }
+
                 line.AddChild(new Control
                 {
                     CustomMinimumSize = new Vector2(nameWidth + ValueSeparation + width, 0),
@@ -683,9 +710,24 @@ public partial class UnitSheetScreen : GameWindow
             field.AddChild(value);
             line.AddChild(field);
         }
+    }
 
-        static float WidthOf(string text) =>
-            Mathf.Ceil(LabelText.FontFor(text).GetStringSize(text, fontSize: WindowStyle.SmallText).X);
+    private static float WidestType => Enum.GetValues<WeaponType>().Max(name => WidthOf($"{name}"));
+
+    private static float WidthOf(string text) => Mathf.Ceil(LabelText.WidestOf(text));
+
+    /// <summary>Whether there is room for all that a weapon can have. It does not depend on which one it is, so that the values stay in their place.</summary>
+    private bool AreFieldsFar()
+    {
+        var star = StarRow.WidthOf(1) * PixelGrid.UnitOf(this);
+        var values = new[]
+        {
+            ("Might", WidestCount), ("Hit", WidestCount), ("Range", WidestRange), ("Weight", WidestWeight), ("Uses", WidestUses), ("Kills", WidestCount),
+            ("Gives", $"{Skill.Miracle}"),
+        };
+        var width = WidestType + ValueSeparation + star + values.Sum(field => FieldSeparation + WidthOf(field.Item1) + ValueSeparation + WidthOf(field.Item2));
+        var margins = 2 * (Mathf.CeilToInt(Edge * PixelGrid.UnitOf(this)) + Padding) + _detailsBox.GetThemeStylebox("panel").GetMinimumSize().X;
+        return width <= GetViewportRect().Size.X - margins;
     }
 
     private static VBoxContainer Column(int width)

@@ -584,7 +584,7 @@ public partial class ScenePlayer : Node
 
     private IEnumerable<bool> Talk(IReadOnlyList<DialogueCue> cues, int? picture, int fade, (int Left, int Right)? present)
     {
-        var font = LabelText.FontFor(string.Concat(cues.OfType<DialogueText>().Select(text => text.Text)));
+        var font = LabelText.FontFor(string.Concat(cues.OfType<DialogueText>().Select(text => text.Text)), DialogueSide.FontSize);
         var script = new DialogueScript(cues, _settings.TicksPerCharacter, present);
         var view = new DialogueView(script, font, _dataFolder, _session.Backdrops, picture);
         (_script, _view) = (script, view);

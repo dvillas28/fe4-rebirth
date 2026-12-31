@@ -79,7 +79,7 @@ public partial class InputCheck
     {
         var folder = SaveScreen.Folder;
         var keyboard = new Keyboard(this);
-        foreach (var size in StyleSizes.Append(new(640, 360)))
+        foreach (var size in StyleSizes.Concat([new(640, 360), new(1088, 612)]))
         {
             GetWindow().Size = size;
             await OpenGame();

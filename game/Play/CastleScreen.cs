@@ -22,6 +22,8 @@ public partial class CastleScreen : GameWindow
     private const int SeatHeight = 80;
     private const int MaxSeatWidth = 290;
     private const int CommandWidth = 184;
+    private const int MostHpWidth = 128;
+    private const string HpTitle = "HP ";
 
     // Of the original's drawing: the carpet at the first rows, which stays free between the seats, and how many lines have to be seen.
     private const int CarpetWidth = 48;
@@ -32,6 +34,8 @@ public partial class CastleScreen : GameWindow
     private readonly List<PixelPanel> _bars = [];
     private readonly Dictionary<int, CastleGuest> _guests = [];
     private readonly HBoxContainer _commands = new();
+    // With what they say when there is room for it.
+    private readonly List<(Label Label, string Hp)> _hp = [];
     private readonly Label _message = Styled(" ", WindowStyle.SmallText, WindowStyle.Problem);
     private readonly Func<int> _frame = () => 0;
     private readonly Action _close = () => { };
@@ -216,6 +220,13 @@ public partial class CastleScreen : GameWindow
         {
             seat.CustomMinimumSize = new Vector2(width, SeatHeight);
         }
+
+        // The Japanese numbers of the original are wider, but they are still understood by themselves.
+        var hasRoom = LabelText.WidestOf($"{HpTitle}88/88") <= MostHpWidth;
+        foreach (var (label, hp) in _hp)
+        {
+            label.SetGameText(hasRoom ? hp : hp.Replace(HpTitle, ""));
+        }
     }
 
     /// <summary>A frame from one side of the screen to the other.</summary>
@@ -315,7 +326,9 @@ public partial class CastleScreen : GameWindow
         };
         texts.AddThemeConstantOverride("separation", 0);
         texts.AddChild(Text(guest.Name, WindowStyle.LargeText));
-        texts.AddChild(Styled(guest.Hp, WindowStyle.SmallText, WindowStyle.Dim));
+        var hp = Styled(guest.Hp, WindowStyle.SmallText, WindowStyle.Dim);
+        _hp.Add((hp, guest.Hp));
+        texts.AddChild(hp);
         line.AddChild(texts);
         seat.AddChild(line);
         var plate = new PanelContainer { ThemeTypeVariation = WindowStyle.Plate, MouseFilter = MouseFilterEnum.Ignore };
@@ -360,7 +373,6 @@ public partial class CastleScreen : GameWindow
                 TextureFilter = TextureFilterEnum.Nearest,
             };
             var text = Text(commands[i].Text, WindowStyle.LargeText);
-            text.TextureFilter = TextureFilterEnum.Linear;
             text.Modulate = commands[i].IsEnabled ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow);
             button.AddChild(text);
             button.GuiInput += input =>

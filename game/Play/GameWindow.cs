@@ -135,8 +135,8 @@ public partial class GameWindow : PixelPanel
     protected static Label Text(string text, int size)
     {
         var label = new Label();
-        label.SetGameText(text);
         label.AddThemeFontSizeOverride("font_size", size);
+        label.SetGameText(text);
         return label;
     }
 
@@ -182,7 +182,6 @@ public partial class GameWindow : PixelPanel
         };
         var label = Styled(text, WindowStyle.SmallText, isMain ? WindowStyle.MainButtonText : WindowStyle.ButtonText);
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.TextureFilter = TextureFilterEnum.Linear;
         button.AddChild(label);
         OnClick(button, pressed);
         return button;
@@ -199,7 +198,6 @@ public partial class GameWindow : PixelPanel
         };
         var label = Styled(name, WindowStyle.SmallText, WindowStyle.NameTextOf(army));
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.TextureFilter = TextureFilterEnum.Linear;
         tag.AddChild(label);
         return tag;
     }

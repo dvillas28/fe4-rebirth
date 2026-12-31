@@ -41,6 +41,7 @@ public partial class SaveScreen : GameWindow
     private readonly SaveSword _sword = null!;
     private readonly Label _message = Text(" ", WindowStyle.SmallText);
     private readonly ScrollContainer _messagePlace = null!;
+    private readonly VBoxContainer _messageBox = new();
     private readonly HBoxContainer _answers = new() { Alignment = BoxContainer.AlignmentMode.Center };
     private IReadOnlyList<SaveSlot> _slots = [];
     private ulong _askedInFrame;
@@ -223,6 +224,8 @@ public partial class SaveScreen : GameWindow
             row.CustomMinimumSize = new Vector2(0, height);
         }
 
+        _messageBox.CustomMinimumSize = new Vector2(0, MessageHeight);
+        FitMessage();
         var room = GetViewportRect().Size.Y - 2 * Edge - MessageHeight - (_rows.Count + 1) * height;
         var separation = Mathf.FloorToInt(Math.Clamp(room / (_rows.Count + 1), LeastSeparation * pixel, MostSeparation * pixel));
         Lines.AddThemeConstantOverride("separation", separation);
@@ -239,7 +242,6 @@ public partial class SaveScreen : GameWindow
         var frame = Frame(WindowStyle.SaveTitle);
         var title = Text($"{_purpose} game", WindowStyle.TitleText);
         title.HorizontalAlignment = HorizontalAlignment.Center;
-        title.TextureFilter = TextureFilterEnum.Linear;
         frame.AddChild(title);
         line.AddChild(frame);
         var back = StyledButton("Back", Leave);
@@ -291,24 +293,23 @@ public partial class SaveScreen : GameWindow
 
     private static float MessageHeight => MessageLines * LineHeight + 8;
 
-    private static float LineHeight => LabelText.FontFor("").GetHeight(WindowStyle.SmallText);
+    // Without the English ROM, what it says has the game's own letters, but not the blank that there is when it says nothing. The slots do
+    // not move from one to the other.
+    private static float LineHeight =>
+        Math.Max(LabelText.FontFor("").GetHeight(WindowStyle.SmallText), LabelText.FontFor("a").GetHeight(WindowStyle.SmallText));
 
     private void AddMessage()
     {
         // The question takes the same room as the reasons, so that the slots do not move.
-        var box = new VBoxContainer
-        {
-            CustomMinimumSize = new Vector2(0, MessageHeight),
-        };
         _message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _message.HorizontalAlignment = HorizontalAlignment.Center;
         // As tall as what it says, while it fits.
         _message.MinimumSizeChanged += FitMessage;
         _message.Resized += FitMessage;
-        box.AddChild(_messagePlace);
+        _messageBox.AddChild(_messagePlace);
         _answers.AddThemeConstantOverride("separation", 8);
-        box.AddChild(_answers);
-        Lines.AddChild(box);
+        _messageBox.AddChild(_answers);
+        Lines.AddChild(_messageBox);
     }
 
     private void FitMessage() =>
@@ -358,7 +359,6 @@ public partial class SaveScreen : GameWindow
             var button = Frame(answer == isYes ? WindowStyle.MarkedRow : WindowStyle.Row);
             button.CustomMinimumSize = new Vector2(AnswerWidth, 0);
             var label = Text(text, WindowStyle.LargeText);
-            label.TextureFilter = TextureFilterEnum.Linear;
             button.AddChild(label);
             button.GuiInput += input =>
             {

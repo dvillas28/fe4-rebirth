@@ -1,5 +1,6 @@
 using System.Text;
 using Fe4.Core.Data;
+using Fe4.Game.Play;
 
 namespace Fe4.Game.Opening;
 
@@ -38,6 +39,7 @@ public sealed class NarrationText(IReadOnlyList<DialogueCue> cues, int ticksPerL
     private int _scroll;
     private bool _isEmptying;
 
+    /// <summary>With the <see cref="LetterGaps"/> of the original.</summary>
     public IReadOnlyList<string> Lines => [.. _lines.Select(line => line.ToString())];
 
     /// <summary>How far up the lines are, in pixels.</summary>
@@ -176,11 +178,15 @@ public sealed class NarrationText(IReadOnlyList<DialogueCue> cues, int ticksPerL
             case DialogueAction.WaitForInput:
                 IsWaiting = true;
                 break;
-            case DialogueAction.SpaceOnePixel or DialogueAction.SpaceFourPixels:
-                // It adjusts the original's letters, and the game has others. But it takes as long as a letter, and is heard as one.
-                (IsLetterHeard, _pause) = (true, ticksPerLetter);
-                break;
             default:
+                if (LetterGaps.Of(action) is { } gap)
+                {
+                    // It takes as long as a letter, and is heard as one.
+                    _lines[_line].Append(gap);
+                    (IsLetterHeard, _pause) = (true, ticksPerLetter);
+                    break;
+                }
+
                 throw new NotSupportedException($"A narration asks for {action}, which the game does not know.");
         }
     }

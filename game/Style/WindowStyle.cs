@@ -1,6 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
 using Fe4.Game.Menus;
+using Fe4.Game.Play;
 using Godot;
 
 namespace Fe4.Game.Style;
@@ -169,6 +170,7 @@ public sealed class WindowStyle
     private readonly Theme[] _fights;
     private readonly Texture2D[] _emblems;
     private readonly Texture2D _hand;
+    private readonly OriginalLetters _original;
 
     // The menus have either. The rest have always the same, which are those that are read best on their color.
     private readonly LetterPalette _white;
@@ -195,6 +197,7 @@ public sealed class WindowStyle
         Add(WindowLook.Menu, null, MenuFrame(null), _white);
         Add(WindowLook.Terrain, null, FrameLikeMenu("terrain", null), _white);
         Add(WindowLook.Buttons, null, new StyleBoxEmpty(), _white);
+        _original = new OriginalLetters(Path.Combine(dataFolder, "letters"));
         Screens = new ScreenPictures(Path.Combine(dataFolder, "screens"));
         var inset = WithPadding(new FrameBox(Load("menu", new(88, 56)), InsetCorner), InsetPadding, Shadow);
         inset.ContentMarginLeft = inset.ContentMarginRight = InsetSide * PixelGrid.PixelSize;
@@ -325,6 +328,13 @@ public sealed class WindowStyle
             theme.SetStylebox("panel", Stripe, stripe);
         }
     }
+
+    /// <summary>Changes the letters of everything that the game writes, also of what is on the screen.</summary>
+    public void UseFont(TextFont font) => LabelText.Use(font == TextFont.Original ? _original : null);
+
+    /// <summary>Makes the letters of the original of the size that goes with the window of the game.</summary>
+    /// <param name="toScreen">How many pixels of the screen each unit of the interface takes.</param>
+    public void FitLetters(float toScreen) => _original.Fit(toScreen);
 
     private void AddRows(Theme theme, LetterPalette palette)
     {

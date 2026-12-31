@@ -26,6 +26,7 @@ public sealed class DialogueBox
     /// <summary>The number of the picture, or null if nobody is seen.</summary>
     public int? Portrait { get; internal set; }
 
+    /// <summary>With the <see cref="LetterGaps"/> of the original.</summary>
     public IReadOnlyList<string> Lines => [.. _lines.Select(line => line.ToString())];
 
     /// <summary>How far up the lines are, in pixels of the original.</summary>
@@ -39,6 +40,8 @@ public sealed class DialogueBox
         _lines[_line].Append(character);
         _talk = character == '･' ? _talk : TicksToTalk;
     }
+
+    internal void WriteGap(char gap) => _lines[_line].Append(gap);
 
     /// <summary>Returns whether there is no room left, so the lines have to go up first.</summary>
     internal bool GoToNextLine()
@@ -277,10 +280,13 @@ public sealed class DialogueScript
             case DialogueAction.WaitForInput:
                 IsWaiting = true;
                 break;
-            case DialogueAction.SpaceOnePixel or DialogueAction.SpaceFourPixels:
-                // It adjusts the original's letters. The game has others.
-                break;
             default:
+                if (LetterGaps.Of(action) is { } gap)
+                {
+                    _active.WriteGap(gap);
+                    break;
+                }
+
                 throw new NotSupportedException($"A conversation asks for {action}, which the game does not know.");
         }
     }

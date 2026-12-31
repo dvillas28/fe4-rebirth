@@ -9,6 +9,10 @@ namespace Fe4.Game.Tests;
 /// <summary>The narration over the map of the continent, between the history and the card of the chapter.</summary>
 public partial class InputCheck
 {
+    // How many pixels take the stroke of the Japanese stop, and what is empty at the left of the arrow, both in the original.
+    private const int StopWidth = 3;
+    private const int ArrowMargin = 2;
+
     private static string PrologueNarration => Path.Combine(DataFolder, "chapters", "prologue-narration.json");
 
     /// <summary>What goes on with a conversation goes on with the narration, and completes what is still being written.</summary>
@@ -136,13 +140,19 @@ public partial class InputCheck
                 var unit = narration.Grid().ToItem.Scale.X;
                 var texts = timeline.Lines.Where(line => line.Length > 0).ToArray();
                 Check(texts.Length > 40, $"The narration only says {texts.Length} lines");
-                Check(string.Concat(texts).All(letter => letters.Font.HasChar(letter)), "The font lacks a letter of the narration");
+                Check(string.Concat(texts.Select(text => LabelText.LineFor(letters.Font, text))).All(letter => letters.Font.HasChar(letter)), "The font lacks a letter of the narration");
+                if (LabelText.IsOriginal(letters.Font))
+                {
+                    var pixel = OriginalFont.PixelOf(letters.Font) * lines.Stretch * GetViewport().GetFinalTransform().Scale.X;
+                    Check(Math.Abs(pixel - narration.Grid().Scale) < 0.001f, $"A pixel of the letters takes {pixel} in {size}, and one of the box {narration.Grid().Scale}");
+                }
+
                 var longest = texts.Max(text => WidthOf(text, letters.Size));
                 Check(longest <= lines.Room * unit, $"A line of {longest} does not fit in {lines.Room * unit} in {size}");
                 // The usual ones have three units in each pixel of the original.
                 var asInConversations = (int)(DialogueSide.FontSize * unit / PixelGrid.PixelSize + 0.01f);
                 Check(
-                    letters.Size == asInConversations || (letters.Size < asInConversations && texts.Any(text => WidthOf(text, letters.Size + 1) > lines.Room * unit)),
+                    LabelText.IsOriginal(letters.Font) || letters.Size == asInConversations || (letters.Size < asInConversations && texts.Any(text => WidthOf(text, letters.Size + 1) > lines.Room * unit)),
                     $"The letters measure {letters.Size} in {size}, and there is room for {asInConversations}");
 
                 // Of the same narration, but without waiting for the screen.
@@ -154,8 +164,11 @@ public partial class InputCheck
                     if (timeline.IsWaiting)
                     {
                         waits++;
-                        var width = WidthOf(timeline.Text!.Lines[1], letters.Size);
-                        Check(width < arrow, $"\"{timeline.Text.Lines[1]}\" reaches the arrow in {size}");
+                        var line = timeline.Text!.Lines[1];
+                        // In the original, the empty half of the last stop gets there. Godot rounds the size of a text up.
+                        var isShort = LabelText.IsOriginal(letters.Font) && line.EndsWith('｡');
+                        var width = isShort ? WidthOf(line[..^1], letters.Size) + StopWidth * unit : WidthOf(line, letters.Size);
+                        Check(width < arrow + (isShort ? ArrowMargin * unit + 1 : 0), $"\"{timeline.Text.Lines[1]}\" reaches the arrow in {size}");
                         timeline.Accept();
                     }
                 }
@@ -163,7 +176,9 @@ public partial class InputCheck
                 Check(waits > 40, $"The narration only waits {waits} times");
                 narration.Free();
 
-                float WidthOf(string text, int letterSize) => letters.Font.GetStringSize(text, fontSize: letterSize).X;
+                // Those of the original are drawn with the pixels of the box.
+                float WidthOf(string text, int letterSize) => letters.Font.GetStringSize(LabelText.LineFor(letters.Font, text), fontSize: letterSize).X
+                    * (LabelText.IsOriginal(letters.Font) ? lines.Stretch : 1);
             }
         }
     }

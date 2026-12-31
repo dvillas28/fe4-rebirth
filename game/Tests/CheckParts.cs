@@ -41,6 +41,22 @@ public partial class InputCheck
         ("title-buttons", CheckTitleButtonsPart),
         ("opening", CheckOpeningPart),
         ("narration", CheckNarrationPart),
+        ("letters", CheckLettersPart),
+        ("letters-windows", CheckLettersInWindowsPart),
+        ("letters-fights", CheckLettersInFightsPart),
+        ("letters-forecast", CheckLettersInForecastPart),
+        ("letters-forecast-below", CheckLettersInForecastBelowPart),
+        ("letters-sheet", CheckLettersInSheetPart),
+        ("letters-castle", CheckLettersInCastlePart),
+        ("letters-screens", CheckLettersInScreensPart),
+        ("letters-ending", CheckLettersInEndingPart),
+        ("japanese-windows", CheckJapaneseInWindowsPart),
+        ("japanese-fights", CheckJapaneseInFightsPart),
+        ("japanese-forecast", CheckJapaneseInForecastPart),
+        ("japanese-forecast-below", CheckJapaneseInForecastBelowPart),
+        ("japanese-sheet", CheckJapaneseInSheetPart),
+        ("japanese-castle", CheckJapaneseInCastlePart),
+        ("japanese-screens", CheckJapaneseInScreensPart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];
@@ -307,7 +323,7 @@ public partial class InputCheck
     }
 
     /// <summary>The same for the forecast, in its two places.</summary>
-    private async Task CheckForecastStylePart() => await Run(CheckForecastInPlace);
+    private async Task CheckForecastStylePart() => await Run(() => CheckForecastInPlace());
 
     /// <summary>That the forecast covers nobody who fights.</summary>
     private async Task CheckForecastAttacksPart()
@@ -384,6 +400,71 @@ public partial class InputCheck
         await Run(CheckNarrationColors);
         await Run(CheckNarrationSpeed);
         await Run(CheckNarrationWithoutEnglish);
+    }
+
+    /// <summary>The option of the letters of the original.</summary>
+    private async Task CheckLettersPart()
+    {
+        await Run(CheckFontOption);
+        await Run(CheckLetterPixels);
+        await Run(CheckDialogueLines);
+    }
+
+    /// <summary>With them, everything fits as with the game's own.</summary>
+    private Task CheckLettersInWindowsPart() =>
+        WithOriginalLetters(CheckStyledWindows, CheckWindowsInAnotherSize, CheckControlsFit, CheckTitleFits);
+
+    /// <summary>The same for the conversations and what a fight shows.</summary>
+    private Task CheckLettersInFightsPart() => WithOriginalLetters(
+        CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckDialogueBoxes, Conversations, CheckNarrationLetters, CheckTerrainInPlace);
+
+    /// <summary>The same for the forecast.</summary>
+    private Task CheckLettersInForecastPart() => WithOriginalLetters(CheckForecastAtTheSide);
+
+    /// <summary>The same for the forecast in its other place, which would take too long in the same part.</summary>
+    private Task CheckLettersInForecastBelowPart() => WithOriginalLetters(CheckForecastBelow);
+
+    private Task CheckForecastAtTheSide() => CheckForecastInPlace(ForecastPlace.Side);
+
+    private Task CheckForecastBelow() => CheckForecastInPlace(ForecastPlace.Bottom);
+
+    /// <summary>The same for the sheet of a unit.</summary>
+    private Task CheckLettersInSheetPart() => WithOriginalLetters(CheckSheetFits, CheckItemValuesInPlace);
+
+    /// <summary>The same for the castle and the town.</summary>
+    private Task CheckLettersInCastlePart() => WithOriginalLetters(CheckCastleFits, CheckTownFits, CheckTownInAnotherSize);
+
+    /// <summary>The same for the saved games and the end of the game.</summary>
+    private Task CheckLettersInScreensPart() => WithOriginalLetters(CheckSavesFit, CheckGameOver);
+
+    /// <summary>The same for losing and winning.</summary>
+    private Task CheckLettersInEndingPart() => WithOriginalLetters(CheckDefeat, CheckVictory);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInWindowsPart() => WithJapaneseLetters(CheckStyledWindows, CheckWindowsInAnotherSize, CheckControlsFit, CheckTitleFits);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInScreensPart() => WithJapaneseLetters(CheckSavesFit);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInFightsPart() => WithJapaneseLetters(CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckTerrainInPlace);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInForecastPart() => WithJapaneseLetters(CheckForecastAtTheSide);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInForecastBelowPart() => WithJapaneseLetters(CheckForecastBelow);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInSheetPart() => WithJapaneseLetters(CheckSheetFits, CheckItemValuesInPlace);
+
+    /// <summary>The same with only the Japanese letters.</summary>
+    private Task CheckJapaneseInCastlePart() => WithJapaneseLetters(CheckCastleFits, CheckTownFits, CheckTownInAnotherSize);
+
+    private async Task Conversations()
+    {
+        await OpenTitle();
+        CheckConversationsFit();
     }
 
     /// <summary>Losing and winning the prologue.</summary>
