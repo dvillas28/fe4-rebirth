@@ -2,7 +2,8 @@ using Godot;
 
 namespace Fe4.Game.Map;
 
-/// <summary>Puts a sign on each enemy that the player has marked. It goes with the enemy when it walks.</summary>
+/// <summary>Puts a sign on each enemy that the player has marked. It goes with the enemy when it walks. It is over the cursor, whose
+/// corner would cover it.</summary>
 public partial class MarkedEnemies : Node2D
 {
     // On the other side of the balloon of the talks, and below their arrow. A tall unit has its head in the tile above.

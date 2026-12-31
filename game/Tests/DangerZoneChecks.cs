@@ -600,7 +600,7 @@ public partial class InputCheck
         CheckMarked(start, [first], "with one");
         Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Free);
         Check(_map.MarkedDanger.GetIndex() < _map.Range.GetIndex() && _map.MarkedDanger.GetIndex() > Danger.GetIndex());
-        Check(_map.Marked.ZIndex > 0 && _map.Marked.GetIndex() < _map.Talks.GetIndex() && _map.Marked.ZIndex < _map.Cursor.ZIndex);
+        Check(_map.Marked.ZIndex > _map.Cursor.ZIndex && _map.Marked.ZIndex > _map.Talks.ZIndex);
         await PressDangerOn(device, VectorOf(other.Position));
         CheckMarked(start, [first, second], "with two");
         // The player's are not marked: there it is the button of all of them.
