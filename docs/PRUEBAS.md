@@ -8,9 +8,9 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 **Pasos**
 
-1. En Mesen 2.1.1, con la ROM japonesa y las animaciones de combate apagadas, terminar dos turnos sin mover a nadie. En el turno 3, curar a Quan con Ethlyn desde los menús. En la memoria se cambian el HP de Quan, los usos del bastón (50 o 1) y la experiencia de Ethlyn (0 o 90). Con un script temporal, anotar el cuadro de cada ventana y de cada sonido.
+1. En Mesen 2.1.1, con la ROM japonesa y las animaciones de combate apagadas, terminar dos turnos sin mover a nadie. En el turno 3, curar a Finn con Ethlyn desde los menús. En la memoria se cambian el HP de Finn, los usos del bastón (50 o 1) y la experiencia de Ethlyn (0 o 90). Con un script temporal, anotar el cuadro de cada ventana y de cada sonido.
 2. Repetir el bastón que se rompe pulsando sin parar A, B, X, Y, Start o Select.
-3. Entrar con los dos a Chalphy y, en el turno 4, romper el bastón curando a Finn, con 0 y con 90 de experiencia.
+3. Entrar con los dos a Chalphy y, en el turno 4, romper el bastón curándolo, con 0 y con 90 de experiencia.
 4. Atacar con Ethlyn y 90 de experiencia, para comparar la subida de nivel tras un combate.
 5. `tools/check_game.py level-sound units`. `CheckLevelSound` mide la subida de nivel tras un combate, al curar, dos veces en una fase enemiga, con un aviso después, al apurarla y con la música o los efectos en 0 %. `CheckBrokenStaff` rompe un bastón de verdad en el mapa y en el castillo. `CheckExperience` apura la subida de nivel mientras baja la música, cuando suena y con el primer aumento.
 
@@ -22,7 +22,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 | --- | --- |
 | Subir de nivel, tras un combate o al curar: desde que baja la música hasta el sonido | 16 |
 | Desde ese sonido hasta el primer aumento | 107 |
-| Bastón roto, sin subir de nivel: ventana abierta | 150, los primeros 17 sin sonido |
+| Bastón roto, sin subir de nivel: ventana abierta | 150, los primeros 16 sin sonido, con un cuadro de margen |
 | Bastón roto, tras subir de nivel | 134, con sonido desde el principio |
 | Bastón roto con A, B, X, Y, Start o Select | 150 |
 | Dentro del castillo | Lo mismo que en el mapa |
