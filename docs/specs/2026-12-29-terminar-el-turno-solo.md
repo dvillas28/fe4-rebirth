@@ -52,6 +52,8 @@ En la pantalla de título, la novena fila tapaba el aviso del proyecto. Ahora el
 
 El autor decidió el 31 de diciembre de 2026 que se elija entre 0, 1, 2 y 3 segundos, y que al empezar sean 2. Con 0, el turno termina de inmediato, sin aviso ni forma de cancelarlo.
 
+**Cómo se elige.** *Auto end turn* pasa por *Off*, *At once*, *After 1 s*, *After 2 s* y *After 3 s*. El autor lo eligió sobre capturas de dos variantes. La otra era una fila aparte, *End turn after*, que alargaba la lista y quedaba a la vista sin servir con la opción apagada. A cambio, al encenderla desde *Off* lo primero que sale es *At once*.
+
 **Cuándo termina con 0.** En el mismo punto en que saldría el aviso. Por eso valen las mismas reglas: después de la última acción y de todo lo que causó, nunca durante un `Canto`, un evento, un combate ni con algo abierto, y solo si ya se dio una orden en el turno.
 
 **Con 1 segundo** alcanza para contestar: el aviso ignora a quien venía apurando hasta una pausa de 0,35 segundos, así que quien deja de apretar cuando aparece tiene 0,65 segundos para cancelar o adelantar. Quien sigue apretando pasados esos 0,65 segundos ya no puede, salvo con *Cancel*, que responde siempre. Se deja igual: acortar la pausa haría que un botón apurado cancelara o terminara el turno sin querer, y para tener más tiempo están 2 y 3 segundos.
