@@ -416,7 +416,9 @@ public partial class InputCheck
             var began = Listen();
             var places = PlacesOf(voices);
             Scene.OpenLog();
-            // Longer than a letter or a step. Godot says that a stopped voice does not play.
+            // Before any time passes, because a letter would soon end by itself. Godot says that a stopped voice does not play.
+            Check(voices.All(voice => !voice.Playing), $"The sounds do not stop at once with {what}");
+            // Longer than a letter or a step.
             await RealTime(1000);
             Check(voices.All(voice => !voice.Playing), $"The sounds go on under {what}");
             GetViewport().PushInput(new InputEventAction { Action = "conversation_log", Pressed = true });
