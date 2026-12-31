@@ -2,6 +2,31 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-31: la letra original en todo el juego (DAN-200)
+
+**Caso:** con *Font* en *Original*, todo el juego se escribe con las letras de la ROM, completas y sin que nada se corte ni se tape. Con *Modern*, nada cambia.
+
+**Pasos**
+
+1. Con una escena temporal que usa el teclado simulado, capturar en el juego la letra actual y la original, con letra blanca y negra: título, *Options*, *Controls*, narración, un diálogo, mapa, menú, guardado, ficha, pronóstico, castillo, ciudad y las ventanas de un combate. También con datos extraídos solo de la ROM japonesa. Mostrarle al autor una muestra.
+2. Con la misma escena, capturar la letra actual antes y después del cambio, en 1280 × 720, 1680 × 720 y 1366 × 768, y comparar cada píxel.
+3. `python3 tools/compare_letters_with_disassembly.py` y, en Mesen, `python3 tools/compare_world_map_with_game.py` con las dos ROMs.
+4. Armar el paquete de Linux y abrirlo con una carpeta de usuario propia que tiene datos de la versión 13, ajustes y una partida.
+5. Sin ventana, las partes `letters…` de `tools/check_game.py`.
+
+**Esperado:** el autor elige. Solo cambia *Options*, por la fila nueva. Las letras extraídas son las del original. El paquete pide las ROMs otra vez y conserva la partida y los ajustes.
+
+**Obtenido:** lo esperado. El autor eligió tres unidades por píxel en los diálogos y la narración, dos en los menús, y el borde del original.
+
+- De 108 capturas con la letra actual, 96 son idénticas a las de antes. Las 12 que cambian son de *Options*: en el mapa tiene una fila más, y en el título cambia el largo de la barra de la lista. Dos corridas del código anterior dan las mismas imágenes.
+- La historia de Jugdral y la tarjeta son idénticas con las dos opciones, en 14 capturas. Solo cambia el botón *Skip*, que es del remake.
+- 1180 letras japonesas, 151 inglesas y 1417 pares que se acercan: 343 354 valores iguales a los del desensamblado y de la ROM inglesa. En Mesen, los textos de la narración son idénticos a los que se arman con las letras extraídas: 61 233 píxeles en japonés y 87 974 en inglés.
+- El paquete pide las ROMs con los datos de la versión 13. Con los datos extraídos de nuevo abre el título, con *Font* en *Modern* y en *Original*, y la partida no cambia. Los datos se extrajeron con el mismo código, pero desde un programa aparte y no desde la pantalla.
+
+Las pruebas encontraron cuatro problemas antes de terminar, ya corregidos: al cambiar el tamaño de la ventana, la letra conservaba las medidas anteriores; en 1024 × 768 era demasiado grande; faltaban `<`, `>` y otros signos; y el pronóstico se movía al cambiar de arma, porque no todos los números miden lo mismo. Una captura mostró además una habilidad de la ficha borrosa.
+
+**Sin probar:** un teléfono real, y cómo se ve la letra en una pantalla distinta de la del equipo.
+
 ## 2026-12-30: la versión v0.3.2 y las imágenes del README (DAN-199)
 
 **Caso:** quien viene de `v0.3.1` tiene que extraer los datos una vez y conserva sus partidas y sus ajustes. Las imágenes del README muestran el juego tal como es.
