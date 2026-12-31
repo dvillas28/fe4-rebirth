@@ -127,7 +127,6 @@ public partial class InputCheck
         }
 
         await Run(() => CheckAutoEndTurnIsSeen(1, presses: 2));
-        await Run(CheckAutoEndTurnIsTheSame);
     }
 
     /// <summary>What that option does without a wait, and when it changes in the middle of a turn.</summary>
@@ -139,6 +138,7 @@ public partial class InputCheck
             await Run(() => CheckEndDelayChanges(device));
         }
 
+        await Run(CheckAutoEndTurnIsTheSame);
         await Run(() => CheckAutoEndTurnOnce(0));
         await Run(() => CheckAutoEndTurnWaits(0));
         await Run(() => CheckAutoEndTurnInCastle(0));
