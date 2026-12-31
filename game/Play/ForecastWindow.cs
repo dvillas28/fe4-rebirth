@@ -15,11 +15,13 @@ public partial class ForecastWindow : Control
     // would be less room between them for those who fight.
     private const int SideWidth = 288;
 
-    // The letters of the original are wider in Japanese.
-    private const int OriginalSideWidth = 300;
+    // The letters of the original are wider in Japanese, and in some sizes of the game's window also larger.
+    private const int OriginalSideWidth = 316;
+    private const int OriginalWeaponWidth = 270;
     private const int NameWidth = 206;
     private const int WeaponWidth = 246;
     private const int WeaponHeight = 44;
+    private const int OriginalWeaponHeight = 46;
     private const string WidestHp = "88 → 88";
     private const string WidestDamage = "88 ×2";
 
@@ -198,7 +200,7 @@ public partial class ForecastWindow : Control
             name.CustomMinimumSize = new Vector2(NameWidth, 0);
             table.AddChild(name);
             var weapon = WeaponLine(fighter, fighter == fighters[0] && canChangeWeapon);
-            weapon.CustomMinimumSize = new Vector2(WeaponWidth, WeaponHeight);
+            weapon.CustomMinimumSize = new Vector2(LabelText.Original is null ? WeaponWidth : OriginalWeaponWidth, WeaponHeightNow);
             table.AddChild(weapon);
             foreach (var (_, value, widest) in Rows(fighter, showsOutcome))
             {
@@ -237,12 +239,14 @@ public partial class ForecastWindow : Control
         return rows;
     }
 
+    private static int WeaponHeightNow => LabelText.Original is null ? WeaponHeight : OriginalWeaponHeight;
+
     private HBoxContainer WeaponLine(Fighter fighter, bool canChange)
     {
         var name = Panel.Small(fighter.Forecast.Weapon is { } weapon ? Names.Of(weapon) : Nothing);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         // As high with the arrows as without them.
-        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, WeaponHeight) };
+        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, WeaponHeightNow) };
         line.AddThemeConstantOverride("separation", 4);
         line.AddChild(name);
         if (canChange)

@@ -233,6 +233,7 @@ public partial class TitleScreen : Control
             MouseFilter = MouseFilterEnum.Ignore,
         };
         notice.AddThemeFontSizeOverride("font_size", NoticeText);
+        notice.SetMeta(LabelText.KeepsFilter, true);
         notice.SetGameText(text);
         _stage.AddChild(notice);
         notice.SetAnchorsPreset(LayoutPreset.BottomWide);

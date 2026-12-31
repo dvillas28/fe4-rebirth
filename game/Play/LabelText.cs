@@ -10,6 +10,9 @@ namespace Fe4.Game.Play;
 /// </summary>
 public static class LabelText
 {
+    /// <summary>What marks a label that is never smoothed, whatever its letters are.</summary>
+    public static readonly StringName KeepsFilter = "keeps_filter";
+
     /// <summary>Those of the original, or null while the game writes with its own.</summary>
     public static OriginalLetters? Original { get; private set; }
 
@@ -60,7 +63,11 @@ public static class LabelText
             label.RemoveThemeFontOverride("font");
         }
 
-        label.TextureFilter = FilterFor(font);
+        if (!label.HasMeta(KeepsFilter))
+        {
+            label.TextureFilter = FilterFor(font);
+        }
+
         label.Text = text;
     }
 

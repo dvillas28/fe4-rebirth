@@ -48,7 +48,7 @@ public partial class InputCheck
         {
             var font = label.GetThemeFont("font");
             Check(
-                font == LabelText.FontFor(label.Text, label.GetThemeFontSize("font_size")) && label.TextureFilter == LabelText.FilterFor(font),
+                font == LabelText.FontFor(label.Text, label.GetThemeFontSize("font_size")) && (label.HasMeta(LabelText.KeepsFilter) || label.TextureFilter == LabelText.FilterFor(font)),
                 $"\"{label.Text}\" has other letters in {where}");
         }
     }

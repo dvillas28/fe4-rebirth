@@ -49,7 +49,6 @@ public partial class InputCheck
         ("letters-castle", CheckLettersInCastlePart),
         ("letters-screens", CheckLettersInScreensPart),
         ("letters-ending", CheckLettersInEndingPart),
-        ("sample", SamplePart),
     ];
 
     private Device[] Devices => [new Mouse(this), new Keyboard(this), new Gamepad(this)];

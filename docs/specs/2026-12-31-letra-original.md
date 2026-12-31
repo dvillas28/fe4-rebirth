@@ -34,7 +34,9 @@ Tomadas el 31 de diciembre de 2026, sobre un prototipo en el juego.
 
 - **Una sola letra en japonés, la de los diálogos.** La de los menús es más angosta y casi no tiene kanji. De ella salen solo los cuatro signos que le faltan a la otra. **Se aparta del original**, que en los menús japoneses usa la chica.
 - **Un texto nunca mezcla dos letras.** Si falta una, el texto entero queda con la actual.
-- **Píxeles enteros.** Cada píxel ocupa un número entero de los de la pantalla, sin suavizar. Se redondea al más cercano, y hacia abajo si eso la agranda más de un 15 %, porque no cabría. Por eso en una ventana de 1024 × 768 la letra de los menús se ve más chica que la actual.
+- **Píxeles enteros.** Cada píxel ocupa un número entero de los de la pantalla, sin suavizar. Se redondea al más cercano, y hacia abajo si eso la agranda más de un 15 %, porque no cabría. Por eso en una ventana de 1024 × 768 la letra de los menús se ve más chica que la actual. En las ventanas cuya escala no es exacta, como 1366 × 768, el espacio entre dos letras puede variar en un píxel de la pantalla.
+- **Borde.** Como el de la ROM. En la letra inglesa rellena también los huecos, y con letra blanca el 3 se parece al 8. Se probó uno más fino, que no se lee mejor.
+- **Pronóstico.** Con la letra original sus ventanas son un poco más anchas, para que quepan los nombres en japonés sin que nada se mueva al cambiar de arma.
 - **Cuatro kanji sin leer.** Su dibujo no alcanza para distinguirlos de otros y ningún texto del desensamblado los usa. Se tratan como letras que faltan.
 
 ## Los datos
