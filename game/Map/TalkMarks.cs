@@ -95,6 +95,10 @@ public partial class TalkMarks : Node2D
     /// <summary>Returns the place of the arrow of a unit in pixels of the map, or null if the unit is nowhere.</summary>
     public Rect2I? ArrowOf(int unitId) => PlaceOf(unitId, ArrowPlace, Arrow);
 
+    /// <summary>Returns the places of all that is on the map now, in its pixels.</summary>
+    public IReadOnlyList<Rect2I> Places => !Visible ? [] :
+        [.. Balloons.Select(balloon => BalloonOf(balloon.UnitId)).Concat(Arrows.Select(ArrowOf)).OfType<Rect2I>()];
+
     public override void _Process(double delta)
     {
         var opacity = Mathf.MoveToward(Modulate.A, IsShown ? 1 : 0, (float)delta / FadeSeconds);

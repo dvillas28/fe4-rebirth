@@ -24,8 +24,8 @@ public partial class MapCamera : Node
     /// <summary>A click or a tap that did not drag the map, on this tile, or on none if it was on a bar.</summary>
     public event Action<Vector2I?>? Clicked;
 
-    /// <summary>A click of the wheel that did not drag the map, nor tried to while it is held.</summary>
-    public event Action? WheelClicked;
+    /// <summary>The same with the wheel, but not if it tried to drag the map while it is held.</summary>
+    public event Action<Vector2I?>? WheelClicked;
 
     /// <summary>While held, the player cannot move or zoom the map. Clicks still count.</summary>
     public bool IsHeld { get; set; }
@@ -93,7 +93,7 @@ public partial class MapCamera : Node
             }
             else if (isClick && !hasMoved)
             {
-                WheelClicked?.Invoke();
+                WheelClicked?.Invoke(TileUnder(button.Position));
             }
         }
         else if (IsHeld)
