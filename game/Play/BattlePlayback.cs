@@ -49,6 +49,9 @@ public partial class BattlePlayback : Node
     // From the sound of a strike to the first point that it takes off, in the original.
     private const int FramesUntilDrain = 2;
 
+    // How long the HP left are seen when the player hurries a strike before they are all gone. What follows may close their window.
+    private const double HurriedDrainTime = 6.0 / 60;
+
     private static readonly Color Healed = new(0.48f, 0.88f, 0.54f);
 
     private MapScreen _map = null!;
@@ -800,7 +803,22 @@ public partial class BattlePlayback : Node
             _ => ($"−{struck.HpLost}", new Color(1, 0.85f, 0.29f)),
         };
         var (drain, seconds) = DrainHp(target, struck.HpLost);
-        await ShowOver(struck.TargetId, text, color, drain, seconds);
+        // The last call, which has the HP left, does not count.
+        var framesShown = 0.0;
+        await ShowOver(
+            struck.TargetId,
+            text,
+            color,
+            progress =>
+            {
+                framesShown = progress < 1 ? progress * seconds * 60 : framesShown;
+                drain(progress);
+            },
+            seconds);
+        if (_isHurried && struck.HpLost > 0 && framesShown < FramesUntilDrain + struck.HpLost)
+        {
+            await Wait(HurriedDrainTime);
+        }
     }
 
     private async Task ShowDefeat(UnitDefeated defeated, Dictionary<int, BattleUnit> units)

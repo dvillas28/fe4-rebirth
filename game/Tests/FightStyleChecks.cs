@@ -691,7 +691,8 @@ public partial class InputCheck
         var playback = _map.Battle.Playback;
         var before = _map.Battle.State;
         // More than the time that a strike is shown takes in points.
-        var foe = before.UnitAt(new Tile(51, 14))! with { Hp = 60 };
+        var foe = before.UnitAt(new Tile(51, 14))! with { Hp = 60, PersonalStats = new Stats(60, 5, 0, 5, 5, 5, 5, 0) };
+        Check(UnitStats.MaxHp(foe) == 60);
         var state = before.With(foe).With(before.Unit(1) with { Hp = 20 });
         var fighter = new FighterForecast(1, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
         var start = new FightStarted(new BattleForecast(1, fighter, fighter with { UnitId = foe.Id }));
@@ -731,13 +732,39 @@ public partial class InputCheck
 
             playback.Hurry();
             await Frames(2);
-            Check(ShownOf(true)[^1] == ($"30/{UnitStats.MaxHp(foe)}", 30, false), $"hurried at {from}: {ShownOf(true)[^1]}");
+            Check(ShownOf(true)[^1] == ("30/60", 30, false), $"hurried at {from}: {ShownOf(true)[^1]}");
             await show;
             CheckDrain(false, 20, 5, heard[^1].Frame, $"after hurrying at {from}");
         }
 
+        // The same with the last strike, although its window closes next.
+        foreach (var from in new[] { 60, 45, 31 })
+        {
+            var show = Show(new Struck(1, foe.Id, StrikeResult.Hit, 30), new ExperienceGained(1, 10));
+            while (heard.Count == 0 || ShownOf(true)[^1].Value != from)
+            {
+                await Frames(1);
+            }
+
+            playback.Hurry();
+            while (!show.IsCompleted)
+            {
+                await Frames(1);
+            }
+
+            var left = ShownOf(true).Count(shown => shown == ("30/60", 30, false));
+            Check(left is >= 5 and <= 8, $"the last strike, hurried at {from}, shows what is left in {left} frames");
+        }
+
         // One strike after another, on both sides. The one that falls loses its window only after it is empty, and leaves the map.
-        await Show(new Struck(1, foe.Id, StrikeResult.Hit, 10), new Struck(foe.Id, 1, StrikeResult.Hit, 5), new Struck(1, foe.Id, StrikeResult.Hit, 50), new UnitDefeated(foe.Id, 1, Defeat.Died));
+        seen.Clear();
+        heard.Clear();
+        await playback.Show(
+            [start, new Struck(1, foe.Id, StrikeResult.Hit, 10), new Struck(foe.Id, 1, StrikeResult.Hit, 5), new Struck(1, foe.Id, StrikeResult.Hit, 50), new UnitDefeated(foe.Id, 1, Defeat.Died)],
+            state,
+            state.WithUnits(state.Units.Where(unit => unit.Id != foe.Id)));
+        await Frames(2);
+        Check(!_map.Units.Has(foe.Id) && seen[^1].Shown.Count == 0);
         var strikes = heard.Where(sound => sound.Name is "hit" or "fatal").Select(sound => sound.Frame).ToArray();
         Check(strikes.Length == 3);
         CheckDrain(true, 60, 10, strikes[0], "first strike", strikes[2]);
