@@ -20,10 +20,13 @@ public sealed class EnemyMarks
     public bool IsEmpty => UnitIds.IsEmpty;
 
     /// <summary>
-    /// Whether a unit can be marked: any enemy, even one that cannot attack now. It has no zone until it can, and the mark tells who
+    /// Whether a unit can be marked: any enemy on the map, even one that cannot attack now. It has no zone until it can, and the mark tells who
     /// to look at when it wakes up.
     /// </summary>
-    public static bool CanMark(BattleState state, BattleUnit unit) =>
+    public static bool CanMark(BattleState state, BattleUnit unit) => unit.InsideCastle is null && CanKeep(state, unit);
+
+    /// <summary>Whether a marked one keeps its mark, which it also does inside a castle.</summary>
+    private static bool CanKeep(BattleState state, BattleUnit unit) =>
         DangerZone.IsEnemy(state, unit) && unit.Status != UnitStatus.Captive;
 
     /// <summary>Marks an enemy, or takes its mark away.</summary>
@@ -48,7 +51,7 @@ public sealed class EnemyMarks
             return this;
         }
 
-        var kept = UnitIds.Intersect(state.AllUnits.Where(unit => CanMark(state, unit)).Select(unit => unit.Id));
+        var kept = UnitIds.Intersect(state.AllUnits.Where(unit => CanKeep(state, unit)).Select(unit => unit.Id));
         return kept.Count == UnitIds.Count ? this : new EnemyMarks(kept);
     }
 

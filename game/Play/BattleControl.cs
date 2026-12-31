@@ -152,7 +152,7 @@ public partial class BattleControl : Node
         _portraits = UnitPortrait.FolderOf(dataFolder);
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
-        _map.Camera.WheelClicked += ClickWheel;
+        _map.Camera.WheelClicked += PressDanger;
         _map.Panel.TalkOf = TalkOf;
         Playback.Seen += battle =>
         {
@@ -1674,17 +1674,6 @@ public partial class BattleControl : Node
 
     /// <summary>The numbers of the marked enemies in the battle.</summary>
     public IReadOnlyCollection<int> MarkedIds => _marks.UnitIds;
-
-    private void ClickWheel(Vector2I? tile)
-    {
-        if (tile is { } place && EnemyToMark(place) is not null)
-        {
-            // It may be somewhere else, if the keys moved it.
-            _map.Cursor.PlaceAt(place);
-        }
-
-        PressDanger(tile);
-    }
 
     /// <summary>On an enemy, marks it or takes its mark away. Anywhere else, shows or hides the zone of all of them.</summary>
     /// <param name="tile">Where the player points, or null if it is out of the map.</param>

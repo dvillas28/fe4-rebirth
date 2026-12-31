@@ -3,11 +3,12 @@ using Godot;
 namespace Fe4.Game.Map;
 
 /// <summary>Puts a sign on each enemy that the player has marked. It goes with the enemy when it walks.</summary>
-/// <remarks>The signs go below the balloons of the talks, but that of the enemy under the cursor is over its corner, which would cover it.</remarks>
+/// <remarks>It is over the cursor, whose corner would cover it.</remarks>
 public partial class MarkedEnemies : Node2D
 {
-    // On the other side of the balloon of the talks, and below their arrow. A tall unit has its head in the tile above.
-    private static readonly Vector2I SignPlace = new(-3, -4);
+    // From the corner of the tile. It goes in the first one where no balloon or arrow of the talks is. A tall unit has its head in the
+    // tile above.
+    private static readonly Vector2I[] SignPlaces = [new(-3, -4), new(10, -4), new(-3, 10), new(10, 10)];
     private static readonly Vector2I TallHead = new(0, -6);
 
     private static readonly Color FillColor = new("ff7a1a");
@@ -28,19 +29,9 @@ public partial class MarkedEnemies : Node2D
         "...###...",
     ];
 
-    // Over the cursor.
-    private const int FrontZ = 2;
-
-    private readonly Node2D _front = new() { ZIndex = FrontZ };
     private MapUnits _units = null!;
-    private MapCursor _cursor = null!;
+    private TalkMarks _talks = null!;
     private Vector2I _mapSize;
-
-    public MarkedEnemies()
-    {
-        AddChild(_front);
-        _front.Draw += () => DrawSigns(_front, isInFront: true);
-    }
 
     /// <summary>The numbers in the battle of those with a sign.</summary>
     public IReadOnlyCollection<int> UnitIds
@@ -55,8 +46,9 @@ public partial class MarkedEnemies : Node2D
     } = [];
 
     /// <param name="units">Those on the map, which the signs follow.</param>
-    public void Start(MapUnits units, MapCursor cursor, int width, int height) =>
-        (_units, _cursor, _mapSize) = (units, cursor, new Vector2I(width, height) * MapFrame.TileSize);
+    /// <param name="talks">What the signs leave in sight.</param>
+    public void Start(MapUnits units, TalkMarks talks, int width, int height) =>
+        (_units, _talks, _mapSize) = (units, talks, new Vector2I(width, height) * MapFrame.TileSize);
 
     /// <summary>Returns the place of the sign of a unit in pixels of the map, or null if the unit is not there.</summary>
     public Rect2I? SignOf(int unitId)
@@ -67,9 +59,12 @@ public partial class MarkedEnemies : Node2D
         }
 
         var unit = _units.Of(unitId);
-        var corner = (Vector2I)unit.Position.Round() + (unit.IsTall ? TallHead : Vector2I.Zero) + SignPlace;
+        var head = (Vector2I)unit.Position.Round() + (unit.IsTall ? TallHead : Vector2I.Zero);
         var size = new Vector2I(Sign[0].Length, Sign.Length);
-        return new Rect2I(corner.Clamp(Vector2I.Zero, _mapSize - size), size);
+        Rect2I[] places = [.. SignPlaces.Select(place => new Rect2I((head + place).Clamp(Vector2I.Zero, _mapSize - size), size))];
+        var talks = _talks.Places;
+        var free = Array.FindIndex(places, place => !talks.Any(place.Intersects));
+        return places[Math.Max(free, 0)];
     }
 
     public override void _Process(double delta)
@@ -78,20 +73,14 @@ public partial class MarkedEnemies : Node2D
         {
             // The units may be walking.
             QueueRedraw();
-            _front.QueueRedraw();
         }
     }
 
-    /// <summary>Whether the sign of a marked enemy goes over the cursor, because it is there.</summary>
-    public bool IsInFront(int unitId) => _cursor.Visible && _units.Of(unitId).Tile == _cursor.Tile;
-
-    public override void _Draw() => DrawSigns(this, isInFront: false);
-
-    private void DrawSigns(Node2D canvas, bool isInFront)
+    public override void _Draw()
     {
         foreach (var id in UnitIds)
         {
-            if (SignOf(id) is not { Position: var corner } || IsInFront(id) != isInFront)
+            if (SignOf(id) is not { Position: var corner })
             {
                 continue;
             }
@@ -102,7 +91,7 @@ public partial class MarkedEnemies : Node2D
                 {
                     if (Sign[y][x] is not '.' and var ink)
                     {
-                        canvas.DrawRect(new Rect2(corner.X + x, corner.Y + y, 1, 1), ink == '#' ? EdgeColor : ink == 'x' ? InkColor : FillColor);
+                        DrawRect(new Rect2(corner.X + x, corner.Y + y, 1, 1), ink == '#' ? EdgeColor : ink == 'x' ? InkColor : FillColor);
                     }
                 }
             }

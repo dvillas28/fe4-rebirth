@@ -130,6 +130,8 @@ public partial class InputCheck
         }
 
         await Run(CheckMarkedEnemiesElsewhere);
+        await Run(CheckMarkedEnemiesNextToTalks);
+        await Run(CheckMarkingLeavesTheCamera);
         await Run(CheckMarkedEnemiesChangeNothing);
     }
 

@@ -89,7 +89,7 @@ public partial class MapScreen : Node
         Units.Show(session.State, sprites, spriteFolder);
         Cursor.LoadLook(sprites.Cursor, spriteFolder);
         Cursor.Start(Camera, map.Width, map.Height);
-        Marked.Start(Units, Cursor, map.Width, map.Height);
+        Marked.Start(Units, Talks, map.Width, map.Height);
         Talks.Start(Units, map.Width, map.Height);
         var settings = GameSettings.Load();
         Panel.Start(Units, Cursor, Camera, session.SideOf);

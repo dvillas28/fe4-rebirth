@@ -600,11 +600,9 @@ public partial class InputCheck
         CheckMarked(start, [first], "with one");
         Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Free);
         Check(_map.MarkedDanger.GetIndex() < _map.Range.GetIndex() && _map.MarkedDanger.GetIndex() > Danger.GetIndex());
-        Check(_map.Marked.ZIndex == _map.Talks.ZIndex && _map.Marked.GetIndex() < _map.Talks.GetIndex(), "The signs are not below the balloons");
-        Check(_map.Marked.IsInFront(first) && _map.Marked.GetChild<Node2D>(0).ZIndex + _map.Marked.ZIndex > _map.Cursor.ZIndex, "The cursor covers the sign");
+        Check(_map.Marked.ZIndex > _map.Cursor.ZIndex, "The cursor covers the signs");
         await PressDangerOn(device, VectorOf(other.Position));
         CheckMarked(start, [first, second], "with two");
-        Check(!_map.Marked.IsInFront(first) && _map.Marked.IsInFront(second), "Which sign goes over the cursor");
         // The player's are not marked: there it is the button of all of them.
         await PressDangerOn(device, Sigurd);
         CheckMarked(start, [first, second], "with all the zone");
@@ -799,6 +797,66 @@ public partial class InputCheck
         CheckNothingMarked("in a saved game");
         DeleteSettings();
         DeleteSaves();
+    }
+
+    /// <summary>The sign goes to another corner if a balloon of the talks is in its place.</summary>
+    private async Task CheckMarkedEnemiesNextToTalks()
+    {
+        UseDangerZone(true);
+        UseTalkMarkers(true);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        await EndTurn(keyboard);
+        await EndTurn(keyboard);
+        var state = _map.Battle.State;
+        var foe = state.Units.First(unit => unit.Army == 1);
+        var moved = 0;
+        foreach (var talker in new[] { 10, 14, 6, 17 }.Select(UnitOfCharacter).ToArray())
+        {
+            for (var i = 0; i < 9; i++)
+            {
+                var place = new Tile(talker.Position.X + i % 3 - 1, talker.Position.Y + i / 3 - 1);
+                if (state.UnitAt(place) is not null)
+                {
+                    continue;
+                }
+
+                Restart(state.With(foe with { Position = place }));
+                await Seconds(0.3);
+                if (_map.Battle.MarkedIds.Count == 0)
+                {
+                    await PressDangerOn(keyboard, VectorOf(place));
+                }
+
+                await PointAt(VectorOf(talker.Position));
+                var sign = _map.Marked.SignOf(foe.Id)!.Value;
+                Check(Marks.Visible && Marks.Places.Count >= 4 && !Marks.Places.Any(sign.Intersects), $"The sign at {place} is with a balloon");
+                moved += sign.Position != VectorOf(place) * MapFrame.TileSize + new Vector2I(-3, -4) ? 1 : 0;
+            }
+        }
+
+        Check(moved > 0, "No balloon was in the way, so this checks nothing");
+        DeleteSettings();
+    }
+
+    /// <summary>Marking with the wheel leaves the map where it is, so the mouse goes on over the same enemy.</summary>
+    private async Task CheckMarkingLeavesTheCamera()
+    {
+        UseDangerZone(true);
+        await OpenGame();
+        var foe = _map.Battle.State.UnitAt(TileOf(Barbarian))!.Id;
+        var mouse = new Mouse(this);
+        await mouse.Point(Barbarian);
+        // Until the enemy is in the second row, nearer to the edge than where the cursor takes the camera.
+        _map.Camera.Pan(new Vector2(0, (Barbarian.Y - 1) * MapFrame.TileSize - (float)Frame.Top));
+        await Frames(2);
+        var (top, place) = (Frame.Top, ScreenPosition(Barbarian));
+        await MoveMouse(place, Vector2.One);
+        await mouse.Click(place, MouseButton.Middle);
+        Check(_map.Battle.MarkedIds.SequenceEqual([foe]) && Frame.Top == top, $"Marking moves the camera from {top} to {Frame.Top}");
+        await mouse.Click(place, MouseButton.Middle);
+        Check(_map.Battle.MarkedIds.Count == 0 && !Danger.IsShown && Frame.Top == top);
+        DeleteSettings();
     }
 
     /// <summary>What happens is the same with everybody marked as with nobody, hurrying it all.</summary>

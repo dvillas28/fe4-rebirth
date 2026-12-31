@@ -101,6 +101,19 @@ public sealed class EnemyMarksTests
     }
 
     [Fact]
+    public void WhoGoesIntoACastleKeepsItsMarkButCannotGetOneThere()
+    {
+        var inside = Start.With(Start.Unit(First) with { InsideCastle = 0 });
+        var marks = EnemyMarks.None.Switch(Start, First).In(inside);
+
+        Assert.Equal([First], marks.UnitIds);
+        Assert.Empty(ColumnsOf(marks, inside));
+        Assert.Equal([3, 5], ColumnsOf(marks.In(Start), Start));
+        Assert.False(EnemyMarks.CanMark(inside, inside.Unit(First)));
+        Assert.Throws<InvalidOperationException>(() => EnemyMarks.None.Switch(inside, First));
+    }
+
+    [Fact]
     public void WhoIsNoLongerAnEnemyLosesItsMarkForGood()
     {
         var marks = EnemyMarks.None.Switch(Start, First).Switch(Start, Second);
