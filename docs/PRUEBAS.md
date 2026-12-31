@@ -2,6 +2,23 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-31: elegir cuánto espera el fin de turno automático (DAN-201)
+
+**Caso:** *Auto end turn* deja elegir cuánto dura el aviso, y sin espera el turno termina sin mostrarlo.
+
+**Pasos**
+
+1. Con una escena temporal que envía teclas, capturar *Options* en el mapa y en el título, con *Font* en *Modern* y en *Original*, en 1280 × 720 y 844 × 390. Una vez con una fila aparte para la espera y otra con los valores dentro de *Auto end turn*. Mostrárselas al autor.
+2. Sin ventana, `tools/check_game.py end-delay end-at-once auto-end-turn settings title`.
+
+**Esperado:** la fila se lee entera con las dos letras. Con 1, 2 y 3 segundos el aviso dura eso y se puede cancelar o adelantar. Sin espera no aparece ni un instante, y el turno termina después de la última acción y de lo que causó.
+
+**Obtenido:** lo esperado. Con la fila aparte, la lista tenía 14 filas y *Display* quedaba escondida en el mapa, donde caben 13. El autor eligió los valores dentro de *Auto end turn*, que es lo que hay ahora.
+
+`end-delay` prueba con mouse, teclado y control los cinco valores, en el título y en el mapa, y cada duración: que el aviso siga 0,2 segundos antes de su tiempo y ya no esté 0,2 segundos después, que se cancele y que se adelante. El mouse solo cancela. Con 1 segundo, también que ignore dos botones apurados y conteste después de la pausa. `end-at-once` anota si el aviso entra alguna vez a la pantalla, y prueba con los tres controles la última orden y los cambios en *Options* con el turno en curso. Solo con teclado: el `Canto`, el castillo, un evento, una unidad de guardia, una partida cargada, y que el turno siguiente sea igual con la opción apagada y con cada espera.
+
+**Sin probar:** un teléfono real, un control real, y una partida completa con cada espera.
+
 ## 2026-12-31: la letra original en todo el juego (DAN-200)
 
 **Caso:** con *Font* en *Original*, todo el juego se escribe con las letras de la ROM, completas y sin que nada se corte ni se tape. Con *Modern*, nada cambia.

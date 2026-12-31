@@ -17,6 +17,8 @@ public partial class InputCheck
         ("castle", CheckCastlePart),
         ("units", CheckUnitsPart),
         ("auto-end-turn", CheckAutoEndTurnPart),
+        ("end-delay", CheckEndDelayPart),
+        ("end-at-once", CheckEndAtOncePart),
         ("danger-zone", CheckDangerZonePart),
         ("marked-enemies", CheckMarkedEnemiesPart),
         ("talk-markers", CheckTalkMarkersPart),
@@ -107,13 +109,42 @@ public partial class InputCheck
             await Run(() => CheckAutoEndTurn(device));
         }
 
-        await Run(CheckAutoEndTurnIsSeen);
+        await Run(() => CheckAutoEndTurnIsSeen(EndDelay, presses: 6));
         await Run(CheckAutoEndTurnInNextTurns);
+        await Run(() => CheckAutoEndTurnOnce(EndDelay));
+        await Run(() => CheckAutoEndTurnWaits(EndDelay));
+        await Run(() => CheckAutoEndTurnInCastle(EndDelay));
+        await Run(() => CheckAutoEndTurnAfterEvent(EndDelay));
+        await Run(() => CheckAutoEndTurnWithoutOrders(EndDelay));
+    }
+
+    /// <summary>How long that option waits.</summary>
+    private async Task CheckEndDelayPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckEndDelayOption(device));
+            await Run(() => CheckEndDelay(device));
+        }
+
+        await Run(() => CheckAutoEndTurnIsSeen(1, presses: 2));
+    }
+
+    /// <summary>What that option does without a wait, and when it changes in the middle of a turn.</summary>
+    private async Task CheckEndAtOncePart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckEndAtOnce(device));
+            await Run(() => CheckEndDelayChanges(device));
+        }
+
         await Run(CheckAutoEndTurnIsTheSame);
-        await Run(CheckAutoEndTurnWaits);
-        await Run(CheckAutoEndTurnInCastle);
-        await Run(CheckAutoEndTurnAfterEvent);
-        await Run(CheckAutoEndTurnWithoutOrders);
+        await Run(() => CheckAutoEndTurnOnce(0));
+        await Run(() => CheckAutoEndTurnWaits(0));
+        await Run(() => CheckAutoEndTurnInCastle(0));
+        await Run(() => CheckAutoEndTurnAfterEvent(0));
+        await Run(() => CheckAutoEndTurnWithoutOrders(0));
     }
 
     /// <summary>The option that shows where the enemies can attack.</summary>
@@ -499,6 +530,8 @@ public partial class InputCheck
         await OpenGame();
         await device.OpenMapMenu();
         await device.ChooseOption("Options");
+        // All of them are seen at once.
+        Check(OpenedMenu.FindChildren("*", nameof(ScrollContainer), true, false).Count == 0);
         await CheckGeneralOptions(device, device.ChooseOption, () => OpenedMenu);
         await device.Back();
         Check(MenuText == MapMenu);
