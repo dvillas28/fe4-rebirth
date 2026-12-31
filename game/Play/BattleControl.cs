@@ -112,12 +112,18 @@ public partial class BattleControl : Node
     private BattleState? _measuredDanger;
     private bool _wantsDanger;
 
+    // The enemies whose own zone stays on the map, and the battle and the marks of the last one that was worked out.
+    private EnemyMarks _marks = EnemyMarks.None;
+    private (BattleState? Battle, EnemyMarks Marks) _measuredMarks = (null, EnemyMarks.None);
+
     // Whether the zone stays on the map with what is shown on it, and that battle as it is seen now. See BattlePlayback.Seen.
     private bool _followsPlayback;
     private BattleState? _seen;
 
     // The last battle whose talks were worked out.
     private BattleState? _talking;
+
+    private static readonly HashSet<Tile> NoTiles = [];
 
     // Where the player was when choosing the unit.
     private Action _leaveUnit = () => { };
@@ -146,7 +152,7 @@ public partial class BattleControl : Node
         _portraits = UnitPortrait.FolderOf(dataFolder);
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
-        _map.Camera.WheelClicked += SwitchDanger;
+        _map.Camera.WheelClicked += ClickWheel;
         _map.Panel.TalkOf = TalkOf;
         Playback.Seen += battle =>
         {
@@ -230,7 +236,7 @@ public partial class BattleControl : Node
             : @event.IsActionPressed("cancel") ? Cancel
             : @event.IsActionPressed("open_menu") ? OpenMapMenuOrSkip
             // The same button skips an event, but then there is no zone.
-            : HasDanger && @event.IsActionPressed("danger_zone") ? SwitchDanger
+            : HasDanger && @event.IsActionPressed("danger_zone") ? () => PressDanger(_map.Cursor.Tile)
             : @event.IsActionPressed("skip_event") ? Playback.Scene.SkipEvent
             : @event.IsActionPressed("cycle_units") ? () => JumpToUnit(@event is InputEventKey { ShiftPressed: true } ? -1 : 1)
             : null;
@@ -1369,11 +1375,21 @@ public partial class BattleControl : Node
         var tile = _map.Cursor.Tile;
         // In the original's order, which has nothing about the controls or to go back to the title. It also has the units, the
         // items, the data and the skills, and it does not show saving when it cannot be done.
+        Choice[] clear = _marks.IsEmpty ? [] :
+        [
+            new Choice("Clear marks", () =>
+            {
+                ClearMarks();
+                goBack();
+            }),
+        ];
         OpenMenu(
             new ChoiceMenu(
             [
                 new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack))),
                 new Choice("Controls", () => OpenControls(() => OpenMapMenu(goBack, 1))),
+                // Only while there are some, so that otherwise the menu is as always.
+                .. clear,
                 new Choice("Save", () => OpenSaves(goBack), Problem: State.CanSave ? null : "Saving is only possible before anyone acts"),
                 new Choice("End turn", EndTurn),
                 new Choice("Return to title", () => LeaveBattle(tile, () => OpenMapMenu(goBack))),
@@ -1656,6 +1672,49 @@ public partial class BattleControl : Node
     private bool HasDanger => _settings.ShowsDanger && (_danger ?? _seen) is not null
         && Step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast or BattleStep.Busy;
 
+    /// <summary>The numbers of the marked enemies in the battle.</summary>
+    public IReadOnlyCollection<int> MarkedIds => _marks.UnitIds;
+
+    private void ClickWheel(Vector2I? tile)
+    {
+        if (tile is { } place && EnemyToMark(place) is not null)
+        {
+            // It may be somewhere else, if the keys moved it.
+            _map.Cursor.PlaceAt(place);
+        }
+
+        PressDanger(tile);
+    }
+
+    /// <summary>On an enemy, marks it or takes its mark away. Anywhere else, shows or hides the zone of all of them.</summary>
+    /// <param name="tile">Where the player points, or null if it is out of the map.</param>
+    private void PressDanger(Vector2I? tile)
+    {
+        if (tile is { } place && EnemyToMark(place) is { } enemy)
+        {
+            _marks = _marks.Switch(State, enemy.Id);
+            this.Sound("menu-switch");
+            ShowDanger();
+        }
+        else
+        {
+            SwitchDanger();
+        }
+    }
+
+    /// <summary>Returns the enemy on a tile, if the player has the cursor to point at it.</summary>
+    private BattleUnit? EnemyToMark(Vector2I tile) =>
+        HasDanger && Step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving
+        && State.UnitAt(TileOf(tile)) is { } unit && EnemyMarks.CanMark(State, unit)
+            ? unit
+            : null;
+
+    private void ClearMarks()
+    {
+        _marks = EnemyMarks.None;
+        ShowDanger();
+    }
+
     private void SwitchDanger()
     {
         if (HasDanger)
@@ -1698,6 +1757,31 @@ public partial class BattleControl : Node
             _measuredDanger = battle;
             _map.Danger.ShowTiles(_session.DangerIn(battle));
         }
+
+        ShowMarks(battle);
+    }
+
+    /// <summary>The marked enemies and their zone are on the map whenever that of all of them could be, even if it is hidden.</summary>
+    /// <param name="battle">The one on the map, or null if it is not in sight.</param>
+    private void ShowMarks(BattleState? battle)
+    {
+        if (!_settings.ShowsDanger)
+        {
+            _marks = EnemyMarks.None;
+        }
+
+        if (battle is not null && !_marks.IsEmpty && _measuredMarks != (battle, _marks))
+        {
+            _marks = _marks.In(battle);
+            _measuredMarks = (battle, _marks);
+            _map.MarkedDanger.ShowTiles(_session.DangerIn(battle, _marks));
+        }
+
+        var isShown = battle is not null && !_marks.IsEmpty;
+        // It does not fade, because each mark changes it at once.
+        _map.MarkedDanger.Cut(isShown);
+        _map.Marked.UnitIds = isShown ? _marks.UnitIds : [];
+        _map.Danger.LeaveTo(isShown ? _map.MarkedDanger.Tiles : NoTiles);
     }
 
     private void ShowTalks()

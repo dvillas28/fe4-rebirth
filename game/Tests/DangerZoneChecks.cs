@@ -34,6 +34,40 @@ public partial class InputCheck
     private void CheckDangerIs(BattleState state, string where) =>
         Check(Danger.IsShown && Danger.Tiles.Count > 0 && Danger.Tiles.SetEquals(DangerIn(state)), $"The zone {where}");
 
+    private static IReadOnlySet<Tile> DangerIn(BattleState state, IEnumerable<int> ids)
+    {
+        var (terrain, holyBlood) = (
+            TerrainData.Load(Path.Combine(DataFolder, "terrain.json")), HolyBloodData.Load(Path.Combine(DataFolder, "holy-blood.json")));
+        return ids.Where(id => state.Units.Any(unit => unit.Id == id))
+            .SelectMany(id => DangerZone.Of(state, id, terrain, holyBlood)).ToHashSet();
+    }
+
+    /// <summary>Checks who is marked, and that they have their sign and their zone on the map.</summary>
+    private void CheckMarked(BattleState state, int[] ids, string where)
+    {
+        Check(_map.Battle.MarkedIds.SequenceEqual(ids.Order()), $"The marked ones {where} are {string.Join(", ", _map.Battle.MarkedIds)}");
+        Check(_map.MarkedDanger is { IsShown: true, Visible: true, Modulate.A: 1 } && _map.MarkedDanger.Tiles.SetEquals(DangerIn(state, ids)), $"The zone of the marked ones {where}");
+        Check(_map.Marked.Visible && ids.All(id => _map.Marked.SignOf(id) is not null), $"The signs {where}");
+    }
+
+    private void CheckNothingMarked(string where) =>
+        Check(!_map.MarkedDanger.IsShown && !_map.MarkedDanger.Visible && !_map.Marked.Visible, $"There are marks {where}");
+
+    /// <summary>Uses the button of the danger zone on a tile.</summary>
+    private async Task PressDangerOn(Device device, Vector2I tile)
+    {
+        if (device is Mouse mouse)
+        {
+            await mouse.Point(tile);
+            await mouse.Click(ScreenPosition(tile), MouseButton.Middle);
+        }
+        else
+        {
+            await PointAt(tile);
+            await PressDangerButton(device);
+        }
+    }
+
     private async Task PressDangerButton(Device device)
     {
         if (device is Mouse mouse)
@@ -86,7 +120,7 @@ public partial class InputCheck
         // It stays hidden with whatever the player does next.
         await device.Choose(Barbarian);
         Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Looking && _map.Range.HasRange);
-        await PressDangerButton(device);
+        await PressDangerOn(device, new Vector2I(56, 15));
         CheckDangerIs(start, "with the range of an enemy");
         Check(_map.Battle.Step == BattleStep.Looking && _map.Range.HasRange);
         await device.Back();
@@ -538,6 +572,261 @@ public partial class InputCheck
         await WatchZone(start);
         Engine.TimeScale = 4;
         Check(_map.Battle.State.Unit(0).InsideCastle is null);
+        DeleteSettings();
+    }
+
+    /// <summary>The same button marks the enemy under the cursor, to see only its zone.</summary>
+    private async Task CheckMarkedEnemies(Device device)
+    {
+        var empty = new Vector2I(56, 15);
+        // With the option off, it marks nobody.
+        await OpenGame();
+        var start = _map.Battle.State;
+        var first = start.UnitAt(TileOf(Barbarian))!.Id;
+        var other = start.Units.Where(unit => unit.Army == 1 && unit.Id != first)
+            .MaxBy(unit => DangerIn(start, [unit.Id]).Except(DangerIn(start, [first])).Count() - 3 * Math.Abs(unit.Position.X - 51))!;
+        var second = other.Id;
+        await PressDangerOn(device, Barbarian);
+        CheckNothingMarked("with the option off");
+        Check(_map.Battle.MarkedIds.Count == 0);
+
+        await device.OpenMapMenu();
+        await device.ChooseOption("Options");
+        await device.ChooseOption("Danger zone");
+        await device.Back();
+        await device.Back();
+        CheckNothingMarked("before marking");
+        await PressDangerOn(device, Barbarian);
+        CheckMarked(start, [first], "with one");
+        Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Free);
+        Check(_map.MarkedDanger.GetIndex() < _map.Range.GetIndex() && _map.MarkedDanger.GetIndex() > Danger.GetIndex());
+        Check(_map.Marked.ZIndex > 0 && _map.Marked.GetIndex() < _map.Talks.GetIndex() && _map.Marked.ZIndex < _map.Cursor.ZIndex);
+        await PressDangerOn(device, VectorOf(other.Position));
+        CheckMarked(start, [first, second], "with two");
+        // The player's are not marked: there it is the button of all of them.
+        await PressDangerOn(device, Sigurd);
+        CheckMarked(start, [first, second], "with all the zone");
+        CheckDangerIs(start, "with two marked");
+        await PressDangerOn(device, empty);
+        await Seconds(0.3);
+        Check(!Danger.IsShown && !Danger.Visible);
+        CheckMarked(start, [first, second], "after hiding the rest");
+
+        // Looking at one of them neither marks it nor takes its mark, and the button works there too.
+        await device.Choose(Barbarian);
+        Check(_map.Battle.Step == BattleStep.Looking && _map.Range.HasRange);
+        CheckMarked(start, [first, second], "with a range");
+        await PressDangerOn(device, Barbarian);
+        CheckMarked(start, [second], "after taking a mark");
+        await PressDangerOn(device, Barbarian);
+        CheckMarked(start, [first, second], "after marking it again");
+        Check(_map.Battle.Step == BattleStep.Looking);
+        await device.Back();
+
+        // With a unit chosen, the zone is what they reach without it.
+        await device.Choose(Sigurd);
+        CheckMarked(start.WithUnits(start.Units.Where(unit => unit.Id != 0)), [first, second], "while choosing where to go");
+        await PressDangerOn(device, Barbarian);
+        CheckMarked(start.WithUnits(start.Units.Where(unit => unit.Id != 0)), [second], "while choosing, without one");
+        await PressDangerOn(device, Barbarian);
+        Check(_map.Battle.Step == BattleStep.Moving);
+
+        // The marks go with the fight. Who falls loses its own, and in the forecast the button is that of all of them.
+        await device.Choose(Barbarian);
+        Check(_map.Battle.Step == BattleStep.Forecast);
+        await PressDangerButton(device);
+        Check(Danger.IsShown && _map.Battle.MarkedIds.Count == 2);
+        await PressDangerButton(device);
+        await device.Confirm(Barbarian);
+        await WatchMarked([first, second]);
+        var after = _map.Battle.State;
+        Check(after.UnitAt(TileOf(Barbarian)) is null && _map.Battle.Step == BattleStep.Moving);
+        CheckMarked(after.WithUnits(after.Units.Where(unit => unit.Id != 0)), [second], "after the other one fell");
+        await device.Choose(new Vector2I(52, 13));
+        await UntilReady();
+        await device.ChooseOption("Wait");
+        await UntilReady();
+
+        // They stay in the turn of the enemies and in the next one.
+        var third = _map.Battle.State.Units.First(unit => unit.Army == 1 && unit.Id != second).Id;
+        await PressDangerOn(device, VectorOf(_map.Battle.State.Unit(third).Position));
+        await device.OpenMapMenu();
+        await device.ChooseOption("End turn");
+        await WatchMarked([second, third]);
+        after = _map.Battle.State;
+        Check(after.Turn == 2 && !Danger.IsShown);
+        int[] left = [.. new[] { second, third }.Order().Where(id => after.Units.Any(unit => unit.Id == id))];
+        Check(left.Length > 0);
+        CheckMarked(after, left, "in the next turn");
+
+        // The menu takes all of them away at once, and only has that while there are some.
+        await device.OpenMapMenu();
+        Check(MenuText.Contains("Clear marks"));
+        await device.ChooseOption("Clear marks");
+        Check(_map.Battle.Step == BattleStep.Free && _map.Battle.MarkedIds.Count == 0);
+        CheckNothingMarked("after clearing them");
+        await device.OpenMapMenu();
+        Check(!MenuText.Contains("Clear marks"));
+        await device.Back();
+
+        // So does turning the option off, and they do not come back.
+        await PressDangerOn(device, VectorOf(after.Unit(left[0]).Position));
+        CheckMarked(after, [left[0]], "before turning it off");
+        await device.OpenMapMenu();
+        await device.ChooseOption("Options");
+        await device.ChooseOption("Danger zone");
+        CheckNothingMarked("with the option off again");
+        await device.ChooseOption("Danger zone");
+        await device.Back();
+        await device.Back();
+        CheckNothingMarked("after turning it on again");
+        Check(_map.Battle.MarkedIds.Count == 0);
+        DeleteSettings();
+    }
+
+    /// <summary>
+    /// Waits while something is shown, and checks in every frame that the marked ones still on the map have their sign and that their
+    /// zone is that of the units as they are drawn. In the events there is neither.
+    /// </summary>
+    private async Task WatchMarked(int[] ids)
+    {
+        var (frames, looked, wrong, inEvents) = (0, 0, new List<string>(), 0);
+        var before = _map.Battle.State;
+        var after = before;
+        var last = "";
+        _afterFrame = Look;
+        for (; _map.Battle.Step == BattleStep.Busy && frames < 9000; frames++)
+        {
+            Scene.SkipEvent();
+            await Frames(1);
+        }
+
+        _afterFrame = null;
+        Check(frames is > 50 and < 9000 && looked > 0 && inEvents == 0, $"{looked} looks in {frames} frames, {inEvents} in events");
+        Check(wrong.Count == 0, $"The marks are wrong in {wrong.Count} frames: {string.Join(", ", wrong.Take(5))}");
+        await Frames(2);
+
+        void Look()
+        {
+            if (Scene.IsInEvent)
+            {
+                inEvents += _map.MarkedDanger.Visible || _map.Marked.Visible ? 1 : 0;
+                return;
+            }
+
+            if (!ReferenceEquals(after, _map.Battle.State))
+            {
+                (before, after) = (after, _map.Battle.State);
+            }
+
+            var nodes = _map.Units.GetChildren().OfType<MapUnit>().Where(node => !node.IsQueuedForDeletion()).ToArray();
+            int[] here = [.. ids.Where(id => nodes.Any(node => node.Unit.Id == id))];
+            if (here.Length == 0)
+            {
+                wrong.AddRange(_map.Marked.Visible ? [$"{frames} with nobody"] : []);
+                return;
+            }
+
+            if (!_map.Marked.Visible || !_map.MarkedDanger.Visible || here.Any(id => _map.Marked.SignOf(id) is null))
+            {
+                wrong.Add($"{frames} without a sign");
+                return;
+            }
+
+            var places = string.Join(" ", nodes.Select(node => $"{node.Unit.Id}:{node.Tile}"));
+            if (places == last)
+            {
+                return;
+            }
+
+            (last, looked) = (places, looked + 1);
+            var units = nodes.Where(node => !(node.IsWalking && node.Unit.Army == ChapterData.PlayerArmy))
+                .Select(node => node.Unit with { Position = TileOf(node.Tile) }).ToArray();
+            if (!_map.MarkedDanger.Tiles.SetEquals(DangerIn(after.WithUnits(units), here))
+                && !_map.MarkedDanger.Tiles.SetEquals(DangerIn(before.WithUnits(units), here)))
+            {
+                wrong.Add($"{frames} with another zone");
+            }
+        }
+    }
+
+    /// <summary>The marks are hidden with the castle and the events, and come back. A new game and a saved one have none.</summary>
+    private async Task CheckMarkedEnemiesElsewhere()
+    {
+        UseDangerZone(true);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        var state = _map.Battle.State;
+        Restart(state.With(Home(state.Unit(1))));
+        state = _map.Battle.State;
+        var foe = state.UnitAt(TileOf(Barbarian))!;
+        await PressDangerOn(keyboard, Barbarian);
+        var seen = 0;
+        await PointAt(HomeGate);
+        _afterFrame = () => seen += _map.Battle.Step != BattleStep.Free && (_map.Marked.Visible || _map.MarkedDanger.Visible) ? 1 : 0;
+        await keyboard.Choose(HomeGate);
+        _afterFrame = null;
+        Check(_map.Battle.Step == BattleStep.Castle && seen == 0, $"The marks in {seen} frames of the castle");
+        CheckNothingMarked("in the castle");
+        await keyboard.Back();
+        CheckMarked(state, [foe.Id], "after the castle");
+
+        // Asleep, it keeps the mark and has no zone. On another side, it is no longer an enemy.
+        Restart(state.With(foe with { Status = UnitStatus.Sleep, StatusTurnsLeft = 2 }));
+        CheckMarked(_map.Battle.State, [foe.Id], "with it asleep");
+        Check(_map.MarkedDanger.Tiles.Count == 0);
+        Restart(state);
+        CheckMarked(state, [foe.Id], "awake again");
+        Restart(state.With(foe with { Army = ChapterData.PlayerArmy }));
+        CheckNothingMarked("with it on the side of the player");
+        Restart(state);
+        CheckNothingMarked("after it came back");
+
+        await PressDangerOn(keyboard, Barbarian);
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("Save");
+        await keyboard.ChooseSlot(1);
+        await UntilReady();
+        CheckMarked(_map.Battle.State, [foe.Id], "after saving");
+        await OpenTitle();
+        await keyboard.ChooseInTitle("Continue");
+        _map = Screens.Map!;
+        await Seconds(0.3);
+        CheckNothingMarked("in a saved game");
+        DeleteSettings();
+        DeleteSaves();
+    }
+
+    /// <summary>What happens is the same with everybody marked as with nobody, hurrying it all.</summary>
+    private async Task CheckMarkedEnemiesChangeNothing()
+    {
+        List<string> turns = [];
+        foreach (var isMarked in new[] { false, true })
+        {
+            UseDangerZone(true);
+            await OpenGame();
+            var keyboard = new Keyboard(this);
+            var foes = _map.Battle.State.Units.Where(unit => unit.Army == 1).ToArray();
+            foreach (var foe in isMarked ? foes : [])
+            {
+                await PressDangerOn(keyboard, VectorOf(foe.Position));
+            }
+
+            Check(_map.Battle.MarkedIds.Count == (isMarked ? foes.Length : 0));
+            await keyboard.OpenMapMenu();
+            await keyboard.ChooseOption("End turn");
+            while (_map.Battle.Step == BattleStep.Busy)
+            {
+                Scene.SkipEvent();
+                await keyboard.Accept();
+            }
+
+            await UntilReady();
+            turns.Add(Everything());
+            Check(_map.Marked.Visible == isMarked);
+        }
+
+        Check(turns[0] == turns[1]);
         DeleteSettings();
     }
 }

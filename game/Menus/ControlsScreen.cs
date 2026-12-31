@@ -38,6 +38,7 @@ public partial class ControlsScreen : GameWindow
                 new("Move the camera", "Drag, or go to the edge", "W, A, S and D", "Right stick", "camera_up", "camera_left", "camera_down", "camera_right", "camera_drag"),
                 new("Zoom in and out", "Wheel", "+ and -", "RT and LT", "zoom_in", "zoom_out"),
                 new("Show or hide the danger zone", "Click the wheel", "F", "Back", "danger_zone"),
+                new("Mark an enemy, or take its mark away", "Click it with the wheel", "F on it", "Back on it", "danger_zone"),
             ]),
         new(
             "Attacking",
@@ -71,7 +72,7 @@ public partial class ControlsScreen : GameWindow
     private const int RowHeight = 36;
 
     // Enough for the page with the most, so that the window stays as it is.
-    private const int PageHeight = 468;
+    private const int PageHeight = 504;
 
     // Those of the action, the mouse, the keyboard and the gamepad. With them the window fits in the narrowest screen.
     private static readonly ImmutableArray<int> ColumnWidths = [340, 292, 288, 254];

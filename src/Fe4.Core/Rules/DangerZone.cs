@@ -10,10 +10,15 @@ public static class DangerZone
     /// Returns every tile that some enemy can attack from where the units are now. It does not look at what the enemies plan, which
     /// the player cannot know, so some of them may not come. Units that another army has as neutral or allied do not count.
     /// </summary>
-    public static IReadOnlySet<Tile> Of(BattleState state, TerrainData terrain, HolyBloodData holyBlood)
+    public static IReadOnlySet<Tile> Of(BattleState state, TerrainData terrain, HolyBloodData holyBlood) =>
+        Of(state, _ => true, terrain, holyBlood);
+
+    /// <summary>Returns the part of the zone that is of some of the enemies.</summary>
+    /// <param name="counts">Whether an enemy counts, by its number in the battle.</param>
+    internal static IReadOnlySet<Tile> Of(BattleState state, Func<int, bool> counts, TerrainData terrain, HolyBloodData holyBlood)
     {
         var zone = new HashSet<Tile>();
-        foreach (var unit in state.Units.Where(unit => IsEnemy(state, unit)))
+        foreach (var unit in state.Units.Where(unit => IsEnemy(state, unit) && counts(unit.Id)))
         {
             AddAttacksOf(zone, state, unit, terrain, holyBlood);
         }
@@ -32,7 +37,7 @@ public static class DangerZone
         return zone;
     }
 
-    private static bool IsEnemy(BattleState state, BattleUnit unit) =>
+    internal static bool IsEnemy(BattleState state, BattleUnit unit) =>
         state.Armies[unit.Army].Relations[ChapterData.PlayerArmy] == Allegiance.Enemy;
 
     /// <summary>

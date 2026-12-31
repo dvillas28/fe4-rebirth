@@ -9,7 +9,7 @@ public static class OptionsMenu
     private const int VolumeStep = 10;
 
     /// <summary>Turning it on shows nothing by itself.</summary>
-    internal const string DangerHint = "F, Back or a click of the wheel shows it on the map";
+    internal const string DangerHint = "F, Back or the wheel: on an enemy, marks it. Elsewhere, shows all";
 
     /// <summary>
     /// Returns the menu with what is chosen now. Choosing an option goes to its next value, and around at the end. Left and right
