@@ -431,6 +431,194 @@ public partial class InputCheck
         }
     }
 
+    /// <summary>
+    /// As in the original, a new level opens its window and lowers the music, and its sound comes 16 frames later. It does so once in
+    /// each fight, whatever the volumes are, and what comes next in the same fight does not wait again.
+    /// </summary>
+    private async Task CheckLevelSound()
+    {
+        await OpenGame();
+        var state = _map.Battle.State;
+        var sigurd = state.Unit(0);
+        var foe = state.Units.First(unit => unit.Army == 1);
+        var begun = new FightStarted(new BattleForecast(1, FighterOf(sigurd.Id), FighterOf(foe.Id)));
+        var attacked = new FightStarted(new BattleForecast(1, FighterOf(foe.Id), FighterOf(sigurd.Id)));
+        var healed = new StaffUsed(2, 0, sigurd.Id);
+        var gained = new ExperienceGained(sigurd.Id, 1);
+        var level = new LevelGained(sigurd.Id, 5, new Stats(1, 0, 0, 0, 0, 0, 0, 0));
+        var broke = new WeaponBroke(sigurd.Id, 0);
+        var lost = new GoldStolen(foe.Id, sigurd.Id, 100);
+        (BattleEvent[] Events, int Levels, int[] Notices)[] cases =
+        [
+            ([begun, gained, level], 1, []),
+            ([healed, gained, level], 1, []),
+            ([begun, gained, level, broke], 1, [FightLossFrames - LowerMusicFrames]),
+            ([healed, gained, level, broke], 1, [FightLossFrames - LowerMusicFrames]),
+            // Several in an enemy phase, each in its fight.
+            ([attacked, gained, level, attacked, broke, gained, level, attacked, lost], 2, [FightLossFrames - LowerMusicFrames, FightLossFrames]),
+        ];
+        foreach (var (events, levels, lasts) in cases)
+        {
+            await Watch(events, levels, lasts);
+        }
+
+        // Hurried while the music goes down, it makes no sound, and the notice that follows still does.
+        await Watch(cases[2].Events, cases[2].Levels, cases[2].Notices, isHurried: true);
+        foreach (var bus in new[] { "Music", "Effects" })
+        {
+            AudioServer.SetBusVolumeLinear(AudioServer.GetBusIndex(bus), 0);
+            await Watch(cases[2].Events, cases[2].Levels, cases[2].Notices);
+            AudioServer.SetBusVolumeLinear(AudioServer.GetBusIndex(bus), 1);
+        }
+
+        FighterForecast FighterOf(int id) => new(id, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+
+        async Task Watch(BattleEvent[] events, int levels, int[] lasts, bool isHurried = false)
+        {
+            await OpenGame();
+            var scale = Engine.TimeScale;
+            Engine.TimeScale = 1;
+            var playback = _map.Battle.Playback;
+            // When each window opened, and what was heard and when.
+            var opened = new List<int>();
+            var heard = new List<(string Name, int Frame)>();
+            var (frame, isOpen, isQuiet) = (0, false, true);
+            void Look()
+            {
+                frame++;
+                var isSeen = _map.Interface.GetChildren().OfType<LevelWindow>().Any(window => !window.IsQueuedForDeletion());
+                if (isSeen && !isOpen)
+                {
+                    opened.Add(frame);
+                }
+
+                // The music rises when the jingle ends, which may be before the player closes the window.
+                isQuiet &= !isSeen || Screens.Sound.IsQuiet || heard.Any(sound => sound.Name == "level-up" && sound.Frame >= opened[^1]);
+                isOpen = isSeen;
+            }
+
+            void Hear(string name) => heard.Add((name, frame));
+            GetTree().ProcessFrame += Look;
+            Screens.Sound.Began += Hear;
+            using var notices = new NoticeWatch(this);
+            var show = playback.Show(events, state, state);
+            for (var i = 0; !show.IsCompleted; i++)
+            {
+                if (i == 10_000)
+                {
+                    throw new InvalidOperationException("A new level does not end.");
+                }
+
+                if (playback.IsWaitingForPlayer || (isHurried && isOpen))
+                {
+                    playback.Hurry();
+                }
+
+                await Frames(1);
+            }
+
+            await show;
+            GetTree().ProcessFrame -= Look;
+            Screens.Sound.Began -= Hear;
+            Engine.TimeScale = scale;
+            Check(isHurried || isQuiet, "the music is not low before the sound of a new level");
+            var sounds = heard.Where(sound => sound.Name == "level-up").ToArray();
+            var gains = heard.Where(sound => sound.Name == "stat-gain").ToArray();
+            var told = isHurried ? 0 : levels;
+            Check(opened.Count == levels && sounds.Length == told && gains.Length == told, $"{sounds.Length} new levels were heard, not {told}");
+            Check(heard.Count(sound => sound.Name == "loss") == lasts.Length, "a notice after a new level is not heard");
+            foreach (var (open, sound, gain) in opened.Zip(sounds, gains))
+            {
+                CheckFrames("A new level, until its sound,", sound.Frame - open, LowerMusicFrames);
+                CheckFrames("A new level, from its sound to its first stat,", gain.Frame - sound.Frame, 107);
+            }
+
+            Check(notices.Seen.Count == lasts.Length, $"{notices.Seen.Count} notices were seen, not {lasts.Length}");
+            foreach (var (seen, expected) in notices.Seen.Zip(lasts))
+            {
+                CheckFrames(seen.Text, seen.Frames, expected);
+            }
+
+            CheckThatNothingIsLeft();
+            await CheckThatTheMusicReturns(isWaiting: false);
+        }
+    }
+
+    /// <summary>
+    /// A staff that breaks as it heals is told after the experience and the new level, as measured in the original, and no button
+    /// hurries it.
+    /// </summary>
+    private async Task CheckBrokenStaff()
+    {
+        await OpenGame();
+        var state = WithEthlyn(_map.Battle.State);
+        var ethlyn = state.Unit(2);
+        var worn = ethlyn with { Inventory = ethlyn.Inventory.SetItem(0, ethlyn.Inventory[0] with { UsesLeft = 1 }) };
+        var seats = CastleSeatData.Load(Path.Combine(DataFolder, "castle-seats.json")).FirstGeneration;
+        await Heal(0, FightLossFrames, "exp-start loss", null);
+        await Heal(0, FightLossFrames, "exp-start loss", PhysicalKey(Key.Enter));
+        await Heal(ExperienceWindow.PerLevel - 1, FightLossFrames - LowerMusicFrames, "exp-start level-up loss", null);
+        // Inside the castle it is the same.
+        await Heal(0, FightLossFrames, "exp-start loss", null, isInside: true);
+        await Heal(ExperienceWindow.PerLevel - 1, FightLossFrames - LowerMusicFrames, "exp-start level-up loss", null, isInside: true);
+
+        async Task Heal(int experience, int lasts, string sounds, InputEvent? press, bool isInside = false)
+        {
+            await OpenGame();
+            var healer = worn with { Experience = experience };
+            var keyboard = new Keyboard(this);
+            if (isInside)
+            {
+                Restart(state.With(Home(state.Unit(1))).With(Home(healer)));
+                await keyboard.Choose(HomeGate);
+                await keyboard.ChooseSeat(CastleSeatData.SeatOf(seats, ethlyn.Character.GenerationId!.Value));
+                await keyboard.ChooseCommand("Staff");
+            }
+            else
+            {
+                Restart(state.With(healer));
+                await keyboard.Choose(new Vector2I(61, 12));
+                await keyboard.Choose(new Vector2I(61, 13));
+                await UntilReady();
+                await keyboard.ChooseOption("Staff");
+            }
+
+            await keyboard.ChooseOption("Heal");
+            var scale = Engine.TimeScale;
+            Engine.TimeScale = 1;
+            using var notices = new NoticeWatch(this);
+            var heard = Listen();
+            await keyboard.Accept();
+            for (var i = 0; _map.Battle.Step == BattleStep.Busy; i++)
+            {
+                if (i == 10_000)
+                {
+                    throw new InvalidOperationException("The healing does not end.");
+                }
+
+                if (_map.Battle.Playback.IsWaitingForPlayer)
+                {
+                    _map.Battle.Playback.Hurry();
+                }
+
+                if (notices.IsOpen && press is not null)
+                {
+                    await Send(press, true);
+                    await Send(press, false);
+                }
+
+                await Frames(1);
+            }
+
+            Engine.TimeScale = scale;
+            Check(notices.Seen.Select(notice => notice.Text).SequenceEqual(["Heal broke"]), string.Join("|", notices.Seen.Select(notice => notice.Text)));
+            CheckFrames("Heal broke", notices.Seen[0].Frames, lasts);
+            CheckFrames("Heal broke, until its sound,", notices.Seen[0].SoundAt, lasts == FightLossFrames ? LowerMusicFrames : 0);
+            CheckSounds(heard.Where(name => name is "exp-start" or "level-up" or "loss"), sounds);
+            Check(_map.Battle.State.Unit(2).Inventory[0].UsesLeft == 0 && _map.Battle.Step == (isInside ? BattleStep.Castle : BattleStep.Moving));
+        }
+    }
+
     /// <summary>As in the original, a button takes 60 frames off the notice of a castle, only once, and does not cut its sound.</summary>
     private async Task CheckCastleNotice()
     {

@@ -2118,13 +2118,14 @@ public partial class InputCheck : Node
         await Frames(1);
         Check(bars.SequenceEqual([.. Enumerable.Range(70, 30), .. Enumerable.Range(0, 21)]));
         Check(levels.SequenceEqual([Before, First, Second, All]));
-        Check(heard.SequenceEqual(["exp-start 70 ", "level-up 20 ", $"stat-gain  {Before}", $"stat-gain  {First}", $"stat-gain  {Second}"]));
+        Check(heard.SequenceEqual(["exp-start 70 ", $"level-up  {Before}", $"stat-gain  {Before}", $"stat-gain  {First}", $"stat-gain  {Second}"]));
         Check(edges.Count == 1);
         // As measured in the original. What comes in a frame may be seen in the next one.
         CheckFrames(barFrames[0], soundFrames[0], 32);
         CheckFrames(soundFrames[0], barFrames[^1], 50);
         CheckFrames(barFrames[^1], silence, 0);
-        CheckFrames(barFrames[^1], soundFrames[1], 50);
+        // The music goes down for 16 frames, with the window already open.
+        CheckFrames(barFrames[^1], soundFrames[1], 66);
         CheckFrames(soundFrames[1], soundFrames[2], 107);
         CheckFrames(soundFrames[2], soundFrames[3], 40);
         CheckFrames(soundFrames[3], soundFrames[4], 40);
@@ -2138,7 +2139,8 @@ public partial class InputCheck : Node
         Check(bars.SequenceEqual([.. Enumerable.Range(0, 100), 0]));
 
         // Hurried before it begins, and halfway. The first time it shows the end, and the second one closes it.
-        foreach (var from in new[] { 70, 85, 10 })
+        // The new level is hurried while the music goes down, with its sound, and with its first stat.
+        foreach (var (from, sounds) in new[] { (70, 0), (85, 1), (10, 2) })
         {
             show = Show(state.With(better), new ExperienceGained(0, 50), new LevelGained(0, 6, gains));
             await Until(() => bars.LastOrDefault(-1) == from);
@@ -2149,16 +2151,19 @@ public partial class InputCheck : Node
             playback.Hurry();
             await Until(() => levels.Count > 0);
             Check(levels.SequenceEqual([Before]));
-            if (from != 70)
-            {
-                await Until(() => levels.Count == 2);
-            }
-
+            // What came before the new level is the sound of the experience, if there was time for it.
+            var before = from == 70 ? 0 : 1;
+            // A stat is seen right after it is heard.
+            await Until(() => heard.Count == before + sounds && levels.Count == Math.Max(sounds, 1));
+            Check(Screens.Sound.IsQuiet);
             var gained = heard.Count(sound => sound.StartsWith("stat-gain"));
             playback.Hurry();
             await Frames(3);
             Check(levels[^1] == All && playback.IsWaitingForPlayer && !show.IsCompleted);
             Check(heard.Count(sound => sound.StartsWith("stat-gain")) == gained && !Screens.Sound.IsBusy);
+            // Nothing is left over: neither a sound that comes late nor the music low.
+            await Frames(40);
+            Check(heard.Count == before + sounds && !Screens.Sound.IsBusy && !Screens.Sound.IsQuiet && IsVolume(1));
             playback.Hurry();
             await show;
             await Frames(2);
