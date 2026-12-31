@@ -155,11 +155,13 @@ public sealed class BattleSession
     /// <summary>Returns the range of any unit, to look at.</summary>
     public MovementRange RangeOf(int unitId) => MovementRange.Of(State, unitId, _terrain, _holyBlood);
 
-    /// <summary>Returns where the enemies can attack in a battle, which may not be the one being played. See <see cref="DangerZone"/>.</summary>
-    public IReadOnlySet<Tile> DangerIn(BattleState state) => DangerZone.Of(state, _terrain, _holyBlood);
-
-    /// <summary>The same, but only of the marked enemies.</summary>
+    /// <summary>Returns where the marked enemies can attack in a battle, which may not be the one being played. See <see cref="DangerZone"/>.</summary>
     public IReadOnlySet<Tile> DangerIn(BattleState state, EnemyMarks marks) => marks.ZoneIn(state, _terrain, _holyBlood);
+
+    /// <summary>The same, of all the enemies.</summary>
+    /// <param name="own">That of the marked ones in the same battle.</param>
+    public IReadOnlySet<Tile> DangerIn(BattleState state, EnemyMarks marks, IReadOnlySet<Tile> own) =>
+        marks.WholeZoneIn(state, own, _terrain, _holyBlood);
 
     /// <summary>See <see cref="PossibleTalks.Of"/>.</summary>
     public IReadOnlyList<PossibleTalk> Talks => PossibleTalks.Of(State, _events);

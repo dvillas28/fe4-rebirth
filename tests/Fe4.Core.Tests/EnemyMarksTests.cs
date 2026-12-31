@@ -54,6 +54,18 @@ public sealed class EnemyMarksTests
     }
 
     [Fact]
+    public void WithTheRestItIsTheZoneOfAll()
+    {
+        var all = DangerZone.Of(Start, TestData.Terrain, TestData.HolyBlood);
+        EnemyMarks[] some = [EnemyMarks.None, EnemyMarks.None.Switch(Start, Second), EnemyMarks.None.Switch(Start, First).Switch(Start, Second).Switch(Start, Third)];
+        Assert.All(some, marks =>
+        {
+            var own = marks.ZoneIn(Start, TestData.Terrain, TestData.HolyBlood);
+            Assert.True(marks.WholeZoneIn(Start, own, TestData.Terrain, TestData.HolyBlood).SetEquals(all));
+        });
+    }
+
+    [Fact]
     public void MarkingAgainTakesTheMarkAway()
     {
         var marks = EnemyMarks.None.Switch(Start, First).Switch(Start, Second).Switch(Start, First);

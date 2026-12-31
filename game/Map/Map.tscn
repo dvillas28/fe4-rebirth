@@ -37,7 +37,7 @@ script = ExtResource("7")
 script = ExtResource("5")
 
 [node name="Marked" type="Node2D" parent="View"]
-z_index = 3
+z_index = 1
 script = ExtResource("13")
 
 [node name="Talks" type="Node2D" parent="View"]

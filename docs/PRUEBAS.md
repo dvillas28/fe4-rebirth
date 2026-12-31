@@ -28,7 +28,7 @@ Apurando todo, casi cada cuadro calcula las dos zonas completas, y la fase dura 
 
 En las capturas, una esquina del cursor tapaba la señal del marcado: ahora la señal va encima. La línea de ayuda ensanchaba *Options*, y se acortó después de las capturas. `settings` encontró que un texto de *Controls* no cabía en su columna. Corregido.
 
-La parte `marked-enemies` prueba con mouse, teclado y control: marcar y desmarcar con el cursor libre, mirando un alcance y eligiendo adónde ir, derrotar a un marcado, pasar la fase enemiga, *Clear marks* y apagar la opción. En cada cuadro compara la zona con la que da la posición de los sprites. Solo con teclado: el castillo, un marcado que se duerme o cambia de bando, y guardar y cargar.
+La parte `marked-enemies` prueba con mouse, teclado y control: marcar y desmarcar con el cursor libre, mirando un alcance y eligiendo adónde ir, derrotar a un marcado, pasar la fase enemiga, *Clear marks* y apagar la opción. En cada cuadro mira que estén las señales, y cada vez que alguien se mueve o cambia la zona, la compara con la que da la posición de los sprites. No prueba un cambio de estado sin movimiento durante la fase enemiga. Solo con teclado: el castillo, un marcado que se duerme o cambia de bando, y guardar y cargar.
 
 **Sin probar:** un teléfono real, un control real, un enemigo que cambie de bando durante una partida y una marca junto a la flecha de *Talk markers*.
 

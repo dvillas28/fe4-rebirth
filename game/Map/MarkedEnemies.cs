@@ -2,8 +2,8 @@ using Godot;
 
 namespace Fe4.Game.Map;
 
-/// <summary>Puts a sign on each enemy that the player has marked. It goes with the enemy when it walks. It is over the cursor, whose
-/// corner would cover it.</summary>
+/// <summary>Puts a sign on each enemy that the player has marked. It goes with the enemy when it walks.</summary>
+/// <remarks>The signs go below the balloons of the talks, but that of the enemy under the cursor is over its corner, which would cover it.</remarks>
 public partial class MarkedEnemies : Node2D
 {
     // On the other side of the balloon of the talks, and below their arrow. A tall unit has its head in the tile above.
@@ -28,8 +28,19 @@ public partial class MarkedEnemies : Node2D
         "...###...",
     ];
 
+    // Over the cursor.
+    private const int FrontZ = 2;
+
+    private readonly Node2D _front = new() { ZIndex = FrontZ };
     private MapUnits _units = null!;
+    private MapCursor _cursor = null!;
     private Vector2I _mapSize;
+
+    public MarkedEnemies()
+    {
+        AddChild(_front);
+        _front.Draw += () => DrawSigns(_front, isInFront: true);
+    }
 
     /// <summary>The numbers in the battle of those with a sign.</summary>
     public IReadOnlyCollection<int> UnitIds
@@ -44,8 +55,8 @@ public partial class MarkedEnemies : Node2D
     } = [];
 
     /// <param name="units">Those on the map, which the signs follow.</param>
-    public void Start(MapUnits units, int width, int height) =>
-        (_units, _mapSize) = (units, new Vector2I(width, height) * MapFrame.TileSize);
+    public void Start(MapUnits units, MapCursor cursor, int width, int height) =>
+        (_units, _cursor, _mapSize) = (units, cursor, new Vector2I(width, height) * MapFrame.TileSize);
 
     /// <summary>Returns the place of the sign of a unit in pixels of the map, or null if the unit is not there.</summary>
     public Rect2I? SignOf(int unitId)
@@ -67,14 +78,20 @@ public partial class MarkedEnemies : Node2D
         {
             // The units may be walking.
             QueueRedraw();
+            _front.QueueRedraw();
         }
     }
 
-    public override void _Draw()
+    /// <summary>Whether the sign of a marked enemy goes over the cursor, because it is there.</summary>
+    public bool IsInFront(int unitId) => _cursor.Visible && _units.Of(unitId).Tile == _cursor.Tile;
+
+    public override void _Draw() => DrawSigns(this, isInFront: false);
+
+    private void DrawSigns(Node2D canvas, bool isInFront)
     {
         foreach (var id in UnitIds)
         {
-            if (SignOf(id) is not { Position: var corner })
+            if (SignOf(id) is not { Position: var corner } || IsInFront(id) != isInFront)
             {
                 continue;
             }
@@ -85,7 +102,7 @@ public partial class MarkedEnemies : Node2D
                 {
                     if (Sign[y][x] is not '.' and var ink)
                     {
-                        DrawRect(new Rect2(corner.X + x, corner.Y + y, 1, 1), ink == '#' ? EdgeColor : ink == 'x' ? InkColor : FillColor);
+                        canvas.DrawRect(new Rect2(corner.X + x, corner.Y + y, 1, 1), ink == '#' ? EdgeColor : ink == 'x' ? InkColor : FillColor);
                     }
                 }
             }

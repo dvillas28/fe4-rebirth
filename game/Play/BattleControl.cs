@@ -1741,6 +1741,7 @@ public partial class BattleControl : Node
         // Turning the option on never shows it: the button does.
         _wantsDanger &= _settings.ShowsDanger;
         var battle = _danger ?? _seen;
+        ShowMarks(battle);
         var isShown = _wantsDanger && battle is not null;
         if (battle is null || !_settings.ShowsDanger || (isShown && !_map.Danger.IsShown && !isSwitched))
         {
@@ -1755,10 +1756,8 @@ public partial class BattleControl : Node
         if (battle is not null && (isShown || _map.Danger.Visible) && !ReferenceEquals(battle, _measuredDanger))
         {
             _measuredDanger = battle;
-            _map.Danger.ShowTiles(_session.DangerIn(battle));
+            _map.Danger.ShowTiles(_session.DangerIn(battle, _marks, _marks.IsEmpty ? NoTiles : _map.MarkedDanger.Tiles));
         }
-
-        ShowMarks(battle);
     }
 
     /// <summary>The marked enemies and their zone are on the map whenever that of all of them could be, even if it is hidden.</summary>

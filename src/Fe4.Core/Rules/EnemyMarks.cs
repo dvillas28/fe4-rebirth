@@ -55,4 +55,16 @@ public sealed class EnemyMarks
     /// <summary>Returns every tile that some of them can attack. See <see cref="DangerZone"/>.</summary>
     public IReadOnlySet<Tile> ZoneIn(BattleState state, TerrainData terrain, HolyBloodData holyBlood) =>
         DangerZone.Of(state, UnitIds.Contains, terrain, holyBlood);
+
+    /// <summary>
+    /// Returns the zone of every enemy from that of the marked ones, without working theirs out again. Many enemies may change in a
+    /// moment, and each one takes its time.
+    /// </summary>
+    /// <param name="own">What <see cref="ZoneIn"/> gives for the same battle.</param>
+    public IReadOnlySet<Tile> WholeZoneIn(BattleState state, IReadOnlySet<Tile> own, TerrainData terrain, HolyBloodData holyBlood)
+    {
+        var zone = new HashSet<Tile>(DangerZone.Of(state, id => !UnitIds.Contains(id), terrain, holyBlood));
+        zone.UnionWith(own);
+        return zone;
+    }
 }

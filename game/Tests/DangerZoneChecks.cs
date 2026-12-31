@@ -600,9 +600,11 @@ public partial class InputCheck
         CheckMarked(start, [first], "with one");
         Check(!Danger.IsShown && _map.Battle.Step == BattleStep.Free);
         Check(_map.MarkedDanger.GetIndex() < _map.Range.GetIndex() && _map.MarkedDanger.GetIndex() > Danger.GetIndex());
-        Check(_map.Marked.ZIndex > _map.Cursor.ZIndex && _map.Marked.ZIndex > _map.Talks.ZIndex);
+        Check(_map.Marked.ZIndex == _map.Talks.ZIndex && _map.Marked.GetIndex() < _map.Talks.GetIndex(), "The signs are not below the balloons");
+        Check(_map.Marked.IsInFront(first) && _map.Marked.GetChild<Node2D>(0).ZIndex + _map.Marked.ZIndex > _map.Cursor.ZIndex, "The cursor covers the sign");
         await PressDangerOn(device, VectorOf(other.Position));
         CheckMarked(start, [first, second], "with two");
+        Check(!_map.Marked.IsInFront(first) && _map.Marked.IsInFront(second), "Which sign goes over the cursor");
         // The player's are not marked: there it is the button of all of them.
         await PressDangerOn(device, Sigurd);
         CheckMarked(start, [first, second], "with all the zone");
@@ -686,7 +688,7 @@ public partial class InputCheck
 
     /// <summary>
     /// Waits while something is shown, and checks in every frame that the marked ones still on the map have their sign and that their
-    /// zone is that of the units as they are drawn. In the events there is neither.
+    /// zone is that of the units as they are drawn, each time that one of them or the zone changes. In the events there is neither.
     /// </summary>
     private async Task WatchMarked(int[] ids)
     {
@@ -694,6 +696,7 @@ public partial class InputCheck
         var before = _map.Battle.State;
         var after = before;
         var last = "";
+        IReadOnlySet<Tile>? zone = null;
         _afterFrame = Look;
         for (; _map.Battle.Step == BattleStep.Busy && frames < 9000; frames++)
         {
@@ -733,13 +736,14 @@ public partial class InputCheck
                 return;
             }
 
+            // Neither the units nor the zone have changed since the last time that they were compared.
             var places = string.Join(" ", nodes.Select(node => $"{node.Unit.Id}:{node.Tile}"));
-            if (places == last)
+            if (places == last && ReferenceEquals(zone, _map.MarkedDanger.Tiles))
             {
                 return;
             }
 
-            (last, looked) = (places, looked + 1);
+            (last, zone, looked) = (places, _map.MarkedDanger.Tiles, looked + 1);
             var units = nodes.Where(node => !(node.IsWalking && node.Unit.Army == ChapterData.PlayerArmy))
                 .Select(node => node.Unit with { Position = TileOf(node.Tile) }).ToArray();
             if (!_map.MarkedDanger.Tiles.SetEquals(DangerIn(after.WithUnits(units), here))
