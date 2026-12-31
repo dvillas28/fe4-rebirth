@@ -486,11 +486,11 @@ public partial class InputCheck
                 var where = $"{size}, {(backdrop is null ? "over the map" : "in front of a picture")}";
                 var script = new DialogueScript([], 1);
                 var view = new DialogueView(script, LabelText.FontFor("a"), DataFolder, backdrops, backdrop);
-                var buttons = new SkipButtons(() => { }, () => { });
+                var buttons = new SkipButtons(() => { }, () => { }, () => { });
                 _map.Interface.AddChild(view);
                 _map.Interface.AddChild(buttons);
                 view.Refresh();
-                buttons.Refresh(true);
+                buttons.Refresh(isTalking: true, hasLog: true);
                 await Frames(2);
                 var screen = GetViewport().GetVisibleRect();
                 foreach (var side in view.GetChildren().OfType<DialogueSide>())
@@ -501,6 +501,7 @@ public partial class InputCheck
                     Check(!face.Intersects(text), $"The face is at {face}, and the text at {text}, in {where}");
                     foreach (var button in buttons.FindChildren("*", "PanelContainer", true, false).Cast<Control>())
                     {
+                        Check(!button.GetGlobalRect().Intersects(face), $"\"{LabelsIn(button).Single().Text}\" covers the face in {where}");
                         Check(!button.GetGlobalRect().Intersects(text), $"\"{LabelsIn(button).Single().Text}\" covers the text in {where}");
                         Check(screen.Encloses(button.GetGlobalRect()), $"\"{LabelsIn(button).Single().Text}\" is not on the screen in {where}");
                     }

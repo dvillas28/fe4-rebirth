@@ -20,6 +20,14 @@ public static class Names
 
     public static string Of(CharacterData character) => character.EnglishName ?? character.JapaneseName;
 
+    /// <summary>What to call somebody who only talks and has no name in the original, or null if this version of the game does not know the portrait.</summary>
+    public static string? OfPortrait(int portrait) => portrait switch
+    {
+        634 => "Messenger",
+        >= 683 and <= 686 => "Villager",
+        _ => null,
+    };
+
     public static string Of(ClassData unitClass) => unitClass.EnglishName ?? unitClass.JapaneseName;
 
     public static string Of(ItemData item) => item.EnglishName ?? item.JapaneseName;

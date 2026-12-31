@@ -17,6 +17,8 @@ The game shows them in *Controls*, on the title screen and in the map menu. To o
 | Continue a conversation or the narration, or show the rest of the text at once | Left or right click | Enter, Space, Z, Esc, Backspace or X | A or B |
 | Skip the conversation, the history, the narration or the name of the chapter | *Skip* | M or, only before the map, F | Start or, only before the map, Back |
 | Skip the whole event | *Skip event* | F | Back |
+| Open or close the conversation log during an event, if it is on in *Options* | *Log*; also *Back* or right click to close | H; also Esc, Backspace or X to close | Y; also B to close |
+| Move the conversation log | Wheel, or drag its bar | Up and down; Q and E for a page | D-pad or left stick, up and down; LB and RB for a page |
 | Go back one step | Right click, *Back* or *Leave* if the window has it, or click outside of the menu if it is over the map | Esc, Backspace or X | B |
 | Open the map menu | Click on an empty tile | M, or accept on an empty tile | Start, or accept on an empty tile |
 | Open your own castle | Click on its walls | Accept on its walls | Accept on its walls |
@@ -48,7 +50,7 @@ Healing with a staff works in the same two ways.
 
 To fight back with another weapon in the enemy's turn, choose *Equip* in the menu of the unit. It appears when the unit can use two or more weapons, and it does not end its action. As in the original, the weapon stays even if you undo the move.
 
-*Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, whether the turn ends by itself, whether the map shows where the enemies can attack, who can talk with whom and the terrain under the cursor, the speed, the letters and the color of the text, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
+*Options*, on the title screen or in the map menu, changes where the forecast appears, whether it also shows the damage and the HP left, how the castle looks, whether the turn ends by itself, whether the map shows where the enemies can attack, who can talk with whom and the terrain under the cursor, the speed, the letters and the color of the text, whether you can read again what was said in an event, the volume of the music and the sound effects, and whether the game uses the full screen. Each change is saved right away.
 
 *Auto end turn* is not in the original, so it starts off. With *At once*, or *After* 1, 2 or 3 seconds, the turn ends once nobody is left to act, on the map or inside your castle. Those who guard a castle do not count. Unless it is *At once*, which cannot be canceled, *Ending turn…* appears first for that long: *Cancel*, a click on the map or the buttons to go back keep the turn, which then only ends from the map menu, and the accept button of the keyboard or the controller ends it at once. If you were pressing buttons or clicking to speed up what came before, they do nothing until you pause for a moment, except *Cancel*. The turn never ends by itself before your first order in it.
 
@@ -61,6 +63,8 @@ With *Danger zone* on, the same button on an enemy marks it: an orange sign appe
 *Terrain window* is in the original, so it starts on. At the top of the side of the screen without the cursor, it tells the terrain under it, what it adds to the avoid of a unit on the ground (next to the shield) and, with a heart, that units recover HP there. As in the original, it does not count that a unit which flies gets another avoid. On a castle, it tells its name with the color of its owner: blue for you, red for the enemies, green for the allies and ochre for a neutral army. If nobody has the castle, the window has its usual color. Unlike in the original, it also shows while you choose where a unit goes and while you look at where an enemy can go.
 
 *Font* chooses the letters of the whole game: *Modern*, the game's own, or *Original*, those of the original. It starts on *Modern*. *Text color* works with both. The history of Jugdral and the name of the chapter always have the original ones. Without the English ROM there are no lowercase letters, so the texts in English keep the modern ones, and the names, the numbers and the conversations have the original ones. The original letters are made of whole pixels, so in a small window they can look smaller than the modern ones.
+
+*Conversation log* is not in the original, so it starts off. With it on, *Log* appears below *Skip event* and *Skip* during an event. It shows what was said in that event until now and who said it, and opens at the end. A text that is still being written appears as far as it goes. The event waits meanwhile, with its music, and goes on from the same place when you close the log. It also works with the conversations between two units on the map, but not with the narration before the chapter. It is not saved with the game.
 
 ## Saved games
 

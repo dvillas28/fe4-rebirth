@@ -25,6 +25,7 @@ public partial class InputCheck
         ("terrain", CheckTerrainPart),
         ("terrain-places", CheckTerrainPlacesPart),
         ("events", CheckEventsPart),
+        ("conversation-log", CheckConversationLogPart),
         ("fight-notices", CheckFightNoticesPart),
         ("map", CheckMapPart),
         ("ending", CheckEndingPart),
@@ -46,6 +47,7 @@ public partial class InputCheck
         ("letters", CheckLettersPart),
         ("letters-windows", CheckLettersInWindowsPart),
         ("letters-fights", CheckLettersInFightsPart),
+        ("letters-log", CheckLettersInLogPart),
         ("letters-forecast", CheckLettersInForecastPart),
         ("letters-forecast-below", CheckLettersInForecastBelowPart),
         ("letters-sheet", CheckLettersInSheetPart),
@@ -235,6 +237,26 @@ public partial class InputCheck
         }
 
         await Run(CheckEveryEvent);
+    }
+
+    /// <summary>The option to read again what was said in an event.</summary>
+    private async Task CheckConversationLogPart()
+    {
+        await Run(CheckLogSaysAll);
+        foreach (var input in LogInputs())
+        {
+            await Run(() => CheckLogOff(input));
+            await Run(() => CheckLog(input));
+        }
+
+        await Run(CheckLogOption);
+        await Run(CheckLogStopsTheEvent);
+        await Run(CheckLogAfterHurrying);
+        await Run(CheckLogStopsTheSound);
+        await Run(CheckLogWithoutWords);
+        await Run(CheckLogFits);
+        // It has to be the last, because what it checks is how the game closes.
+        await Run(CheckLogGoesAway);
     }
 
     /// <summary>The castles, the town and the villages.</summary>
@@ -450,6 +472,9 @@ public partial class InputCheck
     private Task CheckLettersInFightsPart() => WithOriginalLetters(
         CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckDialogueBoxes, Conversations, CheckNarrationLetters, CheckTerrainInPlace);
 
+    /// <summary>The same for what was said in an event.</summary>
+    private Task CheckLettersInLogPart() => WithOriginalLetters(CheckLogFits);
+
     /// <summary>The same for the forecast.</summary>
     private Task CheckLettersInForecastPart() => WithOriginalLetters(CheckForecastAtTheSide);
 
@@ -511,6 +536,8 @@ public partial class InputCheck
         await OpenGame();
         await device.OpenMapMenu();
         await device.ChooseOption("Options");
+        // All of them are seen at once.
+        Check(OpenedMenu.FindChildren("*", nameof(ScrollContainer), true, false).Count == 0);
         await CheckGeneralOptions(device, device.ChooseOption, () => OpenedMenu);
         await device.Back();
         Check(MenuText == MapMenu);

@@ -231,7 +231,9 @@ public partial class BattleControl : Node
             return;
         }
 
-        Action? action = @event.IsActionPressed("unit_sheet") ? OpenOrCloseSheet
+        // The gamepad has the same button for both, but in an event there are no sheets.
+        Action? action = Playback.Scene.CanOpenLog && @event.IsActionPressed("conversation_log") ? Playback.Scene.OpenLog
+            : @event.IsActionPressed("unit_sheet") ? OpenOrCloseSheet
             : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
             : @event.IsActionPressed("open_menu") ? OpenMapMenuOrSkip

@@ -65,6 +65,7 @@ public sealed class GameSettings
     private const string SpeedKey = "speed";
     private const string LettersKey = "color";
     private const string FontKey = "font";
+    private const string LogKey = "conversation_log";
     private const string SoundSection = "sound";
     private const string MusicKey = "music";
     private const string EffectsKey = "effects";
@@ -118,6 +119,9 @@ public sealed class GameSettings
     /// <summary>The history of Jugdral and the card of the chapter always have those of the original.</summary>
     public TextFont Font { get; set; } = TextFont.Modern;
 
+    /// <summary>Whether the player can read again what was said in an event. The original cannot do it.</summary>
+    public bool HasConversationLog { get; set; }
+
     /// <summary>From 0 to <see cref="FullVolume"/>.</summary>
     public int MusicVolume { get; set; } = FullVolume;
 
@@ -149,6 +153,7 @@ public sealed class GameSettings
         settings.TextSpeed = ChoiceIn(file, TextSection, SpeedKey, settings.TextSpeed);
         settings.Letters = ChoiceIn(file, TextSection, LettersKey, settings.Letters);
         settings.Font = ChoiceIn(file, TextSection, FontKey, settings.Font);
+        settings.HasConversationLog = IsOn(file, TextSection, LogKey);
         settings.ShowsOutcome = IsOn(file, Section, OutcomeKey);
         settings.EndsTurnAlone = IsOn(file, TurnSection, AutoEndKey);
         settings.EndDelay = NumberIn(file, TurnSection, EndDelayKey, LongestEndDelay, settings.EndDelay);
@@ -221,6 +226,7 @@ public sealed class GameSettings
         file.SetValue(TextSection, SpeedKey, TextSpeed.ToString());
         file.SetValue(TextSection, LettersKey, Letters.ToString());
         file.SetValue(TextSection, FontKey, Font.ToString());
+        file.SetValue(TextSection, LogKey, HasConversationLog);
         file.SetValue(SoundSection, MusicKey, MusicVolume);
         file.SetValue(SoundSection, EffectsKey, EffectsVolume);
         file.SetValue(DisplaySection, FullScreenKey, IsFullScreen);

@@ -380,6 +380,7 @@ public partial class InputCheck
             {
                 await UntilWaiting(script, isWaiting: true);
                 Check(script.IsWaiting && !script.IsOver);
+                Check(script.Said.Select(turn => turn.Portrait).SequenceEqual([6, 17]));
                 Check(script.Active == script.Right && script.Left.Lines[0].Length > 0 && script.Right.Lines[0].Length > 0);
                 await input.Accept();
                 Check(script.IsOver && !Scene.IsSkipping);

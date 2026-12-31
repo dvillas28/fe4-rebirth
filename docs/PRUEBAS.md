@@ -2,6 +2,39 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-31: releer lo que se dijo en un evento (DAN-159)
+
+**Caso:** con *Conversation log* encendida, un evento se puede detener para leer lo que ya se dijo, y sigue donde estaba. Apagada, nada cambia.
+
+**Pasos**
+
+1. Con una escena temporal que envía teclas, capturar tres aspectos de la lista en el primer evento del prólogo, y mostrárselos al autor.
+2. Con el aspecto elegido, abrir la lista a mitad de una palabra y capturar el diálogo antes, la lista, el mapa entre dos conversaciones, *Options* y *Controls*, en 1280 × 720, 844 × 390 y 640 × 360, con la letra moderna y la original, blanca y negra.
+3. Medir cuánto tarda en abrirse con el evento más largo, en inglés y en japonés.
+4. Sin ventana, `tools/check_game.py conversation-log letters-log settings fight-style`.
+
+**Esperado:** el autor elige. La lista termina en la misma palabra a medias que la caja del diálogo. Los botones no tapan textos ni caras, y *Options* se ve entero.
+
+**Obtenido:** lo esperado. El autor eligió la ventana con retratos, y pidió *Log* debajo de *Skip event* y *Skip*.
+
+La parte `conversation-log` prueba con mouse, teclado y control: abrirla a mitad de una línea, recorrerla hasta los dos extremos, que *Skip*, *Skip event* y aceptar no hagan nada, y cerrarla. Además:
+
+- 1500 cuadros de un evento son iguales al abrir la lista 41 veces o ninguna. La lista se cierra por turnos con H, Esc, Retroceso, X, Y, B, clic derecho, *Back* y *Log*.
+- Lo que se apuró justo antes de abrirla espera a que se cierre, también en el combate del primer turno enemigo.
+- La música y un efecto se detienen y siguen desde el mismo punto. Las letras y los pasos se detienen, pero una letra dura menos que la precisión de la medida, así que no se compara su punto.
+- Las 36 conversaciones del prólogo, en los dos idiomas, aparecen letra por letra junto con su caja, y completas al final. Los dos encuentros en casa cuentan como una cada uno, y los dos nombres de castillos no son conversaciones.
+- El juego se cierra bien con la lista abierta.
+
+Las pruebas encontraron tres problemas, ya corregidos:
+
+- En japonés y con la letra moderna, el evento más largo tardaba 1,5 s en abrirse, porque Godot buscaba cada letra en las fuentes del sistema. Las 149 intervenciones del prólogo en ese idioma y los dos nombres de castillos, todo en una lista, pasaron de unos 7,5 s a 0,07 s.
+- *Back* quedaba encima de *Skip event*, y un doble clic habría saltado el evento. La ventana ya no pasa sobre los botones.
+- La fila nueva hacía que *Options* se desplazara en el mapa.
+
+La revisión encontró dos más, también corregidos: *Log* se escondía con la lista abierta y no servía para cerrarla, y apurar un combate de un evento justo antes de abrirla lo dejaba seguir por detrás.
+
+**Sin probar:** un control real, un teléfono real y arrastrar la lista con el dedo.
+
 ## 2026-12-31: la barra de HP baja de a poco en el combate (DAN-188)
 
 **Caso:** con cada golpe, la barra y el número bajan un punto por cuadro, con los colores del original.

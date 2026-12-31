@@ -1064,10 +1064,14 @@ public partial class BattlePlayback : Node
         }
     }
 
-    /// <summary>Returns how many seconds passed.</summary>
+    /// <summary>Returns how many seconds passed. While the player reads what was said, nothing goes on, not even what was hurried before.</summary>
     private async Task<double> NextFrame()
     {
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        do
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        while (GetTree().Paused);
         return GetProcessDeltaTime();
     }
 

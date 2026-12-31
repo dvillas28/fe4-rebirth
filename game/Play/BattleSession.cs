@@ -12,6 +12,10 @@ public sealed class BattleSession
 {
     private readonly IReadOnlyList<CharacterData> _characters;
     private readonly TerrainData _terrain;
+    // The portraits have the numbers of the characters, but for those that only talk. He has another one as a boy.
+    private const int YoungOifey = 639;
+    private const int Oifey = 39;
+
     private readonly HolyBloodData _holyBlood;
     private readonly string _chapter;
     private readonly RandomNumbers _random;
@@ -198,6 +202,10 @@ public sealed class BattleSession
 
     /// <summary>Returns what a unit is to the player.</summary>
     public Allegiance SideOf(BattleUnit unit) => State.Armies[ChapterData.PlayerArmy].Relations[unit.Army];
+
+    /// <summary>Returns who has a portrait, or null if the original gives it no name.</summary>
+    public CharacterData? SpeakerOf(int portrait) =>
+        _characters.SingleOrDefault(character => character.Id == (portrait == YoungOifey ? Oifey : portrait));
 
     /// <summary>Returns a character by its ID, even if it is not in the battle.</summary>
     public CharacterData CharacterOf(int id) => _characters.Single(character => character.Id == id);

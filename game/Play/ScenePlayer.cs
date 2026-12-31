@@ -47,6 +47,9 @@ public partial class ScenePlayer : Node
     private string[] _footsteps = [];
     private DialogueScript? _script;
     private DialogueView? _view;
+    private ConversationLog? _log;
+    // The conversations of this event, also the one on the screen.
+    private readonly List<DialogueScript> _said = [];
     private Vector2 _camera;
     private Vector2? _cameraAfterPicture;
     private bool _isBehindPicture;
@@ -83,7 +86,7 @@ public partial class ScenePlayer : Node
         (_map, _session, _settings, _dataFolder) = (map, session, settings, dataFolder);
         // A saved game goes on without the event that begins the chapter.
         _shown = session.State;
-        _buttons = new SkipButtons(SkipConversation, SkipEvent) { Visible = false };
+        _buttons = new SkipButtons(SkipConversation, SkipEvent, SwitchLog) { Visible = false };
         _layer.AddChild(_buttons);
     }
 
@@ -100,11 +103,23 @@ public partial class ScenePlayer : Node
     }
 
     /// <summary>As in the original, the event goes on with what comes after the conversation.</summary>
-    public void SkipConversation() => Conversation?.Skip();
+    public void SkipConversation()
+    {
+        // Nothing goes on while the player reads what was said.
+        if (_log is null)
+        {
+            Conversation?.Skip();
+        }
+    }
 
     /// <summary>Goes to the end of the event. The original cannot do it.</summary>
     public void SkipEvent()
     {
+        if (_log is not null)
+        {
+            return;
+        }
+
         IsSkipping = IsInEvent;
         if (IsSkipping)
         {
@@ -113,6 +128,53 @@ public partial class ScenePlayer : Node
         }
     }
 
+    /// <summary>What was said in the event, while the player reads it. All the rest waits.</summary>
+    internal ConversationLog? Log => _log;
+
+    public bool CanOpenLog => _settings.HasConversationLog && IsInEvent && !IsSkipping && _log is null;
+
+    /// <summary>Shows what was said until now in the event, and stops the game until the player closes it.</summary>
+    public void OpenLog()
+    {
+        if (!CanOpenLog)
+        {
+            return;
+        }
+
+        _log = new ConversationLog([.. _said.Select(script => script.Said)], NameOf, Path.Combine(_dataFolder, "portraits"), CloseLog);
+        _layer.AddChild(_log);
+        // Its button closes it too, so it stays in front and goes on.
+        _layer.MoveChild(_buttons, -1);
+        _buttons.ProcessMode = ProcessModeEnum.Always;
+        RefreshButtons();
+        this.Sound("menu-open");
+    }
+
+    private void SwitchLog()
+    {
+        if (_log is null)
+        {
+            OpenLog();
+        }
+        else
+        {
+            CloseLog();
+        }
+    }
+
+    private void CloseLog()
+    {
+        this.Sound("cancel");
+        // At once, so that the game goes on from here, but it may be what is asking to close.
+        _layer.RemoveChild(_log);
+        _log!.QueueFree();
+        _log = null;
+        _buttons.ProcessMode = ProcessModeEnum.Inherit;
+        RefreshButtons();
+    }
+
+    internal string? NameOf(int portrait) => _session.SpeakerOf(portrait) is { } speaker ? Names.Of(speaker) : Names.OfPortrait(portrait);
+
     /// <summary>Gets ready for an event.</summary>
     /// <param name="steps">All that it shows.</param>
     /// <param name="shown">The battle, with the tiles that the map has now.</param>
@@ -120,6 +182,7 @@ public partial class ScenePlayer : Node
     public void Begin(IReadOnlyList<StageStep> steps, BattleState shown, Dictionary<int, BattleUnit> units)
     {
         (_skippedMusic, _footsteps) = (null, []);
+        _said.Clear();
         (IsInEvent, IsSkipping, _shown, _units) = (true, false, shown, units);
         var (x, y) = _map.Camera.Frame.Center;
         _camera = new Vector2((float)x, (float)y) - OriginalScreen / 2;
@@ -167,6 +230,7 @@ public partial class ScenePlayer : Node
 
         Darken(0);
         _buttons.Visible = false;
+        _said.Clear();
         (IsInEvent, IsSkipping) = (false, false);
     }
 
@@ -407,8 +471,10 @@ public partial class ScenePlayer : Node
         }
 
         _view?.Refresh();
-        _buttons.Refresh(Conversation is not null);
+        RefreshButtons();
     }
+
+    private void RefreshButtons() => _buttons.Refresh(Conversation is not null, _settings.HasConversationLog, _log is not null);
 
     private static Vector2 OriginalScreen => new(OriginalWidth * MapFrame.TileSize, OriginalHeight * MapFrame.TileSize);
 
@@ -450,7 +516,8 @@ public partial class ScenePlayer : Node
 
     private async Task Until(Func<bool> isDone)
     {
-        while (!isDone())
+        // What comes next also waits for the player to close what was said.
+        while (GetTree().Paused || !isDone())
         {
             if (IsSkipping)
             {
@@ -588,6 +655,7 @@ public partial class ScenePlayer : Node
         var script = new DialogueScript(cues, _settings.TicksPerCharacter, present);
         var view = new DialogueView(script, font, _dataFolder, _session.Backdrops, picture);
         (_script, _view) = (script, view);
+        _said.Add(script);
         // The buttons stay in front.
         _layer.AddChild(view);
         _layer.MoveChild(_buttons, -1);

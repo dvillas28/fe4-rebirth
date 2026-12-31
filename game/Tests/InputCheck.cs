@@ -2908,7 +2908,7 @@ public partial class InputCheck : Node
             var menu = Map.Interface.GetChildren().OfType<ChoiceMenu>().Last(menu => menu.Visible);
             for (var i = 0; menu.SelectedText != text; i++)
             {
-                if (i == 10)
+                if (i == 20)
                 {
                     throw new InvalidOperationException($"The menu has no {text}: {Game.MenuText}.");
                 }
