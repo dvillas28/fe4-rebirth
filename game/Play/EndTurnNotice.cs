@@ -6,14 +6,12 @@ namespace Fe4.Game.Play;
 /// <summary>Tells that the turn is about to end by itself, with a button to cancel that. It is where the messages are.</summary>
 public partial class EndTurnNotice : GameWindow
 {
-    /// <summary>How long it waits, in seconds.</summary>
-    public const double Time = 2;
-
     // As in the menu of the title, a button this soon after another is still hurrying what came before.
     private const double Hurry = 0.35;
 
     private const int TopDistance = 90;
 
+    private readonly double _time;
     private double _passed;
     private double _sinceButton;
 
@@ -22,9 +20,11 @@ public partial class EndTurnNotice : GameWindow
     {
     }
 
+    /// <param name="time">How long it waits, in seconds.</param>
     /// <param name="cancel">What its button does, which is always an answer.</param>
-    public EndTurnNotice(Action cancel)
+    public EndTurnNotice(double time, Action cancel)
     {
+        _time = time;
         SetLook(WindowLook.Menu);
         SetAnchorsPreset(LayoutPreset.CenterTop);
         GrowHorizontal = GrowDirection.Both;
@@ -52,6 +52,6 @@ public partial class EndTurnNotice : GameWindow
     {
         _sinceButton += delta;
         _passed += delta;
-        return _passed >= Time;
+        return _passed >= _time;
     }
 }

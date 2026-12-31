@@ -12,12 +12,15 @@ public partial class InputCheck
     private static readonly Vector2I NoishStart = new(59, 12);
     private static readonly Vector2I NoishEnd = new(58, 13);
 
+    // What the option waits at first, in seconds.
+    private const double EndDelay = 2;
+
     private bool IsEndingTurn => _map.Battle.Step == BattleStep.EndingTurn;
 
-    private static void UseAutoEndTurn(bool isOn)
+    private static void UseAutoEndTurn(bool isOn, int delay = 2)
     {
         var settings = GameSettings.Load();
-        settings.EndsTurnAlone = isOn;
+        (settings.EndsTurnAlone, settings.EndDelay) = (isOn, delay);
         settings.Save();
     }
 
@@ -43,7 +46,7 @@ public partial class InputCheck
         Restart(OnlyLeft(start, 1));
         await ActWithNoish(device);
         var acted = _map.Battle.State;
-        await Seconds(2 * EndTurnNotice.Time);
+        await Seconds(2 * EndDelay);
         Check(_map.Battle.Step == BattleStep.Free && ReferenceEquals(_map.Battle.State, acted));
 
         // Turning it on when nobody is left counts too, but only once the menus are closed.
@@ -51,7 +54,7 @@ public partial class InputCheck
         await device.ChooseOption("Options");
         await device.ChooseOption("Auto end turn");
         Check(MenuText == OptionsText(autoEnd: "On") && GameSettings.Load().EndsTurnAlone);
-        await Seconds(2 * EndTurnNotice.Time);
+        await Seconds(2 * EndDelay);
         Check(_map.Battle.Step == BattleStep.Menu);
         await device.Back();
         Check(MenuText.StartsWith(MapMenu));
@@ -62,7 +65,7 @@ public partial class InputCheck
         await Seconds(0.5);
         await device.Back();
         Check(_map.Battle.Step == BattleStep.Free && TextOf<EndTurnNotice>().Length == 0);
-        await Seconds(2 * EndTurnNotice.Time);
+        await Seconds(2 * EndDelay);
         await device.OpenMapMenu();
         await device.Back();
         Check(_map.Battle.Step == BattleStep.Free && ReferenceEquals(_map.Battle.State, acted));
@@ -79,9 +82,9 @@ public partial class InputCheck
         Restart(OnlyLeft(start, 1));
         await ActWithNoish(device);
         Check(IsEndingTurn && !_map.Battle.State.Unit(ArdenId).HasActed);
-        await Seconds(EndTurnNotice.Time / 2);
+        await Seconds(EndDelay / 2);
         Check(IsEndingTurn);
-        await Seconds(EndTurnNotice.Time);
+        await Seconds(EndDelay);
         Check(_map.Battle.Step == BattleStep.Busy && TextOf<EndTurnNotice>().Length == 0);
         await UntilReady();
         Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State is { Turn: 2, ActiveArmy: ChapterData.PlayerArmy });
@@ -224,10 +227,10 @@ public partial class InputCheck
         await keyboard.ChooseOption("Wait");
         await UntilReady();
         Check(IsEndingTurn);
-        await Seconds(1.5 * EndTurnNotice.Time);
+        await Seconds(1.5 * EndDelay);
         await UntilReady();
         Check(!TurnEnd.IsAnyoneLeft(_map.Battle.State));
-        await Seconds(2 * EndTurnNotice.Time);
+        await Seconds(2 * EndDelay);
         Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State.Turn == 21, "A turn without orders waits after one that had them");
         DeleteSettings();
     }
@@ -298,11 +301,11 @@ public partial class InputCheck
             // Neither while the fight is shown.
             await UntilReady();
             Check(_map.Battle.Step == BattleStep.Moving && _map.Battle.State.Unit(0).CantoMovement is not null);
-            await Seconds(2 * EndTurnNotice.Time);
+            await Seconds(2 * EndDelay);
             Check(_map.Battle.Step == BattleStep.Moving && _map.Battle.State.Turn == 1);
             await keyboard.Choose(new Vector2I(52, 13));
             await UntilReady();
-            await Seconds(2 * EndTurnNotice.Time);
+            await Seconds(2 * EndDelay);
             Check(_map.Battle.Step == BattleStep.Menu);
             await keyboard.ChooseOption("Wait");
             await UntilReady();
@@ -327,7 +330,7 @@ public partial class InputCheck
             var hurt = Home(state.Unit(0)) with { HasActed = true, Hp = 5 };
             Restart(OnlyLeft(state, 1, 2).With(hurt).With(Home(state.Unit(2))));
             await ActWithNoish(keyboard);
-            await Seconds(2 * EndTurnNotice.Time);
+            await Seconds(2 * EndDelay);
             Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State.Turn == 1);
 
             // The castle opens on her, because she is the only one who can act.
@@ -347,7 +350,7 @@ public partial class InputCheck
             await UntilReady();
             var isOpen = view == CastleView.Full ? BattleStep.Castle : BattleStep.Menu;
             Check(_map.Battle.State.Unit(2).HasActed && _map.Battle.Step == isOpen, $"{view}: {_map.Battle.Step}, {MenuText}");
-            await Seconds(2 * EndTurnNotice.Time);
+            await Seconds(2 * EndDelay);
             Check(_map.Battle.Step == isOpen && _map.Battle.State.Turn == 1);
             await keyboard.Back();
             Check(IsEndingTurn);
@@ -428,7 +431,7 @@ public partial class InputCheck
             var turn = _map.Battle.State.Turn;
             await keyboard.OpenMapMenu();
             await keyboard.Back();
-            await Seconds(2 * EndTurnNotice.Time);
+            await Seconds(2 * EndDelay);
             Check(_map.Battle.Step == BattleStep.Free && _map.Battle.State.Turn == turn);
         }
     }
