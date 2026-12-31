@@ -99,9 +99,12 @@ public partial class GameWindow : PixelPanel
         }
         else if (IsInMiddle)
         {
-            OffsetTop = OffsetBottom = -taken / 2;
+            PlaceInMiddle();
         }
     }
+
+    /// <summary>Puts one that is <see cref="IsInMiddle"/> in its place again, only as high as what it has inside.</summary>
+    protected void PlaceInMiddle() => OffsetTop = OffsetBottom = -_taken / 2;
 
     /// <summary>Whether it is in the middle of the screen, and grows from there.</summary>
     protected bool IsInMiddle { get; init; }

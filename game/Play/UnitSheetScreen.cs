@@ -61,6 +61,9 @@ public partial class UnitSheetScreen : GameWindow, IHinted
     private const int CrowdedText = 19;
     private const int CrowdedBoxHeight = 29;
 
+    // With the controls on the screen there is nothing to spare, and a line in Japanese can take a little more than it should.
+    private const int HigherLetters = 2;
+
     // Those of the inventory.
     private const int ItemRows = 8;
 
@@ -304,7 +307,7 @@ public partial class UnitSheetScreen : GameWindow, IHinted
         _detailsBox.CustomMinimumSize = new Vector2(0, details);
         var screen = this.Room();
         var height = screen.Y - _header.GetCombinedMinimumSize().Y - _body.GetThemeConstant("margin_top") - _body.GetThemeConstant("margin_bottom")
-            - details;
+            - details - (_isLow ? HigherLetters : 0);
         // With larger letters, what a unit can have takes more lines.
         var isClose = LabelText.Original?.IsLarger == true || _isLow;
         _others.AddThemeConstantOverride("separation", isClose ? 0 : BoxSeparation);

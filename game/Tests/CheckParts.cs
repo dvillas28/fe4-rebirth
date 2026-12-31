@@ -34,6 +34,7 @@ public partial class InputCheck
         ("strip-castle", CheckStripWithCastlePart),
         ("strip-screens", CheckStripWithScreensPart),
         ("strip-letters", CheckStripWithLettersPart),
+        ("strip-letters-screens", CheckStripWithLettersInScreensPart),
         ("strip-letters-sheet", CheckStripWithLettersInSheetPart),
         ("strip-letters-castle", CheckStripWithLettersInCastlePart),
         ("events", CheckEventsPart),
@@ -268,7 +269,9 @@ public partial class InputCheck
 
     /// <summary>The same with the letters of the original.</summary>
     private Task CheckStripWithLettersPart() => WithOriginalLetters(
-        () => WithControls(CheckStyledWindows, CheckControlsOverMap, CheckHpWindowsInPlace, CheckSavesFit));
+        () => WithControls(CheckStyledWindows, CheckControlsOverMap));
+
+    private Task CheckStripWithLettersInScreensPart() => WithOriginalLetters(() => WithControls(CheckHpWindowsInPlace, CheckSavesFit));
 
     private Task CheckStripWithLettersInSheetPart() => WithOriginalLetters(() => WithControls(CheckSheetFits, CheckItemValuesInPlace));
 

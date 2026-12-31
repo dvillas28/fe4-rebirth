@@ -174,6 +174,8 @@ public partial class ControlsScreen : GameWindow, IHinted
 
     // The same with the controls also at the bottom of the screen. The letters still have room.
     private const int LowRowHeight = 33;
+    private const int Separation = 10;
+    private const int LowSeparation = 6;
 
     // Of the page with the most, so that the window stays as it is.
     private const int MostRows = 14;
@@ -195,7 +197,7 @@ public partial class ControlsScreen : GameWindow, IHinted
     {
         SetLook(WindowLook.Menu);
         IsInMiddle = true;
-        Lines.AddThemeConstantOverride("separation", 10);
+        Lines.AddThemeConstantOverride("separation", Separation);
         var top = new HBoxContainer();
         var title = Text("Controls", WindowStyle.TitleText);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -249,14 +251,15 @@ public partial class ControlsScreen : GameWindow, IHinted
         }
 
         _rowHeight = height;
+        Lines.AddThemeConstantOverride("separation", height == LowRowHeight ? LowSeparation : Separation);
         _page.CustomMinimumSize = new Vector2(0, MostRows * _rowHeight);
         foreach (var row in _page.GetChildren().OfType<PanelContainer>())
         {
             row.CustomMinimumSize = new Vector2(0, _rowHeight);
         }
 
-        // Godot only makes it higher by itself.
-        ResetSize();
+        // Later, because what is inside does not have its new height yet, and Godot only makes the window higher by itself.
+        Callable.From(PlaceInMiddle).CallDeferred();
     }
 
     /// <summary>The place of the page shown.</summary>
