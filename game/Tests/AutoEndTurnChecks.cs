@@ -414,19 +414,21 @@ public partial class InputCheck
         await keyboard.Choose(VectorOf(village));
         await UntilReady();
         await keyboard.ChooseOption("Visit");
-        var hasSeenEvent = false;
+        var (hasSeenEvent, hasSeenGift) = (false, false);
         for (var i = 0; _map.Battle.Step == BattleStep.Busy && i < 400; i++)
         {
             hasSeenEvent |= Scene.IsInEvent;
             Check(!_map.Interface.GetChildren().OfType<EndTurnNotice>().Any());
-            // Nor does the turn end before the event and what it gives are over.
-            Check(!(Scene.IsInEvent || TextOf<MessageWindow>().Length > 0) || _map.Battle.State.ActiveArmy == ChapterData.PlayerArmy);
+            // Nor does the turn end before the event and what it gives are over. A window that closes is there until the frame ends.
+            var isTelling = _map.Interface.GetChildren().OfType<MessageWindow>().Any(window => !window.IsQueuedForDeletion());
+            hasSeenGift |= isTelling;
+            Check(!(Scene.IsInEvent || isTelling) || _map.Battle.State is { Turn: 20, ActiveArmy: ChapterData.PlayerArmy });
             Scene.SkipEvent();
             await Seconds(0.1);
         }
 
         await Frames(2);
-        Check(hasSeenEvent);
+        Check(hasSeenEvent && hasSeenGift);
         Check(TextOf<MessageWindow>().Length == 0, $"{_map.Battle.Step}: {TextOf<MessageWindow>()}");
         CheckEnds(delay, 20);
         DeleteSettings();
@@ -524,6 +526,8 @@ public partial class InputCheck
     {
         foreach (var delay in new[] { 1, 2, GameSettings.LongestEndDelay })
         {
+            // Whether the notice went away well before its time, because the turn also ends if nobody hurries it.
+            var wasCut = false;
             await Begin(delay - 0.2);
             CheckEnds(delay);
             await Seconds(0.4);
@@ -540,9 +544,9 @@ public partial class InputCheck
             // The mouse only cancels.
             if (device is not Mouse)
             {
-                await Begin(0.6);
+                await Begin(0.4);
                 await device.Hurry();
-                Check(_map.Battle.Step == BattleStep.Busy, $"It can be hurried in {delay} s");
+                Check(_map.Battle.Step == BattleStep.Busy && wasCut, $"It can be hurried in {delay} s");
                 await UntilReady();
                 Check(_map.Battle.State.Turn == 2);
             }
@@ -552,11 +556,15 @@ public partial class InputCheck
             {
                 await OpenGameToEndTurn(delay);
                 var hasPassed = false;
+                wasCut = false;
                 _map.Interface.ChildEnteredTree += node =>
                 {
                     if (node is EndTurnNotice)
                     {
                         GetTree().CreateTimer(seconds).Timeout += () => hasPassed = true;
+                        var isAlmostOver = false;
+                        GetTree().CreateTimer(delay - 0.1).Timeout += () => isAlmostOver = true;
+                        node.TreeExiting += () => wasCut = !isAlmostOver;
                     }
                 };
                 Restart(OnlyLeft(_map.Battle.State, 1));
