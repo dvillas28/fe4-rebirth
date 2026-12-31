@@ -4,7 +4,7 @@ namespace Fe4.Core.Tests;
 
 public sealed class LetterDataTests : IDisposable
 {
-    private static readonly LetterSheet Sheet = new("japanese", "あb", [12, 7], [new('b', "あb")]);
+    private static readonly LetterSheet Sheet = new("japanese", "あb　", [12, 7, 8], [new('b', "あb")]);
     private static readonly LetterData Example = new(Sheet, Sheet with { Picture = "english" });
 
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
@@ -13,10 +13,11 @@ public sealed class LetterDataTests : IDisposable
     [
         Sheet with { Picture = "" },
         Sheet with { Letters = "", Widths = [], Closer = [] },
-        Sheet with { Letters = "bb" },
+        Sheet with { Letters = "bb　" },
+        Sheet with { Letters = "あbc" },
         Sheet with { Widths = [12] },
-        Sheet with { Widths = [12, 0] },
-        Sheet with { Widths = [12, LetterSheet.Size + 1] },
+        Sheet with { Widths = [12, 0, 8] },
+        Sheet with { Widths = [12, LetterSheet.Size + 1, 8] },
         Sheet with { Closer = [new('b', "")] },
         Sheet with { Closer = [new('b', "c")] },
         Sheet with { Closer = [new('c', "b")] },

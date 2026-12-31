@@ -8,7 +8,7 @@ Leído en el desensamblado y comprobado con `tools/compare_letters_with_disassem
 
 | Letra | ROM | Dónde se usa | Qué tiene |
 | --- | --- | --- | --- |
-| Diálogos | Japonesa | Conversaciones, narración, historia, tarjeta y guardado | 1216 dibujos de 16 × 16: kana, números, mayúsculas y unos 960 kanji. Cada letra tiene su ancho, y algunas se acercan un píxel a la siguiente. No tiene minúsculas ni `％`, `＋`, `／` y `－` |
+| Diálogos | Japonesa | Conversaciones, narración, historia, tarjeta y guardado | 1218 dibujos de 16 × 16: kana, números, mayúsculas y unos 960 kanji. Cada letra tiene su ancho, y algunas se acercan un píxel a la siguiente. No tiene minúsculas ni `％`, `＋`, `／` y `－` |
 | Menús | Japonesa | Mapa, ficha, pronóstico, castillo, ciudad, opciones y nombres en un combate | Kana de 8 × 8, números y mayúsculas de 8 × 16, y 15 kanji |
 | Naga | Inglesa | Todo | 151 letras, con tildes, en el lugar de la primera página de la de los diálogos. Los nombres y las descripciones de los menús son imágenes hechas con estas mismas letras |
 
@@ -39,6 +39,7 @@ Tomadas el 31 de diciembre de 2026, sobre un prototipo en el juego.
 - **Ventanas donde la letra queda más grande.** En tamaños como 1120 × 630 cada píxel mide un 14 % más. Ahí la ficha junta las líneas de habilidades y armas, y el pronóstico de abajo, sus columnas.
 - **Números japoneses.** Son más anchos que los actuales. Donde no caben, la ficha junta los valores del arma, y el castillo muestra `35/35` sin `HP`.
 - **Espacios de ajuste.** Los textos del original piden a veces un espacio de 1 o 4 píxeles entre dos letras: 30 en los diálogos del prólogo y 2 en la narración. Con la letra original se respetan. Con la actual no se ven, como antes.
+- **Última columna de una línea.** Si cae al comienzo de una baldosa, el original no la envía y se pierde el borde de la última letra: 27 píxeles en 9 líneas de la narración en inglés. El juego dibuja la letra completa. **Se aparta del original.**
 - **Borde.** Como el de la ROM. En la letra inglesa rellena también los huecos, y con letra blanca el 3 se parece al 8. Se probó uno más fino, que no se lee mejor.
 - **Pronóstico.** Con la letra original sus ventanas son un poco más anchas, para que quepan los nombres en japonés sin que nada se mueva al cambiar de arma.
 - **Cuatro kanji sin leer.** Su dibujo no alcanza para distinguirlos de otros y ningún texto del desensamblado los usa. Se tratan como letras que faltan.

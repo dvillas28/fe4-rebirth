@@ -124,11 +124,31 @@ public partial class InputCheck
                     GetWindow().Size = size;
                     await Frames(3);
                     CheckForecast($"{where}, and back");
+                    if (_font == TextFont.Original)
+                    {
+                        await CheckForecastAfter(size == new Vector2I(1120, 630) ? new(1280, 720) : new(1120, 630), $"{where}, then");
+                    }
                 }
             }
         }
 
         DeleteSettings();
+
+        // The letters have another size there, and the forecast is still in its place with another weapon.
+        async Task CheckForecastAfter(Vector2I other, string where)
+        {
+            GetWindow().Size = other;
+            await Frames(3);
+            CheckForecast($"{where} {other}");
+            var (places, values) = (RectsOfForecast, Values());
+            for (var i = 0; i < 2; i++)
+            {
+                await keyboard.ChangeWeapon(true);
+                await Frames(2);
+                Check(RectsOfForecast.SequenceEqual(places), $"The forecast moved from {string.Join(" ", places)} to {string.Join(" ", RectsOfForecast)} in {where} {other}");
+                Check(Values().SequenceEqual(values), $"The values moved in {where} {other}");
+            }
+        }
 
         // In each window, because the two may be together or apart.
         Vector2[] Values() =>

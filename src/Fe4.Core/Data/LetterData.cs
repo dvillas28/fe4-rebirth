@@ -28,7 +28,7 @@ public sealed record LetterData(LetterSheet Japanese, LetterSheet? English)
                 ?? throw new InvalidDataException("It is empty.");
             return IsValid(data.Japanese) && (data.English is null || IsValid(data.English))
                 ? data
-                : throw new InvalidDataException("A sheet of letters has no picture, lacks a width, or puts together a letter that it does not have.");
+                : throw new InvalidDataException("A sheet of letters has no picture, lacks a width or the blank, or puts together a letter that it does not have.");
         }
         catch (Exception error) when (error is JsonException or InvalidDataException)
         {
@@ -39,6 +39,7 @@ public sealed record LetterData(LetterSheet Japanese, LetterSheet? English)
 
     private static bool IsValid(LetterSheet? sheet) =>
         sheet is { Picture.Length: > 0, Letters.Length: > 0, Widths: not null, Closer: not null }
+        && sheet.Letters.Any(char.IsWhiteSpace)
         && sheet.Letters.Distinct().Count() == sheet.Letters.Length
         && sheet.Widths.Length == sheet.Letters.Length && sheet.Widths.All(width => width is > 0 and <= LetterSheet.Size)
         && sheet.Closer.All(pair => pair is { Before.Length: > 0 } && sheet.Letters.Contains(pair.Next) && pair.Before.All(letter => sheet.Letters.Contains(letter)));

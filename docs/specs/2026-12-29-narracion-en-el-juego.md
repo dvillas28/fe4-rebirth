@@ -46,7 +46,7 @@ Ver la narración o saltarla deja la misma partida, con los mismos números alea
 - **Nitidez.** Se escribe a la resolución de la pantalla, sobre el dibujo ya ampliado.
 - **Tamaño.** El de los diálogos, 10 píxeles del original, si caben todas las líneas de la narración. Si no, el mayor con el que caben, el mismo para todos los textos. A 1280 × 720 es 30 en japonés y 27 en inglés, porque la línea más larga en inglés mediría 247 píxeles y la caja tiene lugar para 224.
 - **Líneas.** Son las de la ROM. Los dos textos en inglés que no caben de una vez siguen igual: tienen más de dos líneas antes de la flecha, con cualquier letra.
-- **Espacios de ajuste.** El guion en japonés tiene dos espacios, de uno y de cuatro píxeles, que acomodan la letra original. No se ven, como en los diálogos, pero tardan y suenan como una letra.
+- **Espacios de ajuste.** El guion en japonés tiene dos espacios, de uno y de cuatro píxeles, que acomodan la letra original. Con la letra actual no se ven, como en los diálogos, y con la [original](2026-12-31-letra-original.md) sí. Con las dos tardan y suenan como una letra.
 
 **Alternativas descartadas:** usar siempre 30 y cortar las líneas en otros lugares, que cambia el ritmo y agrega pausas. Achicar solo las líneas largas, que hace saltar el tamaño entre un texto y otro.
 
