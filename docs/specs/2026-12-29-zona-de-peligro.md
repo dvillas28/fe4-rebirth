@@ -116,7 +116,7 @@ Las marcas no se guardan con la partida, igual que la zona: cargar una empieza s
 
 ### Cómo funciona
 
-`EnemyMarks`, en `Fe4.Core`, sabe a quién se puede marcar, quién pierde la marca y qué zona suman. `game` guarda las marcas de la partida y las dibuja. Usa la misma batalla que la zona de todos, así que se actualiza en los mismos momentos y se ve en los mismos lugares. Se calcula a lo más una vez por cuadro, y solo si cambió la batalla o una marca. La zona de los marcados aparece y se va de inmediato.
+`EnemyMarks`, en `Fe4.Core`, sabe a quién se puede marcar, quién pierde la marca y qué zona suman. `game` guarda las marcas de la partida y las dibuja. Usa la misma batalla que la zona de todos, así que se actualiza en los mismos momentos y se ve en los mismos lugares. Se calcula a lo más una vez por cuadro, y solo si cambió la batalla o una marca. Si también se ve la de todos, el alcance de cada enemigo se calcula una sola vez: la de todos es la de los marcados más la del resto. La zona de los marcados aparece y se va de inmediato.
 
 Enfoques que se compararon:
 

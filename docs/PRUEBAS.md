@@ -22,11 +22,18 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 | Duración | 8,37 y 8,38 s | 8,40 y 8,38 s |
 | Un cuadro, mediana | 1,75 y 1,69 ms | 2,05 y 2,07 ms |
 | Cuadro más lento | 107,2 y 99,7 ms | 101,1 y 98,7 ms |
-| Duración apurando todo | 0,22 y 0,24 s | 0,42 y 0,39 s |
 
-Apurando todo, casi cada cuadro calcula las dos zonas completas, y la fase dura unas dos décimas más. Es el caso extremo: con todos los enemigos marcados.
+Apurando todo, la fase tomaba 0,22 y 0,24 s sin nada a la vista, y 0,42 y 0,39 s con todo, porque las dos zonas se calculaban por separado. Lo encontró la revisión. Ahora el alcance de cada enemigo se calcula una sola vez. Medido de nuevo, tres veces cada caso:
 
-En las capturas, una esquina del cursor tapaba la señal del marcado: ahora la señal va encima. La línea de ayuda ensanchaba *Options*, y se acortó después de las capturas. `settings` encontró que un texto de *Controls* no cabía en su columna. Corregido.
+| Apurando todo | Duración |
+| --- | --- |
+| Sin nada a la vista | 0,23, 0,24 y 0,23 s |
+| Solo la zona de todos | 0,29, 0,28 y 0,28 s |
+| Dos marcados | 0,23, 0,23 y 0,22 s |
+| Todos marcados | 0,28, 0,27 y 0,33 s |
+| Todos marcados y la zona de todos | 0,29, 0,28 y 0,27 s |
+
+En las capturas, una esquina del cursor tapaba la señal del marcado: ahora la señal va encima cuando el cursor está ahí. La revisión encontró que podía tapar el globo de *Talk markers* de un vecino: ahora el globo va encima, y se comprobó en una captura. La línea de ayuda ensanchaba *Options*, y se acortó después de las capturas. `settings` encontró que un texto de *Controls* no cabía en su columna. Corregido.
 
 La parte `marked-enemies` prueba con mouse, teclado y control: marcar y desmarcar con el cursor libre, mirando un alcance y eligiendo adónde ir, derrotar a un marcado, pasar la fase enemiga, *Clear marks* y apagar la opción. En cada cuadro mira que estén las señales, y cada vez que alguien se mueve o cambia la zona, la compara con la que da la posición de los sprites. No prueba un cambio de estado sin movimiento durante la fase enemiga. Solo con teclado: el castillo, un marcado que se duerme o cambia de bando, y guardar y cargar.
 
