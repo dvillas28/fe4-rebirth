@@ -18,6 +18,7 @@ public partial class InputCheck
         ("units", CheckUnitsPart),
         ("auto-end-turn", CheckAutoEndTurnPart),
         ("danger-zone", CheckDangerZonePart),
+        ("marked-enemies", CheckMarkedEnemiesPart),
         ("talk-markers", CheckTalkMarkersPart),
         ("terrain", CheckTerrainPart),
         ("terrain-places", CheckTerrainPlacesPart),
@@ -118,6 +119,20 @@ public partial class InputCheck
         await Run(CheckDangerZoneInsideCastle);
         await Run(CheckDangerZoneChangesNothing);
         await Run(CheckDangerZoneWithDrags);
+    }
+
+    /// <summary>The enemies marked to see only their part of the danger zone.</summary>
+    private async Task CheckMarkedEnemiesPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckMarkedEnemies(device));
+        }
+
+        await Run(CheckMarkedEnemiesElsewhere);
+        await Run(CheckMarkedEnemiesNextToTalks);
+        await Run(CheckMarkingLeavesTheCamera);
+        await Run(CheckMarkedEnemiesChangeNothing);
     }
 
     /// <summary>The option that marks who can talk with whom.</summary>
