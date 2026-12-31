@@ -2,6 +2,31 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2026-12-31: releer lo que se dijo en un evento (DAN-159)
+
+**Caso:** con *Conversation log* encendida, un evento se puede detener para leer lo que ya se dijo, y sigue donde estaba. Apagada, nada cambia.
+
+**Pasos**
+
+1. Con una escena temporal que envía teclas, capturar tres aspectos de la lista en el primer evento del prólogo, y mostrárselos al autor.
+2. Con el aspecto elegido, abrir la lista a mitad de una palabra y capturar el diálogo antes, la lista, el mapa entre dos conversaciones, *Options* y *Controls*, en 1280 × 720, 844 × 390 y 640 × 360, con la letra moderna y la original, blanca y negra.
+3. Medir cuánto tarda en abrirse con el evento más largo, en inglés y en japonés.
+4. Sin ventana, `tools/check_game.py conversation-log letters-log settings fight-style`.
+
+**Esperado:** el autor elige. La lista termina en la misma palabra a medias que la caja del diálogo. Los botones no tapan textos ni caras, y *Options* se ve entero.
+
+**Obtenido:** lo esperado. El autor eligió la ventana con retratos, y pidió *Log* debajo de *Skip event* y *Skip*.
+
+La parte `conversation-log` prueba con mouse, teclado y control: abrirla a mitad de una línea, recorrerla hasta los dos extremos, que *Skip*, *Skip event* y aceptar no hagan nada, y cerrarla de cada forma. Solo con teclado: 1500 cuadros de un evento, iguales al abrir la lista 41 veces o ninguna; que la música no avance; y cerrar el juego con la lista abierta. Además revisa las 40 conversaciones del prólogo en los dos idiomas.
+
+Las pruebas encontraron tres problemas, ya corregidos:
+
+- En japonés y con la letra moderna, el evento más largo tardaba 1,5 s en abrirse, porque Godot buscaba cada letra en las fuentes del sistema. Las 200 intervenciones del prólogo juntas pasaron de unos 7,5 s a 0,07 s.
+- *Back* quedaba encima de *Skip event*, y un doble clic habría saltado el evento.
+- La fila nueva hacía que *Options* se desplazara en el mapa.
+
+**Sin probar:** un control real, un teléfono real y arrastrar la lista con el dedo.
+
 ## 2026-12-31: elegir cuánto espera el fin de turno automático (DAN-201)
 
 **Caso:** *Auto end turn* deja elegir cuánto dura el aviso, y sin espera el turno termina sin mostrarlo.
