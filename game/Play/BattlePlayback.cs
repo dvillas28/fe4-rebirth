@@ -1021,11 +1021,11 @@ public partial class BattlePlayback : Node
         }
     }
 
-    /// <summary>Returns how many seconds passed.</summary>
+    /// <summary>Returns how many seconds passed. None do while the player reads what was said.</summary>
     private async Task<double> NextFrame()
     {
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        return GetProcessDeltaTime();
+        return GetTree().Paused ? 0 : GetProcessDeltaTime();
     }
 
     private static Allegiance SideOf(BattleState state, int army) => state.Armies[ChapterData.PlayerArmy].Relations[army];

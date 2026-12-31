@@ -87,6 +87,26 @@ public sealed class DialogueBox
     }
 }
 
+/// <summary>What somebody said until the other one spoke.</summary>
+/// <param name="Portrait">The number of its picture, or null if nobody was seen.</param>
+public sealed record DialogueTurn(int? Portrait, bool IsLeft)
+{
+    private readonly List<StringBuilder> _lines = [];
+
+    /// <summary>As the box had them, with the <see cref="LetterGaps"/> of the original. None is empty.</summary>
+    public IEnumerable<string> Lines => _lines.Select(line => line.ToString()).Where(line => !string.IsNullOrWhiteSpace(line));
+
+    internal void Write(char letter, bool isNewLine)
+    {
+        if (isNewLine)
+        {
+            _lines.Add(new StringBuilder());
+        }
+
+        _lines[^1].Append(letter);
+    }
+}
+
 /// <summary>A conversation as it goes on. It does not know how it looks.</summary>
 /// <remarks>Time goes in the original's frames, of which there are 60 in a second.</remarks>
 public sealed class DialogueScript
@@ -108,6 +128,8 @@ public sealed class DialogueScript
     private int _pause;
     private int _ticks;
     private bool _hasWritten;
+    private readonly List<DialogueTurn> _said = [];
+    private bool _isNewLine = true;
 
     /// <param name="ticksPerCharacter">How long each letter takes.</param>
     /// <param name="present">Whose faces are there from the start, on each side, with their boxes open. Null if nobody's.</param>
@@ -127,6 +149,9 @@ public sealed class DialogueScript
     public DialogueBox Left { get; } = new();
 
     public DialogueBox Right { get; } = new();
+
+    /// <summary>All that was said until now, also what the boxes no longer have. The last line may be half written, as in its box.</summary>
+    public IReadOnlyList<DialogueTurn> Said => _said;
 
     /// <summary>Whether it waits for the player to read.</summary>
     public bool IsWaiting { get; private set; }
@@ -212,7 +237,8 @@ public sealed class DialogueScript
         switch (_cues[_next])
         {
             case DialogueText text:
-                _active.Write(text.Text[_character++]);
+                _active.Write(text.Text[_character]);
+                Say(text.Text[_character++]);
                 _hasWritten = true;
                 _pause = _ticksPerCharacter;
                 if (_character < text.Text.Length)
@@ -238,8 +264,23 @@ public sealed class DialogueScript
         _next++;
     }
 
+    private void Say(char letter)
+    {
+        var isLeft = _active == Left;
+        if (_said.Count == 0 || _said[^1].IsLeft != isLeft || _said[^1].Portrait != _active.Portrait)
+        {
+            _said.Add(new DialogueTurn(_active.Portrait, isLeft));
+            _isNewLine = true;
+        }
+
+        _said[^1].Write(letter, _isNewLine);
+        _isNewLine = false;
+    }
+
     private void Do(DialogueAction action)
     {
+        // Whatever is not a gap leaves the line, or has nothing to do with it when it comes before the first letter.
+        _isNewLine |= action != DialogueAction.WaitForInput && LetterGaps.Of(action) is null;
         switch (action)
         {
             case DialogueAction.SelectLeft:
@@ -284,6 +325,7 @@ public sealed class DialogueScript
                 if (LetterGaps.Of(action) is { } gap)
                 {
                     _active.WriteGap(gap);
+                    Say(gap);
                     break;
                 }
 

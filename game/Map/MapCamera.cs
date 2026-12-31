@@ -66,11 +66,12 @@ public partial class MapCamera : Node
         {
             _isMouseInside = false;
         }
-        else if (what == NotificationWMWindowFocusOut)
+        else if (what == NotificationWMWindowFocusOut || what == NotificationPaused)
         {
             // The button may be released where the game cannot see it.
             _isPressed = false;
             IsDragging = false;
+            _heldZooms.Clear();
         }
     }
 
