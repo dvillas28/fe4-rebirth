@@ -699,6 +699,9 @@ public partial class InputCheck
         // What each window showed in each frame, by who it is of, and when each sound began.
         List<(ulong Frame, Dictionary<bool, (string Text, int Value, bool IsFalling)> Shown)> seen = [];
         List<(ulong Frame, string Name)> heard = [];
+        // After how much is lost Watch hurries, once the gauge has its usual colors, and when it did.
+        int? hurriesAt = null;
+        var hurried = 0ul;
         Screens.Sound.Began += Hear;
         GetTree().ProcessFrame += Watch;
 
@@ -740,16 +743,10 @@ public partial class InputCheck
         // Hurried once the gauge has its usual colors again, the next one comes at once.
         foreach (var lost in new[] { 1, 12, 29, 0 })
         {
-            var show = Show(new Struck(1, foe.Id, StrikeResult.Hit, lost), new Struck(foe.Id, 1, StrikeResult.Hit, 5));
-            while (heard.Count == 0 || ShownOf(true)[^1] != ($"{60 - lost}/60", 60 - lost, false))
-            {
-                await Frames(1);
-            }
-
-            var hurried = Engine.GetProcessFrames();
-            playback.Hurry();
-            await show;
-            Check(heard[^1].Frame - hurried <= 2, $"hurried after losing {lost}, the next strike comes {heard[^1].Frame - hurried} frames later");
+            // From the signal, before the game goes on to the next frame.
+            hurriesAt = lost;
+            await Show(new Struck(1, foe.Id, StrikeResult.Hit, lost), new Struck(foe.Id, 1, StrikeResult.Hit, 5));
+            Check(hurriesAt is null && heard[^1].Frame - hurried <= 2, $"hurried after losing {lost}, the next strike comes {heard[^1].Frame - hurried} frames later");
         }
 
         // What the last strike leaves is seen, although its window closes next.
@@ -828,6 +825,12 @@ public partial class InputCheck
             }
 
             seen.Add((Engine.GetProcessFrames(), shown));
+            if (hurriesAt is { } lost && heard.Count > 0 && shown[true] == ($"{60 - lost}/60", 60 - lost, false))
+            {
+                hurriesAt = null;
+                hurried = Engine.GetProcessFrames();
+                playback.Hurry();
+            }
         }
     }
 
