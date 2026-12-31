@@ -56,6 +56,40 @@ public partial class InputCheck
         }
     }
 
+    /// <summary>The same with the map as close as it gets, which is a little farther with less room.</summary>
+    private async Task CheckZoomWithStrip()
+    {
+        GetWindow().Size = new Vector2I(1920, 1080);
+        await OpenGame();
+        var keyboard = new Keyboard(this);
+        await keyboard.OpenMapMenu();
+        await keyboard.ChooseOption("Options");
+        await keyboard.ChooseOption("Terrain window");
+        await Frames(2);
+        Frame.ZoomBy(100, 0, 0);
+        _map.Camera.CenterOn(700, 250);
+        var before = Shown;
+        await keyboard.ChooseOption("On-screen controls");
+        await Frames(2);
+        Check(_map.Strip.Visible && Frame.Zoom == before.Item5 - 1, $"The zoom is {Frame.Zoom}, and it was {before.Item5}");
+        await keyboard.Accept();
+        await Frames(2);
+        Check(!_map.Strip.Visible && Shown == before, $"The map went from {before} to {Shown}");
+        GetWindow().Size = new Vector2I(1280, 720);
+    }
+
+    /// <summary>A mouse that stays right above the strip brings the map, until the row under it is seen whole.</summary>
+    private async Task CheckMouseAboveStrip()
+    {
+        UseControls(true);
+        await OpenGame();
+        await MoveMouse(new Vector2(500, 300), new Vector2(0, 50));
+        await MoveMouse(new Vector2(500, ScreenNow.End.Y - 1), new Vector2(0, 50));
+        await Seconds(3);
+        var place = _map.PlaceOf(_map.Cursor.Tile);
+        Check(_map.Cursor.Tile.Y == 31 && ScreenNow.Grow(0.1f).Encloses(place), $"The cursor is on {_map.Cursor.Tile}, at {place} of {ScreenNow}");
+    }
+
     /// <summary>With the mouse on the strip, or a click there, nothing of what is behind is used.</summary>
     private async Task CheckClicksOnStrip()
     {
@@ -169,6 +203,16 @@ public partial class InputCheck
         Check(ScreenNow.Encloses(OpenedMenu.GetGlobalRect()));
         await Tap(PhysicalKey(Key.Down));
         Check(_map.Strip.Visible && OpenedMenu.GetGlobalRect() == menu);
+        // One that was opened without them also has room when they come back.
+        await Tap(PhysicalKey(Key.Escape));
+        await new Keyboard(this).OpenMapMenu();
+        await Touch();
+        OpenedMenu.Choose();
+        await Frames(3);
+        Check(!_map.Strip.Visible && MenuText.StartsWith("Forecast"), MenuText);
+        await Tap(PhysicalKey(Key.Down));
+        Check(_map.Strip.Visible && ScreenNow.Encloses(OpenedMenu.GetGlobalRect()), $"The options are at {OpenedMenu.GetGlobalRect()} of {ScreenNow}");
+        await Tap(PhysicalKey(Key.Escape));
         await Tap(PhysicalKey(Key.Escape));
 
         async Task Touch()

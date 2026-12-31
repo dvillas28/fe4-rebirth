@@ -22,6 +22,9 @@ public sealed record Choice(
     /// <summary>What left, with -1, and right, with 1, do to the detail. Null if it is not something to change.</summary>
     public Action<int>? Change { get; init; }
 
+    /// <summary>The way in which there is nothing more to change, -1 or 1. 0 if both do something.</summary>
+    public int End { get; init; }
+
     /// <summary>What to say of it below the list.</summary>
     public string? Reason => Problem ?? Note ?? Hint;
 }
@@ -138,7 +141,8 @@ public partial class ChoiceMenu : GameWindow, IHinted
     [
         new(ControlsScreen.ChooseInMenu, CanChange ? "Next value" : "Choose", CanChoose),
         new(ControlsScreen.GoBack, "Back"),
-        .. _choices.Any(choice => choice.Change is not null) ? [new ControlHint(ControlsScreen.ChangeOption, "Change value", CanChange)] : Array.Empty<ControlHint>(),
+        .. _choices.Any(choice => choice.Change is not null) ? [new ControlHint(ControlsScreen.ChangeOptionBy(_choices[Selected].End), "Change value", CanChange)] : Array.Empty<ControlHint>(),
+        .. _choices.Count(choice => choice.OpenSheet is not null) > 1 ? [new ControlHint(ControlsScreen.ChangeTab, "Other unit", IsOfUnits)] : Array.Empty<ControlHint>(),
         .. _choices.Any(choice => choice.OpenSheet is not null) ? [new ControlHint(ControlsScreen.SeeUnitInCastle, "See unit", IsOfUnits)] : Array.Empty<ControlHint>(),
     ];
 

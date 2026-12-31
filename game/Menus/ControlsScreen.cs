@@ -104,6 +104,15 @@ public partial class ControlsScreen : GameWindow, IHinted
         Short = new("Click ‹ or ›", "Left, right", "Left, right"),
     };
 
+    /// <summary>The same, for an option that may be at one of its ends.</summary>
+    /// <param name="end">See <see cref="Choice.End"/>.</param>
+    public static ControlRow ChangeOptionBy(int end) => end switch
+    {
+        < 0 => ChangeOption with { Short = new("Click ›", "Right", "Right") },
+        > 0 => ChangeOption with { Short = new("Click ‹", "Left", "Left") },
+        _ => ChangeOption,
+    };
+
     public static readonly ControlRow ChangeTab = new("Change the tab or the unit", "Click the tab, < or >", "Q and E", "LB and RB", "previous_unit", "next_unit")
     {
         Short = new(null, "Q, E", "LB, RB"),

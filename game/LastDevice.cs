@@ -55,7 +55,8 @@ public partial class LastDevice : Node
             // Some systems report the mouse when the window opens or moves.
             case InputEventMouseMotion motion when motion.Relative != Vector2.Zero && Current != InputDevice.Mouse:
                 var place = motion.Position / GetViewport().GetFinalTransform().Scale;
-                _mouseStart ??= place;
+                // From where this movement began, because one alone can be enough.
+                _mouseStart ??= place - motion.Relative / GetViewport().GetFinalTransform().Scale;
                 return place.DistanceTo(_mouseStart.Value) >= MouseDistance ? InputDevice.Mouse : null;
             // These also go with keys that are not for the game, as to change to another window.
             case InputEventKey { Pressed: true, Keycode: not (Key.Alt or Key.Meta or Key.Ctrl) }:

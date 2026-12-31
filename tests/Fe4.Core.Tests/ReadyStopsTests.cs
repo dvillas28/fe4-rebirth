@@ -39,6 +39,17 @@ public sealed class ReadyStopsTests
     }
 
     [Fact]
+    public void TheOnlyOneLeftHasNoOther()
+    {
+        var alone = Battle(Unit(0, 0), Unit(1, 1) with { HasActed = true });
+
+        Assert.False(ReadyStops.HasOther(alone, new Tile(0, 0)));
+        Assert.True(ReadyStops.HasOther(alone, new Tile(1, 0)));
+        Assert.True(ReadyStops.HasOther(Battle(Unit(0, 0), Unit(1, 1)), new Tile(0, 0)));
+        Assert.False(ReadyStops.HasOther(Battle(Unit(0, 0) with { HasActed = true }), new Tile(1, 0)));
+    }
+
+    [Fact]
     public void GoesOnFromTheUnitUnderTheCursor()
     {
         var state = Battle(Unit(0, 0), Unit(1, 1) with { HasActed = true }, Unit(2, 2), Unit(3, 3) with { Army = Foes }, Unit(4, 4));

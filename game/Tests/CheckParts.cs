@@ -31,11 +31,14 @@ public partial class InputCheck
         ("strip-windows", CheckStripWithWindowsPart),
         ("strip-fights", CheckStripWithFightsPart),
         ("strip-forecast", CheckStripWithForecastPart),
+        ("strip-forecast-below", CheckStripWithForecastBelowPart),
         ("strip-castle", CheckStripWithCastlePart),
         ("strip-screens", CheckStripWithScreensPart),
         ("strip-letters", CheckStripWithLettersPart),
         ("strip-letters-screens", CheckStripWithLettersInScreensPart),
         ("strip-letters-sheet", CheckStripWithLettersInSheetPart),
+        ("strip-letters-forecast", CheckStripWithLettersInForecastPart),
+        ("strip-letters-forecast-below", CheckStripWithLettersInForecastBelowPart),
         ("strip-letters-castle", CheckStripWithLettersInCastlePart),
         ("events", CheckEventsPart),
         ("conversation-log", CheckConversationLogPart),
@@ -250,6 +253,8 @@ public partial class InputCheck
             await Run(() => CheckStripOption(device));
         }
 
+        await Run(CheckZoomWithStrip);
+        await Run(CheckMouseAboveStrip);
         await Run(CheckClicksOnStrip);
         await Run(CheckMapAboveStrip);
         await Run(CheckStripInEnemyTurn);
@@ -262,6 +267,12 @@ public partial class InputCheck
     private Task CheckStripWithFightsPart() => WithControls(CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckTerrainInPlace);
 
     private Task CheckStripWithForecastPart() => WithControls(CheckForecastAtTheSide);
+
+    private Task CheckStripWithForecastBelowPart() => WithControls(CheckForecastBelow);
+
+    private Task CheckStripWithLettersInForecastPart() => WithOriginalLetters(() => WithControls(CheckForecastAtTheSide));
+
+    private Task CheckStripWithLettersInForecastBelowPart() => WithOriginalLetters(() => WithControls(CheckForecastBelow));
 
     private Task CheckStripWithCastlePart() => WithControls(CheckCastleFits, CheckTownFits, CheckTownInAnotherSize);
 

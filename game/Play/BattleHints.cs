@@ -26,7 +26,7 @@ public partial class BattleControl
             [
                 Accepting(place is { } tile ? WhatChoosingDoes(tile) : null, Choosing, "See range", "Castle", "Menu"),
                 new(ControlsScreen.OpenMenu, "Menu"),
-                .. If(ReadyStops.NextTo(State, CursorTile, _lastStop, 1) is not null, new ControlHint(ControlsScreen.NextUnit, "Next unit")),
+                new(ControlsScreen.NextUnit, "Next unit", ReadyStops.HasOther(State, CursorTile)),
                 .. Danger(place),
                 Sheet(place),
             ],

@@ -104,6 +104,11 @@ public partial class InputCheck
             Restart(_map.Battle.State.With(_map.Battle.State.Unit(0) with { HasActed = true }));
             await keys.Point(Sigurd);
         }, "M Menu|E Next unit|F Danger zone|R See unit"),
+        new("only one left to act", async keys =>
+        {
+            Restart(_map.Battle.State.WithUnits(_map.Battle.State.Units.Select(unit => unit with { HasActed = unit.Id != 0 && unit.Army == 0 })));
+            await keys.Point(Sigurd);
+        }, "Enter Choose|M Menu|F Danger zone|R See unit"),
         new("nobody left to act", async keys =>
         {
             Restart(_map.Battle.State.WithUnits(_map.Battle.State.Units.Select(unit => unit with { HasActed = true })));
@@ -144,6 +149,15 @@ public partial class InputCheck
             await keys.OpenMapMenu();
             await keys.ChooseOption("Options");
         }, "Enter Next value|Esc Back|Left, right Change value|F Danger zone"),
+        new("a volume in the middle", keys => OpenVolume(keys, 50), "Enter Next value|Esc Back|Left, right Change value|F Danger zone"),
+        new("a volume at its lowest", keys => OpenVolume(keys, 0), "Enter Next value|Esc Back|Right Change value|F Danger zone"),
+        new("a volume at its highest", keys => OpenVolume(keys, 100), "Enter Next value|Esc Back|Left Change value|F Danger zone"),
+        new("the castle over the map", async keys =>
+        {
+            _map.Battle.Settings.CastleView = CastleView.Window;
+            await OpenCastleWithTwo(keys);
+            _map.Battle.Settings.CastleView = CastleView.Full;
+        }, "Enter Choose|Esc Back|Q, E Other unit|R See unit"),
         new("the forecast of the modern way", async keys =>
         {
             await keys.Choose(Sigurd);
@@ -194,6 +208,17 @@ public partial class InputCheck
         }, "Esc Back|Q, E Other page"),
     ];
 
+    private async Task OpenVolume(Keyboard keys, int volume)
+    {
+        _map.Battle.Settings.MusicVolume = volume;
+        await keys.OpenMapMenu();
+        await keys.ChooseOption("Options");
+        while (OpenedMenu.SelectedText != "Music")
+        {
+            await Tap(PhysicalKey(Key.Up));
+        }
+    }
+
     private async Task OpenCastleWithTwo(Keyboard keys)
     {
         var state = _map.Battle.State;
@@ -242,6 +267,8 @@ public partial class InputCheck
                 }
             }
 
+            await CheckSilentButtons(moment.Name, device, Again);
+
             async Task Again()
             {
                 _map.Battle.Playback.Scene.SkipEvent();
@@ -285,6 +312,43 @@ public partial class InputCheck
         }
     }
 
+    /// <summary>A button that is not named does nothing, unless another that is named does the same.</summary>
+    private async Task CheckSilentButtons(string moment, InputDevice device, Func<Task> again)
+    {
+        if (device == InputDevice.Mouse)
+        {
+            // It can click on many things, which are in sight.
+            return;
+        }
+
+        var named = _map.Battle.HintsFor(device).Where(hint => hint.IsAvailable && hint.ButtonOf(device) is not null)
+            .SelectMany(hint => hint.Row.Actions).Where(action => action != "cycle_units").Select(ButtonOf).ToHashSet();
+        foreach (var action in new[] { "accept", "cancel", "open_menu", "unit_sheet", "conversation_log", "danger_zone", "skip_event", "next_unit", "previous_unit", "cursor_fast" })
+        {
+            // The first two go back, which is named. The last one goes to the unit before, where the next one is named.
+            var isTheSame = (_map.Battle.Step, action) is (BattleStep.Looking, "accept") or (BattleStep.Sheet, "unit_sheet" or "conversation_log")
+                or (BattleStep.Free, "previous_unit");
+            if (named.Contains(ButtonOf(action)) || isTheSame)
+            {
+                continue;
+            }
+
+            var before = Seen;
+            await Tap(InputMap.ActionGetEvents(action).First(IsOfDevice));
+            Check(Seen == before, $"With {moment}, the button of {action} does something, and it is not named");
+            await again();
+        }
+
+        string ButtonOf(string action) => InputMap.ActionGetEvents(action).First(IsOfDevice) switch
+        {
+            InputEventKey key => $"{key.PhysicalKeycode}",
+            InputEventJoypadButton button => $"{button.ButtonIndex}",
+            var other => $"{other}",
+        };
+
+        bool IsOfDevice(InputEvent input) => device == InputDevice.Keyboard ? input is InputEventKey : input is InputEventJoypadButton;
+    }
+
     /// <summary>All that a button can change.</summary>
     private string Seen => string.Join(
         ";",
@@ -309,7 +373,14 @@ public partial class InputCheck
     {
         if (device != InputDevice.Mouse)
         {
-            foreach (var action in hint.Row.Actions.Where(action => action != "cycle_units"))
+            // At the end of an option, only one of them is named.
+            string[] named = hint.ButtonOf(device) switch
+            {
+                "Left" => ["cursor_left"],
+                "Right" => ["cursor_right"],
+                _ => [.. hint.Row.Actions.Where(action => action != "cycle_units")],
+            };
+            foreach (var action in named)
             {
                 yield return () => Tap(InputMap.ActionGetEvents(action).First(input => device == InputDevice.Keyboard
                     ? input is InputEventKey
@@ -332,7 +403,8 @@ public partial class InputCheck
             "Right click" => mouse.Click(pointed, MouseButton.Right),
             "Wheel click" => mouse.Click(_map.Battle.Step == BattleStep.Menu ? new Vector2(4, 4) : pointed, MouseButton.Middle),
             "Click the enemy" => mouse.Click(pointed, MouseButton.Left),
-            "Click ‹ or ›" when _map.Battle.Step == BattleStep.Menu => mouse.Change(OpenedMenu, isNext: true),
+            "Click ‹ or ›" or "Click ›" when _map.Battle.Step == BattleStep.Menu => mouse.Change(OpenedMenu, isNext: true),
+            "Click ‹" => mouse.Change(OpenedMenu, isNext: false),
             "Click ‹ or ›" when hint.IsAvailable => mouse.ChangeWeapon(isNext: true),
             // The arrows are not there, and there is no other enemy.
             "Click ‹ or ›" or "Click another" when !hint.IsAvailable => Frames(1),
@@ -355,6 +427,10 @@ public partial class InputCheck
         Check(last.Current == InputDevice.Keyboard, "The mouse has only trembled");
         await MoveMouse(new Vector2(630, 300), new Vector2(25, 0));
         Check(last.Current == InputDevice.Mouse);
+        await Tap(PhysicalKey(Key.Shift));
+        Check(last.Current == InputDevice.Keyboard);
+        await MoveMouse(new Vector2(730, 300), new Vector2(100, 0));
+        Check(last.Current == InputDevice.Mouse, "One long movement is enough");
         await Tilt(JoyAxis.LeftX, 0.3f);
         Check(last.Current == InputDevice.Mouse, "The stick is only a little out of its place");
         await Tilt(JoyAxis.LeftX, 0.9f);

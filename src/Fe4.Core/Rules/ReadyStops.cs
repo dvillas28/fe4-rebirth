@@ -25,6 +25,27 @@ public static class ReadyStops
     /// </param>
     public static ReadyStop? NextTo(BattleState state, Tile cursor, int? last, int step)
     {
+        var stops = In(state);
+        if (stops.Count == 0)
+        {
+            return null;
+        }
+
+        // Whoever is at the gate does not count if the cursor went there for the castle, or it would never get past them.
+        var isAtCastle = last == Castle && cursor == state.HomeGateOf(ChapterData.PlayerArmy);
+        var from = !isAtCastle && state.UnitAt(cursor) is { Army: ChapterData.PlayerArmy } unit ? unit.Id : last;
+        var index = step > 0
+            ? stops.FindIndex(stop => from is null || stop.Id > from)
+            : stops.FindLastIndex(stop => from is null || stop.Id < from);
+        return stops[index >= 0 ? index : step > 0 ? 0 : stops.Count - 1];
+    }
+
+    /// <summary>Whether there is a place with something left to do, besides the one where the cursor is.</summary>
+    public static bool HasOther(BattleState state, Tile cursor) => In(state).Any(stop => stop.Tile != cursor);
+
+    /// <summary>All of them, in their order.</summary>
+    private static List<ReadyStop> In(BattleState state)
+    {
         var stops = state.Units
             .Where(unit => unit.Army == ChapterData.PlayerArmy && UnitChoices.CanAct(state, unit))
             .Select(unit => new ReadyStop(unit.Id, unit.Position))
@@ -36,18 +57,7 @@ public static class ReadyStops
             stops.Add(new ReadyStop(Castle, home));
         }
 
-        if (stops.Count == 0)
-        {
-            return null;
-        }
-
-        // Whoever is at the gate does not count if the cursor went there for the castle, or it would never get past them.
-        var isAtCastle = last == Castle && cursor == gate;
-        var from = !isAtCastle && state.UnitAt(cursor) is { Army: ChapterData.PlayerArmy } unit ? unit.Id : last;
-        var index = step > 0
-            ? stops.FindIndex(stop => from is null || stop.Id > from)
-            : stops.FindLastIndex(stop => from is null || stop.Id < from);
-        return stops[index >= 0 ? index : step > 0 ? 0 : stops.Count - 1];
+        return stops;
     }
 
     internal static bool IsAnyoneReadyInside(BattleState state, Tile gate) => Castles.IsAtHome(state, gate, ChapterData.PlayerArmy)

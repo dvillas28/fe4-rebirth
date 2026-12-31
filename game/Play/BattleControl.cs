@@ -137,6 +137,9 @@ public partial class BattleControl : Node
 
     public BattleState State => _session.State;
 
+    /// <summary>For the tests.</summary>
+    internal GameSettings Settings => _settings;
+
     /// <summary>See <see cref="BattleSession.Save"/>.</summary>
     public SavedGame Save() => _session.Save();
 
@@ -1521,15 +1524,13 @@ public partial class BattleControl : Node
 
     private void OpenOptions(Vector2I tile, int selected, Action goBack, int scrolled = 0)
     {
-        // It may have just been turned on or off here.
-        _map.Strip.Refresh();
         ChoiceMenu options = null!;
         options = OptionsMenu.Create(
             _settings,
             this.Style(),
             selected,
             place => OpenOptions(tile, place, goBack, options.Scrolled),
-            _map.Strip.Visible ? OptionsMenu.RowsAboveStrip : OptionsMenu.Rows,
+            _settings.ShowsControls ? OptionsMenu.RowsAboveStrip : OptionsMenu.Rows,
             scrolled);
         OpenMenu(options, tile, goBack);
     }

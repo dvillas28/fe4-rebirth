@@ -243,7 +243,8 @@ public partial class MapCamera : Node
             return Vector2.Zero;
         }
 
-        var size = GetViewport().GetVisibleRect().Size;
+        // What is at the bottom of the screen counts as its edge. Otherwise the last row that is seen could stay half behind it.
+        var size = GetViewport().GetVisibleRect().Size - new Vector2(0, _taken / WindowScale.Y);
         return new Vector2(Side(mouse.X, size.X), Side(mouse.Y, size.Y));
 
         static float Side(float position, float length) =>

@@ -8,7 +8,8 @@ public static class OptionsMenu
 {
     private const int VolumeStep = 10;
 
-    // All of them, which still fit in the lowest screen because nothing is above them. They do not if it has the strip of the controls.
+    // All of them, which still fit in the lowest screen because nothing is above them. With the option of the controls, one
+    // less, also while these are not there: a key brings them back.
     internal const int Rows = 15;
     internal const int RowsAboveStrip = 14;
 
@@ -73,15 +74,17 @@ public static class OptionsMenu
             name,
             $"{volume}%",
             step => change(Math.Clamp(volume + step * VolumeStep, 0, GameSettings.FullVolume)),
-            () => change(volume == GameSettings.FullVolume ? 0 : Math.Min(volume + VolumeStep, GameSettings.FullVolume)));
+            () => change(volume == GameSettings.FullVolume ? 0 : Math.Min(volume + VolumeStep, GameSettings.FullVolume)),
+            end: volume == 0 ? -1 : volume == GameSettings.FullVolume ? 1 : 0);
 
-        void Add(string name, string value, Action<int> change, Action? choose = null, string? hint = null)
+        void Add(string name, string value, Action<int> change, Action? choose = null, string? hint = null, int end = 0)
         {
             var place = choices.Count;
             choices.Add(new Choice(name, () => Do(choose ?? (() => change(1))), value)
             {
                 Change = step => Do(() => change(step)),
                 Hint = hint,
+                End = end,
             });
 
             void Do(Action action)
