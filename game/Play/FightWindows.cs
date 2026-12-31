@@ -50,9 +50,10 @@ public partial class HpWindow : GameWindow
         Set(hp);
     }
 
-    public void Set(int hp)
+    /// <param name="isFalling">Whether they are still going down, which the gauge tells with other colors.</param>
+    public void Set(int hp, bool isFalling = false)
     {
-        _gauge.Value = hp;
+        (_gauge.Value, _gauge.IsFalling) = (hp, isFalling);
         _numbers.SetGameText($"{hp}/{_maxHp}");
     }
 

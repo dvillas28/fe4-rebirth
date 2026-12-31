@@ -679,6 +679,115 @@ public partial class InputCheck
         }
     }
 
+    /// <summary>
+    /// A strike takes a point of HP in each frame, from two frames after its sound, with the gauge in other colors until the frame
+    /// that follows the last one. As measured in the original.
+    /// </summary>
+    private async Task CheckDrainingHp()
+    {
+        await OpenGame();
+        var scale = Engine.TimeScale;
+        Engine.TimeScale = 1;
+        var playback = _map.Battle.Playback;
+        var before = _map.Battle.State;
+        // More than the time that a strike is shown takes in points.
+        var foe = before.UnitAt(new Tile(51, 14))! with { Hp = 60 };
+        var state = before.With(foe).With(before.Unit(1) with { Hp = 20 });
+        var fighter = new FighterForecast(1, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+        var start = new FightStarted(new BattleForecast(1, fighter, fighter with { UnitId = foe.Id }));
+        // What each window showed in each frame, by who it is of, and when each sound began.
+        List<(ulong Frame, Dictionary<bool, (string Text, int Value, bool IsFalling)> Shown)> seen = [];
+        List<(ulong Frame, string Name)> heard = [];
+        Screens.Sound.Began += Hear;
+        GetTree().ProcessFrame += Watch;
+
+        foreach (var (result, lost) in new[] { (StrikeResult.Hit, 1), (StrikeResult.Hit, 12), (StrikeResult.Critical, 30), (StrikeResult.Hit, 45), (StrikeResult.Critical, 60) })
+        {
+            await Show(new Struck(1, foe.Id, result, lost));
+            CheckDrain(isOfFoe: true, 60, lost, heard[^1].Frame, $"{result} of {lost}");
+            Check(ShownOf(false).All(shown => shown.Value == 20 && !shown.IsFalling));
+        }
+
+        // Nothing is lost, and nothing changes its colors.
+        foreach (var result in new[] { StrikeResult.Hit, StrikeResult.Missed, StrikeResult.Blocked })
+        {
+            await Show(new Struck(1, foe.Id, result, 0));
+            Check(ShownOf(true).All(shown => shown.Value == 60 && !shown.IsFalling), $"{result} without damage");
+        }
+
+        // What a strike gives back goes up as before, with the usual colors.
+        await Show(new Struck(1, foe.Id, StrikeResult.Hit, 8), new UnitHealed(1, 20, 28, HealingSource.Strike, 0));
+        CheckDrain(true, 60, 8, heard[0].Frame, "strike that heals");
+        Check(ShownOf(false).Select(shown => shown.Value).Distinct().SequenceEqual(Enumerable.Range(20, 9)) && ShownOf(false).All(shown => !shown.IsFalling));
+
+        // Hurried at once, halfway and at the end. Nothing is left halfway.
+        foreach (var from in new[] { 60, 45, 31 })
+        {
+            var show = Show(new Struck(1, foe.Id, StrikeResult.Hit, 30), new Struck(foe.Id, 1, StrikeResult.Hit, 5));
+            while (heard.Count == 0 || ShownOf(true)[^1].Value != from)
+            {
+                await Frames(1);
+            }
+
+            playback.Hurry();
+            await Frames(2);
+            Check(ShownOf(true)[^1] == ($"30/{UnitStats.MaxHp(foe)}", 30, false), $"hurried at {from}: {ShownOf(true)[^1]}");
+            await show;
+            CheckDrain(false, 20, 5, heard[^1].Frame, $"after hurrying at {from}");
+        }
+
+        // One strike after another, on both sides. The one that falls loses its window only after it is empty, and leaves the map.
+        await Show(new Struck(1, foe.Id, StrikeResult.Hit, 10), new Struck(foe.Id, 1, StrikeResult.Hit, 5), new Struck(1, foe.Id, StrikeResult.Hit, 50), new UnitDefeated(foe.Id, 1, Defeat.Died));
+        var strikes = heard.Where(sound => sound.Name is "hit" or "fatal").Select(sound => sound.Frame).ToArray();
+        Check(strikes.Length == 3);
+        CheckDrain(true, 60, 10, strikes[0], "first strike", strikes[2]);
+        CheckDrain(false, 20, 5, strikes[1], "answer");
+        CheckDrain(true, 50, 50, strikes[2], "last strike");
+        Check(heard.Single(sound => sound.Name.StartsWith("cry")).Frame > strikes[2] + 52);
+
+        GetTree().ProcessFrame -= Watch;
+        Screens.Sound.Began -= Hear;
+        Engine.TimeScale = scale;
+
+        async Task Show(params BattleEvent[] events)
+        {
+            seen.Clear();
+            heard.Clear();
+            await playback.Show([start, .. events], state, state);
+        }
+
+        (string Text, int Value, bool IsFalling)[] ShownOf(bool isOfFoe) => [.. seen.Where(frame => frame.Shown.ContainsKey(isOfFoe)).Select(frame => frame.Shown[isOfFoe])];
+
+        void CheckDrain(bool isOfFoe, int hp, int lost, ulong sound, string what, ulong until = ulong.MaxValue)
+        {
+            var maxHp = UnitStats.MaxHp(isOfFoe ? foe : state.Unit(1));
+            var frames = seen.Where(frame => frame.Frame >= sound && frame.Frame < until && frame.Shown.ContainsKey(isOfFoe)).ToArray();
+            var falling = frames.Where(frame => frame.Shown[isOfFoe].IsFalling).ToArray();
+            Check(falling.Select(frame => frame.Shown[isOfFoe].Value).SequenceEqual(Enumerable.Range(1, lost).Select(point => hp - point)), $"{what}: {string.Join(" ", falling.Select(frame => frame.Shown[isOfFoe].Value))}");
+            // What comes in a frame may be seen in the next one.
+            Check(falling.Length > 0 && falling[0].Frame - sound is 2 or 3, $"{what}: begins {falling.FirstOrDefault().Frame - sound} frames later");
+            Check(falling.Length > 0 && falling[^1].Frame - falling[0].Frame == (ulong)lost - 1, $"{what}: not a point in each frame");
+            Check(frames.All(frame => frame.Shown[isOfFoe].Text == $"{frame.Shown[isOfFoe].Value}/{maxHp}"), $"{what}: the number is not the one of the gauge");
+            Check(frames.Length > 0 && frames[^1].Shown[isOfFoe] == ($"{hp - lost}/{maxHp}", hp - lost, false), $"{what}: ends in {frames.LastOrDefault().Shown?[isOfFoe]}");
+        }
+
+        void Hear(string name) => heard.Add((Engine.GetProcessFrames(), name));
+
+        void Watch()
+        {
+            var windows = _map.Interface.GetChildren().OfType<HpWindow>().Where(window => !window.IsQueuedForDeletion());
+            var shown = new Dictionary<bool, (string, int, bool)>();
+            foreach (var window in windows)
+            {
+                var labels = LabelsIn(window).Select(label => label.Text).ToArray();
+                var gauge = window.FindChildren("*", nameof(Control), owned: false).OfType<Gauge>().Single();
+                shown[labels[0] == Names.Of(foe)] = (labels[^1], gauge.Value, gauge.IsFalling);
+            }
+
+            seen.Add((Engine.GetProcessFrames(), shown));
+        }
+    }
+
     /// <summary>A gauge is only empty with nothing, and only full with all.</summary>
     private void CheckGauge()
     {

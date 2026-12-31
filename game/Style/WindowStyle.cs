@@ -188,6 +188,7 @@ public sealed class WindowStyle
         (Next, NextInConversation) = (Arrow("next"), Arrow("next-conversation"));
         (Avoid, Recovery) = (Icon("avoid"), Icon("recovery"));
         (EmptyGauge, FullGauge) = (Load("gauge-empty", new(24, 8)), Load("gauge-full", new(24, 8)));
+        (EmptyFallingGauge, FullFallingGauge) = (Load("gauge-empty", new(24, 8), "falling"), Load("gauge-full", new(24, 8), "falling"));
         (TailUp, TailDown) = (Load("dialogue-tail-up", new(16, 16)), Load("dialogue-tail-down", new(16, 16)));
         _emblems = [.. _data.Armies.Select(army => Load("emblem", new(24, 32), $"{army.Emblem}"))];
         var menu = TextOf("menu");
@@ -298,6 +299,11 @@ public sealed class WindowStyle
     public Texture2D EmptyGauge { get; }
 
     public Texture2D FullGauge { get; }
+
+    /// <summary>The gauge while the HP go down, which has other colors.</summary>
+    public Texture2D EmptyFallingGauge { get; }
+
+    public Texture2D FullFallingGauge { get; }
 
     /// <param name="side">Whose window it is, only for the looks that have the color of a side.</param>
     public Theme ThemeOf(WindowLook look, Allegiance? side) => _themes[(look, side)];

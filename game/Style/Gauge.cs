@@ -11,6 +11,7 @@ public partial class Gauge : Control
 
     private readonly int _max;
     private int _value;
+    private bool _isFalling;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
     private Gauge()
@@ -40,6 +41,17 @@ public partial class Gauge : Control
         }
     }
 
+    /// <summary>Whether it has the colors of what goes down.</summary>
+    public bool IsFalling
+    {
+        get => _isFalling;
+        set
+        {
+            _isFalling = value;
+            QueueRedraw();
+        }
+    }
+
     /// <summary>How much of it is full. Something is always seen of the last point, and of the first one that is missing.</summary>
     internal static int FilledOf(int value, int max, int length) =>
         value <= 0 ? 0 : value >= max ? length : Math.Clamp(Mathf.RoundToInt((float)length * value / max), 1, length - 1);
@@ -63,10 +75,10 @@ public partial class Gauge : Control
         var grid = PixelGrid.Of(this, new Rect2(Vector2.Zero, Size));
         var length = Mathf.FloorToInt(grid.Size.X);
         var top = Mathf.Floor((grid.Size.Y - End) / 2);
-        DrawPart(style.EmptyGauge, length);
+        DrawPart(_isFalling ? style.EmptyFallingGauge : style.EmptyGauge, length);
         if (_value > 0)
         {
-            DrawPart(style.FullGauge, _value < _max ? Edge + FilledOf(_value, _max, length - 2 * Edge) : length);
+            DrawPart(_isFalling ? style.FullFallingGauge : style.FullGauge, _value < _max ? Edge + FilledOf(_value, _max, length - 2 * Edge) : length);
         }
 
         // Its two ends, and the middle as many times as it takes.
