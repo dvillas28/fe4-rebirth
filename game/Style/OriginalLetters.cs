@@ -31,6 +31,9 @@ public sealed class OriginalLetters : IDisposable
         _large = [.. sheets.Select(sheet => new OriginalFont(sheet, folder, Large, TopOf(sheet)))];
     }
 
+    /// <summary>How many units of the interface each pixel of the small ones really takes, which depends on the size of the game's window.</summary>
+    public float Pixel => _small[0].Unit;
+
     /// <summary>The font with all the letters of a text, or null if none has them.</summary>
     /// <param name="size">The one that the text has with the game's own letters.</param>
     public Font? FontFor(string text, int size) =>

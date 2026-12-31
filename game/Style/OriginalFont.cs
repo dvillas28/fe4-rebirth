@@ -32,7 +32,6 @@ public sealed class OriginalFont : IDisposable
     private readonly Dictionary<char, int> _places = [];
     private readonly float _pixel;
     private readonly int _top;
-    private float _unit;
 
     /// <param name="folder">Where the extractor left the picture.</param>
     /// <param name="pixel">How many units of the interface each pixel takes, but for the rounding.</param>
@@ -74,6 +73,9 @@ public sealed class OriginalFont : IDisposable
 
     public FontFile Font { get; } = new();
 
+    /// <summary>How many units of the interface each pixel takes, once it fits in the window.</summary>
+    public float Unit { get; private set; }
+
     /// <summary>How far down the text stands from where the original draws a letter, in its pixels.</summary>
     /// <param name="font">One of these.</param>
     public static int BaselineOf(Font font) => Baseline + font.GetMeta(TopName).AsInt32();
@@ -89,12 +91,12 @@ public sealed class OriginalFont : IDisposable
         var scale = Mathf.RoundToInt(wanted);
         // The windows are made for the size that it wants, so much larger letters would not fit in them.
         var unit = Math.Max(1, scale > wanted * MostGrowth ? scale - 1 : scale) / toScreen;
-        if (unit == _unit)
+        if (unit == Unit)
         {
             return;
         }
 
-        _unit = unit;
+        Unit = unit;
         // Whole numbers, because the windows add up the lines as if they were.
         var ascent = Mathf.RoundToInt(Baseline * unit);
         Font.SetCacheAscent(0, LetterSheet.Size, ascent);
@@ -122,11 +124,11 @@ public sealed class OriginalFont : IDisposable
     {
         var (row, column) = Math.DivRem(index, LetterSheet.Columns);
         var place = new Rect2(new Vector2(column, row) * LetterSheet.Size, new Vector2(LetterSheet.Size, LetterSheet.Size));
-        Font.SetGlyphAdvance(0, LetterSheet.Size, letter, new Vector2(_sheet.Widths[index] * _unit, 0));
+        Font.SetGlyphAdvance(0, LetterSheet.Size, letter, new Vector2(_sheet.Widths[index] * Unit, 0));
         foreach (var size in new[] { Letters, Edges })
         {
-            Font.SetGlyphOffset(0, size, letter, new Vector2(0, -(_top + Baseline) * _unit));
-            Font.SetGlyphSize(0, size, letter, place.Size * _unit);
+            Font.SetGlyphOffset(0, size, letter, new Vector2(0, -(_top + Baseline) * Unit));
+            Font.SetGlyphSize(0, size, letter, place.Size * Unit);
             Font.SetGlyphUVRect(0, size, letter, place);
             Font.SetGlyphTextureIdx(0, size, letter, 0);
         }

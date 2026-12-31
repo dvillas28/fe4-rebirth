@@ -15,9 +15,10 @@ public partial class ForecastWindow : Control
     // would be less room between them for those who fight.
     private const int SideWidth = 288;
 
-    // The letters of the original are wider in Japanese, and in some sizes of the game's window also larger.
-    private const int OriginalSideWidth = 316;
-    private const int OriginalWeaponWidth = 270;
+    // With the letters of the original: the longest name of a weapon, in their pixels, and what is around it in each place.
+    private const int LongestWeapon = 83;
+    private const int AroundWeaponAtSide = 134;
+    private const int AroundWeaponBelow = 84;
     private const int NameWidth = 206;
     private const int WeaponWidth = 246;
     private const int WeaponHeight = 44;
@@ -158,7 +159,7 @@ public partial class ForecastWindow : Control
 
     private Panel SideOf(Fighter fighter, bool isAttacker, bool showsOutcome, bool canChangeWeapon)
     {
-        var window = new Panel { CustomMinimumSize = new Vector2(LabelText.Original is null ? SideWidth : OriginalSideWidth, 0) };
+        var window = new Panel { CustomMinimumSize = new Vector2(WidthWith(SideWidth, AroundWeaponAtSide), 0) };
         window.Add(Panel.Name(fighter.Name, fighter.Unit.Army));
         if (!isAttacker)
         {
@@ -200,7 +201,7 @@ public partial class ForecastWindow : Control
             name.CustomMinimumSize = new Vector2(NameWidth, 0);
             table.AddChild(name);
             var weapon = WeaponLine(fighter, fighter == fighters[0] && canChangeWeapon);
-            weapon.CustomMinimumSize = new Vector2(LabelText.Original is null ? WeaponWidth : OriginalWeaponWidth, WeaponHeightNow);
+            weapon.CustomMinimumSize = new Vector2(WidthWith(WeaponWidth, AroundWeaponBelow), WeaponHeightNow);
             table.AddChild(weapon);
             foreach (var (_, value, widest) in Rows(fighter, showsOutcome))
             {
@@ -240,6 +241,9 @@ public partial class ForecastWindow : Control
     }
 
     private static int WeaponHeightNow => LabelText.Original is null ? WeaponHeight : OriginalWeaponHeight;
+
+    private static float WidthWith(int own, int around) =>
+        LabelText.Original is { } letters ? Math.Max(own, around + LongestWeapon * letters.Pixel) : own;
 
     private HBoxContainer WeaponLine(Fighter fighter, bool canChange)
     {
