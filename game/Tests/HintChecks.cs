@@ -1,5 +1,6 @@
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
+using Fe4.Game.Map;
 using Fe4.Game.Menus;
 using Fe4.Game.Play;
 using Godot;
@@ -39,6 +40,8 @@ public partial class InputCheck
         Check(Math.Abs(place.End.Y - GetViewport().GetVisibleRect().End.Y) < 0.01, $"The controls end at {place.End.Y} with {where}");
         foreach (var label in LabelsIn(_map.Strip))
         {
+            var pixel = GetViewport().GetFinalTransform() * label.GlobalPosition;
+            Check(pixel.DistanceTo(pixel.Round()) < 0.02f, $"\"{label.Text}\" of the controls starts at the pixel {pixel} with {where}");
             Check(label.Size.X >= label.GetMinimumSize().X && place.Grow(0.5f).Encloses(label.GetGlobalRect()), $"\"{label.Text}\" of the controls takes {label.GetGlobalRect()} of {place} with {where}");
         }
     }
@@ -251,9 +254,13 @@ public partial class InputCheck
             {
                 _map.Camera.ReleaseMouse();
                 await moment.Open(keys);
+                await Frames(2);
                 if (device == InputDevice.Mouse && _map.Battle.Step is BattleStep.Free or BattleStep.Moving or BattleStep.Looking)
                 {
-                    await MoveMouse(ScreenPosition(_map.Cursor.Tile), Vector2.One);
+                    var place = ScreenPosition(_map.Cursor.Tile);
+                    // From far enough to be a mouse that the player moves.
+                    await MoveMouse(place + new Vector2(0, 40), Vector2.One);
+                    await MoveMouse(place, Vector2.One);
                 }
 
                 // Something that does nothing, to tell the game with what the player is now.
@@ -288,7 +295,7 @@ public partial class InputCheck
         string.Join(",", _map.Battle.MarkedIds),
         string.Join(
             "|",
-            _map.Interface.GetChildren().OfType<Control>().Where(window => window.Visible)
+            _map.Interface.GetChildren().OfType<Control>().Where(window => window.Visible && window is not ControlStrip)
                 .SelectMany(window => LabelsIn(window).Select(label => $"{label.Text}{label.GetGlobalRect().Position}{label.ThemeTypeVariation}").Append(window switch
                 {
                     ChoiceMenu menu => $"{menu.Selected}",

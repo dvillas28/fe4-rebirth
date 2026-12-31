@@ -189,7 +189,6 @@ public partial class InputCheck
         await Frames(3);
         var screen = ScreenNow;
         Check(Sheet.GetGlobalRect() == screen, $"The sheet takes {Sheet.GetGlobalRect()} of {screen}: {where}");
-        if (Sheet.GetGlobalRect() != screen) { var o = Sheet.Dbg; foreach (var c in o.FindChildren("*", "Control", true, false).Cast<Control>().Prepend(o)) GD.Print($"DBG {c.GetClass()} {c.Size} min {c.GetCombinedMinimumSize()} {(c as Label)?.Text}"); }
         var edge = 8 * PixelGrid.UnitOf(Sheet);
         var margins = Sheet.GetChildren().OfType<VBoxContainer>().Single().GetChildren().Cast<MarginContainer>().ToArray();
         Check(margins.Length == 2);

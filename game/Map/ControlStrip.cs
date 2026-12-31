@@ -36,6 +36,7 @@ public partial class ControlStrip : Control
         _line.AddThemeConstantOverride("separation", Separation);
         _line.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_line);
+        Snap(_line);
     }
 
     /// <summary>How much of the bottom of the screen it takes, in the screen's pixels. 0 if it is hidden.</summary>
@@ -140,9 +141,24 @@ public partial class ControlStrip : Control
             var text = Text(hint.Text, "");
             text.CustomMinimumSize = new Vector2(hint.Others.Append(hint.Text).Max(WidthOf), 0);
             pair.AddChild(text);
+            Snap(pair);
+            Snap(button);
             _line.AddChild(pair);
         }
     }
+
+    /// <summary>
+    /// Puts what a box has on whole pixels of the screen, each time that it gets its place. Between two of them, the letters of the
+    /// original would lose some of their lines.
+    /// </summary>
+    private static void Snap(Container box) => box.SortChildren += () =>
+    {
+        var scale = box.GetViewport().GetFinalTransform().Scale;
+        foreach (var child in box.GetChildren().Cast<Control>())
+        {
+            child.Position = (child.Position * scale).Round() / scale;
+        }
+    };
 
     private static float WidthOf(string text) =>
         Mathf.Ceil(LabelText.FontFor(text, WindowStyle.FightText).GetStringSize(text, fontSize: WindowStyle.FightText).X);

@@ -21,7 +21,8 @@ public partial class MapCamera : Node
     private bool _hasMoved;
     private bool _isMouseInside;
 
-    // See Taken. It is what the map leaves now.
+    // The size of the screen when the map was last placed, and what it left of it. See Taken.
+    private Vector2I _screen;
     private int _taken;
 
     /// <summary>A click or a tap that did not drag the map, on this tile, or on none if it was on a bar.</summary>
@@ -54,7 +55,7 @@ public partial class MapCamera : Node
     {
         _map = map;
         var screen = GetWindow().Size;
-        _taken = Taken();
+        (_screen, _taken) = (screen, Taken());
         Frame = new MapFrame(width, height, screen.X, screen.Y - _taken);
         Apply();
     }
@@ -258,9 +259,9 @@ public partial class MapCamera : Node
 
         var screen = GetWindow().Size;
         var taken = Taken();
-        // What is taken or given back is only at the bottom, so the rest of the map stays where it is.
-        Frame.Resize(screen.X, screen.Y - taken, keepsTop: taken != _taken);
-        _taken = taken;
+        // In the same screen, what is taken or given back is only at the bottom, so the rest of the map stays where it is.
+        Frame.Resize(screen.X, screen.Y - taken, keepsTop: screen == _screen && taken != _taken);
+        (_screen, _taken) = (screen, taken);
         Apply();
     }
 

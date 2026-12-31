@@ -100,7 +100,6 @@ public partial class UnitSheetScreen : GameWindow, IHinted
     private ScreenBackdrop? _backdrop;
     private VBoxContainer _items = null!;
     private Control _others = null!;
-    internal Control Dbg => _others;
     private BloodWheel? _wheel;
     private MapUnit _picture = null!;
 
@@ -279,7 +278,7 @@ public partial class UnitSheetScreen : GameWindow, IHinted
         if (_isLow || FitRows() < LeastRowsHeight)
         {
             _isTight = true;
-            _isCrowded = FitRows() < CrowdedRowsHeight;
+            _isCrowded = _isLow && FitRows() < CrowdedRowsHeight;
             FitRows();
         }
 
@@ -299,7 +298,7 @@ public partial class UnitSheetScreen : GameWindow, IHinted
         _underNumbers.Visible = _isLow;
         // The room of the unit next to its class, also when it is not there.
         _names.CustomMinimumSize = new Vector2(0, MapFrame.TileSize * pixel);
-        SetMargins(_body, edge + Padding, Mathf.CeilToInt(HeaderShadow * pixel) + 2, end);
+        SetMargins(_body, edge + Padding, Mathf.CeilToInt(HeaderShadow * pixel) + (_isLow ? 0 : 2), end);
         var frame = _detailsBox.GetThemeStylebox("panel").GetMinimumSize().Y;
         var details = frame + 2 * DetailHeightNow + LastDetailHeight;
         _detailsBox.CustomMinimumSize = new Vector2(0, details);
@@ -315,6 +314,12 @@ public partial class UnitSheetScreen : GameWindow, IHinted
             {
                 box.CustomMinimumSize = box.CustomMinimumSize with { Y = _isCrowded ? CrowdedBoxHeight : isClose ? CloseBoxHeight : BoxHeight };
             }
+        }
+
+        // The rows with room for the hand have more above and below their letters.
+        foreach (var flow in _others.FindChildren("*", nameof(HFlowContainer), true, false).Cast<HFlowContainer>())
+        {
+            flow.AddThemeConstantOverride("v_separation", !_isCrowded ? 0 : flow.GetChild(0) is PixelPanel ? -6 : -2);
         }
 
         // The rest of the header goes closer together too, or it would be on the frame.
@@ -349,7 +354,7 @@ public partial class UnitSheetScreen : GameWindow, IHinted
 
         // The letters of the original can be higher than that, but only because of the room above and below them.
         var highest = _stats.Max(stat => stat.GetCombinedMinimumSize().Y);
-        _stats[0].GetParent<VBoxContainer>().AddThemeConstantOverride("separation", Math.Min(0, distance - (int)highest));
+        _stats[0].GetParent<VBoxContainer>().AddThemeConstantOverride("separation", _isLow ? Math.Min(0, distance - (int)highest) : 0);
 
         var width = screen.X - 2 * (edge + Padding) - StatWidth - ItemWidth - OtherWidth - 3 * ColumnSeparation;
         _wheel!.Visible = BloodWheel.Side * pixel <= Math.Min(width, height);

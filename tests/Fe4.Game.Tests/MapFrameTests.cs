@@ -159,6 +159,27 @@ public class MapFrameTests
     }
 
     [Fact]
+    public void LosingTheBottomKeepsTheRestInPlace()
+    {
+        var frame = Frame(1280, 720);
+        frame.CenterOn(500, 250);
+        var (left, top, zoom) = (frame.Left, frame.Top, frame.Zoom);
+
+        frame.Resize(1280, 682, keepsTop: true);
+
+        Assert.Equal((left, top, zoom), (frame.Left, frame.Top, frame.Zoom));
+        frame.Resize(1280, 720, keepsTop: true);
+        Assert.Equal((left, top, zoom), (frame.Left, frame.Top, frame.Zoom));
+
+        // At the end of the map, what comes back has to be of the map too.
+        frame.Resize(1280, 682, keepsTop: true);
+        frame.Pan(0, 1e6);
+        Assert.Equal(512, frame.Top + frame.Height, 6);
+        frame.Resize(1280, 720, keepsTop: true);
+        Assert.Equal(512, frame.Top + frame.Height, 6);
+    }
+
+    [Fact]
     public void ResizingKeepsTheCenter()
     {
         var frame = Frame(1280, 720);

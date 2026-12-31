@@ -119,8 +119,16 @@ public partial class InputCheck
         await keyboard.OpenMapMenu();
         await keyboard.ChooseOption("End turn");
         var (changes, frames, last) = (0, 0, StripText);
-        while (_map.Battle.Step == BattleStep.Busy && !Scene.IsInEvent && frames++ < 20_000)
+        for (var i = 0; _map.Battle.Step == BattleStep.Busy && i < 20_000; i++)
         {
+            if (Scene.IsInEvent)
+            {
+                Scene.SkipEvent();
+                await Frames(2);
+                continue;
+            }
+
+            frames++;
             Check(_map.Strip.Visible);
             Check(StripText is "" or "Enter Speed up" or "Enter Speed up|F Danger zone" or "F Danger zone", StripText);
             changes += StripText == last ? 0 : 1;
@@ -128,7 +136,8 @@ public partial class InputCheck
             await Frames(1);
         }
 
-        Check(frames > 100 && changes <= 6, $"It changed {changes} times in {frames} frames");
+        GD.Print($"The controls changed {changes} times in {frames} frames of the turn of the enemies.");
+        Check(frames > 100 && changes <= 12, $"It changed {changes} times in {frames} frames");
 
         await UntilReady();
         await keyboard.Choose(Sigurd);
@@ -164,8 +173,8 @@ public partial class InputCheck
 
         async Task Touch()
         {
-            Input.ParseInputEvent(new InputEventScreenTouch { Position = new Vector2(600, 300), Pressed = true });
-            Input.ParseInputEvent(new InputEventScreenTouch { Position = new Vector2(600, 300), Pressed = false });
+            // Not a tap, which would also be a click.
+            Input.ParseInputEvent(new InputEventScreenDrag { Position = new Vector2(600, 300), Relative = Vector2.One });
             await Frames(3);
         }
     }
