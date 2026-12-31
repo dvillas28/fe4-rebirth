@@ -15,6 +15,8 @@ public sealed class LetterDataTests : IDisposable
         Sheet with { Letters = "", Widths = [], Closer = [] },
         Sheet with { Letters = "bb　" },
         Sheet with { Letters = "あbc" },
+        Sheet with { Letters = "あb\u00A0" },
+        Sheet with { Letters = "あb\t" },
         Sheet with { Widths = [12] },
         Sheet with { Widths = [12, 0, 8] },
         Sheet with { Widths = [12, LetterSheet.Size + 1, 8] },

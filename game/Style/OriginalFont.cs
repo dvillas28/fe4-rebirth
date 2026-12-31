@@ -58,7 +58,7 @@ public sealed class OriginalFont : IDisposable
             _places[_sheet.Letters[i]] = i;
         }
 
-        _blank = _places[_places.ContainsKey(' ') ? ' ' : '　'];
+        _blank = sheet.Blank;
 
         // The game also writes some of them in another way.
         for (var letter = ' '; letter <= '~'; letter++)

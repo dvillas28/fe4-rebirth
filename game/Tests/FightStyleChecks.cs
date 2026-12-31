@@ -78,12 +78,12 @@ public partial class InputCheck
         var keyboard = new Keyboard(this);
         foreach (var size in StyleSizes)
         {
-            GetWindow().Size = size;
             foreach (var (place, isJapanese) in new[]
                 { (ForecastPlace.Side, false), (ForecastPlace.Side, true), (ForecastPlace.Bottom, false), (ForecastPlace.Bottom, true) }.Where(each => only is null || each.Item1 == only))
             {
                 foreach (var showsOutcome in new[] { false, true })
                 {
+                    GetWindow().Size = size;
                     UseForecast(place, showsOutcome);
                     await OpenGame();
                     PlaceEnemies();

@@ -1257,7 +1257,7 @@ public partial class BattleControl : Node
         _forecast = new ForecastWindow(Attack, () => _goBack(), ChangeWeapon) { Place = place };
         _map.Interface.AddChild(_forecast);
         Enter(BattleStep.Forecast, goBack);
-        ShowAttack(attack);
+        ChooseAttack(attack);
         // The letters can have another size in another screen, so its columns do too.
         Place(_forecast, _ => ShowForecast());
     }
@@ -1296,13 +1296,17 @@ public partial class BattleControl : Node
 
     private void ShowAttack(AttackChoice attack)
     {
+        ChooseAttack(attack);
+        ShowForecast();
+    }
+
+    private void ChooseAttack(AttackChoice attack)
+    {
         _attack = attack;
         if (_isDirect)
         {
             ShowGoing(attack.Destination);
         }
-
-        ShowForecast();
     }
 
     private void ShowForecast()

@@ -39,7 +39,7 @@ public sealed record LetterData(LetterSheet Japanese, LetterSheet? English)
 
     private static bool IsValid(LetterSheet? sheet) =>
         sheet is { Picture.Length: > 0, Letters.Length: > 0, Widths: not null, Closer: not null }
-        && sheet.Letters.Any(char.IsWhiteSpace)
+        && sheet.Blank >= 0
         && sheet.Letters.Distinct().Count() == sheet.Letters.Length
         && sheet.Widths.Length == sheet.Letters.Length && sheet.Widths.All(width => width is > 0 and <= LetterSheet.Size)
         && sheet.Closer.All(pair => pair is { Before.Length: > 0 } && sheet.Letters.Contains(pair.Next) && pair.Before.All(letter => sheet.Letters.Contains(letter)));
@@ -57,6 +57,10 @@ public sealed record LetterSheet(string Picture, string Letters, int[] Widths, C
 {
     public const int Size = 16;
     public const int Columns = 32;
+
+    /// <summary>The place of the blank, which each language has as another character, or -1 if there is none.</summary>
+    [JsonIgnore]
+    public int Blank => Letters.AsSpan().IndexOfAny(' ', '\u3000');
 
     /// <summary>How many rows the picture has.</summary>
     [JsonIgnore]
