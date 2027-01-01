@@ -104,6 +104,7 @@ public sealed class ScreenPictures
         }
 
         _ = this["save"];
+        UnitList = CutUnitList();
         if (_data.Screens.SelectMany(screen => screen.Layers).FirstOrDefault(layer => layer.Lines > Find(layer.Picture).Height) is { } layer)
         {
             throw Missing($"a picture {layer.Picture} with {layer.Lines} lines");
@@ -123,6 +124,51 @@ public sealed class ScreenPictures
 
     /// <summary>Where the shadow of the end of the game is in each frame, since it starts to move.</summary>
     public IReadOnlyList<ScreenPoint> GameOverShadow => _data.GameOverShadow;
+
+    /// <summary>
+    /// The list of units in two layers: <see cref="UnitListTop"/>, with the lines between its three boxes, and the rest, without them. So
+    /// it can be wider without repeating those lines.
+    /// </summary>
+    public Screen UnitList { get; }
+
+    public const string UnitListTop = "units-top";
+    private const string UnitListRest = "units-rest";
+
+    // In the picture: how many lines the boxes take, with the ornaments below them, and where what repeats in each part starts.
+    private const int UnitListCut = 34;
+    private static readonly RepeatedPart UnitListTopPart = new(80, 80, 56);
+    private static readonly RepeatedPart UnitListRestPart = new(64, 64, 112);
+
+    private Screen CutUnitList()
+    {
+        var screen = this["units"];
+        if (screen.Layers is not [{ Picture: "units", X: 0, Y: 0 } layer])
+        {
+            throw Missing("the screen units with only its picture");
+        }
+
+        var whole = Find("units");
+        Cut(UnitListTop, 0, UnitListCut, UnitListTopPart, []);
+        Cut(UnitListRest, UnitListCut, whole.Height, UnitListRestPart, whole.Rows);
+        return screen with
+        {
+            Layers = [layer with { Picture = UnitListRest, Y = UnitListCut }, layer with { Picture = UnitListTop }],
+        };
+
+        void Cut(string name, int top, int bottom, RepeatedPart columns, Repeat[] rows)
+        {
+            var pixels = whole.Pixels[(top * whole.Width * Channels)..(bottom * whole.Width * Channels)];
+            _pictures.Add(name, new Picture(
+                whole.Width,
+                bottom - top,
+                pixels,
+                PartsOf(name, [columns], whole.Width, IsSameColumn),
+                [.. rows.Where(row => row.First >= top && row.End <= bottom).Select(row => row with { First = row.First - top, End = row.End - top })]));
+
+            bool IsSameColumn(int one, int other) => Enumerable.Range(0, bottom - top).All(y =>
+                pixels.AsSpan((y * whole.Width + one) * Channels, Channels).SequenceEqual(pixels.AsSpan((y * whole.Width + other) * Channels, Channels)));
+        }
+    }
 
     public Screen this[string name] => _data.Screens.FirstOrDefault(screen => screen.Name == name) ?? throw Missing($"the screen {name}");
 
@@ -318,7 +364,7 @@ public sealed class ScreenPictures
         image.Convert(Image.Format.Rgba8);
         var (width, height) = (image.GetWidth(), image.GetHeight());
         var pixels = image.GetData();
-        return new(width, height, pixels, PartsOf(picture.Columns, width, IsSameColumn), PartsOf(picture.Rows, height, IsSameLine));
+        return new(width, height, pixels, PartsOf(picture.Name, picture.Columns, width, IsSameColumn), PartsOf(picture.Name, picture.Rows, height, IsSameLine));
 
         bool IsSameColumn(int one, int other) => Enumerable.Range(0, height).All(y => IsSame(y * width + one, y * width + other, 1));
 
@@ -326,27 +372,27 @@ public sealed class ScreenPictures
 
         bool IsSame(int one, int other, int count) =>
             pixels.AsSpan(one * Channels, count * Channels).SequenceEqual(pixels.AsSpan(other * Channels, count * Channels));
-
-        Repeat[] PartsOf(RepeatedPart[] parts, int length, Func<int, int, bool> isSame) =>
-        [
-            .. parts.Select(part =>
-            {
-                // The last one can go on for less than a tile. With all of it, the picture can be cut right before its edge.
-                var end = part.Last + part.Size;
-                if (end > length)
-                {
-                    throw Missing($"a picture {picture.Name} that repeats until {end}");
-                }
-
-                while (end < length && isSame(end, end - part.Size))
-                {
-                    end++;
-                }
-
-                return new Repeat(part.First, part.Size, end);
-            }),
-        ];
     }
+
+    private Repeat[] PartsOf(string name, RepeatedPart[] parts, int length, Func<int, int, bool> isSame) =>
+    [
+        .. parts.Select(part =>
+        {
+            // The last one can go on for less than a tile. With all of it, the picture can be cut right before its edge.
+            var end = part.Last + part.Size;
+            if (end > length)
+            {
+                throw Missing($"a picture {name} that repeats until {end}");
+            }
+
+            while (end < length && isSame(end, end - part.Size))
+            {
+                end++;
+            }
+
+            return new Repeat(part.First, part.Size, end);
+        }),
+    ];
 
     private InvalidDataException Missing(string what) => new($"{_folder} does not have {what}. Run the extractor again, as the README says.");
 

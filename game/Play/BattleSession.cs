@@ -11,6 +11,7 @@ namespace Fe4.Game.Play;
 public sealed class BattleSession
 {
     private readonly IReadOnlyList<CharacterData> _characters;
+    private readonly IReadOnlyList<ItemData> _items;
     private readonly TerrainData _terrain;
     // The portraits have the numbers of the characters, but for those that only talk. He has another one as a boy.
     private const int YoungOifey = 639;
@@ -44,7 +45,7 @@ public sealed class BattleSession
     {
         IsResumed = resumed is not null;
         _random = resumed is null ? RandomNumbers.AtPowerOn() : new RandomNumbers(resumed.Luck);
-        _chapter = chapter;
+        (_chapter, _items) = (chapter, data.Items);
         (_characters, _terrain, _holyBlood, State) = (data.Characters, terrain, holyBlood, resumed?.State ?? start);
         (_setup, _events, _dialogues, Backdrops, _skills) = (setup, events, dialogues, backdrops, skills);
         // The prologue is of the first generation.
@@ -199,6 +200,12 @@ public sealed class BattleSession
 
     /// <summary>Returns all that the player can know of a unit.</summary>
     public UnitSheet SheetOf(int unitId) => UnitSheet.Of(State, unitId, Forecaster, _holyBlood);
+
+    /// <summary>See <see cref="UnitList.Of"/>.</summary>
+    public UnitList ListUnits(UnitList? before) => UnitList.Of(State, Forecaster, _holyBlood, _items, before);
+
+    /// <summary>See <see cref="UnitList.SortedBy"/>.</summary>
+    public UnitList Sort(UnitList list, UnitListSort sort) => list.SortedBy(sort, _items);
 
     /// <summary>Returns what a unit is to the player.</summary>
     public Allegiance SideOf(BattleUnit unit) => State.Armies[ChapterData.PlayerArmy].Relations[unit.Army];
