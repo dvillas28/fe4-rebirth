@@ -115,6 +115,11 @@ public partial class InputCheck
         await mouse.ChooseOption("Units");
         Check(!TextIn(Roster).Contains("Guest 19"));
         var point = InList("Alec");
+        await Tap(PhysicalKey(Key.Up));
+        Check(Roster.Column == 0);
+        await MoveMouse(point, Vector2.One);
+        Check(Roster.Column is null && Roster.Row == 2);
+        Check(Roster.FindChildren("*", "", true, false).OfType<PixelPanel>().Count(panel => panel.ThemeTypeVariation == WindowStyle.MarkedRow) == 1);
         for (var i = 0; i < 25; i++)
         {
             await mouse.Click(point, MouseButton.WheelDown);
@@ -139,14 +144,14 @@ public partial class InputCheck
         await OpenGame();
         var state = _map.Battle.State;
         var keyboard = new Keyboard(this);
-        var guest = state.Unit(1);
+        var guest = state.Unit(1) with { TalkTargetId = state.Unit(0).Character.Id };
         var others = Enumerable.Range(0, 14).Select(i => guest with { Id = 1000 + i, Position = new Tile(i, 0) });
         foreach (var japanese in new[] { false, true })
         {
             foreach (var color in new[] { LetterColor.Black, LetterColor.White })
             {
                 Screens.Style!.UseLetters(color);
-                var start = state.WithUnits([.. state.Units, .. others]);
+                var start = state.WithUnits([.. state.With(guest).Units, .. others]);
                 Restart(japanese ? InJapanese(start) : start);
                 await Tap(PhysicalKey(Key.M));
                 await keyboard.ChooseOption("Units");
@@ -158,6 +163,12 @@ public partial class InputCheck
                         Roster.Move(page - Roster.PageNow, 0);
                         await Frames(5);
                         var where = $"page {page} in {size}, {_font}, {color}, Japanese {japanese}, controls {_hasControls}";
+                        if (page == 1)
+                        {
+                            var target = Names.Of(_map.Battle.State.Unit(0));
+                            Check(LabelsIn(Roster).Count(label => label.Text == target) >= 2, $"No talk target {target}: {where}");
+                        }
+
                         var screen = ScreenNow;
                         Check(Roster.GetGlobalRect() == screen, $"The list takes {Roster.GetGlobalRect()} of {screen}: {where}");
                         var inside = screen.Grow(-6 * PixelGrid.UnitOf(Roster));

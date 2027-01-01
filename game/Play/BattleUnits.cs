@@ -16,7 +16,6 @@ public partial class BattleControl
         _list = new UnitListScreen(
             _lastList,
             _map.Units,
-            id => Names.Of(_session.CharacterOf(id)),
             _lastPage,
             row,
             sort => _list!.Use(_lastList = _session.Sort(_lastList, sort)),

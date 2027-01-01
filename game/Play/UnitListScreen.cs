@@ -29,9 +29,9 @@ public partial class UnitListScreen : GameWindow, IHinted
     private readonly Action<UnitListSort> _sort = _ => { };
     private readonly MapUnits _units = null!;
     private readonly IReadOnlyList<Page> _pages = [];
-    private readonly Func<int, string> _nameOf = _ => "";
     private IconData Icons => this.Style()!.Screens.Icons;
 
+    private PixelPanel _order = null!;
     private readonly MarginContainer _top = new();
     private readonly MarginContainer _headings = new();
     private readonly MarginContainer _body = new();
@@ -48,10 +48,10 @@ public partial class UnitListScreen : GameWindow, IHinted
     }
 
     public UnitListScreen(
-        UnitList list, MapUnits units, Func<int, string> nameOf,
+        UnitList list, MapUnits units,
         int page, int row, Action<UnitListSort> sort, Action<int> goTo, Action<int> openSheet, Action close)
     {
-        (_shown, _units, _nameOf, _sort, _goTo, _openSheet) = (list, units, nameOf, sort, goTo, openSheet);
+        (_shown, _units, _sort, _goTo, _openSheet) = (list, units, sort, goTo, openSheet);
         _pages = Pages();
         (PageNow, Row) = (page, row);
         Close = close;
@@ -139,7 +139,9 @@ public partial class UnitListScreen : GameWindow, IHinted
         new("Move", 70, new(UnitListKey.Movement), row => Small($"{row.Movement}")),
         new("Gold", 86, new(UnitListKey.Gold), row => Small($"{row.Unit.Gold}")),
         new("Arena", 70, new(UnitListKey.Arena), row => Small($"{row.ArenaLevel}")),
-        new("Can talk to", 150, new(UnitListKey.TalkTarget), row => Small(row.Sheet.TalkTargetId is { } id ? _nameOf(id) : "—"), false),
+        new("Can talk to", 150, new(UnitListKey.TalkTarget), row => Small(row.Sheet.TalkTargetId is { } id
+            ? Names.Of(_shown.Rows.First(other => other.Unit.Character.Id == id).Unit)
+            : "—"), false),
     ];
 
     private static Field[] Ranks() =>
@@ -383,7 +385,7 @@ public partial class UnitListScreen : GameWindow, IHinted
     {
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 0);
-        var sort = new PixelPanel
+        _order = new PixelPanel
         {
             ThemeTypeVariation = Column is null ? WindowStyle.Row : WindowStyle.MarkedRow,
             TextureFilter = TextureFilterEnum.Nearest,
@@ -396,8 +398,8 @@ public partial class UnitListScreen : GameWindow, IHinted
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         order.AddChild(name);
         order.AddChild(new OrderMark(_shown.Sort.IsReversed));
-        sort.AddChild(order);
-        line.AddChild(sort);
+        _order.AddChild(order);
+        line.AddChild(_order);
         var middle = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         middle.AddThemeConstantOverride("separation", 8);
         middle.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
@@ -554,6 +556,7 @@ public partial class UnitListScreen : GameWindow, IHinted
 
     private void Mark()
     {
+        _order.ThemeTypeVariation = Column is null ? WindowStyle.Row : WindowStyle.MarkedRow;
         for (var i = 0; i < _rows.Count; i++)
         {
             _rows[i].ThemeTypeVariation = _first + i == Row && Column is null ? WindowStyle.MarkedRow : WindowStyle.Row;
