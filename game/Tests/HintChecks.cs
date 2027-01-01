@@ -353,7 +353,7 @@ public partial class InputCheck
 
             var before = (Seen, StripText);
             await Tap(InputMap.ActionGetEvents(action).First(IsOfDevice));
-            // At the gate, this jump stays there, but it counts for the next one.
+            // Known exception, DAN-204: at the gate, this jump may stay there, and it counts only for the next one.
             if (action is "next_unit" or "previous_unit" && _map.Battle.Step == BattleStep.Free && _map.Cursor.Tile == HomeGate)
             {
                 before.StripText = StripText;

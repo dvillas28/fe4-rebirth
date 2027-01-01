@@ -55,7 +55,6 @@ public partial class MapCursor : Node2D
     public void Start(MapCamera camera, int width, int height)
     {
         _camera = camera;
-        _camera.CursorReach = Math.Max(_look.Closed.Far, _look.Open.Far) + _look.CornerSize - Size;
         _motion = new CursorMotion(width, height);
         _motion.Place(width / 2, height / 2);
         Apply();

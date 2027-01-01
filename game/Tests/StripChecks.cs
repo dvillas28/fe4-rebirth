@@ -83,7 +83,6 @@ public partial class InputCheck
     {
         UseControls(true);
         await OpenGame();
-        Check(_map.Camera.CursorReach == 3);
         foreach (var size in StyleSizes)
         {
             GetWindow().Size = size;
@@ -91,22 +90,20 @@ public partial class InputCheck
             foreach (var zoom in new[] { Frame.MinZoom, 4, Frame.MaxZoom })
             {
                 Frame.ZoomBy(zoom - Frame.Zoom, 0, 0);
-                foreach (var distance in new[] { 1, 11, 13, 22, 40, 60 })
+                foreach (var distance in new[] { 1, 11, 13, 15, 22, 40, 60 })
                 {
                     _map.Camera.CenterOn(500, 0);
                     var place = new Vector2(500, ScreenNow.End.Y - distance);
                     await MoveMouse(new Vector2(500, 300), new Vector2(0, 50));
                     await MoveMouse(place, new Vector2(0, 50));
-                    await Seconds(4);
+                    var first = _map.Cursor.Tile;
+                    await Seconds(distance <= 12 ? 4 : 1);
                     var tile = _map.Cursor.Tile;
-                    // With its corners, which go out of it. At the end of the map, there is nothing below to bring.
-                    var seen = _map.PlaceOf(tile);
-                    var unit = seen.Size.Y / MapFrame.TileSize;
-                    Check(seen.HasPoint(place), $"With the mouse at {place}, the cursor is on {tile}, at {seen}");
                     Check(
-                        seen.End.Y + (tile.Y == 31 ? 0 : 3 * unit) <= ScreenNow.End.Y + 0.1f,
-                        $"With the mouse at {place}, the cursor of {tile}, at {seen}, goes out of {ScreenNow}");
-                    Check(distance > 12 || tile.Y == 31, $"The map stopped at {tile} with the mouse at the edge");
+                        ScreenNow.Grow(0.1f).Encloses(_map.PlaceOf(tile)) && _map.PlaceOf(tile).HasPoint(place),
+                        $"With the mouse at {place}, the cursor is on {tile}, at {_map.PlaceOf(tile)} of {ScreenNow}");
+                    // Only at the edge the map goes on, and up to its end.
+                    Check(tile.Y == (distance <= 12 ? 31 : first.Y), $"With the mouse at {place}, the cursor went from {first} to {tile}");
                     var top = Frame.Top;
                     await Seconds(0.3);
                     Check(Frame.Top == top, "The map goes on moving");
