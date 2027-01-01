@@ -215,6 +215,13 @@ public partial class BattleControl : Node
             return;
         }
 
+        if (Step == BattleStep.Units && @event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } button
+            && _list!.OpenSheetAt(button.Position))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         // With nobody chosen there is nothing to go back from, so the right button shows the sheet of who is under the mouse. The
         // cursor may be somewhere else, if the keys moved it.
         if (Step == BattleStep.Free && @event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } click)
@@ -335,9 +342,9 @@ public partial class BattleControl : Node
                 _sheet!.Jump(jump);
             }
         }
-        else if (Step == BattleStep.Units)
+        else if (Step == BattleStep.Units && (x != 0 || y != 0))
         {
-            MoveInUnits(x, y, jump);
+            _list!.Move(x, y);
         }
         else if (Step == BattleStep.Saves && (x != 0 || y != 0))
         {
@@ -472,6 +479,7 @@ public partial class BattleControl : Node
             case BattleStep.Menu:
             case BattleStep.Town:
             case BattleStep.Sheet:
+            case BattleStep.Units:
             case BattleStep.Saves:
             case BattleStep.Controls:
             case BattleStep.EndingTurn:
@@ -1415,7 +1423,7 @@ public partial class BattleControl : Node
     {
         this.Sound("menu-open");
         var tile = _map.Cursor.Tile;
-        // In the original's order, which has nothing about the controls or to go back to the title. It also has the units, the
+        // In the original's order, which has nothing about the controls or to go back to the title. It also has the
         // items, the data and the skills, and it does not show saving when it cannot be done.
         Choice[] clear = _marks.IsEmpty ? [] :
         [
@@ -1429,7 +1437,7 @@ public partial class BattleControl : Node
             new ChoiceMenu(
             [
                 new Choice("Units", () => OpenUnits(goBack)),
-                new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack))),
+                new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack, 1))),
                 new Choice("Controls", () => OpenControls(() => OpenMapMenu(goBack, 2))),
                 // Only while there are some, so that otherwise the menu is as always.
                 .. clear,

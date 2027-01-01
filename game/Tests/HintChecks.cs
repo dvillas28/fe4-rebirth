@@ -159,6 +159,7 @@ public partial class InputCheck
             await keys.OpenMapMenu();
             await Tap(PhysicalKey(Key.Down));
             await Tap(PhysicalKey(Key.Down));
+            await Tap(PhysicalKey(Key.Down));
         }, "Esc Back|F Danger zone"),
         new("the options", async keys =>
         {

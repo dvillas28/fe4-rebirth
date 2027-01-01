@@ -2,6 +2,28 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2027-01-01 · Lista de unidades (DAN-168)
+
+**Caso**
+
+Consultar las unidades en el tercer turno del prólogo, compararlas entre sí y volver de la ficha sin perder la fila.
+
+**Pasos**
+
+1. Con los datos de usuario aislados, enviar teclas al juego desde una escena temporal. Abrir el menú en el primer turno, terminar dos turnos y elegir *Units* con la franja encendida.
+2. Recorrer las tres páginas en 1280 × 720, bajar a Noish, abrir la ficha con R y volver. Revisar las capturas locales junto a las muestras de Mesen.
+3. Reducir a 844 × 390, cambiar a letra negra original y nombres japoneses, ordenar por oro ascendente en 1680 × 720 y revisar la última página en 640 × 360.
+
+**Esperado**
+
+*Units* aparece primero. Las nueve unidades del turno tienen las columnas del original en tres páginas. La ficha vuelve a Noish. La franja deja espacio para las filas y los iconos.
+
+**Obtenido**
+
+Se ven las tres páginas, el regreso a Noish y el orden de menor a mayor oro. En 640 × 360 se ven los diez tipos de arma y los iconos de habilidades. Se corrigió el ancho que ocupaban los iconos al redondear su escala. La muestra japonesa cambia los nombres de las unidades, clases y objetos en una partida con ambos idiomas. El nombre del interlocutor sigue en inglés porque se consulta en los datos del personaje.
+
+La entrada fue simulada. No se usaron un control físico ni una pantalla táctil.
+
 ## 2026-12-31: los controles a la vista mientras se juega (DAN-174)
 
 **Caso:** con *On-screen controls* encendida, una franja abajo dice qué hace cada botón en ese momento y no tapa nada. Apagada, nada cambia.

@@ -105,6 +105,20 @@ public sealed class ScreenPictures
 
         _ = this["save"];
         UnitList = CutUnitList();
+        var icons = Path.Combine(folder, "..", "icons");
+        Icons = IconData.Load(icons);
+        foreach (var (name, height) in new[] { ("skills", 48), ("weapon-types", 32) })
+        {
+            using var image = PictureFile.LoadImage(IconData.PictureFile(icons, name));
+            if (image.GetSize() != new Vector2I(IconData.Columns * IconData.Size, height))
+            {
+                throw Missing($"the icons of {name} with their original size");
+            }
+
+            image.Convert(Image.Format.Rgba8);
+            _pictures.Add($"icons-{name}", new Picture(image.GetWidth(), height, image.GetData(), [], []));
+        }
+
         if (_data.Screens.SelectMany(screen => screen.Layers).FirstOrDefault(layer => layer.Lines > Find(layer.Picture).Height) is { } layer)
         {
             throw Missing($"a picture {layer.Picture} with {layer.Lines} lines");
@@ -130,6 +144,8 @@ public sealed class ScreenPictures
     /// it can be wider without repeating those lines.
     /// </summary>
     public Screen UnitList { get; }
+
+    public IconData Icons { get; }
 
     public const string UnitListTop = "units-top";
     private const string UnitListRest = "units-rest";

@@ -118,6 +118,21 @@ public sealed class UnitListTests
     }
 
     [Fact]
+    public void ReopeningReadsTheNewLevelHealthEquipmentAndTalkTarget()
+    {
+        var unit = Unit(0, TestData.Weapon(1), TestData.Weapon(2)) with { EquippedSlot = 0, Level = 1, TalkTargetId = 5 };
+        var other = Unit(1) with { Character = TestData.Character(5) };
+        var before = List(State(unit, other));
+        Assert.Equal(5, before.Rows[0].Sheet.TalkTargetId);
+        var changed = unit with { EquippedSlot = 1, Hp = 3, Level = 2, Experience = 1 };
+        var row = Assert.Single(List(State(changed), before).Rows);
+        Assert.Equal((2, 1, 3), (row.Unit.Level, row.Unit.Experience, row.Unit.Hp));
+        Assert.Equal(2, row.Sheet.Weapon?.Id);
+        Assert.Null(row.Sheet.TalkTargetId);
+        Assert.Equal(1, row.ArenaLevel);
+    }
+
+    [Fact]
     public void ABrokenHolyWeaponGoesBeforeTheOtherBrokenOnes()
     {
         ItemData[] items =

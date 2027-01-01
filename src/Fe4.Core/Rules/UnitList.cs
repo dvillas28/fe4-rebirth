@@ -27,6 +27,7 @@ public enum UnitListKey
     Resistance,
     Movement,
     Gold,
+    Arena,
     TalkTarget,
 
     /// <summary>How well it handles <see cref="UnitListSort.Type"/>.</summary>
@@ -50,6 +51,9 @@ public sealed record UnitListRow(
     private const int AlmostALevel = 90;
 
     public BattleUnit Unit => Sheet.Unit;
+
+    // Until the arena is playable everyone is at its first fight.
+    public int ArenaLevel => 1;
 
     public bool IsNearLevel => Unit.Experience >= AlmostALevel;
 }
@@ -105,6 +109,7 @@ public sealed record UnitList(ImmutableArray<UnitListRow> Rows, UnitListSort Sor
                     UnitListKey.Resistance => row => -row.Resistance,
                     UnitListKey.Movement => row => -row.Movement,
                     UnitListKey.Gold => row => -row.Unit.Gold,
+                    UnitListKey.Arena => row => -row.ArenaLevel,
                     UnitListKey.TalkTarget => row => row.Sheet.TalkTargetId ?? double.MaxValue,
                     UnitListKey.Rank when sort.Type is { } type => row => row.Sheet.Ranks[type] is var rank && rank == WeaponRank.Holy ? -1 : (int)rank,
                     UnitListKey.Skills => row => -row.Sheet.Skills.Length,

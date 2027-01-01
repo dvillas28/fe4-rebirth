@@ -2587,7 +2587,7 @@ public partial class InputCheck : Node
 
     private const string SettingsFile = "user://input-check.cfg";
     private const string SavesFolder = "user://input-check-saves";
-    private const string MapMenu = "Options|Controls|Save|End turn|Return to title";
+    private const string MapMenu = "Units|Options|Controls|Save|End turn|Return to title";
 
     private static readonly Vector2I Sigurd = new(60, 13);
     private static readonly Vector2I Barbarian = new(51, 14);

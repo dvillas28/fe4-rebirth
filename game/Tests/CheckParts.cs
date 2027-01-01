@@ -13,6 +13,8 @@ public partial class InputCheck
     /// <summary>What tools/check_game.py runs, in this order.</summary>
     private (string Name, Func<Task> Check)[] Parts =>
     [
+        ("unit-list", CheckUnitListPart),
+        ("unit-list-letters", CheckUnitListLettersPart),
         ("notices", CheckNoticesPart),
         ("castle", CheckCastlePart),
         ("units", CheckUnitsPart),

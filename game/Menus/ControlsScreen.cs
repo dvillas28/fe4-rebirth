@@ -183,6 +183,18 @@ public partial class ControlsScreen : GameWindow, IHinted
                 new("Skip the conversation", "Click Skip", "M", "Start", "open_menu"),
                 new("Skip the whole event", "Click Skip event", "F", "Back", "skip_event"),
             ]),
+        new(
+            "Units",
+            [
+                new("Go to the unit or castle", "Click the row", "Enter, Space or Z", "A", "accept"),
+                SeeUnit,
+                new("Change the page", "Click < or >", "Left and right", "D-pad or left stick", "cursor_left", "cursor_right"),
+                new("Sort by a column", "Click its heading", "Enter, Space or Z", "A", "accept"),
+                new("Sort backwards", "Click it again", "R", "Y", "unit_sheet"),
+                GoBack,
+            ],
+            ("Rows", "Open Units in the map menu. Use up and down or the wheel to move through the list. Going back from a unit's sheet returns to the same row."),
+            ("Sorting", "Move up from the first row to the headings. Choose a column with left and right. Go down or back to return to the rows. Sorting by name puts units in the order they joined.")),
     ];
 
     private const int RowHeight = 36;

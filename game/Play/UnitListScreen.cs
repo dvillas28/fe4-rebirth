@@ -30,7 +30,7 @@ public partial class UnitListScreen : GameWindow, IHinted
     private readonly MapUnits _units = null!;
     private readonly IReadOnlyList<Page> _pages = [];
     private readonly Func<int, string> _nameOf = _ => "";
-    private readonly IconData _icons = null!;
+    private IconData Icons => this.Style()!.Screens.Icons;
 
     private readonly MarginContainer _top = new();
     private readonly MarginContainer _headings = new();
@@ -39,7 +39,6 @@ public partial class UnitListScreen : GameWindow, IHinted
     private readonly List<PixelPanel> _rows = [];
     private readonly List<PixelPanel> _columns = [];
     private readonly List<MapUnit> _pictures = [];
-    private ScreenBackdrop? _backdrop;
     private UnitList _shown = null!;
     private int _first;
 
@@ -49,11 +48,11 @@ public partial class UnitListScreen : GameWindow, IHinted
     }
 
     public UnitListScreen(
-        UnitList list, MapUnits units, IconData icons, Func<int, string> nameOf, bool isWide,
+        UnitList list, MapUnits units, Func<int, string> nameOf,
         int page, int row, Action<UnitListSort> sort, Action<int> goTo, Action<int> openSheet, Action close)
     {
-        (_shown, _units, _icons, _nameOf, _sort, _goTo, _openSheet) = (list, units, icons, nameOf, sort, goTo, openSheet);
-        _pages = isWide ? WidePages() : OriginalPages();
+        (_shown, _units, _nameOf, _sort, _goTo, _openSheet) = (list, units, nameOf, sort, goTo, openSheet);
+        _pages = Pages();
         (PageNow, Row) = (page, row);
         Close = close;
         SetLook(WindowLook.Screen);
@@ -77,29 +76,34 @@ public partial class UnitListScreen : GameWindow, IHinted
 
     private sealed record Page(string Title, IReadOnlyList<Field> Fields);
 
-    private sealed record Field(string Name, int Width, UnitListSort Sort, Func<UnitListRow, Control> Show, bool IsNumber = true, WeaponType? Icon = null, bool IsTight = false);
+    private sealed record Field(string Name, int Width, UnitListSort Sort, Func<UnitListRow, Control> Show, bool IsNumber = true, WeaponType? Icon = null, bool IsTight = false)
+    {
+        // The weapon icons can be wider than usual when the window rounds their scale up.
+        public float WidthAt(float pixel, float extra = 0) =>
+            (Icon is null ? Width : Math.Max(Width, Mathf.Ceil(IconData.Size * pixel))) + (IsTight ? 0 : extra);
+    }
 
     public IReadOnlyList<ControlHint> Hints => Column is null
         ?
         [
             new(ControlsScreen.ChooseInMenu, "Go to unit"),
             new(ControlsScreen.SeeUnit, "See unit"),
-            new(ControlsScreen.GoBack, "Back"),
-            new(ControlsScreen.ChangeOption, "Page"),
+            new(ControlsScreen.GoBack, "Back") { IsNotForMouse = true },
+            new(ControlsScreen.ChangeOptionBy(PageNow == 0 ? -1 : PageNow == _pages.Count - 1 ? 1 : 0), "Page"),
         ]
-        : [new(ControlsScreen.ChooseInMenu, "Sort"), new(ControlsScreen.SeeUnit, "Sort backwards"), new(ControlsScreen.GoBack, "Back"), new(ControlsScreen.ChangeOption, "Column")];
+        :
+        [
+            new(ControlsScreen.ChooseInMenu, "Sort"),
+            new(ControlsScreen.SeeUnit, "Sort backwards") { IsNotForMouse = true },
+            new(ControlsScreen.GoBack, "Back"),
+            new(ControlsScreen.ChangeOptionBy(Column == 0 && PageNow == 0 ? -1 : Column == _pages[PageNow].Fields.Count && PageNow == _pages.Count - 1 ? 1 : 0), "Column") { IsNotForMouse = true },
+        ];
 
-    private IReadOnlyList<Page> OriginalPages() =>
-    [
-        new("Character", Character()), new("Equipment", Weapon()), new("Fighting skill", Stats()), new("Personal data", Personal()),
-        new("Weapon levels", Ranks()), new("Skills", Skills(true)),
-    ];
-
-    private IReadOnlyList<Page> WidePages() =>
+    private IReadOnlyList<Page> Pages() =>
     [
         new("Character and equipment", [.. Character(), .. Weapon()]),
         new("Stats and personal data", [.. Stats(), .. Personal()]),
-        new("Weapon levels and skills", [.. Ranks(), .. Skills(false)]),
+        new("Weapon levels and skills", [.. Ranks(), .. Skills()]),
     ];
 
     private static Field[] Character() =>
@@ -134,7 +138,7 @@ public partial class UnitListScreen : GameWindow, IHinted
     [
         new("Move", 70, new(UnitListKey.Movement), row => Small($"{row.Movement}")),
         new("Gold", 86, new(UnitListKey.Gold), row => Small($"{row.Unit.Gold}")),
-        new("Arena", 70, default, _ => Small("1")),
+        new("Arena", 70, new(UnitListKey.Arena), row => Small($"{row.ArenaLevel}")),
         new("Can talk to", 150, new(UnitListKey.TalkTarget), row => Small(row.Sheet.TalkTargetId is { } id ? _nameOf(id) : "—"), false),
     ];
 
@@ -148,19 +152,15 @@ public partial class UnitListScreen : GameWindow, IHinted
         }, true, type)),
     ];
 
-    private Field[] Skills(bool hasNames) =>
+    private Field[] Skills() =>
     [
-        new("Skills", 360, new(UnitListKey.Skills), row =>
+        new("Skills", 270, new(UnitListKey.Skills), row =>
         {
             var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             line.AddThemeConstantOverride("separation", 12);
             foreach (var skill in row.Sheet.Skills)
             {
-                line.AddChild(Lowered(IconPicture.OfSkill(_icons, skill.Skill)));
-                if (hasNames)
-                {
-                    line.AddChild(Small($"{skill.Skill}  "));
-                }
+                line.AddChild(Lowered(IconPicture.OfSkill(Icons, skill.Skill)));
             }
 
             return line;
@@ -173,7 +173,7 @@ public partial class UnitListScreen : GameWindow, IHinted
         line.AddThemeConstantOverride("separation", 6);
         if (row.Sheet.Weapon is { } weapon)
         {
-            line.AddChild(Lowered(IconPicture.OfItem(_icons, weapon)));
+            line.AddChild(Lowered(IconPicture.OfItem(Icons, weapon)));
             line.AddChild(Small(Names.Of(weapon)));
         }
         else
@@ -188,9 +188,9 @@ public partial class UnitListScreen : GameWindow, IHinted
     {
         base._EnterTree();
         var pictures = this.Style()?.Screens ?? throw new InvalidOperationException("The list of units needs the pictures of GameScreens.");
-        _backdrop = new ScreenBackdrop(pictures, pictures.UnitList, Arrange);
-        AddChild(_backdrop);
-        MoveChild(_backdrop, 0);
+        var backdrop = new ScreenBackdrop(pictures, pictures.UnitList, Arrange);
+        AddChild(backdrop);
+        MoveChild(backdrop, 0);
     }
 
     public override void _Ready()
@@ -262,6 +262,7 @@ public partial class UnitListScreen : GameWindow, IHinted
 
     public void Move(int x, int y)
     {
+        var before = (Column, PageNow);
         if (y != 0)
         {
             if (Column is not null)
@@ -291,6 +292,12 @@ public partial class UnitListScreen : GameWindow, IHinted
             this.Sound("menu-switch");
         }
 
+        if (before.PageNow == PageNow && before.Column.HasValue == Column.HasValue && Row >= _first && Row < _first + VisibleRows)
+        {
+            Mark();
+            return;
+        }
+
         Refresh();
     }
 
@@ -308,12 +315,19 @@ public partial class UnitListScreen : GameWindow, IHinted
 
     private void Scroll(int step)
     {
-        _first += step;
-        Row = Math.Clamp(Row, Math.Clamp(_first, 0, Math.Max(0, _shown.Rows.Length - Visible10)), Math.Min(_shown.Rows.Length, _first + Visible10) - 1);
+        var first = Math.Clamp(_first + step, 0, Math.Max(0, _shown.Rows.Length - VisibleRows));
+        if (first == _first)
+        {
+            return;
+        }
+
+        _first = first;
+        Column = null;
+        Row = Math.Clamp(Row, first, first + VisibleRows - 1);
         Refresh();
     }
 
-    private int Visible10 => Math.Max(1, Mathf.FloorToInt((this.Room().Y / PixelGrid.UnitOf(this) - HeadingsEnd - Edge - 2) / RowLines));
+    private int VisibleRows => Math.Max(1, Mathf.FloorToInt((this.Room().Y / PixelGrid.UnitOf(this) - HeadingsEnd - Edge - 2) / RowLines));
 
     private void RefreshLater() => Callable.From(() =>
     {
@@ -326,7 +340,7 @@ public partial class UnitListScreen : GameWindow, IHinted
     private void Refresh()
     {
         var pixel = PixelGrid.UnitOf(this);
-        var visible = Visible10;
+        var visible = VisibleRows;
         _first = Math.Clamp(Math.Clamp(_first, Row - visible + 1, Row), 0, Math.Max(0, _shown.Rows.Length - visible));
         Empty(_top);
         Empty(_headings);
@@ -341,7 +355,7 @@ public partial class UnitListScreen : GameWindow, IHinted
         _headings.CustomMinimumSize = new Vector2(0, (HeadingsEnd - TopEnd) * pixel);
         _top.AddChild(Top(pixel));
         var extra = Extra(pixel);
-        _headings.AddChild(Headings(extra));
+        _headings.AddChild(Headings(extra, pixel));
         for (var i = _first; i < Math.Min(_shown.Rows.Length, _first + visible); i++)
         {
             AddRow(i, extra, pixel);
@@ -360,7 +374,8 @@ public partial class UnitListScreen : GameWindow, IHinted
     private float Extra(float pixel)
     {
         var fields = _pages[PageNow].Fields;
-        var room = this.Room().X - 2 * Edge * pixel - WindowStyle.RowStart - 2 * Side - RowLines * pixel - NameWidth - fields.Sum(field => field.Width + (field.IsNumber ? 0 : ColumnGap));
+        var room = this.Room().X - 2 * Mathf.Ceil(Edge * pixel) - WindowStyle.RowStart - 2 * Side - Mathf.Ceil(RowLines * pixel) - NameWidth
+            - fields.Sum(field => field.WidthAt(pixel) + (field.IsNumber ? 0 : ColumnGap));
         return Mathf.Floor(Math.Max(0, room) / fields.Count(field => !field.IsTight));
     }
 
@@ -386,12 +401,12 @@ public partial class UnitListScreen : GameWindow, IHinted
         var middle = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         middle.AddThemeConstantOverride("separation", 8);
         middle.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
-        middle.AddChild(Short("<", () => Move(-1, 0)));
+        middle.AddChild(Short("<", () => TurnPage(-1)));
         var title = Text(_pages[PageNow].Title, WindowStyle.LargeText);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         middle.AddChild(title);
-        middle.AddChild(Short(">", () => Move(1, 0)));
+        middle.AddChild(Short(">", () => TurnPage(1)));
         middle.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
         line.AddChild(middle);
         var right = new HBoxContainer { CustomMinimumSize = new Vector2((ScreenData.Width - LastDivider - 2 - Edge) * pixel, 0), Alignment = BoxContainer.AlignmentMode.Center };
@@ -400,6 +415,15 @@ public partial class UnitListScreen : GameWindow, IHinted
         right.AddChild(Short("Back", Close));
         line.AddChild(right);
         return line;
+
+        void TurnPage(int step)
+        {
+            if (PageNow + step >= 0 && PageNow + step < _pages.Count)
+            {
+                Column = null;
+                Move(step, 0);
+            }
+        }
 
         static Control Short(string text, Action pressed)
         {
@@ -417,11 +441,11 @@ public partial class UnitListScreen : GameWindow, IHinted
         };
     }
 
-    private HBoxContainer Headings(float extra)
+    private HBoxContainer Headings(float extra, float pixel)
     {
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 0);
-        line.AddChild(new Control { CustomMinimumSize = new Vector2(WindowStyle.RowStart + RowLines * PixelGrid.UnitOf(this) + Side, 0) });
+        line.AddChild(new Control { CustomMinimumSize = new Vector2(WindowStyle.RowStart + RowLines * pixel + Side, 0) });
         Add("Name", NameWidth, 0, false, null);
         for (var i = 0; i < _pages[PageNow].Fields.Count; i++)
         {
@@ -431,7 +455,7 @@ public partial class UnitListScreen : GameWindow, IHinted
                 line.AddChild(new Control { CustomMinimumSize = new Vector2(ColumnGap, 0), MouseFilter = MouseFilterEnum.Ignore });
             }
 
-            Add(field.Name, field.Width + (field.IsTight ? 0 : extra), i + 1, field.IsNumber, field.Icon);
+            Add(field.Name, field.WidthAt(pixel, extra), i + 1, field.IsNumber, field.Icon);
         }
 
         return line;
@@ -447,7 +471,7 @@ public partial class UnitListScreen : GameWindow, IHinted
             }
 
             text.MouseFilter = MouseFilterEnum.Ignore;
-            box.AddThemeStyleboxOverride("panel", Padded(box));
+            box.AddThemeStyleboxOverride("panel", Padded());
             box.AddChild(text);
             box.GuiInput += input =>
             {
@@ -462,7 +486,7 @@ public partial class UnitListScreen : GameWindow, IHinted
             _columns.Add(box);
         }
 
-        StyleBox Padded(Control box)
+        StyleBox Padded()
         {
             var band = Theme.GetStylebox("panel", WindowStyle.Stripe) is StyleBoxFlat flat ? flat.BgColor : Colors.Transparent;
             var style = new StyleBoxFlat { BgColor = band };
@@ -500,7 +524,7 @@ public partial class UnitListScreen : GameWindow, IHinted
             }
 
             var cell = field.Show(data);
-            cell.CustomMinimumSize = new Vector2(field.Width + (field.IsTight ? 0 : extra), 0);
+            cell.CustomMinimumSize = new Vector2(field.WidthAt(pixel, extra), 0);
             if (cell is Label label)
             {
                 label.HorizontalAlignment = field.IsNumber ? HorizontalAlignment.Right : HorizontalAlignment.Left;
@@ -541,9 +565,19 @@ public partial class UnitListScreen : GameWindow, IHinted
         }
     }
 
-    /// <summary>The row under a place of the screen, for the mouse.</summary>
-    public int? UnitAt(Vector2 place) =>
-        _rows.FindIndex(row => row.GetGlobalRect().HasPoint(place)) is var i and >= 0 ? _shown.Rows[_first + i].Unit.Id : null;
+    /// <summary>A right click on a row opens its sheet even if the keys marked another row.</summary>
+    public bool OpenSheetAt(Vector2 place)
+    {
+        var index = _rows.FindIndex(row => row.GetGlobalRect().HasPoint(place));
+        if (index < 0)
+        {
+            return false;
+        }
+
+        (Row, Column) = (_first + index, null);
+        OpenSheet();
+        return true;
+    }
 
     private static Label Small(string text) => Text(text, WindowStyle.SmallText);
 
@@ -617,22 +651,14 @@ public partial class IconPicture : PixelOrnament
 
     public static IconPicture OfItem(IconData icons, ItemData item) => new("items-in-sheet", icons.Items[item.Id]);
 
-    public static IconPicture OfSkill(IconData icons, Skill skill) => new("skills", icons.Skills.Single(each => each.Skill == skill).Icon);
+    public static IconPicture OfSkill(IconData icons, Skill skill) => new("icons-skills", icons.Skills.Single(each => each.Skill == skill).Icon);
 
-    public static IconPicture OfType(WeaponType type) => new("weapon-types", (int)type);
+    public static IconPicture OfType(WeaponType type) => new("icons-weapon-types", (int)type);
 
     protected override IEnumerable<ImageTexture> Load(ScreenPictures pictures)
     {
         var region = new Rect2I(_icon % IconData.Columns * IconData.Size, _icon / IconData.Columns * IconData.Size, IconData.Size, IconData.Size);
-        if (_sheet == "items-in-sheet")
-        {
-            yield return pictures.TextureOf(_sheet, region);
-            yield break;
-        }
-
-        using var image = PictureFile.LoadImage(ProjectSettings.GlobalizePath($"res://../extracted/icons/{_sheet}.png"));
-        using var part = image.GetRegion(region);
-        yield return ImageTexture.CreateFromImage(part);
+        yield return pictures.TextureOf(_sheet, region);
     }
 
     protected override void DrawOn(PixelGrid grid) => grid.Draw(this, Textures[0], new Rect2(0, 0, IconData.Size, IconData.Size));
