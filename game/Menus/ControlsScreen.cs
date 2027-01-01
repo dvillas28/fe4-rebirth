@@ -64,6 +64,11 @@ public partial class ControlsScreen : GameWindow, IHinted
         Short = new(null, "E", "RB"),
     };
 
+    public static readonly ControlRow PreviousUnit = new("Previous unit that can act", "—", "Q or Shift+Tab", "LB", "previous_unit", "cycle_units")
+    {
+        Short = new(null, "Q", "LB"),
+    };
+
     public static readonly ControlRow SwitchDanger = new("Show or hide the danger zone", "Click the wheel", "F", "Back", "danger_zone")
     {
         Short = new("Wheel click", "F", "Back"),
@@ -96,7 +101,8 @@ public partial class ControlsScreen : GameWindow, IHinted
 
     public static readonly ControlRow ChooseInMenu = new("Choose", "Left click", "Enter, Space or Z", "A", "accept")
     {
-        Short = new("Left click", "Enter", "A"),
+        // Anywhere else, a click goes back.
+        Short = new("Click it", "Enter", "A"),
     };
 
     public static readonly ControlRow ChangeOption = new("Change an option", "Click ‹ or ›", "Left and right", "D-pad or left stick", "cursor_left", "cursor_right")
@@ -139,7 +145,7 @@ public partial class ControlsScreen : GameWindow, IHinted
                 new("Open your castle", "Click its walls", "Choose its walls", "Choose its walls"),
                 SeeUnit,
                 NextUnit,
-                new("Previous unit that can act", "—", "Q or Shift+Tab", "LB", "previous_unit", "cycle_units"),
+                PreviousUnit,
                 new("Move the cursor", "Point", "Arrows", "D-pad or left stick", "cursor_left", "cursor_right", "cursor_up", "cursor_down"),
                 new("Move the cursor faster", "—", "Hold Shift", "Hold X", "cursor_fast"),
                 new("Move the camera", "Drag, or go to the edge", "W, A, S and D", "Right stick", "camera_up", "camera_left", "camera_down", "camera_right", "camera_drag"),

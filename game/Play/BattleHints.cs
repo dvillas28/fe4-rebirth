@@ -26,7 +26,7 @@ public partial class BattleControl
             [
                 Accepting(place is { } tile ? WhatChoosingDoes(tile) : null, Choosing, "See range", "Castle", "Menu"),
                 new(ControlsScreen.OpenMenu, "Menu"),
-                new(ControlsScreen.NextUnit, "Next unit", ReadyStops.NextTo(State, CursorTile, _lastStop, 1) is { } stop && stop.Tile != CursorTile),
+                Jump(),
                 .. Danger(place),
                 Sheet(place),
             ],
@@ -78,6 +78,18 @@ public partial class BattleControl
         : AttacksOn(tile).Count > 0 ? "Attack"
         : HealsOn(tile).Count > 0 ? "Heal"
         : null;
+
+    /// <summary>The next unit, or the one before if only that button takes the cursor somewhere else. See <see cref="JumpToUnit"/>.</summary>
+    private ControlHint Jump()
+    {
+        const string Next = "Next unit";
+        const string Previous = "Previous unit";
+        return !Moves(1) && Moves(-1)
+            ? new(ControlsScreen.PreviousUnit, Previous, true, Next)
+            : new(ControlsScreen.NextUnit, Next, Moves(1), Previous);
+
+        bool Moves(int step) => ReadyStops.NextTo(State, CursorTile, _lastStop, step) is { } stop && stop.Tile != CursorTile;
+    }
 
     /// <summary>What fills the screen, if something does.</summary>
     private IHinted? Screen => (IHinted?)_castle ?? (IHinted?)_town ?? (IHinted?)_sheet ?? (IHinted?)_saves ?? _controls;

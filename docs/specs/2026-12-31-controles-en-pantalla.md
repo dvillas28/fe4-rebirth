@@ -22,12 +22,12 @@ Se descartaron una línea flotando sobre el mapa, que tapa su borde y choca con 
 
 ## En el juego
 
-- **La franja** ocupa 38 de las 720 unidades de alto. El mapa mide eso menos: su última fila se puede ver entera encima de ella, y un clic en la franja es como uno fuera del mapa. Cuando aparece o se va, cambia solo el borde de abajo del mapa. Si con menos alto no cabe el zoom elegido, baja un nivel, y vuelve al irse la franja si el jugador no movió el mapa. Llevar el mouse hasta la franja mueve el mapa, como en el borde de la ventana. Si apunta a una casilla que asoma a medias sobre ella, el mapa sube lo justo para mostrarla entera.
+- **La franja** ocupa 38 de las 720 unidades de alto. El mapa mide eso menos: su última fila se puede ver entera encima de ella, y un clic en la franja es como uno fuera del mapa. Cuando aparece o se va, cambia solo el borde de abajo del mapa. Si con menos alto no cabe el zoom elegido, baja un nivel, y vuelve al irse la franja si el jugador no movió el mapa. Llevar el mouse hasta la franja mueve el mapa, como en el borde de la ventana. Si apunta a una casilla que asoma a medias sobre ella, el mapa sube lo justo para mostrarla entera, con el cursor.
 - **Lo que se puede hacer** depende de la casilla. Con nadie elegido, aceptar puede ser *Choose*, *See range*, *Castle* o *Menu*. Con una unidad elegida, *Go here*, *Attack* o *Heal*. Lo que ahora no se puede hacer no se ve, pero guarda su lugar, para que lo demás no se mueva con el cursor.
 - **Las otras opciones** mandan: *Danger zone*, *Mark* y *Unmark* aparecen solo con *Danger zone* encendida.
 - **El dispositivo** cambia con una tecla, un botón, la rueda, 16 unidades de recorrido del mouse o media palanca. Menos que eso es un temblor. El mouse no muestra lo que solo tiene tecla, como pasar a la siguiente unidad.
 - **Mientras el juego muestra algo**, como el turno enemigo, dice *Speed up*. No está en los avisos que no se pueden apurar, ni mientras se desvanece quien cae o se retira.
-- **Donde dice *Next unit*,** Q y LB van a la anterior, como dice *Controls*. La franja nombra solo la siguiente, como en la muestra.
+- **Donde dice *Next unit*,** Q y LB van a la anterior, como dice *Controls*. La franja nombra solo la siguiente, como en la muestra. Si únicamente la anterior lleva a otra casilla, dice *Previous unit*.
 - **En un evento** la pantalla es toda suya y sus botones ya están a la vista. En una conversación dentro de un combate, la franja se queda en su lugar, vacía, para que el mapa no salte.
 - **Con poco alto,** *Options* se desplaza, y *Controls*, la ficha y los mensajes del guardado juntan sus líneas. En 21:9 con 720 de alto, la ficha no muestra la rueda de la sangre, que repite lo que dice su lista.
 

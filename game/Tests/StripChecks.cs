@@ -83,6 +83,7 @@ public partial class InputCheck
     {
         UseControls(true);
         await OpenGame();
+        Check(_map.Camera.CursorReach == 3);
         foreach (var size in StyleSizes)
         {
             GetWindow().Size = size;
@@ -96,11 +97,15 @@ public partial class InputCheck
                     var place = new Vector2(500, ScreenNow.End.Y - distance);
                     await MoveMouse(new Vector2(500, 300), new Vector2(0, 50));
                     await MoveMouse(place, new Vector2(0, 50));
-                    await Seconds(distance <= 12 ? 4 : 0.5);
+                    await Seconds(4);
                     var tile = _map.Cursor.Tile;
+                    // With its corners, which go out of it. At the end of the map, there is nothing below to bring.
+                    var seen = _map.PlaceOf(tile);
+                    var unit = seen.Size.Y / MapFrame.TileSize;
+                    Check(seen.HasPoint(place), $"With the mouse at {place}, the cursor is on {tile}, at {seen}");
                     Check(
-                        ScreenNow.Grow(0.1f).Encloses(_map.PlaceOf(tile)) && _map.PlaceOf(tile).HasPoint(place),
-                        $"With the mouse at {place}, the cursor is on {tile}, at {_map.PlaceOf(tile)} of {ScreenNow}");
+                        seen.End.Y + (tile.Y == 31 ? 0 : 3 * unit) <= ScreenNow.End.Y + 0.1f,
+                        $"With the mouse at {place}, the cursor of {tile}, at {seen}, goes out of {ScreenNow}");
                     Check(distance > 12 || tile.Y == 31, $"The map stopped at {tile} with the mouse at the edge");
                     var top = Frame.Top;
                     await Seconds(0.3);

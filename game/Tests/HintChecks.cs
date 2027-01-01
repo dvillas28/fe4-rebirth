@@ -117,6 +117,14 @@ public partial class InputCheck
             await keys.Back();
             await keys.Point(HomeGate);
         }, "Enter Castle|M Menu|F Danger zone"),
+        new("the gate after the last of two units, with someone inside", async keys =>
+        {
+            var state = _map.Battle.State;
+            Restart(state.WithUnits(state.AllUnits.Select(unit => unit.Id == 1 ? Home(unit) : unit with { HasActed = unit.Id is not (0 or 2) && unit.Army == 0 })));
+            await keys.Choose(VectorOf(state.Unit(2).Position));
+            await keys.Back();
+            await keys.Point(HomeGate);
+        }, "Enter Castle|M Menu|Q Previous unit|F Danger zone"),
         new("nobody left to act", async keys =>
         {
             Restart(_map.Battle.State.WithUnits(_map.Battle.State.Units.Select(unit => unit with { HasActed = true })));
@@ -343,9 +351,15 @@ public partial class InputCheck
                 continue;
             }
 
-            var before = Seen;
+            var before = (Seen, StripText);
             await Tap(InputMap.ActionGetEvents(action).First(IsOfDevice));
-            Check(Seen == before, $"With {moment}, the button of {action} does something, and it is not named");
+            // At the gate, this jump stays there, but it counts for the next one.
+            if (action is "next_unit" or "previous_unit" && _map.Battle.Step == BattleStep.Free && _map.Cursor.Tile == HomeGate)
+            {
+                before.StripText = StripText;
+            }
+
+            Check((Seen, StripText) == before, $"With {moment}, the button of {action} does something, and it is not named");
             await again();
         }
 
@@ -424,11 +438,13 @@ public partial class InputCheck
 
         yield return () => hint.ButtonOf(device) switch
         {
-            "Left click" when _map.Battle.Step == BattleStep.Menu => mouse.Click(
+            "Click it" when _map.Battle.Step == BattleStep.Menu => mouse.Click(
                 LabelsIn(OpenedMenu).First(label => label.Text == OpenedMenu.SelectedText).GetGlobalRect().GetCenter(), MouseButton.Left),
-            "Left click" when _map.Battle.Step == BattleStep.Castle => mouse.Click(
+            "Click it" when _map.Battle.Step == BattleStep.Castle => mouse.Click(
                 Castle.IsChoosingCommand ? Castle.CommandArea.GetCenter() : Castle.SeatPlaces[Castle.Seat].GetCenter(), MouseButton.Left),
-            "Left click" when _map.Battle.Step == BattleStep.Saves => mouse.ChooseSlot(Saves.Selected + 1),
+            "Click it" when _map.Battle.Step == BattleStep.Saves => mouse.ChooseSlot(Saves.Selected + 1),
+            // There is nothing to buy or to repair.
+            "Click it" when !hint.IsAvailable => Frames(1),
             "Left click" => mouse.Click(pointed, MouseButton.Left),
             "Right click" => mouse.Click(pointed, MouseButton.Right),
             "Wheel click" => mouse.Click(_map.Battle.Step == BattleStep.Menu ? new Vector2(4, 4) : pointed, MouseButton.Middle),

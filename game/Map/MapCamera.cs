@@ -48,6 +48,9 @@ public partial class MapCamera : Node
     /// <summary>How much of the bottom of the screen the map leaves to something else, in the screen's pixels.</summary>
     public Func<int> Taken { get; set; } = () => 0;
 
+    /// <summary>How far the corners of the cursor go out of its tile, in pixels of the map.</summary>
+    public int CursorReach { get; set; }
+
     /// <summary>How many screen pixels Godot draws for each unit of the window. The axes may differ slightly.</summary>
     private Vector2 WindowScale => GetViewport().GetFinalTransform().Scale;
 
@@ -145,8 +148,8 @@ public partial class MapCamera : Node
     }
 
     /// <summary>
-    /// How much of the tile that the mouse points at is behind what is at the bottom of the screen, in pixels of the map. Bringing
-    /// the map that far leaves the same tile under the mouse, and all of it is seen.
+    /// How much of the tile that the mouse points at, with the cursor around it, is behind what is at the bottom of the screen, in
+    /// pixels of the map. It is never more than what brings the edge of the tile to the mouse.
     /// </summary>
     private float BehindTaken()
     {
@@ -155,7 +158,7 @@ public partial class MapCamera : Node
             return 0;
         }
 
-        return Math.Max(0, (float)((tile.Y + 1) * MapFrame.TileSize - (Frame.Top + Frame.Height)));
+        return Math.Max(0, (float)((tile.Y + 1) * MapFrame.TileSize + CursorReach - (Frame.Top + Frame.Height)));
     }
 
     private bool IsMouseFree => Mouse is not null && _isMouseInside && !_isPressed && GetWindow().HasFocus();
