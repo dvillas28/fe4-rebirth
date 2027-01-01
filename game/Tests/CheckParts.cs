@@ -33,9 +33,11 @@ public partial class InputCheck
         ("strip-forecast", CheckStripWithForecastPart),
         ("strip-forecast-below", CheckStripWithForecastBelowPart),
         ("strip-castle", CheckStripWithCastlePart),
-        ("strip-screens", CheckStripWithScreensPart),
+        ("strip-sheet", CheckStripWithSheetPart),
+        ("strip-saves", CheckStripWithSavesPart),
         ("strip-letters", CheckStripWithLettersPart),
-        ("strip-letters-screens", CheckStripWithLettersInScreensPart),
+        ("strip-letters-hp", CheckStripWithLettersInHpPart),
+        ("strip-letters-saves", CheckStripWithLettersInSavesPart),
         ("strip-letters-sheet", CheckStripWithLettersInSheetPart),
         ("strip-letters-forecast", CheckStripWithLettersInForecastPart),
         ("strip-letters-forecast-below", CheckStripWithLettersInForecastBelowPart),
@@ -277,13 +279,17 @@ public partial class InputCheck
 
     private Task CheckStripWithCastlePart() => WithControls(CheckCastleFits, CheckTownFits, CheckTownInAnotherSize);
 
-    private Task CheckStripWithScreensPart() => WithControls(CheckSheetFits, CheckItemValuesInPlace, CheckSavesFit);
+    private Task CheckStripWithSheetPart() => WithControls(CheckSheetFits, CheckItemValuesInPlace);
+
+    private Task CheckStripWithSavesPart() => WithControls(CheckSavesFit);
 
     /// <summary>The same with the letters of the original.</summary>
     private Task CheckStripWithLettersPart() => WithOriginalLetters(
         () => WithControls(CheckStyledWindows, CheckControlsOverMap));
 
-    private Task CheckStripWithLettersInScreensPart() => WithOriginalLetters(() => WithControls(CheckHpWindowsInPlace, CheckSavesFit));
+    private Task CheckStripWithLettersInHpPart() => WithOriginalLetters(() => WithControls(CheckHpWindowsInPlace));
+
+    private Task CheckStripWithLettersInSavesPart() => WithOriginalLetters(() => WithControls(CheckSavesFit));
 
     private Task CheckStripWithLettersInSheetPart() => WithOriginalLetters(() => WithControls(CheckSheetFits, CheckItemValuesInPlace));
 

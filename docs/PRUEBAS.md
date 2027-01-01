@@ -10,7 +10,7 @@ Una sección por prueba, con la más reciente arriba. Las capturas no se suben a
 
 1. Con una escena temporal que envía teclas, capturar tres lugares y dos aspectos de la franja, y mostrárselos al autor.
 2. Con lo elegido, capturar el mapa sobre un enemigo, una unidad elegida, el pronóstico, *Options*, *Controls*, el guardado, la ficha con todo lo que puede tener una unidad, el castillo lleno y la ciudad. En 1280 × 720, 1680 × 720, 844 × 390 y 640 × 360, con la letra moderna y la original, blanca y negra.
-3. Sin ventana, `tools/check_game.py strip hints-mouse hints-keyboard hints-gamepad strip-windows strip-fights strip-forecast strip-forecast-below strip-castle strip-screens strip-letters strip-letters-screens strip-letters-sheet strip-letters-forecast strip-letters-forecast-below strip-letters-castle`.
+3. Sin ventana, `tools/check_game.py strip hints-mouse hints-keyboard hints-gamepad strip-windows strip-fights strip-forecast strip-forecast-below strip-castle strip-sheet strip-saves strip-letters strip-letters-hp strip-letters-saves strip-letters-sheet strip-letters-forecast strip-letters-forecast-below strip-letters-castle`.
 
 **Esperado:** el autor elige. Cada botón nombrado hace algo en ese momento, todo se lee y nada queda debajo de la franja.
 
