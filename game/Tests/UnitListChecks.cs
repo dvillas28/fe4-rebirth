@@ -49,6 +49,14 @@ public partial class InputCheck
         else
         {
             var buttons = (Buttons)device;
+            await Press(Key.M, JoyButton.Start);
+            Check(Roster.Row == 3);
+            await Press(Key.F, JoyButton.Back);
+            Check(Roster.Row == 0);
+            await Press(Key.E, JoyButton.RightShoulder);
+            Check(Roster.Row == 3);
+            await Press(Key.Q, JoyButton.LeftShoulder);
+            Check(Roster.Row == 0);
             await buttons.ChangeWeapon(true);
             await buttons.ChangeTarget(false, default);
             for (var i = 0; i < 9; i++)
@@ -56,7 +64,9 @@ public partial class InputCheck
                 await buttons.ChangeWeapon(true);
             }
 
-            Check(Roster.Column == 9);
+            await Press(Key.M, JoyButton.Start);
+            await Press(Key.E, JoyButton.RightShoulder);
+            Check(Roster.Column == 9 && Roster.Row == 0 && Roster.PageNow == 1);
             await buttons.Accept();
             Check(InList("Sigurd").Y < InList("Noish").Y);
             await SheetButton();
@@ -92,7 +102,9 @@ public partial class InputCheck
         await ChooseFirst();
         Check(battle.Step == BattleStep.Castle && Castle.Seat == 5 && _map.Cursor.Tile == HomeGate);
 
-        Task SheetButton() => Tap(device is Keyboard ? PhysicalKey(Key.R) : new InputEventJoypadButton { ButtonIndex = JoyButton.Y });
+        Task Press(Key key, JoyButton button) => Tap(device is Keyboard ? PhysicalKey(key) : new InputEventJoypadButton { ButtonIndex = button });
+
+        Task SheetButton() => Press(Key.R, JoyButton.Y);
 
         Task ChooseFirst() => device is Mouse mouse
             ? mouse.Click(InList("Noish"), MouseButton.Left)
@@ -120,6 +132,24 @@ public partial class InputCheck
         await MoveMouse(point, Vector2.One);
         Check(Roster.Column is null && Roster.Row == 2);
         Check(Roster.FindChildren("*", "", true, false).OfType<PixelPanel>().Count(panel => panel.ThemeTypeVariation == WindowStyle.MarkedRow) == 1);
+        var visible = Roster.FindChildren("*", "", true, false).OfType<UnitFigure>().Count();
+        Check(visible * 2 < 24 && visible * 3 > 24);
+        await Tap(PhysicalKey(Key.E));
+        Check(Roster.Row == visible + 2 && InList($"Guest {visible - 2}").Y == point.Y);
+        await Tap(new InputEventJoypadButton { ButtonIndex = JoyButton.RightShoulder });
+        Check(Roster.Row == 24 - visible + 2 && InList($"Guest {22 - visible}").Y == point.Y);
+        await Tap(PhysicalKey(Key.E));
+        Check(Roster.Row == 23);
+        await Tap(PhysicalKey(Key.Q));
+        Check(Roster.Row == 23 - visible);
+        await Tap(new InputEventJoypadButton { ButtonIndex = JoyButton.LeftShoulder });
+        Check(Roster.Row == visible - 1 && TextIn(Roster).Contains("Sigurd"));
+        await Tap(PhysicalKey(Key.Q));
+        Check(Roster.Row == 0 && Roster.Column is null);
+        await Tap(PhysicalKey(Key.M));
+        Check(Roster.Row == 23 && TextIn(Roster).Contains("Guest 19"));
+        await Tap(PhysicalKey(Key.F));
+        Check(Roster.Row == 0 && TextIn(Roster).Contains("Sigurd"));
         for (var i = 0; i < 25; i++)
         {
             await mouse.Click(point, MouseButton.WheelDown);
@@ -144,7 +174,7 @@ public partial class InputCheck
         await OpenGame();
         var state = _map.Battle.State;
         var keyboard = new Keyboard(this);
-        var guest = state.Unit(1) with { TalkTargetId = state.Unit(0).Character.Id };
+        var guest = state.Unit(1) with { TalkTargetId = state.Unit(0).Character.Id, HasActed = true };
         var others = Enumerable.Range(0, 14).Select(i => guest with { Id = 1000 + i, Position = new Tile(i, 0) });
         foreach (var japanese in new[] { false, true })
         {
@@ -152,9 +182,11 @@ public partial class InputCheck
             {
                 Screens.Style!.UseLetters(color);
                 var start = state.WithUnits([.. state.With(guest).Units, .. others]);
+                start = start.With(start.Unit(2) with { Status = UnitStatus.Sleep });
                 Restart(japanese ? InJapanese(start) : start);
                 await Tap(PhysicalKey(Key.M));
                 await keyboard.ChooseOption("Units");
+                await Tap(PhysicalKey(Key.Down));
                 foreach (var size in StyleSizes.Append(new(640, 360)))
                 {
                     GetWindow().Size = size;
@@ -163,6 +195,13 @@ public partial class InputCheck
                         Roster.Move(page - Roster.PageNow, 0);
                         await Frames(5);
                         var where = $"page {page} in {size}, {_font}, {color}, Japanese {japanese}, controls {_hasControls}";
+                        foreach (var id in new[] { 0, 1, 2 })
+                        {
+                            var name = Names.Of(_map.Battle.State.Unit(id));
+                            var label = LabelsIn(Roster).First(item => item.Text == name);
+                            Check(label.Modulate.A == (id == 0 ? 1 : WindowStyle.DimmedRow), $"Wrong brightness for {name}: {where}");
+                        }
+
                         if (page == 1)
                         {
                             var target = Names.Of(_map.Battle.State.Unit(0));

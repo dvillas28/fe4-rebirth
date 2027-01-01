@@ -90,6 +90,9 @@ public partial class UnitListScreen : GameWindow, IHinted
             new(ControlsScreen.SeeUnit, "See unit"),
             new(ControlsScreen.GoBack, "Back") { IsNotForMouse = true },
             new(ControlsScreen.ChangeOptionBy(PageNow == 0 ? -1 : PageNow == _pages.Count - 1 ? 1 : 0), "Page"),
+            new(ControlsScreen.FirstRow, "First", Row > 0),
+            new(ControlsScreen.LastRow, "Last", Row < _shown.Rows.Length - 1),
+            new(Row == 0 ? ControlsScreen.NextUnit : Row == _shown.Rows.Length - 1 ? ControlsScreen.PreviousUnit : ControlsScreen.JumpRows, "Rows", _shown.Rows.Length > 1),
         ]
         :
         [
@@ -301,6 +304,30 @@ public partial class UnitListScreen : GameWindow, IHinted
         }
 
         Refresh();
+    }
+
+    /// <summary>Keep the selection on the same line when scrolling by a screen. At the limit, go to the first or last unit.</summary>
+    public void Jump(int direction, bool toEnd = false)
+    {
+        if (Column is not null)
+        {
+            return;
+        }
+
+        var visible = VisibleRows;
+        var first = Math.Clamp(_first + direction * visible, 0, Math.Max(0, _shown.Rows.Length - visible));
+        var row = toEnd || first == _first ? (direction < 0 ? 0 : _shown.Rows.Length - 1) : Row + first - _first;
+        if (row != Row)
+        {
+            this.Sound("menu-cursor");
+            Row = row;
+            if (!toEnd)
+            {
+                _first = first;
+            }
+
+            Refresh();
+        }
     }
 
     private void SortBy(int column, bool isReversed)
@@ -516,6 +543,11 @@ public partial class UnitListScreen : GameWindow, IHinted
         line.AddChild(place);
         line.AddChild(new Control { CustomMinimumSize = new Vector2(Side, 0), MouseFilter = MouseFilterEnum.Ignore });
         var name = Small(Names.Of(data.Unit));
+        if (picture.IsGray)
+        {
+            name.Modulate = new Color(1, 1, 1, WindowStyle.DimmedRow);
+        }
+
         name.CustomMinimumSize = new Vector2(NameWidth, 0);
         line.AddChild(name);
         foreach (var field in _pages[PageNow].Fields)

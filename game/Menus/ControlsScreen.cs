@@ -119,6 +119,21 @@ public partial class ControlsScreen : GameWindow, IHinted
         _ => ChangeOption,
     };
 
+    public static readonly ControlRow FirstRow = new("First row", "—", "F", "Back", "danger_zone")
+    {
+        Short = new(null, "F", "Back"),
+    };
+
+    public static readonly ControlRow LastRow = new("Last row", "—", "M", "Start", "open_menu")
+    {
+        Short = OpenMenu.Short,
+    };
+
+    public static readonly ControlRow JumpRows = new("Move one screen up or down", "—", "Q and E", "LB and RB", "previous_unit", "next_unit")
+    {
+        Short = new(null, "Q, E", "LB, RB"),
+    };
+
     public static readonly ControlRow ChangeTab = new("Change the tab or the unit", "Click the tab, < or >", "Q and E", "LB and RB", "previous_unit", "next_unit")
     {
         Short = new(null, "Q, E", "LB, RB"),
@@ -189,12 +204,15 @@ public partial class ControlsScreen : GameWindow, IHinted
                 new("Go to the unit or castle", "Click the row", "Enter, Space or Z", "A", "accept"),
                 SeeUnit,
                 new("Change the page", "Click < or >", "Left and right", "D-pad or left stick", "cursor_left", "cursor_right"),
+                FirstRow,
+                LastRow,
+                JumpRows,
                 new("Sort by a column", "Click its heading", "Enter, Space or Z", "A", "accept"),
                 new("Sort backwards", "Click it again", "R", "Y", "unit_sheet"),
                 GoBack,
             ],
-            ("Rows", "Open Units in the map menu. Use up and down or the wheel to move through the list. Going back from a unit's sheet returns to the same row."),
-            ("Sorting", "Move up from the first row to the headings. Choose a column with left and right. Go down or back to return to the rows. Sorting by name puts units in the order they joined.")),
+            ("Rows", "Use up and down or the wheel. Closing a unit's sheet returns to the same row."),
+            ("Sorting", "Go up from the first row to choose a column. Sort by name for the order units joined.")),
     ];
 
     private const int RowHeight = 36;

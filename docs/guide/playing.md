@@ -50,7 +50,9 @@ Healing with a staff works in the same two ways.
 
 To fight back with another weapon in the enemy's turn, choose *Equip* in the menu of the unit. It appears when the unit can use two or more weapons, and it does not end its action. As in the original, the weapon stays even if you undo the move.
 
-*Units*, first in the map menu, lists your units, including those in your castle and those that have acted. Use left and right or click the arrows to change pages. Move through the rows with up and down or the wheel. Accept or click a row to go to that unit or its castle. R, Y on a controller or a right click on a row opens its sheet. Closing the sheet takes you back to that row.
+*Units*, first in the map menu, lists your units, including those in your castle and those that have acted. Use left and right or click the arrows to change pages. A dim name and gray figure mean the unit has acted or is asleep.
+
+Move through the rows with up and down or the wheel. Q and E (LB and RB on a controller) move one screen up or down. When the first or last row is already in view, the same buttons take you there. F (Back) jumps straight to the first row and M (Start) to the last. Accept or click a row to go to that unit or its castle. R, Y on a controller or a right click on a row opens its sheet. Closing the sheet takes you back to that row.
 
 To sort, move up from the first row, choose a heading with left and right and accept. R or Y sorts the other way. Down or back returns to the rows. With the mouse, click a heading and click again to reverse the order. *Name* restores the order in which units joined. The game remembers the page and order until you start or load a game. A plus sign marks units with at least 90 experience. *Can talk to* shows the same person as the sheet. Chapter events may allow other conversations. *Arena* stays at 1 while the arena is unavailable.
 

@@ -250,6 +250,8 @@ public partial class BattleControl : Node
             : @event.IsActionPressed("unit_sheet") ? OpenOrCloseSheet
             : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
+            : Step == BattleStep.Units && @event.IsActionPressed("open_menu") ? () => _list!.Jump(1, toEnd: true)
+            : Step == BattleStep.Units && @event.IsActionPressed("danger_zone") ? () => _list!.Jump(-1, toEnd: true)
             : @event.IsActionPressed("open_menu") ? OpenMapMenuOrSkip
             // The same button skips an event, but then there is no zone.
             : HasDanger && @event.IsActionPressed("danger_zone") ? () => PressDanger(_map.Cursor.Tile)
@@ -341,6 +343,10 @@ public partial class BattleControl : Node
             {
                 _sheet!.Jump(jump);
             }
+        }
+        else if (Step == BattleStep.Units && jump != 0)
+        {
+            _list!.Jump(jump);
         }
         else if (Step == BattleStep.Units && (x != 0 || y != 0))
         {
