@@ -118,7 +118,7 @@ public sealed record UnitList(ImmutableArray<UnitListRow> Rows, UnitListSort Sor
     /// Where a weapon is in the original's order of items. It is that of their numbers, but the broken holy weapons, which have the last
     /// ones, go before the other broken ones of their type.
     /// </summary>
-    internal static double PlaceOf(ItemData weapon, IReadOnlyList<ItemData> items)
+    public static double PlaceOf(ItemData weapon, IReadOnlyList<ItemData> items)
     {
         if (weapon is not { Durability: 0, Rank: WeaponRank.Holy })
         {
