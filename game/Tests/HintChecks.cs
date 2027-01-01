@@ -352,16 +352,21 @@ public partial class InputCheck
             }
 
             var before = (Seen, StripText);
+            var others = WithoutJump(StripText);
             await Tap(InputMap.ActionGetEvents(action).First(IsOfDevice));
             // Known exception, DAN-204: at the gate, this jump may stay there, and it counts only for the next one.
             if (action is "next_unit" or "previous_unit" && _map.Battle.Step == BattleStep.Free && _map.Cursor.Tile == HomeGate)
             {
+                Check(WithoutJump(StripText) == others, $"With {moment}, the button of {action} changes the strip from {before.StripText} to {StripText}");
                 before.StripText = StripText;
             }
 
             Check((Seen, StripText) == before, $"With {moment}, the button of {action} does something, and it is not named");
             await again();
         }
+
+        static string WithoutJump(string text) =>
+            string.Join("|", text.Split('|').Where(hint => !hint.EndsWith(" Next unit") && !hint.EndsWith(" Previous unit")));
 
         string ButtonOf(string action) => InputMap.ActionGetEvents(action).First(IsOfDevice) switch
         {
