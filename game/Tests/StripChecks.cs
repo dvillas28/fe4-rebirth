@@ -248,17 +248,32 @@ public partial class InputCheck
         Check(ScreenNow.Encloses(OpenedMenu.GetGlobalRect()));
         await Tap(PhysicalKey(Key.Down));
         Check(_map.Strip.Visible && OpenedMenu.GetGlobalRect() == menu);
-        // One that was opened without them also has room when they come back.
+        // Both a menu and a full screen opened without the strip must fit when it comes back.
         await Tap(PhysicalKey(Key.Escape));
-        await new Keyboard(this).OpenMapMenu();
-        await Touch();
-        OpenedMenu.Choose();
-        await Frames(3);
-        Check(!_map.Strip.Visible && MenuText.StartsWith("Forecast"), MenuText);
-        await Tap(PhysicalKey(Key.Down));
-        Check(_map.Strip.Visible && ScreenNow.Encloses(OpenedMenu.GetGlobalRect()), $"The options are at {OpenedMenu.GetGlobalRect()} of {ScreenNow}");
-        await Tap(PhysicalKey(Key.Escape));
-        await Tap(PhysicalKey(Key.Escape));
+        foreach (var option in new[] { "Options", "Units" })
+        {
+            await new Keyboard(this).OpenMapMenu();
+            OpenedMenu.Select(Array.IndexOf(MenuText.Split('|'), option));
+            await Touch();
+            OpenedMenu.Choose();
+            await Frames(3);
+            Check(!_map.Strip.Visible);
+            if (option == "Options")
+            {
+                Check(MenuText.StartsWith("Forecast"), MenuText);
+                await Tap(PhysicalKey(Key.Down));
+                Check(_map.Strip.Visible && ScreenNow.Encloses(OpenedMenu.GetGlobalRect()), $"The options are at {OpenedMenu.GetGlobalRect()} of {ScreenNow}");
+                await Tap(PhysicalKey(Key.Escape));
+            }
+            else
+            {
+                Check(Roster.GetGlobalRect() == ScreenNow);
+                await Tap(PhysicalKey(Key.Down));
+                Check(_map.Strip.Visible && Roster.Row == 1 && Roster.GetGlobalRect() == ScreenNow);
+            }
+
+            await Tap(PhysicalKey(Key.Escape));
+        }
 
         async Task Touch()
         {

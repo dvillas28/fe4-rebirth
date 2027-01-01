@@ -2,6 +2,31 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2027-01-01 · Lista de unidades (DAN-168)
+
+**Caso**
+
+Consultar las unidades en el tercer turno del prólogo, compararlas entre sí y volver de la ficha sin perder la fila.
+
+**Pasos**
+
+1. Con los datos de usuario aislados, enviar teclas al juego desde una escena temporal. Abrir el menú en el primer turno, terminar dos turnos y elegir *Units* con la franja encendida.
+2. Recorrer las tres páginas en 1280 × 720, bajar a Noish, abrir la ficha con R y volver. Revisar las capturas locales junto a las muestras de Mesen.
+3. Reducir a 844 × 390, cambiar a letra negra original y nombres japoneses, ordenar por oro ascendente en 1680 × 720, mover el mouse de las cabeceras a Noish y revisar la última página en 640 × 360.
+4. En una partida de prueba con 24 filas, marcar a Noish como usado y a Alec como dormido. Desde Alec, pulsar E dos veces, Q, M y F con la franja visible. En 640 × 360, desde Noish, enviar RB, LB, Start y Back.
+
+**Esperado**
+
+*Units* aparece primero. Las nueve unidades del turno tienen las columnas del original en tres páginas. La ficha vuelve a Noish. La franja deja espacio para las filas y los iconos. Solo Noish y Alec tienen el nombre atenuado en la partida de prueba. Los saltos por pantalla conservan la altura del cursor hasta el extremo.
+
+**Obtenido**
+
+Se ven las tres páginas, el regreso a Noish y el orden de menor a mayor oro. En 640 × 360 se ven los diez tipos de arma y los iconos de habilidades. Se corrigió el ancho que ocupaban los iconos al redondear su escala. La muestra japonesa cambia los nombres de las unidades, clases y objetos en una partida con ambos idiomas. Al repetir tras la revisión, el nombre del interlocutor también sale en japonés en las cuatro filas con conversación. Al mover el mouse desde la cabecera queda una sola mano, en Noish.
+
+En la lista de prueba se atenúan los nombres de Noish y Alec junto a las figuras grises. En 1280 × 720 el teclado llevó de la fila 3 a la 13, 17, 7, 24 y 1. En 640 × 360 el control llevó de la 2 a la 8, 2, 24 y 1. Caben los nuevos botones con ambas letras.
+
+La entrada fue simulada. No se usaron un control físico ni una pantalla táctil.
+
 ## 2026-12-31: los controles a la vista mientras se juega (DAN-174)
 
 **Caso:** con *On-screen controls* encendida, una franja abajo dice qué hace cada botón en ese momento y no tapa nada. Apagada, nada cambia.

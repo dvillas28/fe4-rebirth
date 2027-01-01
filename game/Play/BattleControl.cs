@@ -36,6 +36,9 @@ public enum BattleStep
     /// <summary>To stop looking at the sheet of a unit.</summary>
     Sheet,
 
+    /// <summary>To choose one of the player's units from the list of all of them.</summary>
+    Units,
+
     /// <summary>To choose where to save.</summary>
     Saves,
 
@@ -86,6 +89,7 @@ public partial class BattleControl : Node
     private CastleScreen? _castle;
     private TownScreen? _town;
     private UnitSheetScreen? _sheet;
+    private UnitListScreen? _list;
     private SaveScreen? _saves;
     private ControlsScreen? _controls;
     private WeaponWindow? _weaponWindow;
@@ -211,6 +215,13 @@ public partial class BattleControl : Node
             return;
         }
 
+        if (Step == BattleStep.Units && @event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } button
+            && _list!.OpenSheetAt(button.Position))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         // With nobody chosen there is nothing to go back from, so the right button shows the sheet of who is under the mouse. The
         // cursor may be somewhere else, if the keys moved it.
         if (Step == BattleStep.Free && @event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } click)
@@ -239,6 +250,8 @@ public partial class BattleControl : Node
             : @event.IsActionPressed("unit_sheet") ? OpenOrCloseSheet
             : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
+            : Step == BattleStep.Units && @event.IsActionPressed("open_menu") ? () => _list!.Jump(1, toEnd: true)
+            : Step == BattleStep.Units && @event.IsActionPressed("danger_zone") ? () => _list!.Jump(-1, toEnd: true)
             : @event.IsActionPressed("open_menu") ? OpenMapMenuOrSkip
             // The same button skips an event, but then there is no zone.
             : HasDanger && @event.IsActionPressed("danger_zone") ? () => PressDanger(_map.Cursor.Tile)
@@ -331,6 +344,14 @@ public partial class BattleControl : Node
                 _sheet!.Jump(jump);
             }
         }
+        else if (Step == BattleStep.Units && jump != 0)
+        {
+            _list!.Jump(jump);
+        }
+        else if (Step == BattleStep.Units && (x != 0 || y != 0))
+        {
+            _list!.Move(x, y);
+        }
         else if (Step == BattleStep.Saves && (x != 0 || y != 0))
         {
             _saves!.Move(x, y);
@@ -381,6 +402,9 @@ public partial class BattleControl : Node
                 break;
             case BattleStep.Town:
                 _town!.Accept();
+                break;
+            case BattleStep.Units:
+                _list!.Accept();
                 break;
             case BattleStep.Saves:
                 _saves!.Accept();
@@ -461,6 +485,7 @@ public partial class BattleControl : Node
             case BattleStep.Menu:
             case BattleStep.Town:
             case BattleStep.Sheet:
+            case BattleStep.Units:
             case BattleStep.Saves:
             case BattleStep.Controls:
             case BattleStep.EndingTurn:
@@ -1172,6 +1197,9 @@ public partial class BattleControl : Node
             case BattleStep.Castle:
                 _castle!.OpenSheet();
                 break;
+            case BattleStep.Units:
+                _list!.OpenSheet();
+                break;
             case BattleStep.Menu:
                 _menu!.OpenSheet();
                 break;
@@ -1401,7 +1429,7 @@ public partial class BattleControl : Node
     {
         this.Sound("menu-open");
         var tile = _map.Cursor.Tile;
-        // In the original's order, which has nothing about the controls or to go back to the title. It also has the units, the
+        // In the original's order, which has nothing about the controls or to go back to the title. It also has the
         // items, the data and the skills, and it does not show saving when it cannot be done.
         Choice[] clear = _marks.IsEmpty ? [] :
         [
@@ -1414,8 +1442,9 @@ public partial class BattleControl : Node
         OpenMenu(
             new ChoiceMenu(
             [
-                new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack))),
-                new Choice("Controls", () => OpenControls(() => OpenMapMenu(goBack, 1))),
+                new Choice("Units", () => OpenUnits(goBack)),
+                new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack, 1))),
+                new Choice("Controls", () => OpenControls(() => OpenMapMenu(goBack, 2))),
                 // Only while there are some, so that otherwise the menu is as always.
                 .. clear,
                 new Choice("Save", () => OpenSaves(goBack), Problem: State.CanSave ? null : "Saving is only possible before anyone acts"),
@@ -1663,13 +1692,13 @@ public partial class BattleControl : Node
 
     private void CloseWindows()
     {
-        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet, _saves, _controls, _endTurnNotice })
+        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet, _list, _saves, _controls, _endTurnNotice })
         {
             Close(window);
         }
 
         (_menu, _menuBehind, _weaponWindow, _forecast) = (null, null, null, null);
-        (_castle, _town, _sheet, _saves, _controls) = (null, null, null, null, null);
+        (_castle, _town, _sheet, _list, _saves, _controls) = (null, null, null, null, null, null);
         (_clickMenu, _endTurnNotice) = (null, null);
         _map.Units.HideGhost();
     }

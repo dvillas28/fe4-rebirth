@@ -92,7 +92,7 @@ public partial class BattleControl
     }
 
     /// <summary>What fills the screen, if something does.</summary>
-    private IHinted? Screen => (IHinted?)_castle ?? (IHinted?)_town ?? (IHinted?)_sheet ?? (IHinted?)_saves ?? _controls;
+    private IHinted? Screen => (IHinted?)_castle ?? (IHinted?)_town ?? (IHinted?)_sheet ?? (IHinted?)_list ?? (IHinted?)_saves ?? _controls;
 
     /// <summary>Empty while there is no zone.</summary>
     /// <param name="tile">Where the player points, or null if that does not matter.</param>
