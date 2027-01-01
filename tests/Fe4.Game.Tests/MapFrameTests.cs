@@ -159,6 +159,49 @@ public class MapFrameTests
     }
 
     [Fact]
+    public void LosingTheBottomKeepsTheRestInPlace()
+    {
+        var frame = Frame(1280, 720);
+        frame.CenterOn(500, 250);
+        var (left, top, zoom) = (frame.Left, frame.Top, frame.Zoom);
+
+        frame.Resize(1280, 682, keepsTop: true);
+
+        Assert.Equal((left, top, zoom), (frame.Left, frame.Top, frame.Zoom));
+        frame.Resize(1280, 720, keepsTop: true);
+        Assert.Equal((left, top, zoom), (frame.Left, frame.Top, frame.Zoom));
+
+        // At the end of the map, what comes back has to be of the map too.
+        frame.Resize(1280, 682, keepsTop: true);
+        frame.Pan(0, 1e6);
+        Assert.Equal(512, frame.Top + frame.Height, 6);
+        frame.Resize(1280, 720, keepsTop: true);
+        Assert.Equal(512, frame.Top + frame.Height, 6);
+    }
+
+    [Fact]
+    public void TheBottomGivesTheZoomBack()
+    {
+        var frame = Frame(1920, 1080);
+        frame.ZoomBy(100, 0, 0);
+        frame.CenterOn(700, 250);
+        var (left, top) = (frame.Left, frame.Top);
+        Assert.Equal(8, frame.Zoom);
+
+        frame.Resize(1920, 1023, keepsTop: true);
+        Assert.Equal(7, frame.Zoom);
+        frame.Resize(1920, 1080, keepsTop: true);
+        Assert.Equal((8, left, top), (frame.Zoom, frame.Left, frame.Top));
+
+        // Not if the player has gone somewhere else meanwhile.
+        frame.Resize(1920, 1023, keepsTop: true);
+        frame.Pan(-50, 0);
+        var moved = frame.Left;
+        frame.Resize(1920, 1080, keepsTop: true);
+        Assert.Equal((7, moved), (frame.Zoom, frame.Left));
+    }
+
+    [Fact]
     public void ResizingKeepsTheCenter()
     {
         var frame = Frame(1280, 720);

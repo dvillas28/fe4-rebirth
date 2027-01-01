@@ -137,6 +137,9 @@ public partial class BattleControl : Node
 
     public BattleState State => _session.State;
 
+    /// <summary>For the tests.</summary>
+    internal GameSettings Settings => _settings;
+
     /// <summary>See <see cref="BattleSession.Save"/>.</summary>
     public SavedGame Save() => _session.Save();
 
@@ -551,12 +554,14 @@ public partial class BattleControl : Node
             this.Sound("confirm");
             StartMoving(unit.Id);
         }
-        else if (unit.Army != State.ActiveArmy && unit.Status != UnitStatus.Sleep)
+        else if (CanLookAt(unit))
         {
             this.Sound("confirm");
             LookAt(unit.Id);
         }
     }
+
+    private bool CanLookAt(BattleUnit unit) => unit.Army != State.ActiveArmy && unit.Status != UnitStatus.Sleep;
 
     /// <summary>Takes the cursor to the next unit that can still act, or to the one before with -1. See <see cref="ReadyStops"/>.</summary>
     private void JumpToUnit(int step)
@@ -1207,6 +1212,9 @@ public partial class BattleControl : Node
         }
     }
 
+    /// <summary>After attacking, a unit that cannot move has to choose something. See <see cref="UndoMove"/>.</summary>
+    private bool CanGoBackFromMenu => _goBack != UndoMove || _choices!.Range.CanMove || !IsInCanto;
+
     /// <summary>Asks with which weapon to attack.</summary>
     private void OpenWeapons(IReadOnlyList<AttackChoice> attacks) => OpenWeapons(
         [.. attacks.Select(attack => attack.Slot).Distinct()],
@@ -1245,7 +1253,7 @@ public partial class BattleControl : Node
         {
             var below = menu.Position + new Vector2(0, menu.Size.Y + 8);
             var height = window.GetCombinedMinimumSize().Y;
-            var fits = below.Y + height + GameWindow.EdgeDistance <= window.GetViewportRect().Size.Y;
+            var fits = below.Y + height + GameWindow.EdgeDistance <= window.Room().Y;
             window.PlaceAt(fits ? below : menu.Position - new Vector2(0, height + 8));
         }
 
@@ -1442,7 +1450,7 @@ public partial class BattleControl : Node
             CloseWindows();
             _menu = menu;
             _map.Interface.AddChild(menu);
-            Place(menu, menu => menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) * new Vector2(0.5f, height)));
+            Place(menu, menu => menu.PlaceAt((menu.Room() - menu.GetCombinedMinimumSize()) * new Vector2(0.5f, height)));
             Enter(BattleStep.Menu, Release);
         }
     }
@@ -1514,8 +1522,18 @@ public partial class BattleControl : Node
         }
     }
 
-    private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
-        OpenMenu(OptionsMenu.Create(_settings, this.Style(), selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
+    private void OpenOptions(Vector2I tile, int selected, Action goBack, int scrolled = 0)
+    {
+        ChoiceMenu options = null!;
+        options = OptionsMenu.Create(
+            _settings,
+            this.Style(),
+            selected,
+            place => OpenOptions(tile, place, goBack, options.Scrolled),
+            _settings.ShowsControls ? OptionsMenu.RowsAboveStrip : OptionsMenu.Rows,
+            scrolled);
+        OpenMenu(options, tile, goBack);
+    }
 
     private void EndTurn() => Run(async () =>
     {

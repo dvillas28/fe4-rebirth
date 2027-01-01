@@ -177,7 +177,8 @@ public partial class InputCheck
             await Frames(4);
             await CheckSheetPlaces($"it changed to {size}");
             var wheel = Sheet.FindChildren("*", "", true, false).OfType<BloodWheel>().Single();
-            Check(wheel.Visible == (size.X is 1680 or 2400), $"The wheel is {(wheel.Visible ? "" : "not ")}seen in {size}");
+            // It says the same as the list, so it is the first to go.
+            Check(wheel.Visible == (size.X == 2400 || (size.X == 1680 && !_hasControls)), $"The wheel is {(wheel.Visible ? "" : "not ")}seen in {size}");
         }
 
         await keyboard.CloseSheet();
@@ -186,7 +187,7 @@ public partial class InputCheck
     private async Task CheckSheetPlaces(string where)
     {
         await Frames(3);
-        var screen = GetViewport().GetVisibleRect();
+        var screen = ScreenNow;
         Check(Sheet.GetGlobalRect() == screen, $"The sheet takes {Sheet.GetGlobalRect()} of {screen}: {where}");
         var edge = 8 * PixelGrid.UnitOf(Sheet);
         var margins = Sheet.GetChildren().OfType<VBoxContainer>().Single().GetChildren().Cast<MarginContainer>().ToArray();

@@ -2,6 +2,7 @@ using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Menus;
 using Fe4.Game.Style;
 using Godot;
 
@@ -12,7 +13,7 @@ namespace Fe4.Game.Play;
 /// The original splits it in two halves and a page for the holy blood. An item or a skill is always marked, and its details are at
 /// the bottom. A wide screen also has the wheel of that page.
 /// </remarks>
-public partial class UnitSheetScreen : GameWindow
+public partial class UnitSheetScreen : GameWindow, IHinted
 {
     private const string EquippedMark = "E";
 
@@ -43,6 +44,10 @@ public partial class UnitSheetScreen : GameWindow
     private const int MostRowHeight = 40;
     private const int ColumnSeparation = 20;
 
+    // In the header, between its lines.
+    private const int MainSeparation = 6;
+    private const int NumberSeparation = 4;
+
     // Of each of the three lines of what it says of what is marked, also in Japanese. All of them are always there, so that nothing moves
     // with what has no description.
     private const int DetailHeight = 34;
@@ -50,6 +55,14 @@ public partial class UnitSheetScreen : GameWindow
 
     // With less for the rows of the items and of the stats, their letters would touch.
     private const int LeastRowsHeight = 264;
+
+    // The same when they go closer together, if there is no other way.
+    private const int CrowdedRowsHeight = 262;
+    private const int CrowdedText = 19;
+    private const int CrowdedBoxHeight = 29;
+
+    // With the controls on the screen there is nothing to spare, and a line in Japanese can take a little more than it should.
+    private const int HigherLetters = 2;
 
     // Those of the inventory.
     private const int ItemRows = 8;
@@ -83,7 +96,10 @@ public partial class UnitSheetScreen : GameWindow
     private readonly MarginContainer _header = new();
     private readonly MarginContainer _body = new();
     private Control _underRelations = null!;
+    private Control _underNumbers = null!;
     private HBoxContainer _names = null!;
+    private VBoxContainer _main = null!;
+    private GridContainer _numbers = null!;
     private ScreenBackdrop? _backdrop;
     private VBoxContainer _items = null!;
     private Control _others = null!;
@@ -92,6 +108,12 @@ public partial class UnitSheetScreen : GameWindow
 
     // Whether the portrait takes so much of a small window that the rest has to go closer together.
     private bool _isTight;
+
+    // Whether the controls are also on the screen.
+    private bool _isLow;
+
+    // Whether not even that is enough, because the controls are on the screen too. Then the rows have smaller letters.
+    private bool _isCrowded;
     private UnitSheet _sheet = null!;
 
     /// <summary>For Godot, which needs to be able to create any node by itself.</summary>
@@ -107,7 +129,7 @@ public partial class UnitSheetScreen : GameWindow
         (_session, _units, _portraits, _close) = (session, units, portraits, close);
         _sheet = session.SheetOf(unitId);
         SetLook(WindowLook.Screen);
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        FillRoom();
         Lines.AddThemeConstantOverride("separation", 0);
         Lines.AddChild(_header);
         Lines.AddChild(_body);
@@ -176,6 +198,14 @@ public partial class UnitSheetScreen : GameWindow
             Select(items);
         }
     }
+
+    public IReadOnlyList<ControlHint> Hints =>
+    [
+        new(ControlsScreen.GoBack, "Back"),
+        .. UnitSheet.NextTo(_session.State, UnitId, 1) is { } next && next != UnitId
+            ? [new ControlHint(ControlsScreen.ChangeTab, "Other unit")]
+            : Array.Empty<ControlHint>(),
+    ];
 
     /// <summary>Shows the next unit of the player, or the one before with -1. Does nothing for those of other armies.</summary>
     public void Jump(int step)
@@ -246,10 +276,12 @@ public partial class UnitSheetScreen : GameWindow
             ornament.Fit();
         }
 
-        _isTight = false;
-        if (FitRows() < LeastRowsHeight)
+        // What a unit has can take more lines than there are left, but that is only known later. So it does not wait for it.
+        (_isLow, _isTight, _isCrowded) = (this.Room().Y < GetViewportRect().Size.Y, false, false);
+        if (_isLow || FitRows() < LeastRowsHeight)
         {
             _isTight = true;
+            _isCrowded = _isLow && FitRows() < CrowdedRowsHeight;
             FitRows();
         }
 
@@ -265,31 +297,49 @@ public partial class UnitSheetScreen : GameWindow
         SetMargins(_header, edge + Padding, end, end);
         // Only the portrait goes that close to the frame.
         _underRelations.CustomMinimumSize = new Vector2(0, edge - end);
+        _underNumbers.CustomMinimumSize = new Vector2(0, edge - end);
+        _underNumbers.Visible = _isLow;
         // The room of the unit next to its class, also when it is not there.
         _names.CustomMinimumSize = new Vector2(0, MapFrame.TileSize * pixel);
-        SetMargins(_body, edge + Padding, Mathf.CeilToInt(HeaderShadow * pixel) + 2, end);
+        SetMargins(_body, edge + Padding, Mathf.CeilToInt(HeaderShadow * pixel) + (_isLow ? 0 : 2), end);
         var frame = _detailsBox.GetThemeStylebox("panel").GetMinimumSize().Y;
         var details = frame + 2 * DetailHeightNow + LastDetailHeight;
         _detailsBox.CustomMinimumSize = new Vector2(0, details);
-        var screen = GetViewportRect().Size;
+        var screen = this.Room();
         var height = screen.Y - _header.GetCombinedMinimumSize().Y - _body.GetThemeConstant("margin_top") - _body.GetThemeConstant("margin_bottom")
-            - details;
+            - details - (_isLow ? HigherLetters : 0);
         // With larger letters, what a unit can have takes more lines.
-        var isClose = LabelText.Original?.IsLarger == true;
+        var isClose = LabelText.Original?.IsLarger == true || _isLow;
         _others.AddThemeConstantOverride("separation", isClose ? 0 : BoxSeparation);
         foreach (var box in _others.FindChildren("*", nameof(HFlowContainer), true, false).SelectMany(flow => flow.GetChildren()).Cast<Control>())
         {
             if (box.CustomMinimumSize.Y < CrestSize)
             {
-                box.CustomMinimumSize = box.CustomMinimumSize with { Y = isClose ? CloseBoxHeight : BoxHeight };
+                box.CustomMinimumSize = box.CustomMinimumSize with { Y = _isCrowded ? CrowdedBoxHeight : isClose ? CloseBoxHeight : BoxHeight };
             }
         }
+
+        // The rows with room for the hand have more above and below their letters.
+        foreach (var flow in _others.FindChildren("*", nameof(HFlowContainer), true, false).Cast<HFlowContainer>())
+        {
+            flow.AddThemeConstantOverride("v_separation", !_isCrowded ? 0 : flow.GetChild(0) is PixelPanel ? -6 : -2);
+        }
+
+        // The rest of the header goes closer together too, or it would be on the frame.
+        _main.AddThemeConstantOverride("separation", _isLow ? 2 : MainSeparation);
+        _numbers.AddThemeConstantOverride("v_separation", _isLow ? 0 : NumberSeparation);
 
         // The rows can go a little over one another, because at their edges there is nothing.
         var rows = _marks.Take(_sheet.Items.Length).ToArray();
         foreach (var row in rows)
         {
             row.CustomMinimumSize = Vector2.Zero;
+        }
+
+        foreach (var label in rows.Concat(_stats).Append(_others).SelectMany(row => row.FindChildren("*", nameof(Label), true, false)).Cast<Label>())
+        {
+            label.AddThemeFontSizeOverride("font_size", _isCrowded ? CrowdedText : WindowStyle.SmallText);
+            label.SetGameText(label.Text);
         }
 
         var least = rows.Select(row => row.GetCombinedMinimumSize().Y).DefaultIfEmpty(0).Max();
@@ -304,6 +354,10 @@ public partial class UnitSheetScreen : GameWindow
         {
             stat.CustomMinimumSize = new Vector2(0, distance);
         }
+
+        // The letters of the original can be higher than that, but only because of the room above and below them.
+        var highest = _stats.Max(stat => stat.GetCombinedMinimumSize().Y);
+        _stats[0].GetParent<VBoxContainer>().AddThemeConstantOverride("separation", _isLow ? Math.Min(0, distance - (int)highest) : 0);
 
         var width = screen.X - 2 * (edge + Padding) - StatWidth - ItemWidth - OtherWidth - 3 * ColumnSeparation;
         _wheel!.Visible = BloodWheel.Side * pixel <= Math.Min(width, height);
@@ -354,8 +408,8 @@ public partial class UnitSheetScreen : GameWindow
         place.AddChild(portrait);
         line.AddChild(place);
 
-        var main = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        main.AddThemeConstantOverride("separation", 6);
+        var main = _main = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        main.AddThemeConstantOverride("separation", MainSeparation);
         _names = new HBoxContainer();
         _names.AddThemeConstantOverride("separation", 16);
         _names.AddChild(ArmyName(Names.Of(unit), unit.Army));
@@ -364,9 +418,9 @@ public partial class UnitSheetScreen : GameWindow
         _names.AddChild(Styled(Names.Of(unit.Class), WindowStyle.LargeText, WindowStyle.Dim));
         main.AddChild(_names);
         var numbers = _sheet.Numbers;
-        var table = new GridContainer { Columns = 4 };
+        var table = _numbers = new GridContainer { Columns = 4 };
         table.AddThemeConstantOverride("h_separation", 30);
-        table.AddThemeConstantOverride("v_separation", 4);
+        table.AddThemeConstantOverride("v_separation", NumberSeparation);
         foreach (var (name, value) in new[]
             {
                 ("Level", $"{unit.Level}"),
@@ -383,6 +437,8 @@ public partial class UnitSheetScreen : GameWindow
         }
 
         main.AddChild(table);
+        _underNumbers = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        main.AddChild(_underNumbers);
         line.AddChild(main);
 
         var side = new VBoxContainer { CustomMinimumSize = new Vector2(330, 0) };
@@ -727,7 +783,7 @@ public partial class UnitSheetScreen : GameWindow
         };
         var width = WidestType + ValueSeparation + star + values.Sum(field => FieldSeparation + WidthOf(field.Item1) + ValueSeparation + WidthOf(field.Item2));
         var margins = 2 * (Mathf.CeilToInt(Edge * PixelGrid.UnitOf(this)) + Padding) + _detailsBox.GetThemeStylebox("panel").GetMinimumSize().X;
-        return width <= GetViewportRect().Size.X - margins;
+        return width <= this.Room().X - margins;
     }
 
     private static VBoxContainer Column(int width)

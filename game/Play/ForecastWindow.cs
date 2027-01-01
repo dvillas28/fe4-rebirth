@@ -1,6 +1,7 @@
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
+using Fe4.Game.Map;
 using Fe4.Game.Style;
 using Godot;
 
@@ -108,7 +109,7 @@ public partial class ForecastWindow : Control
     /// <param name="others">Where it would be with other weapons, so that the windows do not move when changing to one.</param>
     public void PlaceAway(Rect2 target, Rect2 attacker, IReadOnlyList<Rect2> others)
     {
-        var screen = GetViewportRect().Size;
+        var screen = this.Room();
         Column[] columns = target.GetCenter().X < screen.X / 2
             ? [Column.Right, Column.Left, Column.Apart]
             : [Column.Left, Column.Right, Column.Apart];

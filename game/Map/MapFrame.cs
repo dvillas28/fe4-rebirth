@@ -23,6 +23,9 @@ public sealed class MapFrame
     private int _screenWidth;
     private int _screenHeight;
 
+    // What was seen before losing the bottom, and what that left, to give it back if the player has not moved since.
+    private (View Before, View After)? _lost;
+
     /// <summary>Starts at the middle of the map, about as close as the original.</summary>
     public MapFrame(int widthInTiles, int heightInTiles, int screenWidth, int screenHeight)
     {
@@ -60,12 +63,28 @@ public sealed class MapFrame
     public void CenterOn(double x, double y) => MoveTo(x - Width / 2, y - Height / 2);
 
     /// <summary>Keeps the same center after the window changes.</summary>
-    public void Resize(int screenWidth, int screenHeight)
+    /// <param name="keepsTop">Whether it keeps the same top instead, because only the bottom has changed.</param>
+    public void Resize(int screenWidth, int screenHeight, bool keepsTop = false)
     {
+        var before = new View(_left, _top, Zoom);
+        var isLosing = keepsTop && screenHeight < _screenHeight;
         var (x, y) = Center;
+        var top = _top;
         SetScreen(screenWidth, screenHeight);
         Zoom = Math.Clamp(Zoom, MinZoom, MaxZoom);
         CenterOn(x, y);
+        if (keepsTop)
+        {
+            MoveTo(_left, top);
+        }
+
+        if (keepsTop && !isLosing && _lost is { } lost && lost.After == before)
+        {
+            Zoom = lost.Before.Zoom;
+            MoveTo(lost.Before.Left, lost.Before.Top);
+        }
+
+        _lost = isLosing ? (before, new View(_left, _top, Zoom)) : null;
     }
 
     /// <summary>Moves by a distance on the map.</summary>
@@ -137,4 +156,6 @@ public sealed class MapFrame
     /// <summary>Stops at the edges of the map. If the screen shows more than the map, the map goes in the middle.</summary>
     private static double Place(double start, double length, int mapLength) =>
         length > mapLength ? (mapLength - length) / 2 : Math.Clamp(start, 0, mapLength - length);
+
+    private readonly record struct View(double Left, double Top, int Zoom);
 }

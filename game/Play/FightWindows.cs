@@ -121,6 +121,7 @@ public partial class LevelWindow : GameWindow
     {
         SetLook(WindowLook.Level);
         CustomMinimumSize = new Vector2(360, 0);
+        IsInMiddle = true;
         SetAnchorsPreset(LayoutPreset.Center);
         (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
         Lines.AddChild(Text($"{name}  Lv {level}", WindowStyle.TitleText));

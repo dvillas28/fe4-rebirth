@@ -77,6 +77,9 @@ public sealed class WindowStyle
     /// <summary>The same for the button that goes on.</summary>
     public const string MainButton = "MainGameButton";
 
+    /// <summary>The style of a <see cref="PixelPanel"/> with the name of a button of the player. It is lower, and its text has the same style.</summary>
+    public const string KeyCap = "KeyCap";
+
     public const string ButtonText = "ButtonLabel";
     public const string MainButtonText = "MainButtonLabel";
 
@@ -138,6 +141,7 @@ public sealed class WindowStyle
     private const int ButtonPadding = 3;
     private const int NarrowButtonPadding = 2;
     private const int NamePadding = 1;
+    private const int KeyCapSide = 4;
 
     private const int LabelCorner = 4;
     private static readonly Rect2I LabelInFight = new(12, 1, 64, 14);
@@ -238,6 +242,7 @@ public sealed class WindowStyle
             var theme = _themes[(look, null)];
             AddLabel(theme, Button, ButtonText, ButtonColor, new(ButtonSide, ButtonPadding));
             AddLabel(theme, NarrowButton, ButtonText, ButtonColor, new(NarrowButtonSide, NarrowButtonPadding));
+            AddLabel(theme, KeyCap, ButtonText, ButtonColor, new(KeyCapSide, NamePadding));
             AddLabel(theme, MainButton, MainButtonText, MainButtonColor, new(ButtonSide, ButtonPadding));
             for (var army = 0; army < _data.Armies.Length; army++)
             {

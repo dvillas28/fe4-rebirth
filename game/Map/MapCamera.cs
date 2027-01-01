@@ -21,6 +21,10 @@ public partial class MapCamera : Node
     private bool _hasMoved;
     private bool _isMouseInside;
 
+    // The size of the screen when the map was last placed, and what it left of it. See Taken.
+    private Vector2I _screen;
+    private int _taken;
+
     /// <summary>A click or a tap that did not drag the map, on this tile, or on none if it was on a bar.</summary>
     public event Action<Vector2I?>? Clicked;
 
@@ -41,6 +45,9 @@ public partial class MapCamera : Node
     /// <summary>Where zooming aims without a mouse, in pixels of the map.</summary>
     public Vector2 Focus { get; set; }
 
+    /// <summary>How much of the bottom of the screen the map leaves to something else, in the screen's pixels.</summary>
+    public Func<int> Taken { get; set; } = () => 0;
+
     /// <summary>How many screen pixels Godot draws for each unit of the window. The axes may differ slightly.</summary>
     private Vector2 WindowScale => GetViewport().GetFinalTransform().Scale;
 
@@ -48,7 +55,8 @@ public partial class MapCamera : Node
     {
         _map = map;
         var screen = GetWindow().Size;
-        Frame = new MapFrame(width, height, screen.X, screen.Y);
+        (_screen, _taken) = (screen, Taken());
+        Frame = new MapFrame(width, height, screen.X, screen.Y - _taken);
         Apply();
     }
 
@@ -124,11 +132,33 @@ public partial class MapCamera : Node
             direction = EdgeDirection();
         }
 
-        if (direction != Vector2.Zero)
+        var distance = direction * PanSpeed * (float)delta;
+        if (distance.Y == 0)
         {
-            Pan(direction * PanSpeed * (float)delta);
+            distance.Y = Math.Min(BehindTaken(), PanSpeed * (float)delta);
+        }
+
+        if (distance != Vector2.Zero)
+        {
+            Pan(distance);
         }
     }
+
+    /// <summary>
+    /// How much of the tile that the mouse points at is behind what is at the bottom of the screen, in pixels of the map. Bringing
+    /// the map that far leaves the same tile under the mouse, and all of it is seen.
+    /// </summary>
+    private float BehindTaken()
+    {
+        if (_taken == 0 || !IsMouseFree || TileUnder(Mouse!.Value) is not { } tile)
+        {
+            return 0;
+        }
+
+        return Math.Max(0, (float)((tile.Y + 1) * MapFrame.TileSize - (Frame.Top + Frame.Height)));
+    }
+
+    private bool IsMouseFree => Mouse is not null && _isMouseInside && !_isPressed && GetWindow().HasFocus();
 
     /// <summary>The keyboard or a gamepad takes over until the mouse moves again.</summary>
     public void ReleaseMouse() => Mouse = null;
@@ -155,14 +185,22 @@ public partial class MapCamera : Node
 
     /// <summary>The tile under a point of the window, or null on a bar.</summary>
     public Vector2I? TileUnder(Vector2 position) =>
-        Frame.IsOnMap(position.X * WindowScale.X, position.Y * WindowScale.Y) ? TileAt(position) : null;
+        !IsOnTaken(position) && Frame.IsOnMap(position.X * WindowScale.X, position.Y * WindowScale.Y) ? TileAt(position) : null;
 
     /// <summary>The tile under a point of the window, or the nearest one.</summary>
     public Vector2I TileAt(Vector2 position)
     {
-        var (x, y) = Frame.TileAt(position.X * WindowScale.X, position.Y * WindowScale.Y);
+        var height = position.Y * WindowScale.Y;
+        if (IsOnTaken(position))
+        {
+            height = GetWindow().Size.Y - _taken - 1;
+        }
+
+        var (x, y) = Frame.TileAt(position.X * WindowScale.X, height);
         return new Vector2I(x, y);
     }
+
+    private bool IsOnTaken(Vector2 position) => _taken > 0 && position.Y * WindowScale.Y >= GetWindow().Size.Y - _taken;
 
     private void MoveMouse(InputEventMouseMotion motion)
     {
@@ -222,12 +260,15 @@ public partial class MapCamera : Node
 
     private Vector2 EdgeDirection()
     {
-        if (Mouse is not { } mouse || !_isMouseInside || _isPressed || !GetWindow().HasFocus())
+        if (!IsMouseFree)
         {
             return Vector2.Zero;
         }
 
-        var size = GetViewport().GetVisibleRect().Size;
+        var mouse = Mouse!.Value;
+
+        // What is at the bottom of the screen counts as its edge. Otherwise the last row that is seen could stay half behind it.
+        var size = GetViewport().GetVisibleRect().Size - new Vector2(0, _taken / WindowScale.Y);
         return new Vector2(Side(mouse.X, size.X), Side(mouse.Y, size.Y));
 
         static float Side(float position, float length) =>
@@ -242,7 +283,10 @@ public partial class MapCamera : Node
         }
 
         var screen = GetWindow().Size;
-        Frame.Resize(screen.X, screen.Y);
+        var taken = Taken();
+        // In the same screen, what is taken or given back is only at the bottom, so the rest of the map stays where it is.
+        Frame.Resize(screen.X, screen.Y - taken, keepsTop: screen == _screen && taken != _taken);
+        (_screen, _taken) = (screen, taken);
         Apply();
     }
 

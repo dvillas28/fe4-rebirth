@@ -17,7 +17,13 @@ public partial class GameScreens : Node
 
     internal GameAudio Sound { get; } = new();
 
-    public GameScreens() => AddChild(Sound, false, InternalMode.Back);
+    internal LastDevice Device { get; } = new();
+
+    public GameScreens()
+    {
+        AddChild(Sound, false, InternalMode.Back);
+        AddChild(Device, false, InternalMode.Back);
+    }
 
     private string _dataFolder = "";
 

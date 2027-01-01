@@ -84,7 +84,7 @@ public partial class InputCheck
     private async Task CheckCastlePlaces(string where)
     {
         await Frames(4);
-        var screen = GetViewport().GetVisibleRect();
+        var screen = ScreenNow;
         Check(Castle.GetGlobalRect() == screen, $"The castle takes {Castle.GetGlobalRect()} of {screen}: {where}");
         Check(Castle.Aisles.Count == CastleSeatData.Rows);
         // As wide as the carpet at the first rows. It gets a few pixels wider below, only under the edge of the plates.
@@ -189,7 +189,7 @@ public partial class InputCheck
         {
             GetWindow().Size = size;
             await Frames(4);
-            var screen = GetViewport().GetVisibleRect();
+            var screen = ScreenNow;
             CheckTexts(Town, _ => screen, $"a town without services, {size}");
         }
     }
@@ -197,7 +197,7 @@ public partial class InputCheck
     private async Task CheckTownPlaces(string where)
     {
         await Frames(4);
-        var screen = GetViewport().GetVisibleRect();
+        var screen = ScreenNow;
         Check(Town.GetGlobalRect() == screen, $"The town takes {Town.GetGlobalRect()} of {screen}: {where}");
         // Where the frames of the background are, from its pins. Their borders take 6 pixels.
         var unit = PixelGrid.UnitOf(Town);

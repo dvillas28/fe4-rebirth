@@ -153,7 +153,7 @@ public partial class InputCheck
     {
         saves ??= Saves;
         await Frames(3);
-        var screen = GetViewport().GetVisibleRect();
+        var screen = new Rect2(Vector2.Zero, saves!.Room());
         Check(saves.GetGlobalRect() == screen, $"The saved games take {saves.GetGlobalRect()} of {screen}: {where}");
         Check(saves.GetChildren().OfType<ScreenBackdrop>().Single().GetGlobalRect() == screen, $"The drawing is not behind: {where}");
         var pixel = PixelGrid.UnitOf(saves);

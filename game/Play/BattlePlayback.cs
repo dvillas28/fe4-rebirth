@@ -62,6 +62,8 @@ public partial class BattlePlayback : Node
     private bool _isHurried;
     // Hurrying a notice does not cut its sound.
     private bool _isInNotice;
+    // Nothing hurries what is shown. See LetRead and FadeAway.
+    private bool _isSteady;
     // As in the original, the music goes down once for all that a fight leaves.
     private bool _isMusicLowered;
     private BattleForecast? _fight;
@@ -102,6 +104,10 @@ public partial class BattlePlayback : Node
 
     /// <summary>Whether what is shown is a notice that the original hurries, with A, B, X, Y or Start.</summary>
     public bool IsInHurriableNotice { get; private set; }
+
+    /// <summary>Whether hurrying what is shown changes something. A notice of a fight or a unit that goes away cannot be hurried, and
+    /// the other notices only once.</summary>
+    public bool CanHurry => !_isSteady && (!_isInNotice || (IsInHurriableNotice && !_isHurried));
 
     /// <summary>
     /// Tells how the battle is now on the map, each time that it changes there. Null while something else is shown: an event of the
@@ -853,11 +859,13 @@ public partial class BattlePlayback : Node
     private async Task FadeAway(int unitId)
     {
         var node = _map.Units.Of(unitId);
+        _isSteady = true;
         for (var left = FadeTime; left > 0; left -= await NextFrame())
         {
             node.Modulate = new Color(1, 1, 1, (float)(left / FadeTime));
         }
 
+        _isSteady = false;
         _map.Units.Remove(unitId);
     }
 
@@ -867,10 +875,13 @@ public partial class BattlePlayback : Node
     /// </summary>
     public async Task LetRead()
     {
+        _isSteady = true;
         for (var left = EndTime; left > 0;)
         {
             left -= await NextFrame();
         }
+
+        _isSteady = false;
     }
 
     /// <summary>It stays on the screen until the player leaves.</summary>
@@ -1038,7 +1049,7 @@ public partial class BattlePlayback : Node
     {
         _map.Interface.AddChild(window);
         var size = window.GetCombinedMinimumSize();
-        var screen = window.GetViewportRect().Size;
+        var screen = window.Room();
         window.PlaceAt(new Vector2((screen.X - size.X) / 2, screen.Y - size.Y - 60));
     }
 

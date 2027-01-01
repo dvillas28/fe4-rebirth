@@ -17,6 +17,10 @@ public partial class GameWindow : PixelPanel
     protected const int PictureSize = MapFrame.TileSize * PictureScale;
 
     private Func<WindowStyle, Theme>? _look;
+    private bool _fillsRoom;
+
+    // How much of the bottom of the screen it has left free.
+    private float _taken;
 
     protected GameWindow() => AddChild(Lines);
 
@@ -25,12 +29,15 @@ public partial class GameWindow : PixelPanel
     public override void _EnterTree()
     {
         base._EnterTree();
+        FitRoom();
         ApplyLook();
+        GetViewport().SizeChanged += FitRoom;
         GetViewport().SizeChanged += FitPixels;
     }
 
     public override void _ExitTree()
     {
+        GetViewport().SizeChanged -= FitRoom;
         GetViewport().SizeChanged -= FitPixels;
         base._ExitTree();
     }
@@ -69,6 +76,39 @@ public partial class GameWindow : PixelPanel
         FitPixels();
     }
 
+    /// <summary>Makes it as large as what there is of the screen for it. See <see cref="ScreenRoom.Room"/>.</summary>
+    protected void FillRoom()
+    {
+        _fillsRoom = true;
+        SetAnchorsPreset(LayoutPreset.FullRect);
+    }
+
+    /// <summary>Those that go in the middle also go in that of what there is.</summary>
+    private void FitRoom()
+    {
+        var taken = GetViewportRect().Size.Y - this.Room().Y;
+        if (taken == _taken)
+        {
+            return;
+        }
+
+        _taken = taken;
+        if (_fillsRoom)
+        {
+            OffsetBottom = -taken;
+        }
+        else if (IsInMiddle)
+        {
+            PlaceInMiddle();
+        }
+    }
+
+    /// <summary>Puts one that is <see cref="IsInMiddle"/> in its place again, only as high as what it has inside.</summary>
+    protected void PlaceInMiddle() => OffsetTop = OffsetBottom = -_taken / 2;
+
+    /// <summary>Whether it is in the middle of the screen, and grows from there.</summary>
+    protected bool IsInMiddle { get; init; }
+
     private void FitPixels()
     {
         if (GetThemeStylebox("panel") is FrameBox { Height: { } height })
@@ -101,7 +141,7 @@ public partial class GameWindow : PixelPanel
         Size = GetCombinedMinimumSize();
         var top = tile.Position.Y - EdgeDistance;
         Vector2[] sides = [new(tile.End.X + EdgeDistance, top), new(tile.Position.X - EdgeDistance - Size.X, top)];
-        if (tile.GetCenter().X >= GetViewportRect().Size.X / 2)
+        if (tile.GetCenter().X >= this.Room().X / 2)
         {
             sides = [.. sides.Reverse()];
         }
@@ -129,7 +169,7 @@ public partial class GameWindow : PixelPanel
     {
         Size = GetCombinedMinimumSize();
         var edge = new Vector2(EdgeDistance, EdgeDistance);
-        Position = position.Clamp(edge, (GetViewportRect().Size - Size - edge).Max(edge));
+        Position = position.Clamp(edge, (this.Room() - Size - edge).Max(edge));
     }
 
     protected static Label Text(string text, int size)

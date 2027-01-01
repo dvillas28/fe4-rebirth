@@ -24,6 +24,24 @@ public partial class InputCheck
         ("talk-markers", CheckTalkMarkersPart),
         ("terrain", CheckTerrainPart),
         ("terrain-places", CheckTerrainPlacesPart),
+        ("hints-mouse", CheckHintsOfMousePart),
+        ("hints-keyboard", CheckHintsOfKeyboardPart),
+        ("hints-gamepad", CheckHintsOfGamepadPart),
+        ("strip", CheckStripPart),
+        ("strip-windows", CheckStripWithWindowsPart),
+        ("strip-fights", CheckStripWithFightsPart),
+        ("strip-forecast", CheckStripWithForecastPart),
+        ("strip-forecast-below", CheckStripWithForecastBelowPart),
+        ("strip-castle", CheckStripWithCastlePart),
+        ("strip-sheet", CheckStripWithSheetPart),
+        ("strip-saves", CheckStripWithSavesPart),
+        ("strip-letters", CheckStripWithLettersPart),
+        ("strip-letters-hp", CheckStripWithLettersInHpPart),
+        ("strip-letters-saves", CheckStripWithLettersInSavesPart),
+        ("strip-letters-sheet", CheckStripWithLettersInSheetPart),
+        ("strip-letters-forecast", CheckStripWithLettersInForecastPart),
+        ("strip-letters-forecast-below", CheckStripWithLettersInForecastBelowPart),
+        ("strip-letters-castle", CheckStripWithLettersInCastlePart),
         ("events", CheckEventsPart),
         ("conversation-log", CheckConversationLogPart),
         ("fight-notices", CheckFightNoticesPart),
@@ -216,6 +234,66 @@ public partial class InputCheck
 
     /// <summary>That it covers nothing, in every size.</summary>
     private async Task CheckTerrainPlacesPart() => await Run(CheckTerrainInPlace);
+
+    /// <summary>What the game says that each button does, with each device.</summary>
+    private async Task CheckHintsOfMousePart()
+    {
+        await Run(CheckShortNames);
+        await Run(CheckLastDevice);
+        await Run(() => CheckHints(InputDevice.Mouse));
+    }
+
+    private async Task CheckHintsOfKeyboardPart() => await Run(() => CheckHints(InputDevice.Keyboard));
+
+    private async Task CheckHintsOfGamepadPart() => await Run(() => CheckHints(InputDevice.Gamepad));
+
+    /// <summary>The option that shows them, and what it does to the map.</summary>
+    private async Task CheckStripPart()
+    {
+        foreach (var device in Devices)
+        {
+            await Run(() => CheckStripOption(device));
+        }
+
+        await Run(CheckZoomWithStrip);
+        await Run(CheckMouseAboveStrip);
+        await Run(CheckClicksOnStrip);
+        await Run(CheckMapAboveStrip);
+        await Run(CheckStripInEnemyTurn);
+        await Run(CheckHurryingWhoLeaves);
+        await Run(CheckStripGoesAway);
+    }
+
+    /// <summary>With the controls on the screen, everything fits in what they leave.</summary>
+    private Task CheckStripWithWindowsPart() => WithControls(CheckStyledWindows, CheckControlsOverMap, CheckOptionsInAnotherSize);
+
+    private Task CheckStripWithFightsPart() => WithControls(CheckFightWindows, CheckWeaponInPlace, CheckHpWindowsInPlace, CheckLowerWindows, CheckTerrainInPlace);
+
+    private Task CheckStripWithForecastPart() => WithControls(CheckForecastAtTheSide);
+
+    private Task CheckStripWithForecastBelowPart() => WithControls(CheckForecastBelow);
+
+    private Task CheckStripWithLettersInForecastPart() => WithOriginalLetters(() => WithControls(CheckForecastAtTheSide));
+
+    private Task CheckStripWithLettersInForecastBelowPart() => WithOriginalLetters(() => WithControls(CheckForecastBelow));
+
+    private Task CheckStripWithCastlePart() => WithControls(CheckCastleFits, CheckTownFits, CheckTownInAnotherSize);
+
+    private Task CheckStripWithSheetPart() => WithControls(CheckSheetFits, CheckItemValuesInPlace);
+
+    private Task CheckStripWithSavesPart() => WithControls(CheckSavesFit);
+
+    /// <summary>The same with the letters of the original.</summary>
+    private Task CheckStripWithLettersPart() => WithOriginalLetters(
+        () => WithControls(CheckStyledWindows, CheckControlsOverMap));
+
+    private Task CheckStripWithLettersInHpPart() => WithOriginalLetters(() => WithControls(CheckHpWindowsInPlace));
+
+    private Task CheckStripWithLettersInSavesPart() => WithOriginalLetters(() => WithControls(CheckSavesFit));
+
+    private Task CheckStripWithLettersInSheetPart() => WithOriginalLetters(() => WithControls(CheckSheetFits, CheckItemValuesInPlace));
+
+    private Task CheckStripWithLettersInCastlePart() => WithOriginalLetters(() => WithControls(CheckCastleFits, CheckTownFits));
 
     /// <summary>The conversations and the events of the prologue.</summary>
     private async Task CheckEventsPart()

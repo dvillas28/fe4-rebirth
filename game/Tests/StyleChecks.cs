@@ -224,7 +224,7 @@ public partial class InputCheck
     private void CheckStyled(GameWindow window, string where)
     {
         var place = window.GetGlobalRect();
-        Check(GetViewport().GetVisibleRect().Encloses(place), $"The window takes {place} in {where}");
+        Check(ScreenNow.Encloses(place), $"The window takes {place} in {where}");
         var frame = window.GetThemeStylebox("panel");
         Check(frame is FrameBox, $"No look in {where}");
         var inside = place.GrowIndividual(
@@ -350,7 +350,7 @@ public partial class InputCheck
             main.Setup("Expected Japanese 1.0 and optional Project Naga. Check files and write access, then retry.\nIt could not be read.");
             await Frames(3);
             var setup = main.FindChildren("*", "PanelContainer", true, false).OfType<RomSetup>().Single();
-            var screen = GetViewport().GetVisibleRect();
+            var screen = ScreenNow;
             Check((setup.GetGlobalRect().GetCenter() - screen.GetCenter()).Length() <= 1, $"It is at {setup.GetGlobalRect()} in {screen}");
             Check(main.GetChildren().OfType<PixelPanel>().Single().GetGlobalRect() == screen);
             CheckStyled(setup, $"what asks for the ROMs, {size}");

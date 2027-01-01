@@ -180,7 +180,7 @@ public partial class InputCheck : Node
 
     private async Task CheckMouse()
     {
-        var center = GetViewport().GetVisibleRect().Size / 2;
+        var center = ScreenNow.Size / 2;
         await MoveMouse(center, Vector2.One);
         Check(_map.Cursor.Tile == _map.Camera.TileAt(center));
 
@@ -211,7 +211,7 @@ public partial class InputCheck : Node
         if (GetWindow().HasFocus())
         {
             left = Frame.Left;
-            await MoveMouse(new Vector2(GetViewport().GetVisibleRect().Size.X - 2, center.Y), Vector2.One);
+            await MoveMouse(new Vector2(ScreenNow.Size.X - 2, center.Y), Vector2.One);
             await Seconds(0.2);
             Check(Frame.Left > left + 20);
             await MoveMouse(new Vector2(2, center.Y), Vector2.One);
@@ -284,7 +284,7 @@ public partial class InputCheck : Node
         _map.Camera.Follow(gerrard.X * MapFrame.TileSize, gerrard.Y * MapFrame.TileSize);
         await MoveMouse(ScreenPosition(gerrard), Vector2.One);
         Check(PanelText == "Gerrard|Fighter|Lv 20|HP 55/55");
-        var screen = GetViewport().GetVisibleRect().Size;
+        var screen = ScreenNow.Size;
         var panel = _map.Panel.GetGlobalRect();
         Check(panel.End.X > screen.X - 100 && panel.End.X <= screen.X && panel.End.Y <= screen.Y);
 
@@ -596,7 +596,7 @@ public partial class InputCheck : Node
             {
                 await Tap(next);
                 Check(_map.Cursor.Tile == tile && _map.Battle.Step == BattleStep.Free);
-                Check(GetViewport().GetVisibleRect().Encloses(_map.PlaceOf(tile)));
+                Check(ScreenNow.Encloses(_map.PlaceOf(tile)));
             }
 
             foreach (var tile in new[] { arden, alec, noish })
@@ -1085,7 +1085,7 @@ public partial class InputCheck : Node
             GetWindow().Size = size;
             await Frames(3);
             await keyboard.Choose(HomeGate);
-            var screen = GetViewport().GetVisibleRect();
+            var screen = ScreenNow;
             Check(Castle.GetGlobalRect() == screen);
             Check(LabelsIn(Castle).All(label => screen.Encloses(label.GetGlobalRect())));
             await keyboard.Back();
@@ -1642,7 +1642,7 @@ public partial class InputCheck : Node
         // It takes the whole screen, so a click never falls outside. The right button closes it.
         await mouse.OpenSheet(new Vector2I(60, 13));
         await mouse.Click(Sheet.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Left);
-        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.GetGlobalRect() == GetViewport().GetVisibleRect());
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.GetGlobalRect() == ScreenNow);
         await mouse.Click(Sheet.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Right);
         Check(_map.Battle.Step == BattleStep.Free);
 
@@ -1691,7 +1691,7 @@ public partial class InputCheck : Node
             await keyboard.OpenSheet(new Vector2I(60, 13));
             var window = Sheet.GetGlobalRect();
             Check(SheetText.Contains("|Status|Freelancer, 10 turns|") && SheetText.Contains("|Lover|Alec|"));
-            Check(GetViewport().GetVisibleRect().Encloses(window));
+            Check(ScreenNow.Encloses(window));
             Check(LabelsIn(Sheet).All(label => window.Encloses(label.GetGlobalRect())));
             await keyboard.CloseSheet();
         }
@@ -1765,7 +1765,7 @@ public partial class InputCheck : Node
         {
             await Frames(1);
             var window = Sheet.GetGlobalRect();
-            Check(window.Size == size && GetViewport().GetVisibleRect().Encloses(window), $"The sheet takes {window} with \"{Sheet.Details}\"");
+            Check(window.Size == size && ScreenNow.Encloses(window), $"The sheet takes {window} with \"{Sheet.Details}\"");
             Check(LabelsIn(Sheet).All(label => window.Encloses(label.GetGlobalRect())));
         }
     }
@@ -1792,7 +1792,7 @@ public partial class InputCheck : Node
         await mouse.ChooseCommand("Give");
         var menu = _map.Interface.GetChildren().OfType<ChoiceMenu>().Single(menu => menu.Visible);
         Check(LabelsIn(menu).Count(label => label.Text.StartsWith("Guest")) == 23);
-        Check(GetViewport().GetVisibleRect().Encloses(menu.GetGlobalRect()));
+        Check(ScreenNow.Encloses(menu.GetGlobalRect()));
         // The wheel goes to the end, and then the mouse reaches the last one.
         var label = LabelsIn(menu).Last(label => label.Text.StartsWith("Guest"));
         var last = label.Text;
@@ -1865,7 +1865,7 @@ public partial class InputCheck : Node
             Check(Town is { Selected: 19, IsAsking: true });
             var list = Town.FindChildren("*", "ScrollContainer", true, false).Cast<ScrollContainer>().Single();
             Check(list.GetGlobalRect().Encloses(list.GetChild(0).GetChild<Control>(19).GetGlobalRect()));
-            Check(Town.GetGlobalRect() == window && GetViewport().GetVisibleRect().Encloses(window));
+            Check(Town.GetGlobalRect() == window && ScreenNow.Encloses(window));
             Check(LabelsIn(Town).Where(label => !list.IsAncestorOf(label)).All(label => window.Encloses(label.GetGlobalRect())));
             await keyboard.Back();
             await keyboard.Back();
@@ -1878,7 +1878,7 @@ public partial class InputCheck : Node
         await mouse.ChooseCommand("Town");
         await Click(Town.GetGlobalRect().Position + new Vector2(6, 6));
         Check(_map.Battle.Step == BattleStep.Town);
-        Check(Town.GetGlobalRect() == GetViewport().GetVisibleRect());
+        Check(Town.GetGlobalRect() == ScreenNow);
         await mouse.LeaveTown();
         Check(_map.Battle.Step == BattleStep.Castle);
         // The right button leaves from anywhere.
@@ -2076,7 +2076,7 @@ public partial class InputCheck : Node
             + " village-gold heal exp-tick cry-1");
         // Nothing is left on the screen but the last message.
         Check(TextOf<MessageWindow>() == "Chapter complete");
-        Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child == _map.Terrain || child is MessageWindow));
+        Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child == _map.Terrain || child == _map.Strip || child is MessageWindow));
     }
 
     /// <summary>The experience and the stats go up with their sounds, and hurrying them shows how they end.</summary>
@@ -2338,7 +2338,7 @@ public partial class InputCheck : Node
                 Check(MenuText.Contains("The prologue is as far as this version goes")
                     && MenuText.Contains("|github.com/dvillas28/fe4-rebirth/issues|")
                     && MenuText.Contains($"|FE4 Rebirth v{ProjectSettings.GetSetting("application/config/version")}|"));
-                Check(GetViewport().GetVisibleRect().Encloses(OpenedMenu.GetGlobalRect()));
+                Check(ScreenNow.Encloses(OpenedMenu.GetGlobalRect()));
                 var place = OpenedMenu.GetGlobalRect();
                 (result, _) = (Error.Ok, opened.RemoveAll(_ => true));
                 await device.ChooseOption("Send feedback");
@@ -2623,11 +2623,11 @@ public partial class InputCheck : Node
     private void DeleteSettings()
     {
         File.Delete(ProjectSettings.GlobalizePath(SettingsFile));
-        // See WithOriginalLetters.
-        if (_font != TextFont.Modern)
+        // See WithOriginalLetters and WithControls.
+        if (_font != TextFont.Modern || _hasControls)
         {
             var settings = GameSettings.Load();
-            settings.Font = _font;
+            (settings.Font, settings.ShowsControls) = (_font, _hasControls);
             settings.Save();
         }
     }
@@ -3197,6 +3197,7 @@ public partial class InputCheck : Node
         [CallerMemberName] string member = "")
     {
         _checks++;
+        _hasSeenStrip |= IsInstanceValid(_map) && _map.IsInsideTree() && _map.Strip.Visible;
         if (!condition)
         {
             var place = $"{member}, line {line}";
