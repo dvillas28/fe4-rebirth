@@ -2,6 +2,26 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2027-01-01 · Número de versión en el título y al ganar (DAN-206)
+
+**Caso**
+
+Comprobar que el jugador puede leer la versión que debe indicar al informar de un error.
+
+**Pasos**
+
+1. Con un perfil aislado, ejecutar la parte `ending` de `InputCheck` en Godot a 1280 × 720 con entrada simulada hasta ganar el prólogo.
+2. Abrir el juego con el mismo perfil y tamaño de ventana y esperar a que aparezca el título completo.
+3. Revisar las capturas locales del título y del menú de victoria, tomadas con scripts temporales.
+
+**Esperado**
+
+Se lee `v0.3.3` en el título y `FE4 Rebirth v0.3.3` al ganar, sin recortes.
+
+**Obtenido**
+
+El número se ve completo en la esquina inferior derecha del título y debajo del enlace para informar de errores en el menú de victoria. La partida terminó en el turno 60. Pasaron las 45 comprobaciones de `ending`.
+
 ## 2027-01-01 · Lista de unidades (DAN-168)
 
 **Caso**
