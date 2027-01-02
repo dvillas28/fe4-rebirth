@@ -23,6 +23,28 @@ La pantalla permite elegir el IPS o la ROM inglesa en el mismo campo. El error e
 
 Se leyeron completos los rótulos de los dos campos. Tras el error se pudo elegir otro IPS sin perder la selección japonesa. Las dos instalaciones abrieron el título y coincidieron en los 462 archivos, byte a byte. Para ejecutar la extracción desde el editor hubo que indicar en `LD_LIBRARY_PATH` la carpeta de compilación que contiene `libfe4spc.so`. La exportación de Linux incluye la biblioteca. El selector de Android se comprobó con entradas simuladas en Godot.
 
+## 2027-01-02 · Puntero del mouse A1 · Plata (DAN-207)
+
+**Caso**
+
+Comprobar la flecha de la ventana y distinguirla del cursor de casillas y de la mano del menú.
+
+**Pasos**
+
+1. En Linux, abrir Godot con un perfil aislado y las ayudas de controles activadas. Usar una ventana de 1280 × 720 en una pantalla virtual Xwayland. Salir con el mouse de la ventana y volver a entrar.
+2. En el prólogo, hacer clic en una casilla vacía del camino, en la fila `Units` y en el botón `>`. Volver al mapa, apuntar al bosque, pulsar → y mover el mouse.
+3. Cerrar el proceso y abrir el juego en pantalla completa a 1600 × 900. Pasar del título al menú. Comparar la imagen y la punta del cursor de X11 con la referencia de Linear y comprobar el puntero al cerrar.
+
+**Esperado**
+
+Una sola flecha de 36 × 36 píxeles, con la punta en (1, 1). El clic actúa donde apunta. Los indicadores del juego y el cambio de dispositivo siguen funcionando. Fuera del juego vuelve el puntero anterior.
+
+**Obtenido**
+
+Con entradas simuladas por XTest se abrió el menú en la casilla indicada, `Units` abrió la lista y `>` pasó de 1/3 a 2/3. Las ayudas pasaron de mouse a teclado y de vuelta a mouse. El cursor de casillas siguió la selección. Para revisar el contraste se superpuso el cursor leído con XFixes en su posición sobre capturas de la ventana. Se distingue en el camino, el bosque y el menú, sin otra flecha dibujada en la escena.
+
+En ambos tamaños coincidieron los píxeles y la punta de A1. Al salir de la ventana y al terminar el proceso volvió el cursor previo de la pantalla virtual. No se probó en Windows, en Wayland nativo ni con dispositivos físicos.
+
 ## 2027-01-01 · Número de versión en el título y al ganar (DAN-206)
 
 **Caso**

@@ -13,6 +13,13 @@ public partial class Main : Control
 
     public override void _Ready()
     {
+        // A cursor in project.godot loads before the first import has prepared the texture.
+        if (!_onPhone)
+        {
+            using var pointer = GD.Load<Texture2D>("res://Style/MousePointer.png");
+            Input.SetCustomMouseCursor(pointer, hotspot: Vector2.One);
+        }
+
         _data = new DataInstallation(ProjectSettings.GlobalizePath("user://data"));
         if (_onPhone)
         {
