@@ -43,12 +43,12 @@ You need your own ROM: the game takes its graphics, music and data from it, on y
 
 ## What you can do
 
-- **Battle:** move, attack, heal with staves, change weapons, and see the forecast before each fight. Enemies act and reinforcements arrive as in the original.
-- **Explore:** visit villages, talk, and seize and defend castles.
-- **Manage your army:** use the services of the town, give gold, and see the sheet of each unit, with its portrait.
-- **Follow the story:** the history of Jugdral, the narration, conversations and events, in English or Japanese. You can skip them.
-- **See what matters:** the terrain under the cursor and, if you turn them on, where the enemies can attack and who can talk with whom. The turn can also end by itself.
-- **Play your way:** mouse, keyboard or controller, two ways to attack, white or black letters, and four slots for saved games.
+- **Battle** — Move, attack in two ways, heal with staves, change weapons and see the forecast before each fight. Enemies act and reinforcements arrive as in the original.
+- **Explore** — Visit villages, talk, and seize and defend castles.
+- **Manage your army** — Sort the unit list to compare your troops, open a unit's sheet or jump to its location. You can also use the town services and give gold.
+- **Follow the story** — Watch the history of Jugdral, the narration and events in English or Japanese, or skip them. Turn on the conversation log to reread dialogue during an event.
+- **Plan your moves** — Check the terrain under the cursor. Optional markers show who can talk to whom. The danger zone shows where all enemies can attack or just the ones you mark.
+- **Play your way** — Use a mouse, keyboard or controller, with optional on-screen button hints. Choose the modern or original font and white or black text. Set a delay for automatic turn endings or end turns yourself. Save in any of four slots.
 
 ## Play
 

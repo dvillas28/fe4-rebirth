@@ -15,6 +15,7 @@ Que Ethlyn, que llega en el turno 3 con el bastón Heal, pueda curar en el mapa 
 - **Experiencia.** Costo / usos máximos / 20 + 10. Con Heal, 15. `Paragon` la duplica.
 - **Después.** En el mapa, quien tiene `Canto` se mueve de nuevo, como al atacar. El arma equipada no cambia.
 - **Dentro del castillo.** Sirve cualquier unidad herida del mismo castillo, sin importar su lugar. La cantidad, el uso y la experiencia son los mismos. La acción termina y nadie se mueve de nuevo.
+- **Si el bastón se rompe.** Lo dice el mismo aviso del arma rota, después de la experiencia y de la subida de nivel, en el mapa y dentro del castillo. Dura 150 cuadros, o 134 si ya subió de nivel, y ningún botón lo acorta (medido en DAN-177).
 - **Menús.** `Staff` va después de atacar y antes de lo demás; en el patio, entre defender y dar. Primero se elige el bastón y luego a quién.
 
 Fuente: capítulos 3, 7, 10 y 15 de la guía del desensamblado, `engine/items/staves.asm`, `engine/items/inventory.asm`, `engine/battle/effects.asm` y `engine/castle/courtyard.asm`. La cantidad, los usos, la experiencia, `Canto`, el silencio, el patio y el último uso se vieron también en el emulador.

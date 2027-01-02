@@ -1,4 +1,5 @@
 using Fe4.Core.Data;
+using Fe4.Game.Play;
 
 namespace Fe4.Game.Opening;
 
@@ -78,6 +79,10 @@ public sealed class NarrationTimeline
                     {
                         yield return line;
                         line = "";
+                    }
+                    else if (cue is DialogueCommand command && LetterGaps.Of(command.Action) is { } gap)
+                    {
+                        line += gap;
                     }
                 }
 

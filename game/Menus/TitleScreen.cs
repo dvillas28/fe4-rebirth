@@ -228,12 +228,13 @@ public partial class TitleScreen : Control
     {
         var notice = new Label
         {
-            Text = text,
             HorizontalAlignment = side,
             VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
         notice.AddThemeFontSizeOverride("font_size", NoticeText);
+        notice.SetMeta(LabelText.KeepsFilter, true);
+        notice.SetGameText(text);
         _stage.AddChild(notice);
         notice.SetAnchorsPreset(LayoutPreset.BottomWide);
         (notice.OffsetTop, notice.OffsetBottom, notice.OffsetRight) = (-TitleStage.NoticeHeight, 0, -margin);

@@ -17,12 +17,15 @@ public partial class InputCheck
         int effects = 100,
         string display = "Window",
         string letters = "White",
+        string font = "Modern",
         string autoEnd = "Off",
         string danger = "Off",
         string talks = "Off",
         string terrain = "On",
+        string controls = "Off",
+        string log = "Off",
         string hint = " ") =>
-        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Terrain window|‹|{terrain}|›|Text speed|‹|{speed}|›|Text color|‹|{letters}|›"
+        $"Forecast|‹|{forecast}|›|Damage and HP left|‹|{outcome}|›|Castle|‹|{castle}|›|Auto end turn|‹|{autoEnd}|›|Danger zone|‹|{danger}|›|Talk markers|‹|{talks}|›|Terrain window|‹|{terrain}|›|On-screen controls|‹|{controls}|›|Text speed|‹|{speed}|›|Font|‹|{font}|›|Text color|‹|{letters}|›|Conversation log|‹|{log}|›"
         + $"|Music|‹|{music}%|›|Sound effects|‹|{effects}%|›|Display|‹|{display}|›|{hint}";
 
     private static Color LetterColorIn(Node window) => LabelsIn(window).First().GetThemeColor("font_color");
@@ -100,7 +103,7 @@ public partial class InputCheck
         var before = OpenedMenu.GetGlobalRect();
         GetWindow().Size = new Vector2I(1280, 720);
         await Frames(2);
-        var screen = GetViewport().GetVisibleRect();
+        var screen = ScreenNow;
         Check(!screen.Encloses(before), "The menu was in a place that this size does not have");
         Check(screen.Encloses(OpenedMenu.GetGlobalRect()), $"The options at {OpenedMenu.GetGlobalRect()} in {screen}");
         await keyboard.Back();
@@ -120,6 +123,9 @@ public partial class InputCheck
                     "[display]\nfull_screen=\"false\"\n[forecast]\noutcome=\"false\"\n", "[display]\nfull_screen=7\n[forecast]\noutcome=[1]\n",
                     "[sound]\nmusic=-1\neffects=101\n[forecast]\nplace=7\noutcome={}\n[text]\nspeed=null\n",
                     "[sound]\nmusic=nan\neffects=1e99\n", "[text]\ncolor=\"Green\"\n", "[text]\ncolor=\"White, Black\"\nspeed=\"1, 2\"\n", "[turn]\nauto_end=\"true\"\n", "[turn]\nauto_end=1\n", "[map]\ndanger_zone=\"true\"\n", "[map]\ndanger_zone=1\n", "[map]\ntalk_marks=\"true\"\n", "[map]\ntalk_marks=1\n", "[map]\nterrain_window=\"false\"\n", "[map]\nterrain_window=0\n", "[text]\ncolor=1\nspeed=\"0\"\n[castle]\nview=1\n",
+                    "[turn]\nauto_end_seconds=-1\n", "[turn]\nauto_end_seconds=4\n", "[turn]\nauto_end_seconds=\"1\"\n", "[turn]\nauto_end_seconds=0.5\n", "[turn]\nauto_end_seconds=false\n",
+                    "[text]\nfont=\"Gothic\"\n", "[text]\nfont=1\n",
+                    "[text]\nconversation_log=\"true\"\n", "[text]\nconversation_log=1\n",
                 })
             {
                 await File.WriteAllTextAsync(ProjectSettings.GlobalizePath(SettingsFile), text);
@@ -128,8 +134,8 @@ public partial class InputCheck
                 Check(
                     GameSettings.Load() is
                     {
-                        MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, Letters: LetterColor.White, ForecastPlace: ForecastPlace.Side, CastleView: CastleView.Full,
-                        ShowsOutcome: false, EndsTurnAlone: false, ShowsDanger: false, ShowsTalks: false, ShowsTerrain: true, IsFullScreen: false,
+                        MusicVolume: 100, EffectsVolume: 100, TextSpeed: TextSpeed.Normal, Letters: LetterColor.White, Font: TextFont.Modern, ForecastPlace: ForecastPlace.Side, CastleView: CastleView.Full,
+                        ShowsOutcome: false, EndsTurnAlone: false, EndDelay: 2, ShowsDanger: false, ShowsTalks: false, ShowsTerrain: true, HasConversationLog: false, IsFullScreen: false,
                     },
                     $"The options {text}");
                 var keyboard = new Keyboard(this);
@@ -143,9 +149,12 @@ public partial class InputCheck
                 ProjectSettings.GlobalizePath(SettingsFile), "[forecast]\nplace=\"Bottom\"\noutcome=true\n[text]\nspeed=\"Fast\"\n[turn]\nauto_end=true\n[map]\ndanger_zone=true\n[sound]\nmusic=30\n");
             Check(GameSettings.Load() is
             {
-                ForecastPlace: ForecastPlace.Bottom, ShowsOutcome: true, TextSpeed: TextSpeed.Fast, MusicVolume: 30, EndsTurnAlone: true, ShowsDanger: true, ShowsTalks: false,
-                ShowsTerrain: true,
+                ForecastPlace: ForecastPlace.Bottom, ShowsOutcome: true, TextSpeed: TextSpeed.Fast, MusicVolume: 30, EndsTurnAlone: true, EndDelay: 2, ShowsDanger: true, ShowsTalks: false,
+                ShowsTerrain: true, Font: TextFont.Modern, HasConversationLog: false,
             });
+            // What is damaged does not turn off the option next to it.
+            await File.WriteAllTextAsync(ProjectSettings.GlobalizePath(SettingsFile), "[turn]\nauto_end=true\nauto_end_seconds=9\n");
+            Check(GameSettings.Load() is { EndsTurnAlone: true, EndDelay: 2 });
         }
         finally
         {

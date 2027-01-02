@@ -1,8 +1,9 @@
+using Fe4.Game.Play;
 using Godot;
 
 namespace Fe4.Game.Style;
 
-/// <summary>The game's own letters for a text that is drawn line by line, as in the conversations and in the narration.</summary>
+/// <summary>The letters for a text that is drawn line by line, as in the conversations and in the narration.</summary>
 /// <param name="Edge">The color around them.</param>
 /// <param name="EdgeSize">0 for none.</param>
 public readonly record struct TextLetters(Font Font, int Size, Color Color, Color Edge, int EdgeSize)
@@ -15,6 +16,7 @@ public readonly record struct TextLetters(Font Font, int Size, Color Color, Colo
     /// <param name="place">Where the first letter stands.</param>
     public void Draw(CanvasItem item, string line, Vector2 place)
     {
+        line = LabelText.LineFor(Font, line);
         if (line.Length == 0)
         {
             return;

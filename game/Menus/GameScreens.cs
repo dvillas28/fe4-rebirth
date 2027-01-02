@@ -17,7 +17,13 @@ public partial class GameScreens : Node
 
     internal GameAudio Sound { get; } = new();
 
-    public GameScreens() => AddChild(Sound, false, InternalMode.Back);
+    internal LastDevice Device { get; } = new();
+
+    public GameScreens()
+    {
+        AddChild(Sound, false, InternalMode.Back);
+        AddChild(Device, false, InternalMode.Back);
+    }
 
     private string _dataFolder = "";
 
@@ -52,8 +58,21 @@ public partial class GameScreens : Node
         Sound.Open(dataFolder);
         Style = new WindowStyle(dataFolder);
         Style.UseLetters(settings.Letters);
+        FitLetters();
+        Style.UseFont(settings.Font);
         ShowTitle(isFirst: true);
     }
+
+    public override void _EnterTree() => GetViewport().SizeChanged += FitLetters;
+
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= FitLetters;
+        // What is written after this has other letters again.
+        LabelText.Use(null);
+    }
+
+    private void FitLetters() => Style?.FitLetters(GetViewport().GetFinalTransform().Scale.X);
 
     /// <param name="isFirst">Whether the game has just opened. After a battle, the menu is there at once.</param>
     private void ShowTitle(bool isFirst)

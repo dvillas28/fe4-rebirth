@@ -5,7 +5,8 @@ namespace Fe4.Game.Map;
 
 /// <summary>
 /// Marks the tiles that the enemies can attack. It has stripes and an edge, so that it does not look like the range of a unit, which
-/// goes over it, even to someone who sees both colors as the same.
+/// goes over it, even to someone who sees both colors as the same. There is another one for the marked enemies, whose stripes go the
+/// other way.
 /// </summary>
 public partial class DangerOverlay : Node2D
 {
@@ -19,7 +20,11 @@ public partial class DangerOverlay : Node2D
     private static readonly Color InsideColor = new(0.62f, 0.12f, 0.85f, 0.2f);
     private static readonly Color EdgeColor = new(0.93f, 0.6f, 1, 0.95f);
 
+    private static readonly Color MarkedInsideColor = new(1, 0.36f, 0, 0.24f);
+    private static readonly Color MarkedEdgeColor = new(1, 0.8f, 0.4f, 0.95f);
+
     private IReadOnlySet<Tile> _tiles = new HashSet<Tile>();
+    private IReadOnlySet<Tile> _others = new HashSet<Tile>();
 
     public DangerOverlay()
     {
@@ -29,6 +34,10 @@ public partial class DangerOverlay : Node2D
         Visible = false;
         Modulate = Colors.Transparent;
     }
+
+    /// <summary>Whether it is the one of the marked enemies.</summary>
+    [Export]
+    public bool IsOfMarked { get; set; }
 
     /// <summary>Whether it is on the map, or coming to it.</summary>
     public bool IsShown { get; private set; }
@@ -52,6 +61,18 @@ public partial class DangerOverlay : Node2D
         QueueRedraw();
     }
 
+    /// <summary>Leaves some of its tiles without drawing, because another zone is there. They are still in <see cref="Tiles"/>.</summary>
+    public void LeaveTo(IReadOnlySet<Tile> others)
+    {
+        if (!ReferenceEquals(others, _others))
+        {
+            _others = others;
+            QueueRedraw();
+        }
+    }
+
+    public override void _Ready() => ((ShaderMaterial)Material).SetShaderParameter("direction", IsOfMarked ? -1.0f : 1.0f);
+
     public override void _Process(double delta)
     {
         var opacity = Mathf.MoveToward(Modulate.A, IsShown ? 1 : 0, (float)delta / FadeSeconds);
@@ -66,18 +87,18 @@ public partial class DangerOverlay : Node2D
     public override void _Draw()
     {
         // The tiles that go together in a row are only one rectangle, because there may be more than a thousand.
-        foreach (var start in _tiles.Where(tile => !_tiles.Contains(tile with { X = tile.X - 1 })))
+        foreach (var start in _tiles.Where(tile => IsDrawn(tile) && !IsDrawn(tile with { X = tile.X - 1 })))
         {
             var end = start.X + 1;
-            while (_tiles.Contains(start with { X = end }))
+            while (IsDrawn(start with { X = end }))
             {
                 end++;
             }
 
-            DrawRect(new Rect2(start.X * Size, start.Y * Size, (end - start.X) * Size, Size), InsideColor);
+            DrawRect(new Rect2(start.X * Size, start.Y * Size, (end - start.X) * Size, Size), IsOfMarked ? MarkedInsideColor : InsideColor);
         }
 
-        foreach (var (x, y) in _tiles)
+        foreach (var (x, y) in _tiles.Where(IsDrawn))
         {
             var (left, top) = (x * Size, y * Size);
             DrawEdge(new Tile(x, y - 1), new Rect2(left, top, Size, EdgeWidth));
@@ -87,11 +108,13 @@ public partial class DangerOverlay : Node2D
         }
     }
 
+    private bool IsDrawn(Tile tile) => _tiles.Contains(tile) && !_others.Contains(tile);
+
     private void DrawEdge(Tile outside, Rect2 line)
     {
         if (!_tiles.Contains(outside))
         {
-            DrawRect(line, EdgeColor);
+            DrawRect(line, IsOfMarked ? MarkedEdgeColor : EdgeColor);
         }
     }
 }

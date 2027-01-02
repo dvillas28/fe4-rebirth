@@ -26,12 +26,12 @@ El usuario ya autorizó este ciclo completo, incluidos push, PR e integración e
 4. Crear rama y worktree, implementar y correr `tools/check.sh`.
 5. Si cambió algo visible, probarlo en el juego y anotarlo en `docs/PRUEBAS.md`: caso, pasos, esperado y obtenido.
 6. Abrir un PR a `dev` con el resultado de `tools/check.sh`, que GitHub no puede correr completo porque no tiene las ROMs.
-7. Pedir la [revisión](#revisión) y resolver lo que encuentre.
+7. Pasar el ticket a *In Review*, pedir la [revisión](#revisión) y resolver lo que encuentre. Si obliga a rehacer una parte grande, el ticket vuelve a *In Progress*.
 8. Integrar en `dev` solo si el último commit cumple todo esto:
    - `tools/check.sh` pasó sin pruebas omitidas, igual que las comprobaciones del plan;
    - la CI pasó;
    - el informe de la revisión llegó, lo cubre y no deja hallazgos graves sin resolver.
-9. Comentar la evidencia en el ticket y pasarlo a *Done*.
+9. Comentar la evidencia en el ticket y pasarlo de *In Review* a *Done*.
 10. Resumir al usuario qué se hizo, qué se decidió sin consultarle y qué no se pudo comprobar.
 
 En un cambio pequeño, los pasos 2 y 3 caben en la descripción del PR, sin archivos.

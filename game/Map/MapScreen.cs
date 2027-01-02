@@ -20,11 +20,19 @@ public partial class MapScreen : Node
 
     public DangerOverlay Danger => GetNode<DangerOverlay>("View/Danger");
 
+    /// <summary>The same, but only of the marked enemies.</summary>
+    public DangerOverlay MarkedDanger => GetNode<DangerOverlay>("View/MarkedDanger");
+
+    public MarkedEnemies Marked => GetNode<MarkedEnemies>("View/Marked");
+
     public TalkMarks Talks => GetNode<TalkMarks>("View/Talks");
 
     public UnitPanel Panel => GetNode<UnitPanel>("Interface/UnitPanel");
 
     public TerrainPanel Terrain => GetNode<TerrainPanel>("Interface/TerrainPanel");
+
+    /// <summary>What each button does now, if the player wants to see it.</summary>
+    public ControlStrip Strip => GetNode<ControlStrip>("Interface/Strip");
 
     public CanvasLayer Interface => GetNode<CanvasLayer>("Interface");
 
@@ -79,17 +87,20 @@ public partial class MapScreen : Node
             View.ShowBanner(place, session.State);
         }
 
+        Camera.Taken = () => Strip.PixelHeight;
         Camera.Start(View, map.Width, map.Height);
         GetNode<MapBars>("View/Bars").Start(map.Width, map.Height);
         Units.Show(session.State, sprites, spriteFolder);
         Cursor.LoadLook(sprites.Cursor, spriteFolder);
         Cursor.Start(Camera, map.Width, map.Height);
+        Marked.Start(Units, Talks, map.Width, map.Height);
         Talks.Start(Units, map.Width, map.Height);
         var settings = GameSettings.Load();
         Panel.Start(Units, Cursor, Camera, session.SideOf);
         Terrain.Start(session, settings, Cursor, Camera);
         GD.Print($"Map {name}: {map.Width}x{map.Height} tiles, {session.State.AllUnits.Count()} units, turn {session.State.Turn}.");
         Battle.Start(this, session, settings, dataFolder);
+        Strip.Start(this, settings);
         if (isWaiting)
         {
             ProcessMode = ProcessModeEnum.Disabled;

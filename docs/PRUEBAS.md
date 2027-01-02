@@ -2,6 +2,252 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2027-01-01 · Número de versión en el título y al ganar (DAN-206)
+
+**Caso**
+
+Comprobar que el jugador puede leer la versión que debe indicar al informar de un error.
+
+**Pasos**
+
+1. Con un perfil aislado, ejecutar la parte `ending` de `InputCheck` en Godot a 1280 × 720 con entrada simulada hasta ganar el prólogo.
+2. Abrir el juego con el mismo perfil y tamaño de ventana y esperar a que aparezca el título completo.
+3. Revisar las capturas locales del título y del menú de victoria, tomadas con scripts temporales.
+
+**Esperado**
+
+Se lee `v0.3.3` en el título y `FE4 Rebirth v0.3.3` al ganar, sin recortes.
+
+**Obtenido**
+
+El número se ve completo en la esquina inferior derecha del título y debajo del enlace para informar de errores en el menú de victoria. La partida terminó en el turno 60. Pasaron las 45 comprobaciones de `ending`.
+
+## 2027-01-01 · Lista de unidades (DAN-168)
+
+**Caso**
+
+Consultar las unidades en el tercer turno del prólogo, compararlas entre sí y volver de la ficha sin perder la fila.
+
+**Pasos**
+
+1. Con los datos de usuario aislados, enviar teclas al juego desde una escena temporal. Abrir el menú en el primer turno, terminar dos turnos y elegir *Units* con la franja encendida.
+2. Recorrer las tres páginas en 1280 × 720, bajar a Noish, abrir la ficha con R y volver. Revisar las capturas locales junto a las muestras de Mesen.
+3. Reducir a 844 × 390, cambiar a letra negra original y nombres japoneses, ordenar por oro ascendente en 1680 × 720, mover el mouse de las cabeceras a Noish y revisar la última página en 640 × 360.
+4. En una partida de prueba con 24 filas, marcar a Noish como usado y a Alec como dormido. Desde Alec, pulsar E dos veces, Q, M y F con la franja visible. En 640 × 360, desde Noish, enviar RB, LB, Start y Back.
+
+**Esperado**
+
+*Units* aparece primero. Las nueve unidades del turno tienen las columnas del original en tres páginas. La ficha vuelve a Noish. La franja deja espacio para las filas y los iconos. Solo Noish y Alec tienen el nombre atenuado en la partida de prueba. Los saltos por pantalla conservan la altura del cursor hasta el extremo.
+
+**Obtenido**
+
+Se ven las tres páginas, el regreso a Noish y el orden de menor a mayor oro. En 640 × 360 se ven los diez tipos de arma y los iconos de habilidades. Se corrigió el ancho que ocupaban los iconos al redondear su escala. La muestra japonesa cambia los nombres de las unidades, clases y objetos en una partida con ambos idiomas. Al repetir tras la revisión, el nombre del interlocutor también sale en japonés en las cuatro filas con conversación. Al mover el mouse desde la cabecera queda una sola mano, en Noish.
+
+En la lista de prueba se atenúan los nombres de Noish y Alec junto a las figuras grises. En 1280 × 720 el teclado llevó de la fila 3 a la 13, 17, 7, 24 y 1. En 640 × 360 el control llevó de la 2 a la 8, 2, 24 y 1. Caben los nuevos botones con ambas letras.
+
+La entrada fue simulada. No se usaron un control físico ni una pantalla táctil.
+
+## 2026-12-31: los controles a la vista mientras se juega (DAN-174)
+
+**Caso:** con *On-screen controls* encendida, una franja abajo dice qué hace cada botón en ese momento y no tapa nada. Apagada, nada cambia.
+
+**Pasos**
+
+1. Con una escena temporal que envía teclas, capturar tres lugares y dos aspectos de la franja, y mostrárselos al autor.
+2. Con lo elegido, capturar el mapa sobre un enemigo, una unidad elegida, el pronóstico, *Options*, *Controls*, el guardado, la ficha con todo lo que puede tener una unidad, el castillo lleno y la ciudad. En 1280 × 720, 1680 × 720, 844 × 390 y 640 × 360, con la letra moderna y la original, blanca y negra.
+3. Sin ventana, `tools/check_game.py strip hints-mouse hints-keyboard hints-gamepad strip-windows strip-fights strip-forecast strip-forecast-below strip-castle strip-sheet strip-saves strip-letters strip-letters-hp strip-letters-saves strip-letters-sheet strip-letters-forecast strip-letters-forecast-below strip-letters-castle`.
+
+**Esperado:** el autor elige. Cada botón nombrado hace algo en ese momento, todo se lee y nada queda debajo de la franja.
+
+**Obtenido:** lo esperado. El autor eligió la franja abajo con las teclas dibujadas, solo con los botones de acción, y el nombre *On-screen controls*.
+
+- En 31 momentos del juego se aprieta cada botón que la franja nombra, con mouse, teclado y control, y todos cambian algo. Con teclado y control se aprietan también los demás botones de acción, que no hacen nada. Las excepciones son repetidos de uno nombrado: aceptar también vuelve al mirar un alcance, el botón de la ficha también la cierra, y Q va a la unidad anterior donde se nombra E. Con el cursor en la puerta del castillo, E y Q pueden quedarse ahí: por eso no se nombran, aunque desde ese salto el siguiente ya lleva a otra unidad, si queda alguna lista en otra casilla. Es una excepción conocida, que se arregla en DAN-204. No se prueban los clics que la franja no nombra, ni las flechas y la cruceta fuera de los menús y del pronóstico: en el mapa, el castillo, la ficha y el guardado mueven el cursor o la marca; en *Controls*, izquierda y derecha hacen lo mismo que Q y E; y en la ciudad, izquierda y derecha cambian de servicio como Q y E, arriba y abajo eligen un artículo, y al confirmar una compra cambian la respuesta.
+- Las pruebas de tamaño de las ventanas, el castillo lleno, la ciudad, la ficha y el guardado se repiten con la franja, en 7 tamaños, o 9 con la letra original.
+- En el primer turno enemigo la franja no cambia ni una vez. Decidir qué muestra tarda unos 10 µs por cuadro en este equipo.
+
+Las pruebas y las capturas encontraron tres problemas, ya corregidos:
+
+- La ficha, el guardado y *Controls* no cabían sobre la franja en algunas ventanas. Ahora juntan sus líneas. En las más chicas, las filas de la ficha usan una letra menor.
+- Con la letra original y una ventana chica, el texto de la franja perdía filas de píxeles: *See* se leía *Gcc*.
+- *Options* tiene 15 filas y se ve entero sin la franja. Con ella muestra 14 y se desplaza.
+
+La revisión encontró ocho más, también corregidos: el mouse podía dejar una casilla medio tapada; *Options* abierta con el dedo quedaba bajo la franja al volver al teclado; encender y apagar la opción podía quitar un nivel de zoom; decía *Next unit* sin otra unidad, y *Left, right* con un volumen en su extremo; faltaba *Other unit* en el castillo sobre el mapa; un primer movimiento largo del mouse no contaba; y decía *Speed up* mientras se desvanecen los que caen o se retiran, que nada apura.
+
+Con la opción apagada, `tools/check_map_view.py` compara 226 capturas del mapa con los datos extraídos, sin ninguna diferencia.
+
+**Sin probar:** un control real y una pantalla táctil real.
+
+## 2026-12-31: el bastón que se rompe y el sonido de subir de nivel (DAN-177)
+
+**Caso:** al subir de nivel, la música baja y el sonido llega 16 cuadros después de abrirse la ventana. Al romperse un bastón, el aviso sale en el mismo orden y dura lo mismo que en el original.
+
+**Pasos**
+
+1. En Mesen 2.1.1, con la ROM japonesa y las animaciones de combate apagadas, terminar dos turnos sin mover a nadie. En el turno 3, curar a Finn con Ethlyn desde los menús. En la memoria se cambian el HP de Finn, los usos del bastón (50 o 1) y la experiencia de Ethlyn (0 o 90). Con un script temporal, anotar el cuadro de cada ventana y de cada sonido.
+2. Repetir el bastón que se rompe pulsando sin parar A, B, X, Y, Start o Select.
+3. Entrar con los dos a Chalphy y, en el turno 4, romper el bastón curándolo, con 0 y con 90 de experiencia.
+4. Atacar con Ethlyn y 90 de experiencia, para comparar la subida de nivel tras un combate.
+5. `tools/check_game.py level-sound units`. `CheckLevelSound` mide la subida de nivel tras un combate, al curar, dos veces en una fase enemiga, con un aviso después, al apurarla y con la música o los efectos en 0 %. `CheckBrokenStaff` rompe un bastón de verdad en el mapa y en el castillo. `CheckExperience` apura la subida de nivel mientras baja la música, cuando suena y con el primer aumento.
+
+**Esperado:** los mismos cuadros en los dos, con dos de margen, y ningún sonido suelto.
+
+**Obtenido:** lo esperado. En el original:
+
+| Caso | Cuadros |
+| --- | --- |
+| Subir de nivel, tras un combate o al curar: desde que baja la música hasta el sonido | 16 |
+| Desde ese sonido hasta el primer aumento | 107 |
+| Bastón roto, sin subir de nivel: ventana abierta | 150, los primeros 16 sin sonido, con un cuadro de margen |
+| Bastón roto, tras subir de nivel | 134, con sonido desde el principio |
+| Bastón roto con A, B, X, Y, Start o Select | 150 |
+| Dentro del castillo | Lo mismo que en el mapa |
+
+El orden es experiencia, subida de nivel y bastón roto. El texto es el del arma rota: 「ライブの杖は こわれてしまった」. La música baja una sola vez y vuelve 8 cuadros después de cerrarse el aviso.
+
+**Límites**
+
+- El aviso del bastón roto ya era igual al original: solo faltaba medirlo.
+- Aquí la música vuelve cuando termina cada sonido, no al final de todo, como antes de este cambio.
+- Con las animaciones de combate encendidas, el original lo muestra en su escena de combate, que el juego no tiene. No se comparó.
+- No se escuchó el resultado: la prueba revisa qué suena, cuándo y el volumen de la música.
+
+## 2026-12-31: releer lo que se dijo en un evento (DAN-159)
+
+**Caso:** con *Conversation log* encendida, un evento se puede detener para leer lo que ya se dijo, y sigue donde estaba. Apagada, nada cambia.
+
+**Pasos**
+
+1. Con una escena temporal que envía teclas, capturar tres aspectos de la lista en el primer evento del prólogo, y mostrárselos al autor.
+2. Con el aspecto elegido, abrir la lista a mitad de una palabra y capturar el diálogo antes, la lista, el mapa entre dos conversaciones, *Options* y *Controls*, en 1280 × 720, 844 × 390 y 640 × 360, con la letra moderna y la original, blanca y negra.
+3. Medir cuánto tarda en abrirse con el evento más largo, en inglés y en japonés.
+4. Sin ventana, `tools/check_game.py conversation-log letters-log settings fight-style`.
+
+**Esperado:** el autor elige. La lista termina en la misma palabra a medias que la caja del diálogo. Los botones no tapan textos ni caras, y *Options* se ve entero.
+
+**Obtenido:** lo esperado. El autor eligió la ventana con retratos, y pidió *Log* debajo de *Skip event* y *Skip*.
+
+La parte `conversation-log` prueba con mouse, teclado y control: abrirla a mitad de una línea, recorrerla hasta los dos extremos, que *Skip*, *Skip event* y aceptar no hagan nada, y cerrarla. Además:
+
+- 1500 cuadros de un evento son iguales al abrir la lista 41 veces o ninguna. La lista se cierra por turnos con H, Esc, Retroceso, X, Y, B, clic derecho, *Back* y *Log*.
+- Lo que se apuró justo antes de abrirla espera a que se cierre, también en el combate del primer turno enemigo.
+- La música y un efecto se detienen y siguen desde el mismo punto. Las letras y los pasos se detienen, pero una letra dura menos que la precisión de la medida, así que no se compara su punto.
+- Las 36 conversaciones del prólogo, en los dos idiomas, aparecen letra por letra junto con su caja, y completas al final. Los dos encuentros en casa cuentan como una cada uno, y los dos nombres de castillos no son conversaciones.
+- El juego se cierra bien con la lista abierta.
+
+Las pruebas encontraron tres problemas, ya corregidos:
+
+- En japonés y con la letra moderna, el evento más largo tardaba 1,5 s en abrirse, porque Godot buscaba cada letra en las fuentes del sistema. Las 149 intervenciones del prólogo en ese idioma y los dos nombres de castillos, todo en una lista, pasaron de unos 7,5 s a 0,07 s.
+- *Back* quedaba encima de *Skip event*, y un doble clic habría saltado el evento. La ventana ya no pasa sobre los botones.
+- La fila nueva hacía que *Options* se desplazara en el mapa.
+
+La revisión encontró dos más, también corregidos: *Log* se escondía con la lista abierta y no servía para cerrarla, y apurar un combate de un evento justo antes de abrirla lo dejaba seguir por detrás.
+
+**Sin probar:** un control real, un teléfono real y arrastrar la lista con el dedo.
+
+## 2026-12-31: la barra de HP baja de a poco en el combate (DAN-188)
+
+**Caso:** con cada golpe, la barra y el número bajan un punto por cuadro, con los colores del original.
+
+**Pasos**
+
+1. En Mesen, con la ROM japonesa y un script temporal, jugar el primer ataque de Sigurd con las animaciones en el mapa. Anotar el cuadro de cada sonido, orden y dibujo de la barra, y capturar cada cuadro de los tres golpes. Repetirlo con el enemigo en 3 HP, para un golpe mortal, y con 80 HP y más fuerza, para golpes de 35.
+2. Armar la barra con los gráficos extraídos y compararla con las dos ventanas en las 319 capturas.
+3. En el juego, con una escena temporal, capturar un golpe de 19 HP y la respuesta de 10, en 1280 × 720 y 844 × 390, con *Font* en *Modern* y *Original* y *Text color* en *White* y *Black*. Comparar 12 barras de 1280 × 720 con los gráficos extraídos.
+4. Sin ventana, `tools/check_game.py units`.
+
+**Esperado:** los tiempos y colores del original, y lo mismo en el juego. Apurar deja los HP finales.
+
+**Obtenido:** lo esperado.
+
+- En el original el primer punto baja 2 cuadros después del sonido, y luego uno por cuadro. Cada una de las 319 capturas es igual a la barra armada con lo extraído, con esos HP. La pantalla los muestra de a 2 cada 2 cuadros.
+- En el juego no hay píxeles distintos en las 12 barras.
+- `units` prueba golpes de 1, 12, 30, 45 y 60 HP, crítico, mortal, daño 0, fallo, bloqueo, tres golpes seguidos con caída, un golpe que cura, y apurar en tres momentos, también el último golpe.
+- El autor vio un video con el original y las dos formas de bajar, y eligió de a 1 punto.
+
+**Sin probar:** cómo se siente jugando, un teléfono real, y en Mesen un crítico, un golpe con magia y uno que cura, que solo se leyeron en el desensamblado.
+
+## 2026-12-31: elegir cuánto espera el fin de turno automático (DAN-201)
+
+**Caso:** *Auto end turn* deja elegir cuánto dura el aviso, y sin espera el turno termina sin mostrarlo.
+
+**Pasos**
+
+1. Con una escena temporal que envía teclas, capturar *Options* en el mapa y en el título, con *Font* en *Modern* y en *Original*, en 1280 × 720 y 844 × 390. Una vez con una fila aparte para la espera y otra con los valores dentro de *Auto end turn*. Mostrárselas al autor.
+2. Sin ventana, `tools/check_game.py end-delay end-at-once auto-end-turn settings title`.
+
+**Esperado:** la fila se lee entera con las dos letras. Con 1, 2 y 3 segundos el aviso dura eso y se puede cancelar o adelantar. Sin espera no aparece ni un instante, y el turno termina después de la última acción y de lo que causó.
+
+**Obtenido:** lo esperado. Con la fila aparte, la lista tenía 14 filas y *Display* quedaba escondida en el mapa, donde caben 13. El autor eligió los valores dentro de *Auto end turn*, que es lo que hay ahora.
+
+`end-delay` prueba con mouse, teclado y control los cinco valores, en el título y en el mapa, y cada duración: que el aviso siga 0,2 segundos antes de su tiempo y ya no esté 0,2 segundos después, que se cancele y que se adelante. El mouse solo cancela. Con 1 segundo, también que ignore dos botones apurados y conteste después de la pausa. `end-at-once` anota si el aviso entra alguna vez a la pantalla, y prueba con los tres controles la última orden y los cambios en *Options* con el turno en curso. Solo con teclado: el `Canto`, el castillo, un evento, una unidad de guardia, una partida cargada, y que el turno siguiente sea igual con la opción apagada y con cada espera.
+
+**Sin probar:** un teléfono real, un control real, y una partida completa con cada espera.
+
+## 2026-12-31: la letra original en todo el juego (DAN-200)
+
+**Caso:** con *Font* en *Original*, todo el juego se escribe con las letras de la ROM, completas y sin que nada se corte ni se tape. Con *Modern*, nada cambia.
+
+**Pasos**
+
+1. Con una escena temporal que usa el teclado simulado, capturar en el juego la letra actual y la original, con letra blanca y negra: título, *Options*, *Controls*, narración, un diálogo, mapa, menú, guardado, ficha, pronóstico, castillo, ciudad y las ventanas de un combate. También con datos extraídos solo de la ROM japonesa. Mostrarle al autor una muestra.
+2. Con la misma escena, capturar la letra actual antes y después del cambio, en 1280 × 720, 1680 × 720 y 1366 × 768, y comparar cada píxel.
+3. `python3 tools/compare_letters_with_disassembly.py` y, en Mesen, `python3 tools/compare_world_map_with_game.py` con las dos ROMs.
+4. Armar el paquete de Linux y abrirlo con una carpeta de usuario propia que tiene datos de la versión 13, ajustes y una partida.
+5. Sin ventana, las partes `letters…` y `japanese-…` de `tools/check_game.py`. Las segundas usan solo las letras japonesas.
+6. Capturar en 1120 × 630, 1470 × 630 y 1280 × 720, con las letras inglesas y con solo las japonesas, un diálogo de tres líneas con letras altas y bajas, la ficha con todo lo que puede tener, el pronóstico de abajo y el castillo lleno.
+
+**Esperado:** el autor elige. Solo cambia *Options*, por la fila nueva. Las letras extraídas son las del original. El paquete pide las ROMs otra vez y conserva la partida y los ajustes.
+
+**Obtenido:** lo esperado. El autor eligió tres unidades por píxel en los diálogos y la narración, dos en los menús, y el borde del original.
+
+- De 108 capturas con la letra actual, 96 son idénticas a las de antes. Las 12 que cambian son de *Options*: en el mapa tiene una fila más, y en el título cambia el largo de la barra de la lista. Dos corridas del código anterior dan las mismas imágenes.
+- La historia de Jugdral y la tarjeta son idénticas con las dos opciones, en 14 capturas. Solo cambia el botón *Skip*, que es del remake.
+- 1180 letras japonesas, 151 inglesas y 1417 pares que se acercan: 343 250 valores iguales a los del desensamblado y de la ROM inglesa. En Mesen, los textos de la narración son idénticos a los que se arman con las letras extraídas: 61 233 píxeles en japonés y 87 947 en inglés. En 9 líneas inglesas el original no envía la última columna, y ahí se comprueba que se vea el fondo de la caja.
+- El paquete pide las ROMs con los datos de la versión 13. Con los datos extraídos de nuevo abre el título, con *Font* en *Modern* y en *Original*, y la partida no cambia. Los datos se extrajeron con el mismo código, pero desde un programa aparte y no desde la pantalla.
+
+Las pruebas encontraron cuatro problemas antes de terminar, ya corregidos: al cambiar el tamaño de la ventana, la letra conservaba las medidas anteriores; en 1024 × 768 era demasiado grande; faltaban `<`, `>` y otros signos; y el pronóstico se movía al cambiar de arma, porque no todos los números miden lo mismo. Una captura mostró además una habilidad de la ficha borrosa.
+
+La revisión encontró otros, también corregidos: en 1120 × 630 y tamaños parecidos se cortaba la primera línea de un diálogo en japonés, y la ficha y el pronóstico de abajo no cabían; en ventanas chicas los píxeles de la narración no eran enteros; y con solo las letras japonesas no cabían la ficha ni el castillo. La segunda revisión encontró tres más: al achicar la ventana con el pronóstico abierto, este conservaba sus medidas y se movía al cambiar de arma; un aviso largo de guardado salía de la pantalla en 1088 × 612 con solo las letras japonesas; y un archivo de letras sin el espacio cerraba el juego en vez de pedir las ROMs. Después de corregir los de la primera se repitieron las capturas con la letra actual: además de *Options*, solo cambia *Controls*, por la fila que agregó DAN-194.
+
+**Sin probar:** un teléfono real, y cómo se ve la letra en una pantalla distinta de la del equipo.
+
+## 2026-12-31: marcar enemigos sueltos en la zona de peligro (DAN-194)
+
+**Caso:** con *Danger zone* encendida, el botón de la zona marca al enemigo bajo el cursor y muestra solo lo que alcanzan los marcados. Las marcas siguen en la fase enemiga y en el turno siguiente, sin frenar el juego.
+
+**Pasos**
+
+1. Con una escena temporal que envía teclas, en 1280 × 720, marcar dos enemigos del prólogo, mostrar también la zona de todos, mirar el alcance de un marcado y de otro enemigo, elegir adónde va Sigurd, abrir el menú y grabar la fase enemiga. Mostrárselo al autor.
+2. Capturar *Controls*, *Options* en el título y en el mapa, y el menú con *Clear marks*, con las ventanas del juego.
+3. Sin límite de velocidad, medir cada cuadro de la primera fase enemiga sin nada a la vista, y con todos los enemigos marcados más la zona de todos. Dos veces cada una, y otra vez apurando todo lo que se muestra.
+4. Sin ventana, `tools/check_game.py marked-enemies danger-zone settings title`.
+
+**Esperado:** los marcados y su zona se distinguen de la de todos, del alcance, de la ruta y del cursor. La zona cambia cuando un marcado llega o cae.
+
+**Obtenido:** lo esperado. El autor eligió lo que mostraba el prototipo.
+
+| Primera fase enemiga, en el mismo notebook | Sin nada a la vista | Todos marcados y la zona de todos |
+| --- | --- | --- |
+| Duración | 8,37 y 8,38 s | 8,40 y 8,38 s |
+| Un cuadro, mediana | 1,75 y 1,69 ms | 2,05 y 2,07 ms |
+| Cuadro más lento | 107,2 y 99,7 ms | 101,1 y 98,7 ms |
+
+Apurando todo, la fase tomaba 0,22 y 0,24 s sin nada a la vista, y 0,42 y 0,39 s con todo, porque las dos zonas se calculaban por separado. Lo encontró la revisión. Ahora el alcance de cada enemigo se calcula una sola vez. Medido de nuevo, tres veces cada caso:
+
+| Apurando todo | Duración |
+| --- | --- |
+| Sin nada a la vista | 0,23, 0,24 y 0,23 s |
+| Solo la zona de todos | 0,29, 0,28 y 0,28 s |
+| Dos marcados | 0,23, 0,23 y 0,22 s |
+| Todos marcados | 0,28, 0,27 y 0,33 s |
+| Todos marcados y la zona de todos | 0,29, 0,28 y 0,27 s |
+
+En las capturas, una esquina del cursor tapaba la señal del marcado: ahora la señal va encima. La revisión encontró que podía taparse con el globo de *Talk markers* de un vecino: ahora la señal pasa a otra esquina de su casilla. También, que marcar con la rueda cerca del borde movía el mapa y el mouse quedaba sobre otra casilla. Corregido. La línea de ayuda ensanchaba *Options*, y se acortó después de las capturas. `settings` encontró que un texto de *Controls* no cabía en su columna. Corregido.
+
+La parte `marked-enemies` prueba con mouse, teclado y control: marcar y desmarcar con el cursor libre, mirando un alcance y eligiendo adónde ir, derrotar a un marcado, pasar la fase enemiga, *Clear marks* y apagar la opción. En cada cuadro mira que estén las señales, y cada vez que alguien se mueve o cambia la zona, la compara con la que da la posición de los sprites. No prueba un cambio de estado sin movimiento durante la fase enemiga. Solo con teclado: el castillo, un marcado que se duerme o cambia de bando, guardar y cargar, y la señal junto a cada globo. Con el mouse, que marcar no mueva el mapa.
+
+**Sin probar:** un teléfono real, un control real, un enemigo que cambie de bando durante una partida y una marca junto a la flecha de *Talk markers*.
+
 ## 2026-12-30: la versión v0.3.2 y las imágenes del README (DAN-199)
 
 **Caso:** quien viene de `v0.3.1` tiene que extraer los datos una vez y conserva sus partidas y sus ajustes. Las imágenes del README muestran el juego tal como es.

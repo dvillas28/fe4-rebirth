@@ -46,6 +46,12 @@ public partial class BattlePlayback : Node
     private const double FirstGainTime = 107.0 / 60;
     private const double GainTime = 40.0 / 60;
 
+    // From the sound of a strike to the first point that it takes off, in the original.
+    private const int FramesUntilDrain = 2;
+
+    // How long the HP left are seen when the player hurries a strike before they are all gone. What follows may close their window.
+    private const double HurriedDrainTime = 6.0 / 60;
+
     private static readonly Color Healed = new(0.48f, 0.88f, 0.54f);
 
     private MapScreen _map = null!;
@@ -56,6 +62,8 @@ public partial class BattlePlayback : Node
     private bool _isHurried;
     // Hurrying a notice does not cut its sound.
     private bool _isInNotice;
+    // Nothing hurries what is shown. See LetRead and FadeAway.
+    private bool _isSteady;
     // As in the original, the music goes down once for all that a fight leaves.
     private bool _isMusicLowered;
     private BattleForecast? _fight;
@@ -97,6 +105,10 @@ public partial class BattlePlayback : Node
     /// <summary>Whether what is shown is a notice that the original hurries, with A, B, X, Y or Start.</summary>
     public bool IsInHurriableNotice { get; private set; }
 
+    /// <summary>Whether hurrying what is shown changes something. A notice of a fight or a unit that goes away cannot be hurried, and
+    /// the other notices only once.</summary>
+    public bool CanHurry => !_isSteady && (!_isInNotice || (IsInHurriableNotice && !_isHurried));
+
     /// <summary>
     /// Tells how the battle is now on the map, each time that it changes there. Null while something else is shown: an event of the
     /// chapter, or how the battle ended.
@@ -124,6 +136,7 @@ public partial class BattlePlayback : Node
         // By thief: all that each one takes in the fight is told at once.
         Dictionary<int, (string Name, int Amount)> stolenGold = [];
         var isLeaving = false;
+        _isMusicLowered = false;
         for (var i = 0; i < events.Count; i++)
         {
             var happened = events[i];
@@ -727,6 +740,28 @@ public partial class BattlePlayback : Node
         }
     }
 
+    /// <summary>
+    /// Returns what makes the HP go down and tells whether they still have to, and how many seconds the whole takes. As in the original, a
+    /// point goes in each frame, and the gauge has its own colors again one frame after the last one.
+    /// </summary>
+    /// <param name="target">As it was before the strike.</param>
+    private (Func<double, bool> Show, double Seconds) DrainHp(BattleUnit target, int lost)
+    {
+        var end = FramesUntilDrain + lost;
+        // Its usual colors are seen for a frame, even if the window closes next.
+        var seconds = Math.Max(StrikeTime, (end + 1) / 60.0);
+        var window = _hpWindows.GetValueOrDefault(target.Id);
+        return (Show, seconds);
+
+        bool Show(double progress)
+        {
+            var frame = (int)Math.Round(progress * seconds * 60);
+            var gone = Math.Clamp(frame - FramesUntilDrain + 1, 0, lost);
+            window?.Set(target.Hp - gone, isFalling: gone > 0 && frame < end);
+            return lost > 0 && frame < end;
+        }
+    }
+
     private async Task ShowStrike(Struck struck, Dictionary<int, BattleUnit> units)
     {
         var target = units[struck.TargetId];
@@ -767,8 +802,7 @@ public partial class BattlePlayback : Node
             Audio?.Play(sound);
         }
 
-        units[struck.TargetId] = target = target with { Hp = target.Hp - struck.HpLost };
-        _hpWindows.GetValueOrDefault(struck.TargetId)?.Set(target.Hp);
+        units[struck.TargetId] = target with { Hp = target.Hp - struck.HpLost };
         var (text, color) = struck.Result switch
         {
             StrikeResult.Missed => ("Miss", Colors.White),
@@ -776,7 +810,23 @@ public partial class BattlePlayback : Node
             StrikeResult.Critical => ($"−{struck.HpLost}!", new Color(1, 0.55f, 0.25f)),
             _ => ($"−{struck.HpLost}", new Color(1, 0.85f, 0.29f)),
         };
-        await ShowOver(struck.TargetId, text, color);
+        var (drain, seconds) = DrainHp(target, struck.HpLost);
+        var isDraining = false;
+        await ShowOver(
+            struck.TargetId,
+            text,
+            color,
+            progress =>
+            {
+                // The last call always has the HP left, also if it comes early because the player hurries.
+                var isHalfway = drain(progress);
+                isDraining = progress < 1 ? isHalfway : isDraining;
+            },
+            seconds);
+        if (_isHurried && isDraining)
+        {
+            await Wait(HurriedDrainTime);
+        }
     }
 
     private async Task ShowDefeat(UnitDefeated defeated, Dictionary<int, BattleUnit> units)
@@ -809,11 +859,13 @@ public partial class BattlePlayback : Node
     private async Task FadeAway(int unitId)
     {
         var node = _map.Units.Of(unitId);
+        _isSteady = true;
         for (var left = FadeTime; left > 0; left -= await NextFrame())
         {
             node.Modulate = new Color(1, 1, 1, (float)(left / FadeTime));
         }
 
+        _isSteady = false;
         _map.Units.Remove(unitId);
     }
 
@@ -823,10 +875,13 @@ public partial class BattlePlayback : Node
     /// </summary>
     public async Task LetRead()
     {
+        _isSteady = true;
         for (var left = EndTime; left > 0;)
         {
             left -= await NextFrame();
         }
+
+        _isSteady = false;
     }
 
     /// <summary>It stays on the screen until the player leaves.</summary>
@@ -875,11 +930,20 @@ public partial class BattlePlayback : Node
     private async Task ShowLevel(LevelGained level, BattleState after)
     {
         var unit = after.Unit(level.UnitId);
-        Audio?.Jingle("level-up");
-        _isMusicLowered = true;
         var window = new LevelWindow(Names.Of(unit), level.Level, _session.StatsOf(unit, level.Gains));
         _map.Interface.AddChild(window);
         _isHurried = false;
+        if (LowersMusic())
+        {
+            await Wait(LowerMusicTime);
+        }
+
+        // Whoever hurried that wait sees how it ends, and a sound that began now would be left over.
+        if (!IsCut)
+        {
+            Audio?.Jingle("level-up");
+        }
+
         for (var i = 0; i < window.Gains; i++)
         {
             if (!IsCut)
@@ -939,10 +1003,8 @@ public partial class BattlePlayback : Node
     {
         var window = AddMessage(text, WindowLook.FightNotice);
         _isInNotice = true;
-        if (!_isMusicLowered)
+        if (LowersMusic())
         {
-            _isMusicLowered = true;
-            Audio?.LowerForJingle();
             await WaitAll(LowerMusicTime);
         }
 
@@ -961,6 +1023,19 @@ public partial class BattlePlayback : Node
         }
     }
 
+    /// <summary>Lowers the music for what a fight leaves, only once in each. Returns whether it did, because the original then waits.</summary>
+    private bool LowersMusic()
+    {
+        if (_isMusicLowered)
+        {
+            return false;
+        }
+
+        _isMusicLowered = true;
+        Audio?.LowerForJingle();
+        return true;
+    }
+
     private MessageWindow AddMessage(string text, Allegiance? side) => AddMessage(text, WindowLook.Menu, side);
 
     private MessageWindow AddMessage(string text, WindowLook look, Allegiance? side = null)
@@ -974,7 +1049,7 @@ public partial class BattlePlayback : Node
     {
         _map.Interface.AddChild(window);
         var size = window.GetCombinedMinimumSize();
-        var screen = window.GetViewportRect().Size;
+        var screen = window.Room();
         window.PlaceAt(new Vector2((screen.X - size.X) / 2, screen.Y - size.Y - 60));
     }
 
@@ -982,8 +1057,9 @@ public partial class BattlePlayback : Node
     /// <param name="showProgress">Takes how much of the time has passed, from 0 to 1, which is always the last one.</param>
     private async Task ShowOver(int unitId, string text, Color color, Action<double>? showProgress = null, double seconds = StrikeTime)
     {
-        var label = new Label { Text = text, MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 1 };
+        var label = new Label { MouseFilter = Control.MouseFilterEnum.Ignore, ZIndex = 1 };
         label.AddThemeFontSizeOverride("font_size", 34);
+        label.SetGameText(text);
         label.AddThemeColorOverride("font_color", color);
         label.AddThemeColorOverride("font_outline_color", Colors.Black);
         label.AddThemeConstantOverride("outline_size", 10);
@@ -1020,10 +1096,14 @@ public partial class BattlePlayback : Node
         }
     }
 
-    /// <summary>Returns how many seconds passed.</summary>
+    /// <summary>Returns how many seconds passed. While the player reads what was said, nothing goes on, not even what was hurried before.</summary>
     private async Task<double> NextFrame()
     {
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        do
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        while (GetTree().Paused);
         return GetProcessDeltaTime();
     }
 

@@ -1,6 +1,7 @@
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
+using Fe4.Game.Map;
 using Fe4.Game.Style;
 using Godot;
 
@@ -14,9 +15,17 @@ public partial class ForecastWindow : Control
     // Enough for any name and any number, so that nothing moves when the weapon or the target changes. With more at the side, there
     // would be less room between them for those who fight.
     private const int SideWidth = 288;
+
+    // With the letters of the original: the longest names of a weapon and of a unit, in their pixels, and what is around them in each place.
+    private const int LongestWeapon = 83;
+    private const int LongestName = 79;
+    private const int AroundName = 32;
+    private const int AroundWeaponAtSide = 134;
+    private const int AroundWeaponBelow = 84;
     private const int NameWidth = 206;
     private const int WeaponWidth = 246;
     private const int WeaponHeight = 44;
+    private const int OriginalWeaponHeight = 46;
     private const string WidestHp = "88 → 88";
     private const string WidestDamage = "88 ×2";
 
@@ -100,7 +109,7 @@ public partial class ForecastWindow : Control
     /// <param name="others">Where it would be with other weapons, so that the windows do not move when changing to one.</param>
     public void PlaceAway(Rect2 target, Rect2 attacker, IReadOnlyList<Rect2> others)
     {
-        var screen = GetViewportRect().Size;
+        var screen = this.Room();
         Column[] columns = target.GetCenter().X < screen.X / 2
             ? [Column.Right, Column.Left, Column.Apart]
             : [Column.Left, Column.Right, Column.Apart];
@@ -153,7 +162,7 @@ public partial class ForecastWindow : Control
 
     private Panel SideOf(Fighter fighter, bool isAttacker, bool showsOutcome, bool canChangeWeapon)
     {
-        var window = new Panel { CustomMinimumSize = new Vector2(SideWidth, 0) };
+        var window = new Panel { CustomMinimumSize = new Vector2(WidthWith(SideWidth, AroundWeaponAtSide, LongestWeapon), 0) };
         window.Add(Panel.Name(fighter.Name, fighter.Unit.Army));
         if (!isAttacker)
         {
@@ -178,10 +187,12 @@ public partial class ForecastWindow : Control
     {
         var window = new Panel();
         var line = new HBoxContainer();
-        line.AddThemeConstantOverride("separation", 28);
+        // With larger letters it would not fit in the screen.
+        var isClose = LabelText.Original?.IsLarger == true;
+        line.AddThemeConstantOverride("separation", isClose ? 14 : 28);
         var columns = Rows(fighters[0], showsOutcome);
         var table = new GridContainer { Columns = columns.Count + 2, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        table.AddThemeConstantOverride("h_separation", 22);
+        table.AddThemeConstantOverride("h_separation", isClose ? 11 : 22);
         foreach (var title in new[] { "", "" }.Concat(columns.Select(column => column.Name)))
         {
             var label = Panel.Small(title);
@@ -192,16 +203,16 @@ public partial class ForecastWindow : Control
         foreach (var fighter in fighters)
         {
             var name = Panel.Name(fighter.Name, fighter.Unit.Army);
-            name.CustomMinimumSize = new Vector2(NameWidth, 0);
+            name.CustomMinimumSize = new Vector2(WidthWith(NameWidth, AroundName, LongestName), 0);
             table.AddChild(name);
             var weapon = WeaponLine(fighter, fighter == fighters[0] && canChangeWeapon);
-            weapon.CustomMinimumSize = new Vector2(WeaponWidth, WeaponHeight);
+            weapon.CustomMinimumSize = new Vector2(WidthWith(WeaponWidth, AroundWeaponBelow, LongestWeapon), WeaponHeightNow);
             table.AddChild(weapon);
             foreach (var (_, value, widest) in Rows(fighter, showsOutcome))
             {
                 var label = Panel.Title(value);
                 label.HorizontalAlignment = HorizontalAlignment.Right;
-                label.CustomMinimumSize = LabelText.FontFor(widest).GetStringSize(widest, fontSize: WindowStyle.LargeText) with { Y = 0 };
+                label.CustomMinimumSize = new Vector2(LabelText.WidestOf(widest, WindowStyle.LargeText), 0);
                 table.AddChild(label);
             }
         }
@@ -234,12 +245,17 @@ public partial class ForecastWindow : Control
         return rows;
     }
 
+    private static int WeaponHeightNow => LabelText.Original is null ? WeaponHeight : OriginalWeaponHeight;
+
+    private static float WidthWith(int own, int around, int longest) =>
+        LabelText.Original is { } letters ? Math.Max(own, around * letters.Growth + longest * letters.Pixel) : own;
+
     private HBoxContainer WeaponLine(Fighter fighter, bool canChange)
     {
         var name = Panel.Small(fighter.Forecast.Weapon is { } weapon ? Names.Of(weapon) : Nothing);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         // As high with the arrows as without them.
-        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, WeaponHeight) };
+        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, WeaponHeightNow) };
         line.AddThemeConstantOverride("separation", 4);
         line.AddChild(name);
         if (canChange)

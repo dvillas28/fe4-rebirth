@@ -5,8 +5,9 @@ It plays the narration before the prologue to its end, and puts together each fr
 extracted pictures, places and times: the map, its lines, the regions, the markers with their
 shadows, the portraits, the box of the text and its arrow. Then it compares every pixel. Only
 three things come from the capture: in which frame each command of the narration runs, where
-the map is, which must move as the data say, and when the text waits for a button. The letters
-are not in the extracted data, because the game has its own, so where they go it only checks that they have their colors.
+the map is, which must move as the data say, and when the text waits for a button. While the
+letters come, it only checks that they have their colors. Once the text waits, it puts together
+the two lines with the extracted letters and compares every pixel of them.
 With --english it does the same with the English ROM and its map.
 
 Needs Pillow and Mesen. See docs/guide/comparisons.md.
@@ -24,6 +25,7 @@ from PIL import Image, ImageChops
 from mesen import emulator
 
 FOLDER = emulator.ROOT / "extracted/world-map"
+LETTERS = emulator.ROOT / "extracted/letters"
 WIDTH, HEIGHT, LINES, BRIGHTEST = 256, 224, 239, 15
 # The first lines of the capture are above the screen.
 FIRST_LINE = 7
@@ -31,7 +33,10 @@ EVERY_FRAME = ("--snes.disableFrameSkipping=true",)
 REGIONS = ("verdane", "agustria", "silesse", "aed", "isaach", "munster", "thracia", "miletos", "grannvale", "unitedGrannvale", "unifiedThracia")
 # When the text shows its arrow, in its status.
 ARROW = 0xC000
+WAITS, SEEN = 4, 4
 BLACK = (0, 0, 0)
+# The number that each tone of the extracted letters has in the original: what smooths the stroke, the stroke, and what surrounds it.
+TONES = {128: 1, 255: 2, 0: 3}
 # The brightness of the line under the map, where the bottom edge goes on.
 STRAY_LEVEL = 2
 
@@ -86,6 +91,80 @@ class Shadow:
         result = Image.new("RGB", self.picture.size)
         result.putdata([now.get(pixel, BLACK) if seen else BLACK for pixel, seen in zip(self.picture.getdata(), self.mask.getdata())])
         return result
+
+
+class Letters:
+    """What the box says each time that it waits, put together with the extracted letters."""
+
+    def __init__(self, language, colors):
+        sheet = json.loads((LETTERS / "letters.json").read_text(encoding="utf-8"))[language]
+        picture = Image.open(LETTERS / f"{sheet['picture']}.png").convert("RGBA")
+        self.size, self.colors = 16, [None, *colors]
+        self.letters = {}
+        for i, letter in enumerate(sheet["letters"]):
+            left, top = i % 32 * self.size, i // 32 * self.size
+            pixels = picture.crop((left, top, left + self.size, top + self.size)).getdata()
+            self.letters[letter] = [TONES[pixel[0]] if pixel[3] else 0 for pixel in pixels], sheet["widths"][i]
+        self.closer = {before + pair["next"] for pair in sheet["closer"] for before in pair["before"]}
+        self.texts = list(self.read(language))
+
+    @staticmethod
+    def read(language):
+        steps = json.loads((emulator.ROOT / "extracted/chapters/prologue-narration.json").read_text(encoding="utf-8"))["steps"]
+        spaces = {"spaceOnePixel": 1, "spaceFourPixels": 4}
+        for step in steps:
+            if step["step"] != "narrate":
+                continue
+            lines = [[]]
+            for cue in step["text"][language]:
+                action = cue.get("action")
+                if cue["cue"] == "text":
+                    lines[-1] += cue["text"]
+                elif action in spaces:
+                    lines[-1].append(spaces[action])
+                elif action == "newLine":
+                    lines = [*lines, []][-2:]
+                elif action == "scroll":
+                    lines = [[]]
+                elif action == "waitForInput":
+                    yield [list(line) for line in lines]
+
+    def line(self, line):
+        """The number of the color of each pixel, and where the next letter would go."""
+        pixels, left = {}, 0
+        for i, letter in enumerate(line):
+            if isinstance(letter, int):
+                left += letter
+                continue
+            numbers, width = self.letters[letter]
+            for at, number in enumerate(numbers):
+                place = left + at % self.size, at // self.size
+                pixels[place] = pixels.get(place, 0) | number
+            following = line[i + 1] if i + 1 < len(line) else None
+            left += width - (isinstance(following, str) and letter + following in self.closer)
+        return {place: number for place, number in pixels.items() if number}, left
+
+    def compare(self, number, picture, background, text):
+        """
+        The original does not send the last column of a line if it is the first one of a tile, and it only has the edge of a letter. There
+        the box has to be seen as if it had no text.
+        """
+        left, top, right, _ = text
+        compared = 0
+        for i, line in enumerate(self.texts.pop(0)):
+            pixels, end = self.line(line)
+            if out := [place for place in pixels if place[0] >= right - left]:
+                sys.exit(f"Frame {number}: the line {i} goes out of the box, at {out[0]}.")
+            pixels = {place: number for place, number in pixels.items() if not (place[0] == end and end % 8 == 0 and number == 3)}
+            for y in range(self.size):
+                # Also where there are no letters, so that none of their pixels can be missing from the extracted ones.
+                for x in range(right - left):
+                    place, color = (left + x, top + i * self.size + y), pixels.get((x, y), 0)
+                    actual, expected = picture.getpixel(place), self.colors[color] if color else background.getpixel(place)
+                    if actual != expected:
+                        sys.exit(f"Frame {number}: the text has {actual} at ({x}, {y}) of the line {i} instead of {expected}.")
+            compared += len(pixels)
+        return compared
 
 
 class Narration:
@@ -296,7 +375,9 @@ class Comparison:
         view = self.narration.data["view"]
         # Where the letters go. The frame of the box starts after it.
         self.text = (box["textX"], box["textY"], view["left"] + view["width"] - box["textX"] + view["left"], box["textY"] + 2 * box["lineHeight"])
-        self.letters = {color(box["text"][name]) for name in ("soft", "stroke", "outline")}
+        colors = [color(box["text"][name]) for name in ("soft", "stroke", "outline")]
+        self.letters, self.says = set(colors), Letters("english" if is_english else "japanese", colors)
+        self.said = self.waited = 0
         self.frames = self.pixels = self.letter_pixels = self.trips = 0
         self.left_from = None
 
@@ -341,7 +422,12 @@ class Comparison:
             counter = counters[-1] if counters else before[2] if before else 0
             if is_open:
                 old_place = before[0]
-                self.check(number, self.narration.draw(old_place, level), picture, level)
+                expected = self.narration.draw(old_place, level)
+                self.check(number, expected, picture, level)
+                # The last letter takes a moment to be seen.
+                self.waited = self.waited + 1 if before[1] & WAITS else 0
+                if self.waited == SEEN:
+                    self.said += self.says.compare(number, picture, expected, self.text)
                 if levels:
                     self.check_place(number, old_place, place, target, since)
                 if not levels or levels[-1][0] != level:
@@ -349,6 +435,8 @@ class Comparison:
             before = place, status, counter
         else:
             sys.exit("The capture ends before the narration does.")
+        if self.says.texts:
+            sys.exit(f"The narration does not wait {len(self.says.texts)} of the times that it should.")
         self.check_fades(levels)
 
     @staticmethod
@@ -402,7 +490,7 @@ def main():
         if not (folder / emulator.FINISHED).exists():
             emulator.run("capture_world_map.lua", folder, rom, EVERY_FRAME, seconds=600)
         comparison.compare(folder)
-    print(f"{comparison.frames} frames and {comparison.pixels} pixels, {comparison.letter_pixels} of them of letters. The map moves {comparison.trips} times. No other differences.")
+    print(f"{comparison.frames} frames and {comparison.pixels} pixels, {comparison.letter_pixels} of them of letters, and {comparison.said} compared with the extracted ones. The map moves {comparison.trips} times. No other differences.")
 
 
 if __name__ == "__main__":

@@ -33,7 +33,8 @@ public partial class GameAudio : Node
 
     private readonly Dictionary<string, AudioStreamWav> _clips = [];
     private readonly AudioStreamPlayer _music = new() { Bus = "Music" };
-    private readonly AudioStreamPlayer _interface = new() { Bus = "Effects" };
+    // It is also heard while the rest waits for the player to read what was said.
+    private readonly AudioStreamPlayer _interface = new() { Bus = "Effects", ProcessMode = ProcessModeEnum.Always };
     private readonly AudioStreamPlayer _jingle = new() { Bus = "Effects" };
     private readonly AudioStreamPlayer _counter = new() { Bus = "Effects" };
     private readonly AudioStreamPlayer _letters = new() { Bus = "Effects" };

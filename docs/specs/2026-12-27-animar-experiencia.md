@@ -37,6 +37,11 @@ En ese código no hay nada que permita apurarlo.
 - **Apurar** muestra de inmediato el resultado final y corta el sonido. Apurar
   otra vez cierra la ventana. En la de nivel, la segunda vez es siempre
   necesaria, así que no se cierra sin haber mostrado todos los aumentos.
+- **Sonido del nivel** (DAN-177). La ventana se abre, la música baja y a los 16
+  cuadros suena $91, como en el original. El primer aumento sigue saliendo 107
+  cuadros después. La espera ocurre una sola vez por combate o curación: el aviso
+  que venga después ya no la repite. Si el jugador apura durante esos 16 cuadros,
+  se ven todos los aumentos, $91 no suena y la música vuelve a su volumen.
 - **Saltar un evento** cierra todo de inmediato, como antes.
 - El valor anterior de cada estadística se calcula con las mismas reglas de la
   ficha. Restar el aumento al total fallaría si el total está en su tope.
@@ -47,6 +52,4 @@ En ese código no hay nada que permita apurarlo.
 
 ## Diferencias con el original
 
-- $91 suena al abrir la ventana, no 16 cuadros después. Se conservan los 107
-  cuadros entre $91 y el primer aumento. Antes se esperaban 123.
 - Las estadísticas que no suben no agregan cuadros.

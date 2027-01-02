@@ -1,6 +1,6 @@
 # Mostrar la zona de peligro, como opción (DAN-158)
 
-El plan va en la descripción del PR. Los cambios del 30 de diciembre (DAN-197) ya están incluidos: la zona empieza escondida y sigue visible en la fase enemiga.
+El plan va en la descripción del PR. Los cambios del 30 de diciembre (DAN-197) ya están incluidos: la zona empieza escondida y sigue visible en la fase enemiga. Marcar enemigos sueltos (DAN-194) está [al final](#marcar-enemigos-sueltos-dan-194).
 
 ## Qué hace el original
 
@@ -16,7 +16,7 @@ Tomadas el 29 de diciembre de 2026, sobre un prototipo en el juego. Las que dice
 | Cómo empieza (DAN-197) | Escondida, también si la opción ya estaba encendida o se enciende durante la partida. Antes empezaba visible |
 | Fase enemiga (DAN-197) | Si está visible, sigue visible y se actualiza. Antes se escondía |
 | Órdenes del jugador (DAN-197) | También sigue visible y se actualiza durante la caminata y el combate, para que no parpadee en cada orden. Antes se escondía y volvía al terminar |
-| Enemigos sueltos | Se deja para después. Elegir uno ya muestra su alcance |
+| Enemigos sueltos | Se dejó para después: DAN-194 |
 | Color | Violeta, con rayas y borde. Las rayas la distinguen del alcance de la unidad elegida aunque se confundan los colores |
 | Quién cuenta | Todo enemigo que podría atacar, aunque espere sin moverse. Mostrar solo a los que se moverán revelaría sus planes |
 | *Options* en el título | La lista se desplaza, y el emblema ya no se achica con cada opción nueva |
@@ -59,8 +59,6 @@ Enfoques que se compararon:
 2. **Actualizarla solo al terminar cada orden.** No necesita nada nuevo en `Fe4.Core`, pero durante todo un combate quedaría la zona de donde estaba el enemigo.
 3. **Leer las posiciones de los sprites.** Haría que `game` arme una batalla con lo que dibuja, y no sabría de estados ni de dueños de castillos. Se usa en las pruebas, como segunda forma de obtener lo mismo.
 
-DAN-194 puede usar lo mismo: la batalla que se ve ya sirve para `DangerZone.Of` con un solo enemigo.
-
 ## Enfoques
 
 1. **Calcular la unión en `Fe4.Core` cada vez que cambia la batalla que se muestra (elegido).** Es una sola función, `DangerZone.Of`, y no guarda nada.
@@ -70,3 +68,58 @@ DAN-194 puede usar lo mismo: la batalla que se ve ya sirve para `DangerZone.Of` 
 ## *Options* en el título
 
 Reemplaza lo que dejó [terminar el turno automáticamente](2026-12-29-terminar-el-turno-solo.md), donde el emblema se achicaba. Se ven 7 filas y la línea que dice qué botón muestra la zona, que es lo que cabe con el emblema en su tamaño, y el resto aparece al bajar o con la rueda. Al cambiar un valor, la lista queda donde estaba, para que el mouse siga sobre la misma fila. En el mapa nada cambia: ahí caben 13.
+
+## Marcar enemigos sueltos (DAN-194)
+
+El jugador marca uno o varios enemigos y ve solo lo que ellos pueden atacar. El original no tiene nada parecido. Es parte de la misma opción, *Danger zone*: apagada, nada cambia.
+
+### Qué hacen los Fire Emblem modernos
+
+| Juego | Qué se encontró | De dónde sale |
+| --- | --- | --- |
+| Awakening | Un botón muestra u oculta el área de peligro | [Manual de Nintendo](https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_3ds_2/fire_emblem__awakening_1/ElectronicManual_Nintendo3DS_FireEmblemAwakening_EN.pdf), que lo llama *Show / Hide Danger Area* |
+| Fates | X con el cursor sobre un enemigo muestra u oculta la zona de ataque | Una guía de [SuperCheats](https://www.supercheats.com/fire-emblem-fates/walkthrough/tips-and-tricks), leída solo en el resumen del buscador |
+| Three Houses | A sobre un enemigo marca su alcance y le pone una señal amarilla; otra vez A lo quita. ZR muestra la de todos | Respuestas en el foro [Serenes Forest](https://forums.serenesforest.net/topic/88769-follow-up-attacks-and-else/), leídas solo en el resumen del buscador |
+| Engage | A sobre un enemigo muestra su zona en rosado, y ZL la de todos en morado | Guía de [GameFAQs](https://gamefaqs.gamespot.com/switch/380177-fire-emblem-engage/faqs/80313/battle-basics), leída solo en el resumen del buscador |
+
+**Sin comprobar:** no se jugó ninguno. No se encontró una fuente que diga si las marcas pasan de un turno a otro, cómo se combinan con la zona de todos ni cómo se quitan todas de una vez. Lo primero lo decidió el autor.
+
+Se toma de ellos: que cada marca se ponga y se quite con el mismo botón, una señal sobre el enemigo marcado, y otro color para su zona.
+
+### Decisiones del autor
+
+Tomadas el 30 y el 31 de diciembre de 2026. Las tres últimas, sobre un prototipo.
+
+| Tema | Decisión |
+| --- | --- |
+| Cómo empieza | Sin ninguna zona a la vista |
+| Fase enemiga | La zona de los marcados sigue visible y al día |
+| De un turno a otro | Las marcas se conservan |
+| Con qué botón | El mismo de la zona: F, Back o clic con la rueda. Con el cursor sobre un enemigo lo marca o desmarca; en otro lugar muestra u oculta la zona de todos. Elegir a un enemigo muestra su alcance, sin marcarlo |
+| Cómo se distinguen | Un círculo naranja con "!" sobre el enemigo, y su zona naranja con rayas en el otro sentido |
+| Con la zona de todos | Se ven las dos, y lo que alcanzan los marcados queda naranja. Ocultar la de todos no quita las marcas |
+| Quitarlas todas | *Clear marks*, en el menú del mapa, que aparece solo si hay alguna |
+
+Se descartó marcar al elegir al enemigo, como en Three Houses: funciona con un dedo, pero mirar un alcance dejaría una marca. En un teléfono hará falta un botón en pantalla, que queda para DAN-77.
+
+Se marca con el cursor libre, mirando un alcance o eligiendo adónde va una unidad. En los menús, el pronóstico y la fase enemiga no hay cursor sobre el mapa, y el botón es siempre el de la zona de todos.
+
+### Quién puede tener una marca
+
+Cualquier enemigo del jugador que esté en el mapa, también si ahora no puede atacar.
+
+- **Si se duerme, o se queda sin un arma que pueda usar,** conserva la marca, sin zona. La zona vuelve cuando pueda atacar otra vez.
+- **Si cae, se va, lo capturan o deja de ser enemigo,** pierde la marca, y no la recupera aunque vuelva.
+- **Si entra a un castillo,** la conserva, pero no se ve mientras esté adentro.
+
+Las marcas no se guardan con la partida, igual que la zona: cargar una empieza sin ninguna, y el formato no cambia. Apagar la opción las quita.
+
+### Cómo funciona
+
+`EnemyMarks`, en `Fe4.Core`, sabe a quién se puede marcar, quién pierde la marca y qué zona suman. `game` guarda las marcas de la partida y las dibuja. Usa la misma batalla que la zona de todos, así que se actualiza en los mismos momentos y se ve en los mismos lugares. Se calcula a lo más una vez por cuadro, y solo si cambió la batalla o una marca. Si también se ve la de todos, el alcance de cada enemigo se calcula una sola vez: la de todos es la de los marcados más la del resto. La zona de los marcados aparece y se va de inmediato.
+
+Enfoques que se compararon:
+
+1. **Un conjunto de marcas en `Fe4.Core`, y la unión de sus zonas (elegido).** Reutiliza las reglas de `DangerZone` y se prueba sin el juego.
+2. **Guardar la marca en cada unidad de la batalla.** Se borraría sola cuando la unidad cae, pero la batalla se guarda con la partida y cambiaría el formato, por algo que no es parte de las reglas.
+3. **Guardar las marcas en los sprites.** No necesita limpiarlas, pero dejaría en `game` quién es enemigo, y los sprites se crean de nuevo en algunos eventos.

@@ -50,10 +50,11 @@ public partial class HpWindow : GameWindow
         Set(hp);
     }
 
-    public void Set(int hp)
+    /// <param name="isFalling">Whether they are still going down, which the gauge tells with other colors.</param>
+    public void Set(int hp, bool isFalling = false)
     {
-        _gauge.Value = hp;
-        _numbers.Text = $"{hp}/{_maxHp}";
+        (_gauge.Value, _gauge.IsFalling) = (hp, isFalling);
+        _numbers.SetGameText($"{hp}/{_maxHp}");
     }
 
     protected override void FitPixels(float pixel)
@@ -120,6 +121,7 @@ public partial class LevelWindow : GameWindow
     {
         SetLook(WindowLook.Level);
         CustomMinimumSize = new Vector2(360, 0);
+        IsInMiddle = true;
         SetAnchorsPreset(LayoutPreset.Center);
         (GrowHorizontal, GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
         Lines.AddChild(Text($"{name}  Lv {level}", WindowStyle.TitleText));
@@ -153,8 +155,8 @@ public partial class LevelWindow : GameWindow
     public void ShowGain(int index)
     {
         var (value, gain, newValue, points) = _gains[index];
-        value.Text = $"{newValue}";
-        gain.Text = $"+{points}";
+        value.SetGameText($"{newValue}");
+        gain.SetGameText($"+{points}");
         value.ThemeTypeVariation = gain.ThemeTypeVariation = WindowStyle.Gain;
     }
 }

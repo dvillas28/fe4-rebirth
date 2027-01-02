@@ -180,7 +180,7 @@ public partial class InputCheck : Node
 
     private async Task CheckMouse()
     {
-        var center = GetViewport().GetVisibleRect().Size / 2;
+        var center = ScreenNow.Size / 2;
         await MoveMouse(center, Vector2.One);
         Check(_map.Cursor.Tile == _map.Camera.TileAt(center));
 
@@ -211,7 +211,7 @@ public partial class InputCheck : Node
         if (GetWindow().HasFocus())
         {
             left = Frame.Left;
-            await MoveMouse(new Vector2(GetViewport().GetVisibleRect().Size.X - 2, center.Y), Vector2.One);
+            await MoveMouse(new Vector2(ScreenNow.Size.X - 2, center.Y), Vector2.One);
             await Seconds(0.2);
             Check(Frame.Left > left + 20);
             await MoveMouse(new Vector2(2, center.Y), Vector2.One);
@@ -284,7 +284,7 @@ public partial class InputCheck : Node
         _map.Camera.Follow(gerrard.X * MapFrame.TileSize, gerrard.Y * MapFrame.TileSize);
         await MoveMouse(ScreenPosition(gerrard), Vector2.One);
         Check(PanelText == "Gerrard|Fighter|Lv 20|HP 55/55");
-        var screen = GetViewport().GetVisibleRect().Size;
+        var screen = ScreenNow.Size;
         var panel = _map.Panel.GetGlobalRect();
         Check(panel.End.X > screen.X - 100 && panel.End.X <= screen.X && panel.End.Y <= screen.Y);
 
@@ -596,7 +596,7 @@ public partial class InputCheck : Node
             {
                 await Tap(next);
                 Check(_map.Cursor.Tile == tile && _map.Battle.Step == BattleStep.Free);
-                Check(GetViewport().GetVisibleRect().Encloses(_map.PlaceOf(tile)));
+                Check(ScreenNow.Encloses(_map.PlaceOf(tile)));
             }
 
             foreach (var tile in new[] { arden, alec, noish })
@@ -1085,7 +1085,7 @@ public partial class InputCheck : Node
             GetWindow().Size = size;
             await Frames(3);
             await keyboard.Choose(HomeGate);
-            var screen = GetViewport().GetVisibleRect();
+            var screen = ScreenNow;
             Check(Castle.GetGlobalRect() == screen);
             Check(LabelsIn(Castle).All(label => screen.Encloses(label.GetGlobalRect())));
             await keyboard.Back();
@@ -1642,7 +1642,7 @@ public partial class InputCheck : Node
         // It takes the whole screen, so a click never falls outside. The right button closes it.
         await mouse.OpenSheet(new Vector2I(60, 13));
         await mouse.Click(Sheet.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Left);
-        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.GetGlobalRect() == GetViewport().GetVisibleRect());
+        Check(_map.Battle.Step == BattleStep.Sheet && Sheet.GetGlobalRect() == ScreenNow);
         await mouse.Click(Sheet.GetGlobalRect().Position + new Vector2(6, 6), MouseButton.Right);
         Check(_map.Battle.Step == BattleStep.Free);
 
@@ -1691,7 +1691,7 @@ public partial class InputCheck : Node
             await keyboard.OpenSheet(new Vector2I(60, 13));
             var window = Sheet.GetGlobalRect();
             Check(SheetText.Contains("|Status|Freelancer, 10 turns|") && SheetText.Contains("|Lover|Alec|"));
-            Check(GetViewport().GetVisibleRect().Encloses(window));
+            Check(ScreenNow.Encloses(window));
             Check(LabelsIn(Sheet).All(label => window.Encloses(label.GetGlobalRect())));
             await keyboard.CloseSheet();
         }
@@ -1765,7 +1765,7 @@ public partial class InputCheck : Node
         {
             await Frames(1);
             var window = Sheet.GetGlobalRect();
-            Check(window.Size == size && GetViewport().GetVisibleRect().Encloses(window), $"The sheet takes {window} with \"{Sheet.Details}\"");
+            Check(window.Size == size && ScreenNow.Encloses(window), $"The sheet takes {window} with \"{Sheet.Details}\"");
             Check(LabelsIn(Sheet).All(label => window.Encloses(label.GetGlobalRect())));
         }
     }
@@ -1792,7 +1792,7 @@ public partial class InputCheck : Node
         await mouse.ChooseCommand("Give");
         var menu = _map.Interface.GetChildren().OfType<ChoiceMenu>().Single(menu => menu.Visible);
         Check(LabelsIn(menu).Count(label => label.Text.StartsWith("Guest")) == 23);
-        Check(GetViewport().GetVisibleRect().Encloses(menu.GetGlobalRect()));
+        Check(ScreenNow.Encloses(menu.GetGlobalRect()));
         // The wheel goes to the end, and then the mouse reaches the last one.
         var label = LabelsIn(menu).Last(label => label.Text.StartsWith("Guest"));
         var last = label.Text;
@@ -1865,7 +1865,7 @@ public partial class InputCheck : Node
             Check(Town is { Selected: 19, IsAsking: true });
             var list = Town.FindChildren("*", "ScrollContainer", true, false).Cast<ScrollContainer>().Single();
             Check(list.GetGlobalRect().Encloses(list.GetChild(0).GetChild<Control>(19).GetGlobalRect()));
-            Check(Town.GetGlobalRect() == window && GetViewport().GetVisibleRect().Encloses(window));
+            Check(Town.GetGlobalRect() == window && ScreenNow.Encloses(window));
             Check(LabelsIn(Town).Where(label => !list.IsAncestorOf(label)).All(label => window.Encloses(label.GetGlobalRect())));
             await keyboard.Back();
             await keyboard.Back();
@@ -1878,7 +1878,7 @@ public partial class InputCheck : Node
         await mouse.ChooseCommand("Town");
         await Click(Town.GetGlobalRect().Position + new Vector2(6, 6));
         Check(_map.Battle.Step == BattleStep.Town);
-        Check(Town.GetGlobalRect() == GetViewport().GetVisibleRect());
+        Check(Town.GetGlobalRect() == ScreenNow);
         await mouse.LeaveTown();
         Check(_map.Battle.Step == BattleStep.Castle);
         // The right button leaves from anywhere.
@@ -2076,7 +2076,7 @@ public partial class InputCheck : Node
             + " village-gold heal exp-tick cry-1");
         // Nothing is left on the screen but the last message.
         Check(TextOf<MessageWindow>() == "Chapter complete");
-        Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child == _map.Terrain || child is MessageWindow));
+        Check(_map.Interface.GetChildren().All(child => child == _map.Panel || child == _map.Terrain || child == _map.Strip || child is MessageWindow));
     }
 
     /// <summary>The experience and the stats go up with their sounds, and hurrying them shows how they end.</summary>
@@ -2118,13 +2118,14 @@ public partial class InputCheck : Node
         await Frames(1);
         Check(bars.SequenceEqual([.. Enumerable.Range(70, 30), .. Enumerable.Range(0, 21)]));
         Check(levels.SequenceEqual([Before, First, Second, All]));
-        Check(heard.SequenceEqual(["exp-start 70 ", "level-up 20 ", $"stat-gain  {Before}", $"stat-gain  {First}", $"stat-gain  {Second}"]));
+        Check(heard.SequenceEqual(["exp-start 70 ", $"level-up  {Before}", $"stat-gain  {Before}", $"stat-gain  {First}", $"stat-gain  {Second}"]));
         Check(edges.Count == 1);
         // As measured in the original. What comes in a frame may be seen in the next one.
         CheckFrames(barFrames[0], soundFrames[0], 32);
         CheckFrames(soundFrames[0], barFrames[^1], 50);
         CheckFrames(barFrames[^1], silence, 0);
-        CheckFrames(barFrames[^1], soundFrames[1], 50);
+        // The music goes down for 16 frames, with the window already open.
+        CheckFrames(barFrames[^1], soundFrames[1], 66);
         CheckFrames(soundFrames[1], soundFrames[2], 107);
         CheckFrames(soundFrames[2], soundFrames[3], 40);
         CheckFrames(soundFrames[3], soundFrames[4], 40);
@@ -2138,7 +2139,8 @@ public partial class InputCheck : Node
         Check(bars.SequenceEqual([.. Enumerable.Range(0, 100), 0]));
 
         // Hurried before it begins, and halfway. The first time it shows the end, and the second one closes it.
-        foreach (var from in new[] { 70, 85, 10 })
+        // The new level is hurried while the music goes down, with its sound, and with its first stat.
+        foreach (var (from, sounds) in new[] { (70, 0), (85, 1), (10, 2) })
         {
             show = Show(state.With(better), new ExperienceGained(0, 50), new LevelGained(0, 6, gains));
             await Until(() => bars.LastOrDefault(-1) == from);
@@ -2149,16 +2151,19 @@ public partial class InputCheck : Node
             playback.Hurry();
             await Until(() => levels.Count > 0);
             Check(levels.SequenceEqual([Before]));
-            if (from != 70)
-            {
-                await Until(() => levels.Count == 2);
-            }
-
+            // What came before the new level is the sound of the experience, if there was time for it.
+            var before = from == 70 ? 0 : 1;
+            // A stat is seen right after it is heard.
+            await Until(() => heard.Count == before + sounds && levels.Count == Math.Max(sounds, 1));
+            Check(Screens.Sound.IsQuiet);
             var gained = heard.Count(sound => sound.StartsWith("stat-gain"));
             playback.Hurry();
             await Frames(3);
             Check(levels[^1] == All && playback.IsWaitingForPlayer && !show.IsCompleted);
             Check(heard.Count(sound => sound.StartsWith("stat-gain")) == gained && !Screens.Sound.IsBusy);
+            // Nothing is left over: neither a sound that comes late nor the music low.
+            await Frames(40);
+            Check(heard.Count == before + sounds && !Screens.Sound.IsBusy && !Screens.Sound.IsQuiet && IsVolume(1));
             playback.Hurry();
             await show;
             await Frames(2);
@@ -2333,7 +2338,7 @@ public partial class InputCheck : Node
                 Check(MenuText.Contains("The prologue is as far as this version goes")
                     && MenuText.Contains("|github.com/dvillas28/fe4-rebirth/issues|")
                     && MenuText.Contains($"|FE4 Rebirth v{ProjectSettings.GetSetting("application/config/version")}|"));
-                Check(GetViewport().GetVisibleRect().Encloses(OpenedMenu.GetGlobalRect()));
+                Check(ScreenNow.Encloses(OpenedMenu.GetGlobalRect()));
                 var place = OpenedMenu.GetGlobalRect();
                 (result, _) = (Error.Ok, opened.RemoveAll(_ => true));
                 await device.ChooseOption("Send feedback");
@@ -2582,7 +2587,7 @@ public partial class InputCheck : Node
 
     private const string SettingsFile = "user://input-check.cfg";
     private const string SavesFolder = "user://input-check-saves";
-    private const string MapMenu = "Options|Controls|Save|End turn|Return to title";
+    private const string MapMenu = "Units|Options|Controls|Save|End turn|Return to title";
 
     private static readonly Vector2I Sigurd = new(60, 13);
     private static readonly Vector2I Barbarian = new(51, 14);
@@ -2615,7 +2620,17 @@ public partial class InputCheck : Node
 
     private string ForecastText => TextOf<ForecastWindow>();
 
-    private static void DeleteSettings() => File.Delete(ProjectSettings.GlobalizePath(SettingsFile));
+    private void DeleteSettings()
+    {
+        File.Delete(ProjectSettings.GlobalizePath(SettingsFile));
+        // See WithOriginalLetters and WithControls.
+        if (_font != TextFont.Modern || _hasControls)
+        {
+            var settings = GameSettings.Load();
+            (settings.Font, settings.ShowsControls) = (_font, _hasControls);
+            settings.Save();
+        }
+    }
 
     /// <summary>Opens the whole game again, because what surrounds the map could keep the input from it.</summary>
     private async Task OpenGame()
@@ -2898,7 +2913,7 @@ public partial class InputCheck : Node
             var menu = Map.Interface.GetChildren().OfType<ChoiceMenu>().Last(menu => menu.Visible);
             for (var i = 0; menu.SelectedText != text; i++)
             {
-                if (i == 10)
+                if (i == 20)
                 {
                     throw new InvalidOperationException($"The menu has no {text}: {Game.MenuText}.");
                 }
@@ -3007,7 +3022,7 @@ public partial class InputCheck : Node
         {
             for (var i = 0; Game.Screens.Title!.Menu.SelectedText != text; i++)
             {
-                if (i == 10)
+                if (i == 20)
                 {
                     throw new InvalidOperationException($"The title has no {text}.");
                 }
@@ -3182,6 +3197,7 @@ public partial class InputCheck : Node
         [CallerMemberName] string member = "")
     {
         _checks++;
+        _hasSeenStrip |= IsInstanceValid(_map) && _map.IsInsideTree() && _map.Strip.Visible;
         if (!condition)
         {
             var place = $"{member}, line {line}";

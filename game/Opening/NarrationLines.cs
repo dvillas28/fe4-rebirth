@@ -1,4 +1,5 @@
 using Fe4.Core.Data;
+using Fe4.Game.Play;
 using Fe4.Game.Style;
 using Godot;
 
@@ -43,13 +44,16 @@ public partial class NarrationLines : Control
         _texts = [.. narration.Lines.Distinct()];
         ClipContents = true;
         MouseFilter = MouseFilterEnum.Ignore;
-        TextureFilter = TextureFilterEnum.Linear;
+        TextureFilter = LabelText.FilterFor(font);
     }
 
     internal Font Font { get; } = null!;
 
     /// <summary>How long a line can be, in pixels of the original.</summary>
     internal int Room { get; }
+
+    /// <summary>How much the letters of the original are scaled, because the box can have pixels of another size.</summary>
+    internal float Stretch => _unit / OriginalFont.PixelOf(Font);
 
     /// <summary>The letters as they are now, which get dark with the rest of the screen.</summary>
     internal TextLetters Letters
@@ -87,6 +91,12 @@ public partial class NarrationLines : Control
         }
 
         var letters = Letters;
+        if (LabelText.IsOriginal(Font))
+        {
+            DrawOriginal(letters, text);
+            return;
+        }
+
         for (var i = 0; i < NarrationText.LineCount; i++)
         {
             var y = (i * _box.LineHeight - text.Scrolled) * _unit + letters.BaselineIn(_box.LineHeight * _unit);
@@ -95,12 +105,25 @@ public partial class NarrationLines : Control
         }
     }
 
+    /// <summary>On the pixels of the box and in the lines of the original, where its letters always fit.</summary>
+    private void DrawOriginal(TextLetters letters, NarrationText text)
+    {
+        var pixel = OriginalFont.PixelOf(Font);
+        DrawSetTransform(Vector2.Zero, 0, Vector2.One * Stretch);
+        for (var i = 0; i < NarrationText.LineCount; i++)
+        {
+            letters.Draw(this, text.Lines[i], new Vector2(EdgeSize, i * _box.LineHeight - text.Scrolled + OriginalFont.BaselineOf(Font)) * pixel);
+        }
+
+        DrawSetTransform(Vector2.Zero);
+    }
+
     /// <summary>The same for all the texts, so that it does not change from one to the next. The original's letters are narrower.</summary>
     private int LargestThatFits()
     {
         // What is lost by dividing must not take one away.
         var size = (int)(LargestLetters * _unit + 0.01f);
-        while (size > 1 && _texts.Any(text => Font.GetStringSize(text, fontSize: size).X > Room * _unit))
+        while (size > 1 && _texts.Any(text => Font.GetStringSize(LabelText.LineFor(Font, text), fontSize: size).X > Room * _unit))
         {
             size--;
         }

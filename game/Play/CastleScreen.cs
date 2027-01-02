@@ -1,6 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Core.Rules;
 using Fe4.Game.Map;
+using Fe4.Game.Menus;
 using Fe4.Game.Style;
 using Godot;
 
@@ -16,12 +17,14 @@ public sealed record CastleGuest(
 
 /// <summary>The inside of the home castle, over the whole screen: a seat for each character, and below, what it can do.</summary>
 /// <remarks>As in the original, the player first chooses the seat and then the command. The mouse can do both at once.</remarks>
-public partial class CastleScreen : GameWindow
+public partial class CastleScreen : GameWindow, IHinted
 {
     private const int EdgeSeparation = 8;
     private const int SeatHeight = 80;
     private const int MaxSeatWidth = 290;
     private const int CommandWidth = 184;
+    private const int MostHpWidth = 128;
+    private const string HpTitle = "HP ";
 
     // Of the original's drawing: the carpet at the first rows, which stays free between the seats, and how many lines have to be seen.
     private const int CarpetWidth = 48;
@@ -32,6 +35,8 @@ public partial class CastleScreen : GameWindow
     private readonly List<PixelPanel> _bars = [];
     private readonly Dictionary<int, CastleGuest> _guests = [];
     private readonly HBoxContainer _commands = new();
+    // With what they say when there is room for it.
+    private readonly List<(Label Label, string Hp)> _hp = [];
     private readonly Label _message = Styled(" ", WindowStyle.SmallText, WindowStyle.Problem);
     private readonly Func<int> _frame = () => 0;
     private readonly Action _close = () => { };
@@ -56,7 +61,7 @@ public partial class CastleScreen : GameWindow
         }
 
         SetLook(WindowLook.DarkScreen);
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        FillRoom();
         Lines.AddThemeConstantOverride("separation", 0);
         AddTitle();
         AddSeats();
@@ -76,6 +81,16 @@ public partial class CastleScreen : GameWindow
 
     /// <summary>The command marked, or null if a seat is being chosen.</summary>
     public string? SelectedCommand => IsChoosingCommand ? Guest!.Commands[_command].Text : null;
+
+    public IReadOnlyList<ControlHint> Hints =>
+    [
+        new(ControlsScreen.ChooseInMenu, "Choose", Guest is { } guest && (!IsChoosingCommand || guest.Commands[_command].IsEnabled)),
+        new(ControlsScreen.GoBack, "Back"),
+        // See BattleControl.OpenMapMenuOrSkip.
+        new(ControlsScreen.OpenMenu, "Menu", !IsChoosingCommand),
+        new(ControlsScreen.ChangeTab, "Other unit", _guests.Keys.Any(seat => seat != Seat)),
+        new(ControlsScreen.SeeUnitInCastle, "See unit", Guest is not null),
+    ];
 
     /// <summary>What it says of whoever is marked, or of why something cannot be done.</summary>
     public string Message => _message.Text;
@@ -216,6 +231,13 @@ public partial class CastleScreen : GameWindow
         {
             seat.CustomMinimumSize = new Vector2(width, SeatHeight);
         }
+
+        // The Japanese numbers of the original are wider, but they are still understood by themselves.
+        var hasRoom = LabelText.WidestOf($"{HpTitle}88/88") <= MostHpWidth;
+        foreach (var (label, hp) in _hp)
+        {
+            label.SetGameText(hasRoom ? hp : hp.Replace(HpTitle, ""));
+        }
     }
 
     /// <summary>A frame from one side of the screen to the other.</summary>
@@ -315,7 +337,9 @@ public partial class CastleScreen : GameWindow
         };
         texts.AddThemeConstantOverride("separation", 0);
         texts.AddChild(Text(guest.Name, WindowStyle.LargeText));
-        texts.AddChild(Styled(guest.Hp, WindowStyle.SmallText, WindowStyle.Dim));
+        var hp = Styled(guest.Hp, WindowStyle.SmallText, WindowStyle.Dim);
+        _hp.Add((hp, guest.Hp));
+        texts.AddChild(hp);
         line.AddChild(texts);
         seat.AddChild(line);
         var plate = new PanelContainer { ThemeTypeVariation = WindowStyle.Plate, MouseFilter = MouseFilterEnum.Ignore };
@@ -360,7 +384,6 @@ public partial class CastleScreen : GameWindow
                 TextureFilter = TextureFilterEnum.Nearest,
             };
             var text = Text(commands[i].Text, WindowStyle.LargeText);
-            text.TextureFilter = TextureFilterEnum.Linear;
             text.Modulate = commands[i].IsEnabled ? Colors.White : new Color(1, 1, 1, WindowStyle.DimmedRow);
             button.AddChild(text);
             button.GuiInput += input =>

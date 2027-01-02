@@ -36,6 +36,9 @@ public enum BattleStep
     /// <summary>To stop looking at the sheet of a unit.</summary>
     Sheet,
 
+    /// <summary>To choose one of the player's units from the list of all of them.</summary>
+    Units,
+
     /// <summary>To choose where to save.</summary>
     Saves,
 
@@ -86,6 +89,7 @@ public partial class BattleControl : Node
     private CastleScreen? _castle;
     private TownScreen? _town;
     private UnitSheetScreen? _sheet;
+    private UnitListScreen? _list;
     private SaveScreen? _saves;
     private ControlsScreen? _controls;
     private WeaponWindow? _weaponWindow;
@@ -112,12 +116,18 @@ public partial class BattleControl : Node
     private BattleState? _measuredDanger;
     private bool _wantsDanger;
 
+    // The enemies whose own zone stays on the map, and the battle and the marks of the last one that was worked out.
+    private EnemyMarks _marks = EnemyMarks.None;
+    private (BattleState? Battle, EnemyMarks Marks) _measuredMarks = (null, EnemyMarks.None);
+
     // Whether the zone stays on the map with what is shown on it, and that battle as it is seen now. See BattlePlayback.Seen.
     private bool _followsPlayback;
     private BattleState? _seen;
 
     // The last battle whose talks were worked out.
     private BattleState? _talking;
+
+    private static readonly HashSet<Tile> NoTiles = [];
 
     // Where the player was when choosing the unit.
     private Action _leaveUnit = () => { };
@@ -130,6 +140,9 @@ public partial class BattleControl : Node
     public BattlePlayback Playback { get; } = new();
 
     public BattleState State => _session.State;
+
+    /// <summary>For the tests.</summary>
+    internal GameSettings Settings => _settings;
 
     /// <summary>See <see cref="BattleSession.Save"/>.</summary>
     public SavedGame Save() => _session.Save();
@@ -146,7 +159,7 @@ public partial class BattleControl : Node
         _portraits = UnitPortrait.FolderOf(dataFolder);
         Playback.Start(map, session, settings, dataFolder);
         _map.Camera.Clicked += Click;
-        _map.Camera.WheelClicked += SwitchDanger;
+        _map.Camera.WheelClicked += PressDanger;
         _map.Panel.TalkOf = TalkOf;
         Playback.Seen += battle =>
         {
@@ -202,6 +215,13 @@ public partial class BattleControl : Node
             return;
         }
 
+        if (Step == BattleStep.Units && @event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } button
+            && _list!.OpenSheetAt(button.Position))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         // With nobody chosen there is nothing to go back from, so the right button shows the sheet of who is under the mouse. The
         // cursor may be somewhere else, if the keys moved it.
         if (Step == BattleStep.Free && @event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } click)
@@ -225,12 +245,16 @@ public partial class BattleControl : Node
             return;
         }
 
-        Action? action = @event.IsActionPressed("unit_sheet") ? OpenOrCloseSheet
+        // The gamepad has the same button for both, but in an event there are no sheets.
+        Action? action = Playback.Scene.CanOpenLog && @event.IsActionPressed("conversation_log") ? Playback.Scene.OpenLog
+            : @event.IsActionPressed("unit_sheet") ? OpenOrCloseSheet
             : @event.IsActionPressed("accept") ? Accept
             : @event.IsActionPressed("cancel") ? Cancel
+            : Step == BattleStep.Units && @event.IsActionPressed("open_menu") ? () => _list!.Jump(1, toEnd: true)
+            : Step == BattleStep.Units && @event.IsActionPressed("danger_zone") ? () => _list!.Jump(-1, toEnd: true)
             : @event.IsActionPressed("open_menu") ? OpenMapMenuOrSkip
             // The same button skips an event, but then there is no zone.
-            : HasDanger && @event.IsActionPressed("danger_zone") ? SwitchDanger
+            : HasDanger && @event.IsActionPressed("danger_zone") ? () => PressDanger(_map.Cursor.Tile)
             : @event.IsActionPressed("skip_event") ? Playback.Scene.SkipEvent
             : @event.IsActionPressed("cycle_units") ? () => JumpToUnit(@event is InputEventKey { ShiftPressed: true } ? -1 : 1)
             : null;
@@ -320,6 +344,14 @@ public partial class BattleControl : Node
                 _sheet!.Jump(jump);
             }
         }
+        else if (Step == BattleStep.Units && jump != 0)
+        {
+            _list!.Jump(jump);
+        }
+        else if (Step == BattleStep.Units && (x != 0 || y != 0))
+        {
+            _list!.Move(x, y);
+        }
         else if (Step == BattleStep.Saves && (x != 0 || y != 0))
         {
             _saves!.Move(x, y);
@@ -370,6 +402,9 @@ public partial class BattleControl : Node
                 break;
             case BattleStep.Town:
                 _town!.Accept();
+                break;
+            case BattleStep.Units:
+                _list!.Accept();
                 break;
             case BattleStep.Saves:
                 _saves!.Accept();
@@ -450,6 +485,7 @@ public partial class BattleControl : Node
             case BattleStep.Menu:
             case BattleStep.Town:
             case BattleStep.Sheet:
+            case BattleStep.Units:
             case BattleStep.Saves:
             case BattleStep.Controls:
             case BattleStep.EndingTurn:
@@ -494,7 +530,15 @@ public partial class BattleControl : Node
         if (_settings.EndsTurnAlone && _hasGivenOrder && !_keepsTurn
             && State.Outcome == BattleOutcome.Undecided && !TurnEnd.IsAnyoneLeft(State))
         {
-            OpenEndTurnNotice();
+            if (_settings.EndDelay == 0)
+            {
+                EndTurn();
+            }
+            else
+            {
+                OpenEndTurnNotice();
+            }
+
             return;
         }
 
@@ -504,7 +548,7 @@ public partial class BattleControl : Node
     /// <summary>Tells that the turn is about to end. If the player cancels that, only the menu ends it.</summary>
     private void OpenEndTurnNotice()
     {
-        _endTurnNotice = new EndTurnNotice(KeepTurn);
+        _endTurnNotice = new EndTurnNotice(_settings.EndDelay, KeepTurn);
         _map.Interface.AddChild(_endTurnNotice);
         Enter(BattleStep.EndingTurn, KeepTurn);
     }
@@ -535,12 +579,14 @@ public partial class BattleControl : Node
             this.Sound("confirm");
             StartMoving(unit.Id);
         }
-        else if (unit.Army != State.ActiveArmy && unit.Status != UnitStatus.Sleep)
+        else if (CanLookAt(unit))
         {
             this.Sound("confirm");
             LookAt(unit.Id);
         }
     }
+
+    private bool CanLookAt(BattleUnit unit) => unit.Army != State.ActiveArmy && unit.Status != UnitStatus.Sleep;
 
     /// <summary>Takes the cursor to the next unit that can still act, or to the one before with -1. See <see cref="ReadyStops"/>.</summary>
     private void JumpToUnit(int step)
@@ -1151,6 +1197,9 @@ public partial class BattleControl : Node
             case BattleStep.Castle:
                 _castle!.OpenSheet();
                 break;
+            case BattleStep.Units:
+                _list!.OpenSheet();
+                break;
             case BattleStep.Menu:
                 _menu!.OpenSheet();
                 break;
@@ -1191,6 +1240,9 @@ public partial class BattleControl : Node
         }
     }
 
+    /// <summary>After attacking, a unit that cannot move has to choose something. See <see cref="UndoMove"/>.</summary>
+    private bool CanGoBackFromMenu => _goBack != UndoMove || _choices!.Range.CanMove || !IsInCanto;
+
     /// <summary>Asks with which weapon to attack.</summary>
     private void OpenWeapons(IReadOnlyList<AttackChoice> attacks) => OpenWeapons(
         [.. attacks.Select(attack => attack.Slot).Distinct()],
@@ -1229,7 +1281,7 @@ public partial class BattleControl : Node
         {
             var below = menu.Position + new Vector2(0, menu.Size.Y + 8);
             var height = window.GetCombinedMinimumSize().Y;
-            var fits = below.Y + height + GameWindow.EdgeDistance <= window.GetViewportRect().Size.Y;
+            var fits = below.Y + height + GameWindow.EdgeDistance <= window.Room().Y;
             window.PlaceAt(fits ? below : menu.Position - new Vector2(0, height + 8));
         }
 
@@ -1251,8 +1303,9 @@ public partial class BattleControl : Node
         _forecast = new ForecastWindow(Attack, () => _goBack(), ChangeWeapon) { Place = place };
         _map.Interface.AddChild(_forecast);
         Enter(BattleStep.Forecast, goBack);
-        ShowAttack(attack);
-        Place(_forecast, PlaceForecast);
+        ChooseAttack(attack);
+        // The letters can have another size in another screen, so its columns do too.
+        Place(_forecast, _ => ShowForecast());
     }
 
     private void PlaceForecast(ForecastWindow forecast)
@@ -1289,17 +1342,26 @@ public partial class BattleControl : Node
 
     private void ShowAttack(AttackChoice attack)
     {
+        ChooseAttack(attack);
+        ShowForecast();
+    }
+
+    private void ChooseAttack(AttackChoice attack)
+    {
         _attack = attack;
         if (_isDirect)
         {
             ShowGoing(attack.Destination);
         }
+    }
 
-        var there = _session.With(_unitId, attack.Destination);
+    private void ShowForecast()
+    {
+        var there = _session.With(_unitId, _attack.Destination);
         _forecast!.Show(
-            _session.ForecastOf(_unitId, attack),
+            _session.ForecastOf(_unitId, _attack),
             there.Unit(_unitId),
-            there.Unit(attack.TargetId),
+            there.Unit(_attack.TargetId),
             _settings,
             canChangeWeapon: AttacksOnTarget.Length > 1);
         PlaceForecast(_forecast);
@@ -1367,13 +1429,24 @@ public partial class BattleControl : Node
     {
         this.Sound("menu-open");
         var tile = _map.Cursor.Tile;
-        // In the original's order, which has nothing about the controls or to go back to the title. It also has the units, the
+        // In the original's order, which has nothing about the controls or to go back to the title. It also has the
         // items, the data and the skills, and it does not show saving when it cannot be done.
+        Choice[] clear = _marks.IsEmpty ? [] :
+        [
+            new Choice("Clear marks", () =>
+            {
+                ClearMarks();
+                goBack();
+            }),
+        ];
         OpenMenu(
             new ChoiceMenu(
             [
-                new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack))),
-                new Choice("Controls", () => OpenControls(() => OpenMapMenu(goBack, 1))),
+                new Choice("Units", () => OpenUnits(goBack)),
+                new Choice("Options", () => OpenOptions(tile, 0, () => OpenMapMenu(goBack, 1))),
+                new Choice("Controls", () => OpenControls(() => OpenMapMenu(goBack, 2))),
+                // Only while there are some, so that otherwise the menu is as always.
+                .. clear,
                 new Choice("Save", () => OpenSaves(goBack), Problem: State.CanSave ? null : "Saving is only possible before anyone acts"),
                 new Choice("End turn", EndTurn),
                 new Choice("Return to title", () => LeaveBattle(tile, () => OpenMapMenu(goBack))),
@@ -1406,7 +1479,7 @@ public partial class BattleControl : Node
             CloseWindows();
             _menu = menu;
             _map.Interface.AddChild(menu);
-            Place(menu, menu => menu.PlaceAt((menu.GetViewportRect().Size - menu.GetCombinedMinimumSize()) * new Vector2(0.5f, height)));
+            Place(menu, menu => menu.PlaceAt((menu.Room() - menu.GetCombinedMinimumSize()) * new Vector2(0.5f, height)));
             Enter(BattleStep.Menu, Release);
         }
     }
@@ -1478,8 +1551,18 @@ public partial class BattleControl : Node
         }
     }
 
-    private void OpenOptions(Vector2I tile, int selected, Action goBack) =>
-        OpenMenu(OptionsMenu.Create(_settings, this.Style(), selected, place => OpenOptions(tile, place, goBack)), tile, goBack);
+    private void OpenOptions(Vector2I tile, int selected, Action goBack, int scrolled = 0)
+    {
+        ChoiceMenu options = null!;
+        options = OptionsMenu.Create(
+            _settings,
+            this.Style(),
+            selected,
+            place => OpenOptions(tile, place, goBack, options.Scrolled),
+            _settings.ShowsControls ? OptionsMenu.RowsAboveStrip : OptionsMenu.Rows,
+            scrolled);
+        OpenMenu(options, tile, goBack);
+    }
 
     private void EndTurn() => Run(async () =>
     {
@@ -1609,13 +1692,13 @@ public partial class BattleControl : Node
 
     private void CloseWindows()
     {
-        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet, _saves, _controls, _endTurnNotice })
+        foreach (var window in new Control?[] { _menu, _menuBehind, _weaponWindow, _forecast, _castle, _town, _sheet, _list, _saves, _controls, _endTurnNotice })
         {
             Close(window);
         }
 
         (_menu, _menuBehind, _weaponWindow, _forecast) = (null, null, null, null);
-        (_castle, _town, _sheet, _saves, _controls) = (null, null, null, null, null);
+        (_castle, _town, _sheet, _list, _saves, _controls) = (null, null, null, null, null, null);
         (_clickMenu, _endTurnNotice) = (null, null);
         _map.Units.HideGhost();
     }
@@ -1656,6 +1739,38 @@ public partial class BattleControl : Node
     private bool HasDanger => _settings.ShowsDanger && (_danger ?? _seen) is not null
         && Step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving or BattleStep.Menu or BattleStep.Forecast or BattleStep.Busy;
 
+    /// <summary>The numbers of the marked enemies in the battle.</summary>
+    public IReadOnlyCollection<int> MarkedIds => _marks.UnitIds;
+
+    /// <summary>On an enemy, marks it or takes its mark away. Anywhere else, shows or hides the zone of all of them.</summary>
+    /// <param name="tile">Where the player points, or null if it is out of the map.</param>
+    private void PressDanger(Vector2I? tile)
+    {
+        if (tile is { } place && EnemyToMark(place) is { } enemy)
+        {
+            _marks = _marks.Switch(State, enemy.Id);
+            this.Sound("menu-switch");
+            ShowDanger();
+        }
+        else
+        {
+            SwitchDanger();
+        }
+    }
+
+    /// <summary>Returns the enemy on a tile, if the player has the cursor to point at it.</summary>
+    private BattleUnit? EnemyToMark(Vector2I tile) =>
+        HasDanger && Step is BattleStep.Free or BattleStep.Looking or BattleStep.Moving
+        && State.UnitAt(TileOf(tile)) is { } unit && EnemyMarks.CanMark(State, unit)
+            ? unit
+            : null;
+
+    private void ClearMarks()
+    {
+        _marks = EnemyMarks.None;
+        ShowDanger();
+    }
+
     private void SwitchDanger()
     {
         if (HasDanger)
@@ -1682,6 +1797,7 @@ public partial class BattleControl : Node
         // Turning the option on never shows it: the button does.
         _wantsDanger &= _settings.ShowsDanger;
         var battle = _danger ?? _seen;
+        ShowMarks(battle);
         var isShown = _wantsDanger && battle is not null;
         if (battle is null || !_settings.ShowsDanger || (isShown && !_map.Danger.IsShown && !isSwitched))
         {
@@ -1696,8 +1812,31 @@ public partial class BattleControl : Node
         if (battle is not null && (isShown || _map.Danger.Visible) && !ReferenceEquals(battle, _measuredDanger))
         {
             _measuredDanger = battle;
-            _map.Danger.ShowTiles(_session.DangerIn(battle));
+            _map.Danger.ShowTiles(_session.DangerIn(battle, _marks, _marks.IsEmpty ? NoTiles : _map.MarkedDanger.Tiles));
         }
+    }
+
+    /// <summary>The marked enemies and their zone are on the map whenever that of all of them could be, even if it is hidden.</summary>
+    /// <param name="battle">The one on the map, or null if it is not in sight.</param>
+    private void ShowMarks(BattleState? battle)
+    {
+        if (!_settings.ShowsDanger)
+        {
+            _marks = EnemyMarks.None;
+        }
+
+        if (battle is not null && !_marks.IsEmpty && _measuredMarks != (battle, _marks))
+        {
+            _marks = _marks.In(battle);
+            _measuredMarks = (battle, _marks);
+            _map.MarkedDanger.ShowTiles(_session.DangerIn(battle, _marks));
+        }
+
+        var isShown = battle is not null && !_marks.IsEmpty;
+        // It does not fade, because each mark changes it at once.
+        _map.MarkedDanger.Cut(isShown);
+        _map.Marked.UnitIds = isShown ? _marks.UnitIds : [];
+        _map.Danger.LeaveTo(isShown ? _map.MarkedDanger.Tiles : NoTiles);
     }
 
     private void ShowTalks()

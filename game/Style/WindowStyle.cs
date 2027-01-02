@@ -1,6 +1,7 @@
 using Fe4.Core.Data;
 using Fe4.Game.Map;
 using Fe4.Game.Menus;
+using Fe4.Game.Play;
 using Godot;
 
 namespace Fe4.Game.Style;
@@ -76,6 +77,9 @@ public sealed class WindowStyle
     /// <summary>The same for the button that goes on.</summary>
     public const string MainButton = "MainGameButton";
 
+    /// <summary>The style of a <see cref="PixelPanel"/> with the name of a button of the player. It is lower, and its text has the same style.</summary>
+    public const string KeyCap = "KeyCap";
+
     public const string ButtonText = "ButtonLabel";
     public const string MainButtonText = "MainButtonLabel";
 
@@ -137,6 +141,7 @@ public sealed class WindowStyle
     private const int ButtonPadding = 3;
     private const int NarrowButtonPadding = 2;
     private const int NamePadding = 1;
+    private const int KeyCapSide = 4;
 
     private const int LabelCorner = 4;
     private static readonly Rect2I LabelInFight = new(12, 1, 64, 14);
@@ -169,6 +174,7 @@ public sealed class WindowStyle
     private readonly Theme[] _fights;
     private readonly Texture2D[] _emblems;
     private readonly Texture2D _hand;
+    private readonly OriginalLetters _original;
 
     // The menus have either. The rest have always the same, which are those that are read best on their color.
     private readonly LetterPalette _white;
@@ -186,6 +192,7 @@ public sealed class WindowStyle
         (Next, NextInConversation) = (Arrow("next"), Arrow("next-conversation"));
         (Avoid, Recovery) = (Icon("avoid"), Icon("recovery"));
         (EmptyGauge, FullGauge) = (Load("gauge-empty", new(24, 8)), Load("gauge-full", new(24, 8)));
+        (EmptyFallingGauge, FullFallingGauge) = (Load("gauge-empty", new(24, 8), "falling"), Load("gauge-full", new(24, 8), "falling"));
         (TailUp, TailDown) = (Load("dialogue-tail-up", new(16, 16)), Load("dialogue-tail-down", new(16, 16)));
         _emblems = [.. _data.Armies.Select(army => Load("emblem", new(24, 32), $"{army.Emblem}"))];
         var menu = TextOf("menu");
@@ -195,6 +202,7 @@ public sealed class WindowStyle
         Add(WindowLook.Menu, null, MenuFrame(null), _white);
         Add(WindowLook.Terrain, null, FrameLikeMenu("terrain", null), _white);
         Add(WindowLook.Buttons, null, new StyleBoxEmpty(), _white);
+        _original = new OriginalLetters(Path.Combine(dataFolder, "letters"));
         Screens = new ScreenPictures(Path.Combine(dataFolder, "screens"));
         var inset = WithPadding(new FrameBox(Load("menu", new(88, 56)), InsetCorner), InsetPadding, Shadow);
         inset.ContentMarginLeft = inset.ContentMarginRight = InsetSide * PixelGrid.PixelSize;
@@ -234,6 +242,7 @@ public sealed class WindowStyle
             var theme = _themes[(look, null)];
             AddLabel(theme, Button, ButtonText, ButtonColor, new(ButtonSide, ButtonPadding));
             AddLabel(theme, NarrowButton, ButtonText, ButtonColor, new(NarrowButtonSide, NarrowButtonPadding));
+            AddLabel(theme, KeyCap, ButtonText, ButtonColor, new(KeyCapSide, NamePadding));
             AddLabel(theme, MainButton, MainButtonText, MainButtonColor, new(ButtonSide, ButtonPadding));
             for (var army = 0; army < _data.Armies.Length; army++)
             {
@@ -296,6 +305,11 @@ public sealed class WindowStyle
 
     public Texture2D FullGauge { get; }
 
+    /// <summary>The gauge while the HP go down, which has other colors.</summary>
+    public Texture2D EmptyFallingGauge { get; }
+
+    public Texture2D FullFallingGauge { get; }
+
     /// <param name="side">Whose window it is, only for the looks that have the color of a side.</param>
     public Theme ThemeOf(WindowLook look, Allegiance? side) => _themes[(look, side)];
 
@@ -325,6 +339,13 @@ public sealed class WindowStyle
             theme.SetStylebox("panel", Stripe, stripe);
         }
     }
+
+    /// <summary>Changes the letters of everything that the game writes, also of what is on the screen.</summary>
+    public void UseFont(TextFont font) => LabelText.Use(font == TextFont.Original ? _original : null);
+
+    /// <summary>Makes the letters of the original of the size that goes with the window of the game.</summary>
+    /// <param name="toScreen">How many pixels of the screen each unit of the interface takes.</param>
+    public void FitLetters(float toScreen) => _original.Fit(toScreen);
 
     private void AddRows(Theme theme, LetterPalette palette)
     {

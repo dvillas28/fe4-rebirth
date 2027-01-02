@@ -47,7 +47,7 @@ public partial class InputCheck
                     CheckHeight(window, what);
                     if (window is PhaseWindow)
                     {
-                        Check(window.Size.X == GetViewport().GetVisibleRect().Size.X, $"The band is {window.Size.X} wide in {what}");
+                        Check(window.Size.X == ScreenNow.Size.X, $"The band is {window.Size.X} wide in {what}");
                     }
 
                     window.Free();
@@ -72,18 +72,18 @@ public partial class InputCheck
     /// The forecast fits with the longest names, and each value stays where it was with another weapon or another enemy, in its two
     /// places. It also fits if the screen changes its size.
     /// </summary>
-    private async Task CheckForecastInPlace()
+    private async Task CheckForecastInPlace(ForecastPlace? only = null)
     {
         var data = GameData.Load(DataFolder);
         var keyboard = new Keyboard(this);
         foreach (var size in StyleSizes)
         {
-            GetWindow().Size = size;
             foreach (var (place, isJapanese) in new[]
-                { (ForecastPlace.Side, false), (ForecastPlace.Side, true), (ForecastPlace.Bottom, false), (ForecastPlace.Bottom, true) })
+                { (ForecastPlace.Side, false), (ForecastPlace.Side, true), (ForecastPlace.Bottom, false), (ForecastPlace.Bottom, true) }.Where(each => only is null || each.Item1 == only))
             {
                 foreach (var showsOutcome in new[] { false, true })
                 {
+                    GetWindow().Size = size;
                     UseForecast(place, showsOutcome);
                     await OpenGame();
                     PlaceEnemies();
@@ -108,7 +108,7 @@ public partial class InputCheck
                         await Frames(2);
                         var now = Values();
                         // With another enemy, only if they would cover someone.
-                        Check(!isWeapon || PlacesOfForecast.SequenceEqual(start), $"The forecast moved in {where}");
+                        Check(!isWeapon || PlacesOfForecast.SequenceEqual(start), $"The forecast moved from {string.Join(" ", start)} to {string.Join(" ", PlacesOfForecast)} in {where}");
                         Check(
                             RectsOfForecast.SequenceEqual(last) || WhatForecastHides(_map.Cursor.Tile, AttackerTile, last) is not null,
                             $"The forecast moved with the enemy in {where}");
@@ -124,11 +124,31 @@ public partial class InputCheck
                     GetWindow().Size = size;
                     await Frames(3);
                     CheckForecast($"{where}, and back");
+                    if (_font == TextFont.Original)
+                    {
+                        await CheckForecastAfter(size == new Vector2I(1120, 630) ? new(1280, 720) : new(1120, 630), $"{where}, then");
+                    }
                 }
             }
         }
 
         DeleteSettings();
+
+        // The letters have another size there, and the forecast is still in its place with another weapon.
+        async Task CheckForecastAfter(Vector2I other, string where)
+        {
+            GetWindow().Size = other;
+            await Frames(3);
+            CheckForecast($"{where} {other}");
+            var (places, values) = (RectsOfForecast, Values());
+            for (var i = 0; i < 2; i++)
+            {
+                await keyboard.ChangeWeapon(true);
+                await Frames(2);
+                Check(RectsOfForecast.SequenceEqual(places), $"The forecast moved from {string.Join(" ", places)} to {string.Join(" ", RectsOfForecast)} in {where} {other}");
+                Check(Values().SequenceEqual(values), $"The values moved in {where} {other}");
+            }
+        }
 
         // In each window, because the two may be together or apart.
         Vector2[] Values() =>
@@ -246,7 +266,7 @@ public partial class InputCheck
             await mouse.Choose(left);
             await Frames(1);
             var start = PlacesOfForecast;
-            var middle = GetViewport().GetVisibleRect().GetCenter().X;
+            var middle = ScreenNow.GetCenter().X;
             Check(_map.PlaceOf(left).End.X < middle && _map.PlaceOf(right).Position.X > middle);
             foreach (var target in new[] { right, left })
             {
@@ -403,7 +423,7 @@ public partial class InputCheck
     {
         var wrong = WhatForecastHides(target, attacker);
         Check(wrong is null, $"{wrong}, in {where}");
-        var screen = GetViewport().GetVisibleRect();
+        var screen = ScreenNow;
         Check(new[] { target, attacker }.All(tile => screen.Encloses(_map.BodyOf(tile))), $"{target} or {attacker} is out of the screen in {where}");
     }
 
@@ -413,7 +433,7 @@ public partial class InputCheck
     /// <param name="places">Where the windows are, or null for where they are now.</param>
     private string? WhatForecastHides(Vector2I target, Vector2I attacker, Rect2[]? places = null)
     {
-        var screen = GetViewport().GetVisibleRect();
+        var screen = ScreenNow;
         var windows = places ?? RectsOfForecast;
         var (one, other) = (_map.PlaceOf(target), _map.PlaceOf(attacker));
         // The corners of the cursor take 3 pixels around the tile, and the head of a rider 4 of the tile above.
@@ -466,13 +486,13 @@ public partial class InputCheck
                 var where = $"{size}, {(backdrop is null ? "over the map" : "in front of a picture")}";
                 var script = new DialogueScript([], 1);
                 var view = new DialogueView(script, LabelText.FontFor("a"), DataFolder, backdrops, backdrop);
-                var buttons = new SkipButtons(() => { }, () => { });
+                var buttons = new SkipButtons(() => { }, () => { }, () => { });
                 _map.Interface.AddChild(view);
                 _map.Interface.AddChild(buttons);
                 view.Refresh();
-                buttons.Refresh(true);
+                buttons.Refresh(isTalking: true, hasLog: true);
                 await Frames(2);
-                var screen = GetViewport().GetVisibleRect();
+                var screen = ScreenNow;
                 foreach (var side in view.GetChildren().OfType<DialogueSide>())
                 {
                     var text = side.GetChild<Control>(0).GetGlobalRect();
@@ -481,6 +501,7 @@ public partial class InputCheck
                     Check(!face.Intersects(text), $"The face is at {face}, and the text at {text}, in {where}");
                     foreach (var button in buttons.FindChildren("*", "PanelContainer", true, false).Cast<Control>())
                     {
+                        Check(!button.GetGlobalRect().Intersects(face), $"\"{LabelsIn(button).Single().Text}\" covers the face in {where}");
                         Check(!button.GetGlobalRect().Intersects(text), $"\"{LabelsIn(button).Single().Text}\" covers the text in {where}");
                         Check(screen.Encloses(button.GetGlobalRect()), $"\"{LabelsIn(button).Single().Text}\" is not on the screen in {where}");
                     }
@@ -656,6 +677,161 @@ public partial class InputCheck
         foreach (var window in windows)
         {
             window.Free();
+        }
+    }
+
+    /// <summary>
+    /// A strike takes a point of HP in each frame, from two frames after its sound, with the gauge in other colors until the frame
+    /// that follows the last one. As measured in the original.
+    /// </summary>
+    private async Task CheckDrainingHp()
+    {
+        await OpenGame();
+        var scale = Engine.TimeScale;
+        Engine.TimeScale = 1;
+        var playback = _map.Battle.Playback;
+        var before = _map.Battle.State;
+        // More than the time that a strike is shown takes in points.
+        var foe = before.UnitAt(new Tile(51, 14))! with { Hp = 60, PersonalStats = new Stats(60, 5, 0, 5, 5, 5, 5, 0) };
+        Check(UnitStats.MaxHp(foe) == 60);
+        var state = before.With(foe).With(before.Unit(1) with { Hp = 20 });
+        var fighter = new FighterForecast(1, 0, null, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+        var start = new FightStarted(new BattleForecast(1, fighter, fighter with { UnitId = foe.Id }));
+        // What each window showed in each frame, by who it is of, and when each sound began.
+        List<(ulong Frame, Dictionary<bool, (string Text, int Value, bool IsFalling)> Shown)> seen = [];
+        List<(ulong Frame, string Name)> heard = [];
+        // After how much is lost Watch hurries, once the gauge has its usual colors, and when it did.
+        int? hurriesAt = null;
+        var hurried = 0ul;
+        Screens.Sound.Began += Hear;
+        GetTree().ProcessFrame += Watch;
+
+        foreach (var (result, lost) in new[] { (StrikeResult.Hit, 1), (StrikeResult.Hit, 12), (StrikeResult.Critical, 30), (StrikeResult.Hit, 45), (StrikeResult.Critical, 60) })
+        {
+            await Show(new Struck(1, foe.Id, result, lost));
+            CheckDrain(isOfFoe: true, 60, lost, heard[^1].Frame, $"{result} of {lost}");
+            Check(ShownOf(false).All(shown => shown.Value == 20 && !shown.IsFalling));
+        }
+
+        // Nothing is lost, and nothing changes its colors.
+        foreach (var result in new[] { StrikeResult.Hit, StrikeResult.Missed, StrikeResult.Blocked })
+        {
+            await Show(new Struck(1, foe.Id, result, 0));
+            Check(ShownOf(true).All(shown => shown.Value == 60 && !shown.IsFalling), $"{result} without damage");
+        }
+
+        // What a strike gives back goes up as before, with the usual colors.
+        await Show(new Struck(1, foe.Id, StrikeResult.Hit, 8), new UnitHealed(1, 20, 28, HealingSource.Strike, 0));
+        CheckDrain(true, 60, 8, heard[0].Frame, "strike that heals");
+        Check(ShownOf(false).Select(shown => shown.Value).Distinct().SequenceEqual(Enumerable.Range(20, 9)) && ShownOf(false).All(shown => !shown.IsFalling));
+
+        // Hurried at once, halfway and at the end. Nothing is left halfway.
+        foreach (var from in new[] { 60, 45, 31 })
+        {
+            var show = Show(new Struck(1, foe.Id, StrikeResult.Hit, 30), new Struck(foe.Id, 1, StrikeResult.Hit, 5));
+            while (heard.Count == 0 || ShownOf(true)[^1].Value != from)
+            {
+                await Frames(1);
+            }
+
+            playback.Hurry();
+            await Frames(2);
+            Check(ShownOf(true)[^1] == ("30/60", 30, false), $"hurried at {from}: {ShownOf(true)[^1]}");
+            await show;
+            CheckDrain(false, 20, 5, heard[^1].Frame, $"after hurrying at {from}");
+        }
+
+        // Hurried once the gauge has its usual colors again, the next one comes at once.
+        foreach (var lost in new[] { 1, 12, 29, 0 })
+        {
+            // From the signal, before the game goes on to the next frame.
+            hurriesAt = lost;
+            await Show(new Struck(1, foe.Id, StrikeResult.Hit, lost), new Struck(foe.Id, 1, StrikeResult.Hit, 5));
+            Check(hurriesAt is null && heard[^1].Frame - hurried <= 2, $"hurried after losing {lost}, the next strike comes {heard[^1].Frame - hurried} frames later");
+        }
+
+        // What the last strike leaves is seen, although its window closes next.
+        foreach (var from in new[] { 60, 45, 31 })
+        {
+            var show = Show(new Struck(1, foe.Id, StrikeResult.Hit, 30), new ExperienceGained(1, 10));
+            while (heard.Count == 0 || ShownOf(true)[^1].Value != from)
+            {
+                await Frames(1);
+            }
+
+            playback.Hurry();
+            while (!show.IsCompleted)
+            {
+                await Frames(1);
+            }
+
+            await show;
+            var left = ShownOf(true).Count(shown => shown == ("30/60", 30, false));
+            Check(left is >= 5 and <= 8, $"the last strike, hurried at {from}, shows what is left in {left} frames");
+        }
+
+        // One strike after another, on both sides. The one that falls loses its window only after it is empty, and leaves the map.
+        seen.Clear();
+        heard.Clear();
+        await playback.Show(
+            [start, new Struck(1, foe.Id, StrikeResult.Hit, 10), new Struck(foe.Id, 1, StrikeResult.Hit, 5), new Struck(1, foe.Id, StrikeResult.Hit, 50), new UnitDefeated(foe.Id, 1, Defeat.Died)],
+            state,
+            state.WithUnits(state.Units.Where(unit => unit.Id != foe.Id)));
+        await Frames(2);
+        Check(!_map.Units.Has(foe.Id) && seen[^1].Shown.Count == 0);
+        var strikes = heard.Where(sound => sound.Name is "hit" or "fatal").Select(sound => sound.Frame).ToArray();
+        Check(strikes.Length == 3);
+        CheckDrain(true, 60, 10, strikes[0], "first strike", strikes[2]);
+        CheckDrain(false, 20, 5, strikes[1], "answer");
+        CheckDrain(true, 50, 50, strikes[2], "last strike");
+        Check(heard.Single(sound => sound.Name.StartsWith("cry")).Frame > strikes[2] + 52);
+
+        GetTree().ProcessFrame -= Watch;
+        Screens.Sound.Began -= Hear;
+        Engine.TimeScale = scale;
+
+        async Task Show(params BattleEvent[] events)
+        {
+            seen.Clear();
+            heard.Clear();
+            await playback.Show([start, .. events], state, state);
+        }
+
+        (string Text, int Value, bool IsFalling)[] ShownOf(bool isOfFoe) => [.. seen.Where(frame => frame.Shown.ContainsKey(isOfFoe)).Select(frame => frame.Shown[isOfFoe])];
+
+        void CheckDrain(bool isOfFoe, int hp, int lost, ulong sound, string what, ulong until = ulong.MaxValue)
+        {
+            var maxHp = UnitStats.MaxHp(isOfFoe ? foe : state.Unit(1));
+            var frames = seen.Where(frame => frame.Frame >= sound && frame.Frame < until && frame.Shown.ContainsKey(isOfFoe)).ToArray();
+            var falling = frames.Where(frame => frame.Shown[isOfFoe].IsFalling).ToArray();
+            Check(falling.Select(frame => frame.Shown[isOfFoe].Value).SequenceEqual(Enumerable.Range(1, lost).Select(point => hp - point)), $"{what}: {string.Join(" ", falling.Select(frame => frame.Shown[isOfFoe].Value))}");
+            // What comes in a frame may be seen in the next one.
+            Check(falling.Length > 0 && falling[0].Frame - sound is 2 or 3, $"{what}: begins {falling.FirstOrDefault().Frame - sound} frames later");
+            Check(falling.Length > 0 && falling[^1].Frame - falling[0].Frame == (ulong)lost - 1, $"{what}: not a point in each frame");
+            Check(frames.All(frame => frame.Shown[isOfFoe].Text == $"{frame.Shown[isOfFoe].Value}/{maxHp}"), $"{what}: the number is not the one of the gauge");
+            Check(frames.Length > 0 && frames[^1].Shown[isOfFoe] == ($"{hp - lost}/{maxHp}", hp - lost, false), $"{what}: ends in {frames.LastOrDefault().Shown?[isOfFoe]}");
+        }
+
+        void Hear(string name) => heard.Add((Engine.GetProcessFrames(), name));
+
+        void Watch()
+        {
+            var windows = _map.Interface.GetChildren().OfType<HpWindow>().Where(window => !window.IsQueuedForDeletion());
+            var shown = new Dictionary<bool, (string, int, bool)>();
+            foreach (var window in windows)
+            {
+                var labels = LabelsIn(window).Select(label => label.Text).ToArray();
+                var gauge = window.FindChildren("*", nameof(Control), owned: false).OfType<Gauge>().Single();
+                shown[labels[0] == Names.Of(foe)] = (labels[^1], gauge.Value, gauge.IsFalling);
+            }
+
+            seen.Add((Engine.GetProcessFrames(), shown));
+            if (hurriesAt is { } lost && heard.Count > 0 && shown[true] == ($"{60 - lost}/60", 60 - lost, false))
+            {
+                hurriesAt = null;
+                hurried = Engine.GetProcessFrames();
+                playback.Hurry();
+            }
         }
     }
 

@@ -157,7 +157,7 @@ Con el **juego en Mesen** se comparan, píxel a píxel y con las dos ROMs:
 **Sin comparar con el juego**, solo con el desensamblado:
 
 - los colores que ninguna de esas ventanas usa: unidad aliada y neutral, fases propia, aliada y neutral, siete de los nueve colores de combate y doce emblemas;
-- las barras de HP, que se ocultan junto con las letras;
+- las barras de HP, que se ocultan junto con las letras. Las comparó después [DAN-188](2026-12-31-bajar-la-barra-de-hp.md), llenas y al bajar;
 - los demás iconos de objetos y tipos de arma, las habilidades *Holy* y *Darkness*, que ese menú no lista, y la opción de la IA enemiga;
 - los avisos de los eventos y la ventana de guardar. Usan el marco de los menús, que sí se comparó, pero su tamaño y lugar salen solo de leer el código;
 - la ventana de la curación al empezar el turno, que usa el marco de la experiencia;
