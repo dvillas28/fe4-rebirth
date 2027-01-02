@@ -28,7 +28,9 @@ Se eligió el cruce estático. El inventario describe evidencia y límites en el
 
 Usar un combate legal para recorrer la entrada, el intercambio y el regreso al mapa. Para probar cada resultado, usar registros deterministas de una resolución válida o dirigir el azar en las pruebas. Deben cubrir golpe y crítico de Noish con y sin derrota, y un fallo del Barbarian. El fallo de Noish requiere un encuentro en el que su probabilidad de acierto sea menor que 100. El fondo fijo del primer caso acota el trabajo. A igualdad de orden y azar, la opción Mapa y la escena completa deben terminar con el mismo HP, equipo, recompensas y fase. La decisión sobre los costados de la imagen queda con el autor.
 
-## División propuesta para estimar M4
+## Alcance aprobado para estimar M4
+
+El autor aprobó los siete bloques de la tabla. El primer caso sigue siendo una recomendación y la división en tickets se concretará tras probarlo. [Decisión del autor](https://linear.app/daniel-villasenor/issue/DAN-172/hacer-el-inventario-de-las-animaciones-de-batalla-del-prologo#comment-d82dcf04).
 
 La complejidad es relativa dentro de este inventario. Se refiere a los caminos distintos de la presentación y a las comprobaciones que exigen. Conviene volver a estimar tras el primer caso, cuando se conozca el esfuerzo de preparar cada recurso y comprobar sincronización.
 
@@ -40,7 +42,6 @@ La complejidad es relativa dentro de este inventario. Se refiere a los caminos d
 | Fire de Azel | Un mismo tomo a 1 y 2, con golpe, fallo y un rival sin respuesta a 2 | Alto. Depende del primero y comparte comprobaciones de distancia con proyectiles. Efecto, respuesta del blanco y momento del impacto requieren verificaciones propias |
 | Fondos y asaltos | Camino, llanura, castillo y los demás fondos alcanzables. Probar el asalto al guardia, un puente, una aldea dañada y el primer plano con y sin el equipo que lo oculta | Alto. Puede avanzar después del primer caso con sus mismas clases. El riesgo principal es demostrar qué combinaciones suceden y conservar la lectura en pantallas anchas |
 | Críticos por apoyo y cierre de resultados | Un caso de hermanos y uno de pareja. Comprobar destello anterior cuando corresponde y cómo se encadenan experiencia, subida de nivel, derrota y rotura. Los mensajes de objeto u oro por combate requieren un caso alcanzable en el alcance aprobado | Medio después del primero. Reusar los avisos y el resultado del combate que ya usa el mapa. Probar una secuencia de varios golpes con Accost o Pursuit |
-| Heal, sujeto a alcance | Curar a un aliado herido en el mapa y a una unidad en el patio, incluido el último uso | Medio. Depende de la presentación base y va por el flujo de apoyo. Coordinar la decisión con el spec de curación existente |
-| Ascensos, alcance por decidir | Si se demuestra que una unidad puede ascender antes de tomar Evans, comprobar la escena sin rondas y qué clases adicionales puede usar en combate | Sin estimación firme hasta comprobar la partida y el alcance. Depende del sistema de ascenso y del fondo propio |
+| Heal | Curar a un aliado herido en el mapa y a una unidad en el patio, incluido el último uso | Medio. Depende de la presentación base y va por el flujo de apoyo. Contrastar ambos casos con el spec de curación existente |
 
-El duelo guionado de Jungby y cualquier uso aliado de Valflame se estudian en la presentación del mapa. Las animaciones de otros capítulos quedan para sus respectivos capítulos. La división anterior permite al autor revisar el tamaño de M4 antes de crear trabajo derivado.
+El duelo guionado de Jungby y cualquier uso aliado de Valflame se estudian en la presentación del mapa. Los ascensos siguen como observación del inventario, fuera de los siete bloques aprobados. Las animaciones de otros capítulos corresponden a sus respectivos capítulos.
