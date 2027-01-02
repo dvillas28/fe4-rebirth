@@ -56,9 +56,9 @@ You need your own ROM: the game takes its graphics, music and data from it, on y
 
 - A 64-bit (x86-64) computer with Linux or Windows, and about 400 MB of free space. You do not need to install Godot or .NET.
 - Your own copy of the Japanese 1.0 ROM.
-- Optional: the ROM with the Project Naga translation, to see the text of the original game in English.
+- For English text, either an `.ips` patch from [Project Naga beta 7](https://forums.serenesforest.net/topic/63676-fe4-translation-patch-open-beta-v7/) or your ROM with that translation already applied. Leave this out to use the Japanese text.
 
-This project does not include ROMs or say where to find them. The game checks that yours are these ones, by their SHA-1 without the 512-byte header, if they have it:
+This project includes neither ROMs nor patches. The game applies the patch in memory. It never saves or changes a ROM. It checks the SHA-1 of the Japanese ROM and, for English, the translated image, ignoring any 512-byte copier header.
 
 | ROM | SHA-1 |
 | --- | --- |
@@ -70,22 +70,24 @@ This project does not include ROMs or say where to find them. The game checks th
 1. Download the file for your system from [Releases](https://github.com/dvillas28/fe4-rebirth/releases/latest) and extract all of it into a new folder.
    - **Windows:** `FE4-windows-x86_64.zip`. Open `FE4.exe`. The program is not signed, so Windows may show a warning before it opens. It includes a part of Microsoft .NET with [its own license](licenses/dotnet-library-license.txt), which you accept by using it; see [the notice](licenses/dotnet-windows.txt).
    - **Linux:** `FE4-linux-x86_64.zip`. Run `./FE4.x86_64`.
-2. Choose your ROMs (`.smc`, `.sfc`, or a `.zip` with only one of them inside): the Japanese one in *Japanese 1.0* and, if you have it, the English one in *Project Naga*.
+2. Choose your ROM in *Japanese 1.0*. Each ROM can be a `.smc`, a `.sfc` or a `.zip` containing a single ROM.
+   - For English, extract either `.ips` file from the Project Naga beta 7 download and choose it in *Project Naga*. Both work with or without a copier header. Leave the `.xdelta` files in the archive.
+   - If you already have the translated ROM, choose it in the same field instead. Leave the field empty for Japanese.
 3. Press *Extract data* and wait for the title screen.
 
 [How to play](docs/guide/playing.md) has the controls, the ways to attack, where the saved games are, and [what to do if a file is missing](docs/guide/playing.md#extract-the-data-again).
 
 ## Problems and feedback
 
-Tell us in the [issues](https://github.com/dvillas28/fe4-rebirth/issues), in English or Spanish. A form asks for the version, your system and the steps. The version is on the title screen; if you cannot get there, use the one of the release you downloaded. Do not attach ROMs, extracted data or saved games with private information.
+Tell us in the [issues](https://github.com/dvillas28/fe4-rebirth/issues), in English or Spanish. A form asks for the version, your system and the steps. The version is on the title screen; if you cannot get there, use the one of the release you downloaded. Do not attach ROMs, patches, extracted data or saved games with private information.
 
 ## Development
 
 You need the .NET 10 SDK and Godot 4.8 (.NET version). From the root of the repository:
 
 ```sh
-# Extract the data to extracted/ (the English ROM is optional and adds names, descriptions and dialogue in English)
-dotnet run --project src/Fe4.Extractor -- <Japanese ROM> extracted [English ROM]
+# For English names, descriptions and dialogue, add either the extracted IPS patch or the translated ROM.
+dotnet run --project src/Fe4.Extractor -- <Japanese ROM> extracted [Project Naga beta 7 .ips or English ROM]
 
 # Build and open the game
 dotnet build && godot --headless --path game --import && godot --path game

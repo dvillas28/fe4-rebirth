@@ -6,7 +6,7 @@ body:
       value: |
         Thank you for playing! You can write in English or Spanish.
 
-        **Please do not attach ROMs, extracted game data (the `data` folder) or saved games with private information.** Everything you post here is public.
+        **Please do not attach ROMs, patches, extracted game data (the `data` folder) or saved games with private information.** Everything you post here is public.
   - type: input
     id: version
     attributes:

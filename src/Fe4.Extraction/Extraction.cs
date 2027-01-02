@@ -6,7 +6,7 @@ public static class Extraction
     {
         progress?.Report(0);
         var japanese = SupportedRoms.OpenJapanese(japanesePath);
-        var english = englishPath is not null ? SupportedRoms.OpenEnglish(englishPath) : null;
+        var english = englishPath is not null ? ProjectNaga.Open(englishPath).Resolve(japanese) : null;
         return Run(japanese, folder, english, progress);
     }
 

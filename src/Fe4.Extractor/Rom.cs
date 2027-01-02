@@ -17,9 +17,13 @@ public sealed class Rom
 
     public Rom(byte[] image)
     {
-        _data = image.Length % 1024 == CopierHeaderSize ? image[CopierHeaderSize..] : image;
+        _data = HeaderSize(image.Length) == 0 ? image : image[CopierHeaderSize..];
         Sha1 = Convert.ToHexStringLower(SHA1.HashData(_data));
     }
+
+    internal ReadOnlySpan<byte> Data => _data;
+
+    internal static int HeaderSize(int length) => length % 1024 == CopierHeaderSize ? CopierHeaderSize : 0;
 
     public string Sha1 { get; }
 

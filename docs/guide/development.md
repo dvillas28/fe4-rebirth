@@ -7,8 +7,8 @@ The rest of the documentation is in Spanish. The scope and the decisions of the 
 You need the .NET 10 SDK and Godot 4.8 (.NET version). From the root of the repository:
 
 ```sh
-# Extract the data to extracted/ (the English ROM is optional and adds names, descriptions and dialogue in English)
-dotnet run --project src/Fe4.Extractor -- <Japanese ROM> extracted [English ROM]
+# For English names, descriptions and dialogue, add either the extracted IPS patch or the translated ROM.
+dotnet run --project src/Fe4.Extractor -- <Japanese ROM> extracted [Project Naga beta 7 .ips or English ROM]
 
 dotnet test                 # the tests that read data need both ROMs in the root
 dotnet build && godot --headless --path game --import && godot --path game
@@ -16,6 +16,8 @@ tools/check.sh              # every check, before merging
 dotnet build && tools/check_game.py map  # only one part of the checks of the game
 tools/heavy.py <command>    # run something heavy when no other heavy task is running
 ```
+
+For extraction, unzip the Project Naga download and supply either `.ips` file as the last argument. Both accept the same Japanese ROM, with or without a header. The ROM-based tests still read the two ROMs directly.
 
 `tools/check.sh` and the comparisons that open the emulator wait for their turn: only one runs at a time among all the worktrees. They do not start with less than 2 GB of available memory.
 
@@ -31,7 +33,7 @@ Every text goes through `LabelText`, which chooses between the game's letters an
 - What draws its own text asks for `LabelText.FontFor(text, size)` and `LabelText.FilterFor(font)`, and measures with that font.
 - The letters of the original have two sizes: two units for each pixel, or three from a font size of 30 on. A text that they cannot write whole keeps the game's letters. A new sign goes in `SignLetters`.
 
-The parts `letters…` of the checks run those of the windows again with the original letters, and fail if a text lacks one. The parts `japanese-…` do it as without the English ROM.
+The parts `letters…` of the checks run those of the windows again with the original letters, and fail if a text lacks one. The parts `japanese-…` do it as without Project Naga.
 
 The extractor writes to `extracted/audio` the map music of the prologue and the effects of the map cursor (`map-cursor`), the menu cursor (`menu-cursor`), confirming and canceling. They are 16-bit stereo WAV files at 32 kHz. The `smpl` block marks the loop of the music, with an inclusive end. The conversion uses the [SPC libraries](../../native/spc/README.md) included for Linux and Windows x64 and for Android arm64.
 

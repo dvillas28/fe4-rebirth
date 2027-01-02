@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Fe4.Core;
 using Fe4.Core.Battle;
 using Fe4.Core.Data;
@@ -40,6 +41,18 @@ public sealed class ExtractedDataFixture
         }
     }
 
+    // The player may keep the Project Naga download alongside the ROMs.
+    private static bool IsRomFile(FileInfo file)
+    {
+        if (!file.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            return file.Extension.ToLowerInvariant() is ".smc" or ".sfc";
+        }
+
+        using var zip = ZipFile.OpenRead(file.FullName);
+        return zip.Entries.Any(entry => Path.GetExtension(entry.Name).ToLowerInvariant() is ".smc" or ".sfc");
+    }
+
     public ExtractedDataFixture()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
@@ -50,7 +63,7 @@ public sealed class ExtractedDataFixture
 
         var roms = (root ?? throw new DirectoryNotFoundException("The repository's root was not found."))
             .EnumerateFiles()
-            .Where(file => file.Extension.ToLowerInvariant() is ".smc" or ".sfc" or ".zip")
+            .Where(IsRomFile)
             .Select(file => Rom.Open(file.FullName))
             .ToList();
         var japanese = roms.Find(rom => rom.Sha1 == SupportedRoms.JapaneseSha1);

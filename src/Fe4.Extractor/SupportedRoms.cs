@@ -8,8 +8,6 @@ public static class SupportedRoms
 
     public static Rom OpenJapanese(string path) => Japanese(Rom.Open(path), path);
 
-    public static Rom OpenEnglish(string path) => English(Rom.Open(path), path);
-
     /// <summary>The same ROM, if it is the Japanese one.</summary>
     /// <param name="name">What the error calls the file.</param>
     public static Rom Japanese(Rom rom, string name) => Check(rom, name, JapaneseSha1, "the Japanese 1.0 ROM");

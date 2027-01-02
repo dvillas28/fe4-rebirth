@@ -47,7 +47,7 @@ To try it on a phone with *USB debugging* turned on:
 adb install build/android/FE4.apk
 ```
 
-The app opens on the screen that asks for the ROMs. *Browse…* opens the file picker of Android, which needs no permission, so the ROMs have to be in a folder of the phone first. The game keeps no copy of them. It extracts the data to its private folder, and if Android closes it halfway, it asks for the ROMs again the next time and deletes what was left. The tests on a phone are in [PRUEBAS.md](../PRUEBAS.md).
+The app opens on the screen that asks for the game files. *Browse…* opens the file picker of Android, which needs no permission, so put the Japanese ROM and any optional Project Naga `.ips` file or translated ROM on the phone first. The game keeps no copy of them. It extracts the data to its private folder, and if Android closes it halfway, it asks for the files again the next time and deletes what was left. The tests on a phone are in [PRUEBAS.md](../PRUEBAS.md).
 
 `adb uninstall io.github.dvillas28.fe4rebirth` removes the app with its data and its saved games.
 

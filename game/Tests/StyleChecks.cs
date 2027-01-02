@@ -316,6 +316,12 @@ public partial class InputCheck
             Check(Says("This file is not the Japanese 1.0 ROM. Expected SHA-1 " + SupportedRoms.JapaneseSha1));
             setup.Choose(optional: true, file);
             Check(Says("This file is not the supported Project Naga ROM. Expected SHA-1 " + SupportedRoms.ProjectNagaSha1));
+            await System.IO.File.WriteAllBytesAsync(file, [.. "PATCH"u8, 0, 0, 0, 0, 1, 42, .. "EOF"u8]);
+            setup.Choose(optional: true, file);
+            Check(fields[1].Text == "Ready" && fields[0].Text == "Not chosen");
+            await System.IO.File.WriteAllBytesAsync(file, "PATCH"u8.ToArray());
+            setup.Choose(optional: true, file);
+            Check(Says("Invalid or damaged IPS patch.") && fields[1].Text == "Not chosen");
             await System.IO.File.WriteAllBytesAsync(file, "PK\x03\x04, and nothing else"u8.ToArray());
             setup.Choose(optional: false, file);
             Check(Says("The ZIP could not be opened. It is damaged, or it has a password"));
@@ -350,6 +356,8 @@ public partial class InputCheck
             main.Setup("Expected Japanese 1.0 and optional Project Naga. Check files and write access, then retry.\nIt could not be read.");
             await Frames(3);
             var setup = main.FindChildren("*", "PanelContainer", true, false).OfType<RomSetup>().Single();
+            var dialogs = setup.FindChildren("*", nameof(FileDialog), true, false).Cast<FileDialog>().ToList();
+            Check(dialogs.Count == 2 && !dialogs[0].Filters.Single().Contains("*.ips") && dialogs[1].Filters.Single().Contains("*.ips"));
             var screen = ScreenNow;
             Check((setup.GetGlobalRect().GetCenter() - screen.GetCenter()).Length() <= 1, $"It is at {setup.GetGlobalRect()} in {screen}");
             Check(main.GetChildren().OfType<PixelPanel>().Single().GetGlobalRect() == screen);
