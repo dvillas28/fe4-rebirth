@@ -70,7 +70,7 @@ With *Danger zone* on, the same button on an enemy marks it: an orange sign appe
 
 *On-screen controls* is not in the original, so it starts off. With it on, a strip at the bottom of the screen tells what each button does at that moment, with the names of what you used last: the mouse, the keyboard or a controller. It changes with the tile under the cursor, and leaves out what cannot be done there. The mouse has fewer, because some things only have a button. Moving the cursor and the camera is not there: *Controls* has everything. The map and its windows end above the strip, so it covers nothing. It is also in the castle, the town, the unit list, the sheet of a unit and the saved games. It goes away during an event, which has its own buttons, and while you use a touch screen.
 
-*Font* chooses the letters of the whole game: *Modern*, the game's own, or *Original*, those of the original. It starts on *Modern*. *Text color* works with both. The history of Jugdral and the name of the chapter always have the original ones. Without the English ROM there are no lowercase letters, so the texts in English keep the modern ones, and the names, the numbers and the conversations have the original ones. The original letters are made of whole pixels, so in a small window they can look smaller than the modern ones.
+*Font* chooses the letters of the whole game: *Modern*, the game's own, or *Original*, those of the original. It starts on *Modern*. *Text color* works with both. The history of Jugdral and the name of the chapter always have the original ones. Without Project Naga there are no lowercase letters, so the texts in English keep the modern ones, and the names, the numbers and the conversations have the original ones. The original letters are made of whole pixels, so in a small window they can look smaller than the modern ones.
 
 *Conversation log* is not in the original, so it starts off. With it on, *Log* appears below *Skip event* and *Skip* during an event. It shows what was said in that event until now and who said it, and opens at the end. A text that is still being written appears as far as it goes. The event waits meanwhile, with its music, and goes on from the same place when you close the log. It also works with the conversations between two units on the map, but not with the narration before the chapter. It is not saved with the game.
 
@@ -85,10 +85,10 @@ Saved games (`saves/`) and options (`settings.cfg`) are in the user folder:
 
 ## Extract the data again
 
-The data stays on your computer, and your ROMs are not modified. If a new version of the game needs other data, it asks for the ROMs again.
+The data stays on your computer, and your ROMs are not modified. If a new version of the game needs other data, it asks for the files again.
 
 To add Project Naga later, or if *New game* or *Continue* say that a file is missing, extract the data again. You will not lose your saved games:
 
 1. Close the game and open the [user folder](#saved-games).
 2. Rename `data` to a name that is not in use, such as `data-backup`. Leave `saves` and `settings.cfg` where they are.
-3. Open the game, choose the ROMs and press *Extract data*. Keep the backup until you see that you can play.
+3. Open the game and choose your Japanese ROM. For English, also choose either Project Naga beta 7 `.ips` file or your translated ROM. Press *Extract data*. Keep the backup until you see that you can play.

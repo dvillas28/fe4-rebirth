@@ -2,6 +2,27 @@
 
 Una sección por prueba, con la más reciente arriba. Las capturas no se suben al repositorio, salvo las del README, en `docs/images`.
 
+## 2027-01-02 · Preparar el juego con Project Naga (DAN-148)
+
+**Caso**
+
+Corregir un IPS dañado y abrir el título sin preparar una ROM inglesa por separado.
+
+**Pasos**
+
+1. Abrir la exportación local de Linux con un perfil nuevo y revisar la pantalla de preparación a 1280 × 720.
+2. En la escena principal de Godot, abrir esa pantalla con otro perfil aislado. Simular con un script temporal la selección de la ROM japonesa 1.0 en ZIP con cabecera y un IPS truncado. Pulsar *Extract data*.
+3. Cambiar solo el segundo archivo por el IPS para ROM con cabecera de Project Naga beta 7 y reintentar. Repetir con el IPS para ROM sin cabecera en un perfil nuevo.
+4. Revisar las capturas locales y comparar cada instalación con la extracción anterior hecha con la ROM inglesa.
+
+**Esperado**
+
+La pantalla permite elegir el IPS o la ROM inglesa en el mismo campo. El error explica qué archivo elegir y permite reintentar. Ambas variantes abren el título y dan los mismos archivos.
+
+**Obtenido**
+
+Se leyeron completos los rótulos de los dos campos. Tras el error se pudo elegir otro IPS sin perder la selección japonesa. Las dos instalaciones abrieron el título y coincidieron en los 462 archivos, byte a byte. Para ejecutar la extracción desde el editor hubo que indicar en `LD_LIBRARY_PATH` la carpeta de compilación que contiene `libfe4spc.so`. La exportación de Linux incluye la biblioteca. El selector de Android se comprobó con entradas simuladas en Godot.
+
 ## 2027-01-02 · Puntero del mouse A1 · Plata (DAN-207)
 
 **Caso**

@@ -22,7 +22,9 @@ public partial class RomSetup : GameWindow
     private readonly Label _status = Styled("", WindowStyle.SmallText, WindowStyle.Problem);
     private readonly Button _start = new() { Text = "Extract data" };
     // Only on a phone.
-    private readonly List<PhoneRom>? _phoneRoms;
+    private readonly Button[]? _phonePickers;
+    private Rom? _phoneJapanese;
+    private ProjectNaga? _phoneEnglish;
 
     /// <param name="onPhone">Whether the system chooses the files. It gives an address that only Godot can read, and not a path.</param>
     public RomSetup(bool onPhone = false)
@@ -35,17 +37,17 @@ public partial class RomSetup : GameWindow
         CustomMinimumSize = new Vector2(Width, 0);
         Lines.AddThemeConstantOverride("separation", 12);
         Lines.AddChild(Text("Prepare game data", WindowStyle.TitleText));
-        Lines.AddChild(Styled("Choose your cartridge files (.smc, .sfc or .zip).", WindowStyle.SmallText, WindowStyle.Dim));
+        Lines.AddChild(Styled("Choose a ROM (.smc, .sfc or .zip) and optionally a translation.", WindowStyle.SmallText, WindowStyle.Dim));
         const string japanese = "Japanese 1.0";
-        const string english = "Project Naga · optional English text";
+        const string english = "Project Naga · optional .ips patch or English ROM";
         if (onPhone)
         {
-            _phoneRoms = [AddPhonePicker(japanese, _japanese, SupportedRoms.Japanese), AddPhonePicker(english, _english, SupportedRoms.English)];
+            _phonePickers = [AddPhonePicker(japanese, _japanese, optional: false), AddPhonePicker(english, _english, optional: true)];
         }
         else
         {
-            AddPicker(japanese, _japanese);
-            AddPicker(english, _english);
+            AddPicker(japanese, _japanese, "*.smc,*.sfc,*.zip ; ROM files");
+            AddPicker(english, _english, "*.ips,*.smc,*.sfc,*.zip ; IPS patch or ROM");
         }
 
         Lines.AddChild(_start);
@@ -103,14 +105,15 @@ public partial class RomSetup : GameWindow
         return browse;
     }
 
-    private PhoneRom AddPhonePicker(string title, LineEdit field, Func<Rom, string, Rom> check)
+    private Button AddPhonePicker(string title, LineEdit field, bool optional)
     {
         // It only shows if there is one. To write in it would bring the keyboard.
         field.Editable = false;
         field.FocusMode = FocusModeEnum.None;
         field.MouseFilter = MouseFilterEnum.Ignore;
-        var rom = new PhoneRom(field, AddRow(title, field), check);
-        rom.Browse.Pressed += () =>
+        field.Text = "Not chosen";
+        var browse = AddRow(title, field);
+        browse.Pressed += () =>
         {
             // Godot only answers to the last one that opened, so the other has to wait.
             SetBusy(true);
@@ -126,7 +129,7 @@ public partial class RomSetup : GameWindow
                     SetBusy(false);
                     if (chosen && paths.Length == 1)
                     {
-                        Choose(rom, paths[0]);
+                        Choose(optional, paths[0]);
                     }
                 }));
             if (error != Error.Ok)
@@ -135,19 +138,28 @@ public partial class RomSetup : GameWindow
                 _status.SetGameText($"The files of the phone could not be opened ({error}). Retry.");
             }
         };
-        return rom;
+        return browse;
     }
 
-    /// <summary>What the file of the first ROM, or of the optional one, does on a phone.</summary>
-    internal void Choose(bool optional, string path) => Choose(_phoneRoms![optional ? 1 : 0], path);
-
-    /// <summary>Reads the file at once, because the permission to do it can end with the game, and says if it is not the ROM.</summary>
-    private void Choose(PhoneRom rom, string path)
+    /// <summary>Read while the phone grants access. Either file can be chosen first.</summary>
+    internal void Choose(bool optional, string path)
     {
+        var field = optional ? _english : _japanese;
+        field.Text = "Not chosen";
         try
         {
-            rom.Set(null);
-            rom.Set(rom.Check(Rom.Read(ReadFile(path)), "This file"));
+            if (optional)
+            {
+                _phoneEnglish = null;
+                _phoneEnglish = ProjectNaga.Read(ReadFile(path), "This file");
+            }
+            else
+            {
+                _phoneJapanese = null;
+                _phoneJapanese = SupportedRoms.Japanese(Rom.Read(ReadFile(path)), "This file");
+            }
+
+            field.Text = "Ready";
             _status.SetGameText("");
         }
         catch (Exception error)
@@ -173,7 +185,7 @@ public partial class RomSetup : GameWindow
             : throw new IOException("The file could not be read whole. Copy it to the phone and choose it again.");
     }
 
-    private void AddPicker(string title, LineEdit field)
+    private void AddPicker(string title, LineEdit field, string filter)
     {
         field.ClearButtonEnabled = true;
         var browse = AddRow(title, field);
@@ -182,7 +194,7 @@ public partial class RomSetup : GameWindow
             Access = FileDialog.AccessEnum.Filesystem,
             FileMode = FileDialog.FileModeEnum.OpenFile,
             Title = title,
-            Filters = ["*.smc,*.sfc,*.zip ; ROM files"]
+            Filters = [filter]
         };
         // It has a dark background of its own. A node that is not a control keeps the colors of this window from it.
         var apart = new Node();
@@ -199,7 +211,7 @@ public partial class RomSetup : GameWindow
         {
             var japanese = _japanese.Text;
             var english = _english.Text;
-            if (_phoneRoms is null ? string.IsNullOrWhiteSpace(japanese) : _phoneRoms[0].Rom is null)
+            if (_phonePickers is null ? string.IsNullOrWhiteSpace(japanese) : _phoneJapanese is null)
             {
                 _status.SetGameText("Choose the Japanese 1.0 ROM to continue.");
                 return;
@@ -218,9 +230,9 @@ public partial class RomSetup : GameWindow
             {
                 var folder = await Task.Run(() => data.Install(path =>
                 {
-                    if (_phoneRoms is [{ Rom: { } rom }, var optional])
+                    if (_phoneJapanese is { } rom)
                     {
-                        Extraction.Run(rom, path, optional.Rom, progress);
+                        Extraction.Run(rom, path, _phoneEnglish?.Resolve(rom), progress);
                     }
                     else
                     {
@@ -240,7 +252,7 @@ public partial class RomSetup : GameWindow
                 {
                     SetBusy(false);
                     _progress.Value = 0;
-                    _status.SetGameText(_phoneRoms is null
+                    _status.SetGameText(_phonePickers is null
                         ? $"Expected Japanese 1.0 and optional Project Naga. Check files and write access, then retry.\n{error.Message}"
                         : DataInstallation.IsDiskFull(error)
                         ? "There is not enough space on the phone. Free at least 200 MB and retry."
@@ -253,33 +265,9 @@ public partial class RomSetup : GameWindow
     private void SetBusy(bool busy)
     {
         _start.Disabled = busy;
-        foreach (var rom in _phoneRoms ?? [])
+        foreach (var browse in _phonePickers ?? [])
         {
-            rom.Browse.Disabled = busy;
-        }
-    }
-
-    /// <summary>A ROM that is chosen on a phone. It stays in memory, so nothing has to be copied or deleted.</summary>
-    private sealed class PhoneRom
-    {
-        private readonly LineEdit _field;
-
-        public PhoneRom(LineEdit field, Button browse, Func<Rom, string, Rom> check)
-        {
-            (_field, Browse, Check) = (field, browse, check);
-            Set(null);
-        }
-
-        public Button Browse { get; }
-
-        public Func<Rom, string, Rom> Check { get; }
-
-        public Rom? Rom { get; private set; }
-
-        public void Set(Rom? rom)
-        {
-            Rom = rom;
-            _field.Text = rom is null ? "Not chosen" : "Ready";
+            browse.Disabled = busy;
         }
     }
 }

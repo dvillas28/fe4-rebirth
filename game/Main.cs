@@ -94,7 +94,7 @@ public partial class Main : Control
         if (!OS.HasFeature("editor"))
         {
             GD.PrintErr(error.Message);
-            Setup("Game data could not be opened. Choose your ROMs to extract it again.");
+            Setup("Game data could not be opened. Choose your files to extract it again.");
             return;
         }
 
