@@ -6,8 +6,8 @@
 *.srm
 *.sav
 *.state
-*.ips
-*.xdelta
+*.[iI][pP][sS]
+*.[xX][dD][eE][lL][tT][aA]
 *.bps
 *.ups
 *.zip

@@ -26,10 +26,18 @@ public sealed class ProjectNaga
         return Read(File.ReadAllBytes(path), path);
     }
 
-    public static ProjectNaga Read(byte[] file, string name) =>
-        file.AsSpan().StartsWith("PATCH"u8) || Path.GetExtension(name).Equals(".ips", StringComparison.OrdinalIgnoreCase)
+    public static ProjectNaga Read(byte[] file, string name)
+    {
+        // A copier header can start with the signature of a patch or a ZIP.
+        if (Rom.HeaderSize(file.Length) != 0 && new Rom(file) is { Sha1: SupportedRoms.ProjectNagaSha1 } english)
+        {
+            return new ProjectNaga(english);
+        }
+
+        return file.AsSpan().StartsWith("PATCH"u8) || Path.GetExtension(name).Equals(".ips", StringComparison.OrdinalIgnoreCase)
             ? new ProjectNaga(new IpsPatch(file))
             : new ProjectNaga(Checked(() => Rom.Read(file), name));
+    }
 
     public Rom Resolve(Rom japanese) => _english ?? Checked(() => _patch!.Apply(japanese), "The patched image");
 
